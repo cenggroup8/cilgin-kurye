@@ -101,6 +101,11 @@ The metric names (`score.<team>`, `traffic.*`, `speed.mean_mps`, `falls.total`,
 `board.accel_g`, `quake.mag`, `delivery.time_s`, `delivery.distance_m`) are provisional
 until M1, M2 and M3 publish their metric lists with #35.
 
+## M5-3: live map
+
+Open **Canlı harita** to try the obstacle brushes, eraser, road closure and
+player tools. The dashboard and the map page share the same live canvas.
+
 ## M5-4: graph engine
 
 | Part | Files |
@@ -122,6 +127,6 @@ even when the admin page runs on another laptop.
 
 ```
 npm test                 # graphs: test/graphs (model, CSV, and against the fake server)
-npm run fake-server      # http://localhost:5175: change a parameter or start an earthquake and watch the lines
+npm run fake-server      # http://localhost:5175: open Metrikler or Deprem for the graphs
 ```
 

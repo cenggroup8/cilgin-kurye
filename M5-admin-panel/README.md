@@ -129,4 +129,3 @@ even when the admin page runs on another laptop.
 npm test                 # graphs: test/graphs (model, CSV, and against the fake server)
 npm run fake-server      # http://localhost:5175: open Metrikler or Deprem for the graphs
 ```
-

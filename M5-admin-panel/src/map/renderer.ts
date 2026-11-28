@@ -42,7 +42,7 @@ export class MapRenderer {
     this.canvas.height = rect.height * dpr;
     // Fit the 500 m city into the canvas with some padding.
     const pad = 20 * dpr;
-    this.scale = Math.min((this.canvas.width - pad * 2) / WORLD_SIZE, (this.canvas.height - pad * 2) / WORLD_SIZE);
+    this.scale = Math.max(0, Math.min(this.canvas.width - pad * 2, this.canvas.height - pad * 2)) / WORLD_SIZE;
     this.ox = (this.canvas.width - WORLD_SIZE * this.scale) / 2;
     this.oz = (this.canvas.height - WORLD_SIZE * this.scale) / 2;
   }
@@ -65,6 +65,7 @@ export class MapRenderer {
   }
 
   draw(state: AdminState | null, activeTool: string | null, hoverHit: HitResult | null): void {
+    if (this.scale === 0) return;
     const { ctx } = this;
     const w = this.canvas.width;
     const h = this.canvas.height;

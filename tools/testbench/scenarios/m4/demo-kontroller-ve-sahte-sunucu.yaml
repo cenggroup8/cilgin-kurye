@@ -4,8 +4,10 @@ title: Kontroller ve sahte sunucu (M4-2)
 run:
   cwd: M4-player-client/test/fake-server
   cmd: npm test
+install:
+  - M4-player-client/test/fake-server
 needs:
   - M4-player-client/test/fake-server/package.json
-pr: "#72"
+pr: "#115"
 fake: Sahte sunucu.
 result: "Telefon sahte sunucuya bağlanır: katıl, sür, pusula."

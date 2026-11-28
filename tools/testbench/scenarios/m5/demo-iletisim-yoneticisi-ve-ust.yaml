@@ -4,8 +4,10 @@ title: İletişim yöneticisi ve üst çubuk (M5-1)
 run:
   cwd: M5-admin-panel
   cmd: npm test
+install:
+  - M5-admin-panel
 needs:
   - M5-admin-panel/package.json
-pr: "#73"
+pr: "#114"
 fake: Sahte sunucu.
 result: Bağlanma, snapshot, komut gönderme.

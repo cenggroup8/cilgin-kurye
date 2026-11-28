@@ -23,8 +23,10 @@ test('correlates replies and emits marks only for accepted commands', { timeout:
 test('reloads the full snapshot after a drop and stops retrying if replaced', { timeout: 5000 }, async (t) => {
   const { connection, fixture, url } = await setup(t);
   await next(connection, (e) => e.t === 'snapshot', () => connection.start());
+  assert.deepEqual(await connection.command({ name: 'param_set', args: { name: 'physics.top_speed_mps', value: 25 } }),
+    { ok: true });
   fixture.snapshot.params[0].value = 26;
-  fixture.snapshot.state.gameCode = 'NEXT';
+  fixture.snapshot.state.gameCode = '654321';
   fixture.snapshot.metrics.push({ name: 'traffic.car_count', time: Date.now(), value: 2 });
   fixture.snapshot.board.connected = false;
   const reconnecting = next(connection, (e) => e.t === 'connection' && e.status === 'reconnecting');
@@ -35,9 +37,10 @@ test('reloads the full snapshot after a drop and stops retrying if replaced', { 
   const event = await resynced;
   assert.ok(event.t === 'snapshot');
   assert.equal(event.params[0].value, 26);
-  assert.equal(event.state.gameCode, 'NEXT');
+  assert.equal(event.state.gameCode, '654321');
   assert.equal(event.metrics.at(-1)?.value, 2);
   assert.equal(event.board.connected, false);
+  assert.equal(event.marks?.at(-1)?.name, 'physics.top_speed_mps');
 
   const second = new AdminConnection(url);
   t.after(() => second.stop());
@@ -48,9 +51,30 @@ test('reloads the full snapshot after a drop and stops retrying if replaced', { 
   assert.deepEqual(await second.command({ name: 'start' }), { ok: true });
 });
 
-async function setup(t: TestContext) {
+test('resyncs after the first game state even if another subscriber throws', { timeout: 2500 }, async (t) => {
+  const { connection, fixture } = await setup(t, true);
+  const consoleError = t.mock.method(console, 'error', () => {});
+  connection.subscribe((e) => {
+    if (e.t === 'snapshot') throw new Error('map renderer failed');
+  });
+  const snapshot = next(connection, (e) => e.t === 'snapshot');
+  await next(connection, (e) => e.t === 'connection' && e.status === 'connected', () => connection.start());
+  assert.equal((await snapshot).t, 'snapshot');
+  assert.equal(consoleError.mock.callCount(), 1);
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
+
+  const entry = { time: Date.now(), message: 'Maç başladı' };
+  const log = next(connection, (e) => e.t === 'event', () => fixture.sendUpdate({ t: 'log', entries: [entry] }));
+  assert.deepEqual(await log, { t: 'event', entry });
+  const error = { t: 'error' as const, reason: 'too_many', ref: 'log_get' };
+  const event = await next(connection, (e) => e.t === 'event', () => fixture.sendUpdate(error));
+  assert.ok(event.t === 'event');
+  assert.equal(event.entry.message, 'log_get · too_many');
+});
+
+async function setup(t: TestContext, waitForFirstState = false) {
   const server = createServer();
-  const fixture = attachAdminFixture(server);
+  const fixture = attachAdminFixture(server, waitForFirstState);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();

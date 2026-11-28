@@ -6,7 +6,7 @@ export type ConnectionStatus = 'connecting' | 'reconnecting' | 'connected' | 're
 export type AdminUpdate =
   | { t: 'connection'; status: ConnectionStatus }
   | { t: 'mark'; mark: ChangeMark }
-  | Exclude<AdminMessage, { t: 'reply' }>;
+  | Exclude<AdminMessage, { t: 'reply' | 'error' | 'log' }>;
 
 interface Pending {
   resolve: (result: CommandResult) => void;
@@ -31,7 +31,7 @@ export class AdminConnection {
 
   subscribe(listener: (event: AdminUpdate) => void): () => void {
     this.subscribers.add(listener);
-    listener({ t: 'connection', status: this.status });
+    this.notify(listener, { t: 'connection', status: this.status });
     return () => this.subscribers.delete(listener);
   }
 
@@ -39,10 +39,12 @@ export class AdminConnection {
     if (this.socket || this.retry !== undefined || this.status === 'replaced') return;
     const socket = new WebSocket(this.url);
     this.socket = socket;
+    let requestedAfterState = false;
+    const requestSnapshot = () => socket.send(encode({ t: 'snapshot_get' }));
     socket.binaryType = 'arraybuffer';
     this.syncDeadline = setTimeout(() => socket.close(), 5000);
     socket.addEventListener('open', () => {
-      if (socket === this.socket) socket.send(encode({ t: 'snapshot_get' }));
+      if (socket === this.socket) requestSnapshot();
     });
     socket.addEventListener('message', ({ data }) => {
       if (socket !== this.socket) return;
@@ -53,9 +55,18 @@ export class AdminConnection {
         this.retryDelay = 750;
         this.emit(message);
         this.setStatus('connected');
+      } else if (message.t === 'error') {
+        const { ref, reason } = message;
+        this.emit({ t: 'event', entry: { time: Date.now(), message: ref ? `${ref} · ${reason}` : reason } });
       } else if (this.status === 'connected') {
         if (message.t === 'reply') this.reply(message);
-        else this.emit(message);
+        else if (message.t === 'log') {
+          for (const entry of message.entries) this.emit({ t: 'event', entry });
+        } else this.emit(message);
+      } else if (message.t === 'state' && !requestedAfterState) {
+        // M2 can answer with an empty snapshot before the first game tick.
+        requestedAfterState = true;
+        requestSnapshot();
       }
     });
     socket.addEventListener('close', ({ code }) => {
@@ -139,6 +150,14 @@ export class AdminConnection {
   }
 
   private emit(event: AdminUpdate): void {
-    for (const listener of this.subscribers) listener(event);
+    for (const listener of this.subscribers) this.notify(listener, event);
+  }
+
+  private notify(listener: (event: AdminUpdate) => void, event: AdminUpdate): void {
+    try {
+      listener(event);
+    } catch (error) {
+      console.error('Admin update listener failed', error);
+    }
   }
 }

@@ -5,7 +5,10 @@ type MatchCommand = 'start' | 'pause' | 'resume' | 'end';
 
 const labels: Readonly<Record<string, string>> = {
   start: 'Maçı başlat', pause: 'Maçı duraklat', resume: 'Maça devam et', end: 'Maçı bitir',
-  quake: 'Deprem başlat',
+  reset: 'Maçı sıfırla', new_code: 'Yeni oyun kodu', quake: 'Deprem başlat',
+  param_set: 'Parametreyi değiştir', param_reset: 'Parametreleri sıfırla',
+  obstacle_add: 'Engel ekle', obstacle_remove: 'Engeli kaldır',
+  road_close: 'Yolu kapat', obstacle_ahead: 'Oyuncunun önüne engel ekle',
 };
 const phaseLabels: Record<Phase, string> = {
   lobby: 'Lobi', countdown: 'Geri sayım', playing: 'Oyun', paused: 'Duraklatıldı', ended: 'Bitti',
@@ -25,11 +28,11 @@ export function commandLabel(name: string): string {
 }
 
 export interface TopbarOptions {
-  /** Asked before "end", which cannot be taken back. Without it the command goes at once. */
-  confirmEnd?: () => Promise<boolean>;
+  confirmEnd?: () => boolean | Promise<boolean>;
 }
 
 export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) => void, options: TopbarOptions = {}) {
+  const confirmEnd = options.confirmEnd ?? (() => window.confirm('Maç bitirilsin mi? Bu işlem geri alınamaz.'));
   const status = document.querySelector<HTMLElement>('#connection')!;
   const phase = document.querySelector<HTMLElement>('#phase')!;
   const remaining = document.querySelector<HTMLElement>('#remaining')!;
@@ -67,15 +70,19 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   }
 
   async function send(command: AdminCommand) {
-    if (command.name === 'end' && options.confirmEnd && !(await options.confirmEnd())) return;
+    if (!connected || busy) return;
     busy = true;
     updateButtons();
-    const response = await connection.command(command);
-    const label = commandLabel(command.name);
-    const message = response.ok ? `${label} · Kabul edildi` : `${label} · ${response.error}`;
-    log({ time: Date.now(), message });
-    busy = false;
-    updateButtons();
+    try {
+      if (command.name === 'end' && !(await confirmEnd())) return;
+      const response = await connection.command(command);
+      const label = commandLabel(command.name);
+      const message = response.ok ? `${label} · Kabul edildi` : `${label} · ${response.error}`;
+      log({ time: Date.now(), message });
+    } finally {
+      busy = false;
+      updateButtons();
+    }
   }
 
   for (const button of buttons) {

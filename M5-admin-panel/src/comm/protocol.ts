@@ -17,6 +17,7 @@ export interface Parameter {
   group: string;
   label?: string;
   integer?: boolean;
+  owner?: string;
   value: number;
   min: number;
   max: number;
@@ -31,7 +32,7 @@ export interface MetricSample {
 export interface BoardData {
   connected: boolean;
   samples: readonly MetricSample[];
-  quake?: { mag: number; zone: number };
+  quake?: { mag: number; zone: number; source?: string };
 }
 
 export interface LogEntry {
@@ -62,9 +63,10 @@ export interface Snapshot {
   metrics: MetricSample[];
   board: BoardData;
   events: LogEntry[];
+  marks?: ChangeMark[];
 }
 
-// The tags other than the M1 command/reply draft are placeholders until #35.
+// Message shapes come from contracts/messages.md.
 export type AdminMessage =
   | Snapshot
   | { t: 'state'; state: AdminState }
@@ -73,6 +75,8 @@ export type AdminMessage =
   | { t: 'metrics'; samples: MetricSample[] }
   | { t: 'board'; board: BoardData }
   | { t: 'event'; entry: LogEntry }
+  | { t: 'log'; entries: LogEntry[] }
+  | { t: 'error'; reason: string; ref?: string }
   | ({ t: 'reply'; id: number } & CommandResult);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -104,6 +108,7 @@ function params(value: unknown): boolean {
   return Array.isArray(value) && value.every((item) => record(item) &&
     typeof item.name === 'string' && typeof item.group === 'string' &&
     (item.label === undefined || typeof item.label === 'string') &&
+    (item.owner === undefined || typeof item.owner === 'string') &&
     (item.integer === undefined || typeof item.integer === 'boolean') && finite(item.value) && finite(item.min) && finite(item.max));
 }
 
@@ -113,25 +118,38 @@ function samples(value: unknown): boolean {
 }
 
 function board(value: unknown): boolean {
-  return record(value) && typeof value.connected === 'boolean' && samples(value.samples) &&
-    (value.quake === undefined || (record(value.quake) && finite(value.quake.mag) && finite(value.quake.zone)));
+  if (!record(value) || typeof value.connected !== 'boolean' || !samples(value.samples)) return false;
+  const { quake } = value;
+  return quake === undefined || (record(quake) && finite(quake.mag) && finite(quake.zone) &&
+    (quake.source === undefined || typeof quake.source === 'string'));
+}
+
+function timestamp(value: unknown): boolean {
+  return finite(value) && Math.abs(value) <= 8.64e15;
 }
 
 function event(value: unknown): boolean {
-  return record(value) && finite(value.time) && Math.abs(value.time) <= 8.64e15 && typeof value.message === 'string';
+  return record(value) && timestamp(value.time) && typeof value.message === 'string';
+}
+
+function marks(value: unknown): boolean {
+  return Array.isArray(value) && value.every((item) => record(item) && timestamp(item.time) && typeof item.name === 'string');
 }
 
 function valid(message: Record<string, unknown>): boolean {
   switch (message.t) {
     case 'snapshot':
       return state(message.state) && params(message.params) && samples(message.metrics) && board(message.board) &&
-        Array.isArray(message.events) && message.events.every(event);
+        Array.isArray(message.events) && message.events.every(event) &&
+        (message.marks === undefined || marks(message.marks));
     case 'state': return state(message.state);
     case 'params': return params(message.list);
     case 'param': return typeof message.name === 'string' && finite(message.value);
     case 'metrics': return samples(message.samples);
     case 'board': return board(message.board);
     case 'event': return event(message.entry);
+    case 'log': return Array.isArray(message.entries) && message.entries.every(event);
+    case 'error': return typeof message.reason === 'string' && (message.ref === undefined || typeof message.ref === 'string');
     case 'reply':
       return Number.isSafeInteger(message.id) &&
         (message.ok === true || (message.ok === false && typeof message.error === 'string'));

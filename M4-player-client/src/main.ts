@@ -16,6 +16,9 @@ const screens = new ScreenManager();
 const app = document.querySelector<HTMLElement>('#app')!;
 const game = mountGame(document.querySelector<HTMLElement>('#game')!, client);
 const status = document.querySelector<HTMLElement>('#phone-status')!;
+const actions = document.querySelector<HTMLElement>('#session-actions')!;
+const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
+const replay = document.documentElement.hasAttribute('data-replay');
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
 let join: JoinView | undefined;
 let lobby: LobbyView | undefined;
@@ -23,6 +26,7 @@ let countdown: CountdownView | undefined;
 let end: EndView | undefined;
 
 function hello(name: string, code: string) {
+  storage.setItem('ck.left', '0');
   storage.setItem('ck.name', name);
   storage.setItem('ck.code', code);
   joinValues.name = name;
@@ -46,12 +50,19 @@ screens.subscribe((screen, previous) => {
   join = lobby = countdown = end = undefined;
   if (previous === 'game') game.hide();
   status.hidden = screen === 'game';
+  leaveButton.hidden = screen === 'join';
+  actions.toggleAttribute('data-playing', screen === 'game');
   switch (screen) {
     case 'join': showJoin(); break;
     case 'lobby': lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
     case 'countdown': countdown = createCountdownView(app); break;
     case 'game': game.show(); break;
-    case 'end': end = createEndView(app); break;
+    case 'end':
+      end = createEndView(app, replay ? () => {
+        const team = client.player?.team;
+        if (team != null) client.join(team);
+      } : undefined);
+      break;
   }
 });
 
@@ -100,6 +111,12 @@ client.subscribe((event) => {
   }
 });
 
+leaveButton.addEventListener('click', () => {
+  storage.setItem('ck.left', '1');
+  screens.onSessionLost();
+  client.close();
+});
+
 addEventListener('online', () => client.wake());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) client.wake(); });
-if (joinValues.name && joinValues.code) hello(joinValues.name, joinValues.code);
+if (storage.getItem('ck.left') !== '1' && joinValues.name && joinValues.code) hello(joinValues.name, joinValues.code);

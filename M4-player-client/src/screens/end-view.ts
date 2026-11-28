@@ -1,8 +1,7 @@
 // The end screen: the winner or a draw, and the points of all four teams.
 //
 // The four rows are made once and filled again on every update, so the page
-// does not have to remove and add elements. The server gives no way back
-// from here: the admin starts a new game, and the phase goes back to the lobby.
+// does not have to remove and add elements.
 
 import { el } from "./dom.ts";
 import { endResult } from "./end-model.ts";
@@ -14,7 +13,7 @@ export interface EndView {
   destroy(): void;
 }
 
-export function createEndView(root: HTMLElement): EndView {
+export function createEndView(root: HTMLElement, onReplay?: () => void): EndView {
   const doc = root.ownerDocument;
   const screen = el(doc, "section", { class: "screen end-screen" });
   const headline = el(doc, "h1", { class: "result-title" });
@@ -27,6 +26,11 @@ export function createEndView(root: HTMLElement): EndView {
   });
 
   screen.append(headline, list);
+  if (onReplay) {
+    const replay = el(doc, "button", { type: "button", class: "primary" }, "Tekrar oyna");
+    replay.addEventListener("click", onReplay);
+    screen.append(replay);
+  }
   root.append(screen);
 
   function show(scores: TeamScores, winners: Winners, myTeam: TeamId | null): void {

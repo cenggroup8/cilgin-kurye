@@ -17,6 +17,22 @@ body {
   background: #8e1722;
 }
 
+#session-actions {
+  position: fixed;
+  top: max(.65rem, env(safe-area-inset-top));
+  right: max(.65rem, env(safe-area-inset-right));
+  z-index: 11;
+}
+#session-actions[data-playing] { top: calc(3.25rem + env(safe-area-inset-top)); }
+#session-actions button {
+  min-height: 44px;
+  padding: .5rem .8rem;
+  border: 1px solid #c5d2df;
+  border-radius: .65rem;
+  background: #1c3148;
+  color: white;
+  font: 700 .9rem system-ui, sans-serif;
+}
 #game { position: fixed; inset: 0; background: #152237; }
 #game canvas { display: block; width: 100%; height: 100%; }
 .scene-status {

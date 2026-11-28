@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Control } from '../../src/controls/controls.ts';
-import { recordedState, ticksPerSecond, type ReplayPlayer } from './recording.ts';
+import { recordedState, replayFrame, ticksPerSecond, type ReplayPlayer } from './recording.ts';
 
 export const demoCode = '123456';
 const teamColors = ['blue', 'green', 'purple', 'yellow'] as const;
@@ -107,7 +107,7 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
           return send({ t: 'error', reason: 'bad_join', ref: 'join' });
         }
         player.team = team;
-        startedAt ??= tick;
+        if (startedAt === undefined || replayFrame(tick - startedAt).state.phase === 'ended') startedAt = tick;
         return sendJoined(player, team);
       }
       if (message.t === 'find_me' && player.team !== undefined && tick >= player.findMeReadyAt) {

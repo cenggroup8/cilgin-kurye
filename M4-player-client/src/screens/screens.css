@@ -199,8 +199,8 @@
  */
 .hud-compass {
   position: fixed;
-  top: 52px;
-  right: 12px;
+  top: calc(6.5rem + env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
   text-align: center;
   color: #fff;
   font-family: system-ui, sans-serif;

@@ -45,7 +45,8 @@ let files = new Map<string, { type: string; body: Uint8Array | string }>();
 async function rebuild(): Promise<void> {
   const r = await ctx.rebuild();
   const next = new Map<string, { type: string; body: Uint8Array | string }>();
-  next.set("/", { type: "text/html; charset=utf-8", body: await readFile(join(ROOT, "index.html"), "utf8") });
+  const page = await readFile(join(ROOT, "index.html"), "utf8");
+  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", "<html data-replay ") : page });
   for (const f of r.outputFiles ?? []) {
     const name = "/" + f.path.split(/[\\/]/).pop();
     next.set(name, { type: name.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", body: f.contents });

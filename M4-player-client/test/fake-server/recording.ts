@@ -27,48 +27,52 @@ export interface ReplayPlayer {
   findMeReadyAt: number;
 }
 
-export function recordedState(tick: number, replayTick: number, players: readonly ReplayPlayer[]) {
-  let elapsed = replayTick % recordingTicks;
-  let obstacleVersion = 2 * Math.floor(replayTick / recordingTicks);
-  for (const { ticks, ...state } of recording) {
-    if (elapsed < ticks) {
-      const remainingSeconds = state.phase === 'playing'
-        ? state.timeLeftSeconds - elapsed / ticksPerSecond : state.timeLeftSeconds;
-      const gameTimeSeconds = 18 - remainingSeconds;
-      const fallen = 'fallen' in state;
-      const hasPackage = gameTimeSeconds >= 4 && state.phase !== 'ended';
-      const obstacles = 'obstacles' in state ? state.obstacles.map((obstacle) => ({
-        ...obstacle, source: 'random' as const, endTick: tick + ticks - elapsed,
-      })) : [];
-      return {
-        tick,
-        phase: state.phase,
-        gameTimeSeconds,
-        remainingSeconds,
-        players: players.flatMap(({ id, name, team, connected, control, findMeReadyAt }) => team === undefined ? [] : [{
-          index: id, name, team, connected, isBot: false,
-          pose: { x: 50 + gameTimeSeconds * 5 + 4 * id, z: 7, heading: 90, speed: state.phase === 'playing' && !fallen ? 5 : 0,
-            lean: 0, sliding: false, fallen },
-          control: { player: id, ...control },
-          delivery: { hasPackage, targetPoint: hasPackage ? 2 : -1, targetPoints: 10,
-            compassTarget: { x: hasPackage ? 150 : 18, z: 7 },
-            findMeCooldown: Math.max(0, findMeReadyAt - tick) },
-          penaltySeconds: fallen ? (ticks - elapsed) / ticksPerSecond : 0,
-        }]),
-        scores: state.scores.map((score, team) => ({ team, score })),
-        obstacles,
-        obstacleVersion: obstacleVersion + Number(obstacles.length > 0),
-        quake: 'quake' in state ? {
-          active: true, centerX: 120, centerZ: 7, radius: 50, magnitude: state.quake.mag,
-          startTick: tick - elapsed, endTick: tick + ticks - elapsed,
-        } : null,
-        npcCars: [{ id: 0, x: 50 + gameTimeSeconds * 4, z: 3.5, heading: 90, speed: 4, lane: 1, size: 5 }],
-        countdownTicksLeft: state.phase === 'countdown' ? ticks - elapsed : undefined,
-        winners: 'winners' in state ? state.winners : undefined,
-      };
-    }
+export function replayFrame(replayTick: number) {
+  let elapsed = Math.min(replayTick, recordingTicks - 1);
+  let obstacleVersion = 0;
+  for (const state of recording) {
+    if (elapsed < state.ticks) return { state, elapsed, obstacleVersion };
     if ('obstacles' in state) obstacleVersion += 2;
-    elapsed -= ticks;
+    elapsed -= state.ticks;
   }
   throw new RangeError('Invalid recording tick');
+}
+
+export function recordedState(tick: number, replayTick: number, players: readonly ReplayPlayer[]) {
+  const { state, elapsed, obstacleVersion } = replayFrame(replayTick);
+  const { ticks } = state;
+  const remainingSeconds = state.phase === 'playing'
+    ? state.timeLeftSeconds - elapsed / ticksPerSecond : state.timeLeftSeconds;
+  const gameTimeSeconds = 18 - remainingSeconds;
+  const fallen = 'fallen' in state;
+  const hasPackage = gameTimeSeconds >= 4 && state.phase !== 'ended';
+  const obstacles = 'obstacles' in state ? state.obstacles.map((obstacle) => ({
+    ...obstacle, source: 'random' as const, endTick: tick + ticks - elapsed,
+  })) : [];
+  return {
+    tick,
+    phase: state.phase,
+    gameTimeSeconds,
+    remainingSeconds,
+    players: players.flatMap(({ id, name, team, connected, control, findMeReadyAt }) => team === undefined ? [] : [{
+      index: id, name, team, connected, isBot: false,
+      pose: { x: 50 + gameTimeSeconds * 5 + 4 * id, z: 7, heading: 90, speed: state.phase === 'playing' && !fallen ? 5 : 0,
+        lean: 0, sliding: false, fallen },
+      control: { player: id, ...control },
+      delivery: { hasPackage, targetPoint: hasPackage ? 2 : -1, targetPoints: 10,
+        compassTarget: { x: hasPackage ? 150 : 18, z: 7 },
+        findMeCooldown: Math.max(0, findMeReadyAt - tick) },
+      penaltySeconds: fallen ? (ticks - elapsed) / ticksPerSecond : 0,
+    }]),
+    scores: state.scores.map((score, team) => ({ team, score })),
+    obstacles,
+    obstacleVersion: obstacleVersion + Number(obstacles.length > 0),
+    quake: 'quake' in state ? {
+      active: true, centerX: 120, centerZ: 7, radius: 50, magnitude: state.quake.mag,
+      startTick: tick - elapsed, endTick: tick + ticks - elapsed,
+    } : null,
+    npcCars: [{ id: 0, x: 50 + gameTimeSeconds * 4, z: 3.5, heading: 90, speed: 4, lane: 1, size: 5 }],
+    countdownTicksLeft: state.phase === 'countdown' ? ticks - elapsed : undefined,
+    winners: 'winners' in state ? state.winners : undefined,
+  };
 }

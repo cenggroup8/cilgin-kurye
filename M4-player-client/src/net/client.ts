@@ -194,6 +194,8 @@ export class NetClient {
   close(): void {
     this.clearRetry();
     this.dropSocket();
+    this.me = null;
+    this.findMeWaiting = false;
     this.setState("idle");
   }
 

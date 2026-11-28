@@ -22,6 +22,7 @@ test('recording covers all phases, a road closure, a fall and a quake', () => {
   assert.ok(ending?.phase === 'ended');
   assert.deepEqual(ending.winners, [0]);
   assert.deepEqual(ending.scores[0], { team: 0, score: 15 });
+  assert.equal(recordedState(recordingTicks * 2, recordingTicks * 2, players).phase, 'ended');
 });
 
 test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {

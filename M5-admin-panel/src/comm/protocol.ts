@@ -75,6 +75,8 @@ export type AdminMessage =
   | { t: 'metrics'; samples: MetricSample[] }
   | { t: 'board'; board: BoardData }
   | { t: 'event'; entry: LogEntry }
+  | { t: 'log'; entries: LogEntry[] }
+  | { t: 'error'; reason: string; ref?: string }
   | ({ t: 'reply'; id: number } & CommandResult);
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -146,6 +148,8 @@ function valid(message: Record<string, unknown>): boolean {
     case 'metrics': return samples(message.samples);
     case 'board': return board(message.board);
     case 'event': return event(message.entry);
+    case 'log': return Array.isArray(message.entries) && message.entries.every(event);
+    case 'error': return typeof message.reason === 'string' && (message.ref === undefined || typeof message.ref === 'string');
     case 'reply':
       return Number.isSafeInteger(message.id) &&
         (message.ok === true || (message.ok === false && typeof message.error === 'string'));

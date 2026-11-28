@@ -8,15 +8,20 @@ import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
 import { recordedState, recordingTicks } from './recording.ts';
 
 test('recording covers all phases, a road closure, a fall and a quake', () => {
-  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick));
+  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0,
+    control: { seq: 12, throttle: 1, brake: 0, steer: 0 } }];
+  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
   assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'paused', 'ended']));
   assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
-  assert.ok(states.some((state) => 'obstacles' in state));
-  assert.ok(states.some((state) => 'fallen' in state));
-  assert.ok(states.some((state) => 'quake' in state));
+  assert.ok(states.some((state) => state.obstacles.length > 0));
+  assert.ok(states.some((state) => state.players[0].pose.fallen && state.players[0].penaltySeconds > 0));
+  assert.ok(states.some((state) => state.quake?.magnitude === 6));
+  assert.ok(states.some((state) => state.players[0].delivery.hasPackage));
+  assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });
   const ending = states.at(-1);
   assert.ok(ending?.phase === 'ended');
   assert.deepEqual(ending.winners, [0]);
+  assert.deepEqual(ending.scores[0], { team: 0, score: 15 });
 });
 
 test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {
@@ -43,12 +48,30 @@ test('binary join, ordered controls, state playback and ping', { timeout: 4000 }
   }
   socket.send(encode({ t: 'hello', key: 'test', name: 'Kurye', code: demoCode }));
   assert.equal((await waitFor('welcome')).returning, false);
+  const lobby = await waitFor('state');
+  assert.equal((lobby.s as ReturnType<typeof recordedState>).phase, 'lobby');
   socket.send(encode({ t: 'join', team: 2 }));
   assert.equal((await waitFor('joined')).color, 'purple');
+
+  const peer = new WebSocket(socket.url);
+  t.after(() => peer.terminate());
+  await once(peer, 'open');
+  peer.send(encode({ t: 'hello', key: 'peer', name: 'İkinci Kurye', code: demoCode }));
+  peer.send(encode({ t: 'join', team: 3 }));
   for (const seq of [1, 3, 2]) socket.send(encode({ t: 'control', seq, throttle: 1, brake: 0, steer: -1 }));
-  const state = await waitFor('state', ({ s }) => (s as { lastControlSeq?: number })?.lastControlSeq === 3);
-  assert.equal(typeof state.seq, 'number');
-  assert.equal((state.s as { phase: string }).phase, 'lobby');
+  socket.send(encode({ t: 'find_me' }));
+  const peerState = await new Promise<Record<string, unknown>>((resolve) => {
+    peer.on('message', (bytes: Buffer) => {
+      const message = decode(bytes) as Record<string, unknown>;
+      if (message.t !== 'state') return;
+      const s = message.s as ReturnType<typeof recordedState>;
+      if (s.players.some(({ team }) => team === 3) && s.players[0]?.control.seq === 3 &&
+          s.players[0].delivery.findMeCooldown > 0) resolve(message);
+    });
+  });
+  const state = await waitFor('state', ({ seq }) => seq === peerState.seq);
+  assert.deepEqual(state, peerState);
+  assert.equal(state.seq, (state.s as ReturnType<typeof recordedState>).tick);
   assert.deepEqual(seen, [1, 3]);
   const ping = await waitFor('ping');
   assert.equal(ping.id, 1);
@@ -72,4 +95,13 @@ test('binary join, ordered controls, state playback and ping', { timeout: 4000 }
     { t: 'joined', player: 0, team: 2, color: 'purple' },
   ]);
   assert.equal((await closed)[0], 4002);
+  const resumed = new Promise<void>((resolve) => replacement.on('message', (bytes: Buffer) => {
+    const message = decode(bytes) as Record<string, unknown>;
+    if (message.t !== 'state') return;
+    const s = message.s as ReturnType<typeof recordedState>;
+    if (s.players[0]?.control.seq === 1) resolve();
+  }));
+  replacement.send(encode({ t: 'control', seq: 1, throttle: 0, brake: 1, steer: 0 }));
+  await resumed;
+  assert.deepEqual(seen, [1, 3, 1]);
 });

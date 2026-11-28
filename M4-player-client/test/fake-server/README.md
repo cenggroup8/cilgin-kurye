@@ -12,7 +12,9 @@ in both directions. Join and ping still work. Set `--port` to use another port.
 The fake server uses the MessagePack phone messages in
 [`contracts/messages.md`](../../../contracts/messages.md) over `/ws`.
 It restores the player number and team when the same key reconnects.
-The `s` field of each state contains the demo recording from `recording.ts`.
+The same replay frame goes to every phone. Its `s` field uses the game state
+from M1-1, including each player's pose, delivery target and last accepted
+control in `players[].control.seq`.
 
 To hook up a game screen, give its four buttons the `data-control` values
 `left`, `right`, `throttle` and `brake`. Use `touch-action: none` on those buttons.

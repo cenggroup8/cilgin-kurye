@@ -3,7 +3,7 @@ import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { AdminCommand, AdminMessage, Snapshot } from '../../src/comm/protocol.ts';
 
-export function attachAdminFixture(server: Server) {
+export function attachAdminFixture(server: Server, waitForFirstState = false) {
   let active: WebSocket | undefined;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const now = Date.now();
@@ -44,7 +44,14 @@ export function attachAdminFixture(server: Server) {
       let message;
       try {
         message = decode(data) as { t: string } & AdminCommand & { id: number };
-        if (message?.t === 'snapshot_get') return send(link, snapshot);
+        if (message?.t === 'snapshot_get') {
+          if (waitForFirstState) {
+            waitForFirstState = false;
+            link.send(encode({ ...snapshot, state: null }));
+            return send(link, { t: 'state', state: snapshot.state });
+          }
+          return send(link, snapshot);
+        }
       } catch {
         return;
       }
@@ -103,6 +110,7 @@ export function attachAdminFixture(server: Server) {
 
   return {
     commands, snapshot,
+    sendUpdate: (message: AdminMessage) => { if (active) send(active, message); },
     drop: () => active?.terminate(),
     close() {
       for (const link of wss.clients) link.terminate();

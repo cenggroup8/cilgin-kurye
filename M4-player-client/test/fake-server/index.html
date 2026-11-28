@@ -11,7 +11,7 @@
     <h1>Kontrol demosu</h1>
     <form>
       <label>Oyuncu <input name="name" value="Kurye" required maxlength="32"></label>
-      <label>Oyun kodu <input name="code" value="DEMO" required maxlength="4"></label>
+      <label>Oyun kodu <input name="code" value="123456" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
       <label>Takım <select name="team"><option value="0">Mavi</option><option value="1">Yeşil</option><option value="2">Mor</option><option value="3">Sarı</option></select></label>
       <button type="submit">Katıl</button>
     </form>

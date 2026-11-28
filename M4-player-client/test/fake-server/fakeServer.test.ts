@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
-import { attachFakePlayerServer } from './fakeServer.ts';
+import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
 import { recordedState, recordingTicks } from './recording.ts';
 
 test('recording covers all phases, a road closure, a fall and a quake', () => {
@@ -41,13 +41,35 @@ test('binary join, ordered controls, state playback and ping', { timeout: 4000 }
     }
     return message;
   }
-  socket.send(encode({ t: 'hello', key: 'test', name: 'Kurye', code: 'DEMO' }));
+  socket.send(encode({ t: 'hello', key: 'test', name: 'Kurye', code: demoCode }));
   assert.equal((await waitFor('welcome')).returning, false);
   socket.send(encode({ t: 'join', team: 2 }));
   assert.equal((await waitFor('joined')).color, 'purple');
   for (const seq of [1, 3, 2]) socket.send(encode({ t: 'control', seq, throttle: 1, brake: 0, steer: -1 }));
-  await waitFor('state', (message) => message.lastControlSeq === 3);
+  const state = await waitFor('state', ({ s }) => (s as { lastControlSeq?: number })?.lastControlSeq === 3);
+  assert.equal(typeof state.seq, 'number');
+  assert.equal((state.s as { phase: string }).phase, 'lobby');
   assert.deepEqual(seen, [1, 3]);
-  await waitFor('ping');
+  const ping = await waitFor('ping');
+  assert.equal(ping.id, 1);
+  assert.equal(typeof ping.st, 'number');
   assert.ok(messages.filter(({ t }) => t === 'state').length >= 10);
+
+  const replacement = new WebSocket(socket.url);
+  t.after(() => replacement.terminate());
+  await once(replacement, 'open');
+  const restored: unknown[] = [];
+  const joined = new Promise<void>((resolve) => replacement.on('message', (bytes: Buffer) => {
+    const message = decode(bytes) as Record<string, unknown>;
+    restored.push(message);
+    if (message.t === 'joined') resolve();
+  }));
+  const closed = once(socket, 'close');
+  replacement.send(encode({ t: 'hello', key: 'test', name: 'Kurye', code: demoCode }));
+  await joined;
+  assert.deepEqual(restored, [
+    { t: 'welcome', player: 0, returning: true },
+    { t: 'joined', player: 0, team: 2, color: 'purple' },
+  ]);
+  assert.equal((await closed)[0], 4002);
 });

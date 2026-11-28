@@ -2,16 +2,17 @@
 
 Use Node 24 or later. From this directory, run `npm ci` and `npm run demo`. Open
 `http://localhost:5174` on a computer or use the computer's LAN address on a phone.
-Join with the code `DEMO`. The server prints each accepted input and its sequence
-number. Hold two controls at once on a phone or use the arrow keys or WASD.
+Join with the code `123456`. The server prints each accepted input, its sequence
+number and the time since the previous input (`dt_ms`). Hold two controls at
+once on a phone or use the arrow keys or WASD.
 
 `npm run demo -- --delay-ms 150 --loss 0.2` delays or drops gameplay messages
 in both directions. Join and ping still work. Set `--port` to use another port.
 
-The fake server uses MessagePack over `/ws`. The hello and welcome messages
-follow #58. The fixture uses provisional join replies, state, control and ping
-fields until #35 publishes the shared contract. For M4-1 and M4-3, the recording
-is in `recording.ts` and the wire messages are in `fakeServer.ts`.
+The fake server uses the MessagePack phone messages in
+[`contracts/messages.md`](../../../contracts/messages.md) over `/ws`.
+It restores the player number and team when the same key reconnects.
+The `s` field of each state contains the demo recording from `recording.ts`.
 
 To hook up a game screen, give its four buttons the `data-control` values
 `left`, `right`, `throttle` and `brake`. Use `touch-action: none` on those buttons.

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'esbuild';
-import { attachFakePlayerServer } from './fakeServer.ts';
+import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
 
 const { values } = parseArgs({ options: {
   port: { type: 'string', default: '5174' },
@@ -33,10 +33,15 @@ const server = createServer((req, res) => {
   if (!file) return res.writeHead(404).end();
   res.writeHead(200, { 'Content-Type': file.type }).end(file.body);
 });
+const lastControlAt = new Map<number, number>();
 attachFakePlayerServer(server, {
   delayMs, loss,
   onControl: (player, { seq, throttle, brake, steer }) => {
-    console.log(`player=${player} seq=${seq} throttle=${throttle} brake=${brake} steer=${steer}`);
+    const now = performance.now();
+    const previous = lastControlAt.get(player);
+    lastControlAt.set(player, now);
+    const interval = previous === undefined ? '' : ` dt_ms=${(now - previous).toFixed(1)}`;
+    console.log(`player=${player} seq=${seq} throttle=${throttle} brake=${brake} steer=${steer}${interval}`);
   },
 });
-server.listen(port, '0.0.0.0', () => console.log(`http://localhost:${port} · game code DEMO`));
+server.listen(port, '0.0.0.0', () => console.log(`http://localhost:${port} · game code ${demoCode}`));

@@ -1,5 +1,6 @@
 import { decode, encode } from '@msgpack/msgpack';
 import { bindControls, Controls } from '../../src/controls/controls.ts';
+import type { recordedState } from './recording.ts';
 
 const form = document.querySelector<HTMLFormElement>('form')!;
 const controlsRoot = document.querySelector<HTMLElement>('#controls')!;
@@ -8,7 +9,7 @@ const phase = document.querySelector<HTMLElement>('#phase')!;
 const eventText = document.querySelector<HTMLElement>('#event')!;
 const controlText = document.querySelector<HTMLElement>('#control')!;
 let socket: WebSocket | undefined;
-let lastState = 0;
+let lastState = -1;
 let frames = 0;
 let lastPing = performance.now();
 const phaseLabel: Record<string, string> = {
@@ -39,7 +40,9 @@ form.addEventListener('submit', (event) => {
   }
   const link = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   socket = link;
-  lastState = 0;
+  lastState = -1;
+  frames = 0;
+  lastPing = performance.now();
   link.binaryType = 'arraybuffer';
   status.textContent = 'Bağlanıyor…';
   link.addEventListener('open', () => {
@@ -57,17 +60,19 @@ form.addEventListener('submit', (event) => {
         controlsRoot.hidden = false;
         controls.start();
         break;
-      case 'state':
+      case 'state': {
+        const state = message.s as ReturnType<typeof recordedState> & { lastControlSeq: number };
         lastState = Number(message.seq);
-        phase.textContent = phaseLabel[String(message.phase)] +
-          (typeof message.countdownTicksLeft === 'number' ? ` · ${Math.ceil(message.countdownTicksLeft / 30)}` : '');
-        eventText.textContent = message.quake ? 'Deprem' : message.fallen ? 'Düşme' : message.obstacles ? 'Yol çalışması' : '—';
-        controlText.textContent = `Sunucu #${message.lastControlSeq}`;
+        phase.textContent = phaseLabel[state.phase] +
+          (typeof state.countdownTicksLeft === 'number' ? ` · ${Math.ceil(state.countdownTicksLeft / 30)}` : '');
+        eventText.textContent = 'quake' in state ? 'Deprem' : 'fallen' in state ? 'Düşme' : 'obstacles' in state ? 'Yol çalışması' : '—';
+        controlText.textContent = `Sunucu #${state.lastControlSeq}`;
         break;
+      }
       case 'ping': {
         const now = performance.now();
-        const fps = 1000 * frames / Math.max(1, now - lastPing);
-        send({ t: 'pong', phoneTime: Date.now(), serverTime: message.serverTime, fps, lastState });
+        const fps = Math.min(1000, 1000 * frames / Math.max(1, now - lastPing));
+        send({ t: 'pong', id: message.id, ct: Date.now(), fps, last: lastState });
         frames = 0;
         lastPing = now;
         break;
@@ -77,9 +82,9 @@ form.addEventListener('submit', (event) => {
         break;
     }
   });
-  link.addEventListener('close', () => {
+  link.addEventListener('close', ({ code }) => {
     if (link !== socket) return;
-    status.textContent = 'Bağlantı kesildi. Yeniden katılabilirsin.';
+    if (code !== 4003) status.textContent = 'Bağlantı kesildi. Yeniden katılabilirsin.';
     controls.stop();
     controlsRoot.hidden = true;
   });

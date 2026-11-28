@@ -4,7 +4,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { Control } from '../../src/controls/controls.ts';
 import { recordedState, ticksPerSecond } from './recording.ts';
 
-export const demoCode = 'DEMO';
+export const demoCode = '123456';
+const teamColors = ['blue', 'green', 'purple', 'yellow'] as const;
 
 interface Options {
   delayMs?: number;
@@ -14,6 +15,7 @@ interface Options {
 
 interface Player {
   id: number;
+  team?: number;
   link?: WebSocket;
 }
 
@@ -27,9 +29,9 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
 
   wss.on('connection', (link: WebSocket) => {
     let player: Player | undefined;
-    let joined = false;
     let lastSeq = 0;
     let tick = 0;
+    let pingId = 0;
     const pending = new Set<ReturnType<typeof setTimeout>>();
     const send = (message: object) => {
       if (link.readyState === WebSocket.OPEN) link.send(encode(message, { ignoreUndefined: true }));
@@ -44,16 +46,23 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
       pending.add(timer);
     };
     const publishState = () => {
-      if (!joined || !player) return;
-      const state = { t: 'state', seq: tick + 1, ...recordedState(tick), lastControlSeq: lastSeq };
+      if (player?.team === undefined) return;
+      const state = { t: 'state', seq: tick + 1, s: { ...recordedState(tick), lastControlSeq: lastSeq } };
       tick++;
       simulate(() => send(state));
     };
     const playback = setInterval(publishState, 1000 / ticksPerSecond);
     const pings = setInterval(() => {
-      if (player) send({ t: 'ping', serverTime: Date.now() });
+      if (player) send({ t: 'ping', id: ++pingId, st: Date.now() });
     }, 500);
 
+    const sendJoined = (session: Player, team: number) =>
+      send({ t: 'joined', player: session.id, team, color: teamColors[team] });
+    const refuseHello = (reason: string) => {
+      send({ t: 'error', reason, ref: 'hello' });
+      link.close(4003, reason);
+    };
+    link.on('error', () => link.terminate());
     link.on('message', (bytes, binary) => {
       if (!binary || !Buffer.isBuffer(bytes)) return;
       let message: Record<string, unknown>;
@@ -67,15 +76,18 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
       }
       if (!player) {
         const { t, key, name, code } = message;
-        if (t !== 'hello' || typeof key !== 'string' || !key || typeof name !== 'string' || !name.trim()) {
-          return send({ t: 'error', reason: 'bad_hello' });
+        if (t !== 'hello' || typeof key !== 'string' || !key || key.length > 64 ||
+            typeof name !== 'string' || !name.trim()) {
+          return refuseHello('bad_hello');
         }
-        if (code !== demoCode) return send({ t: 'error', reason: 'bad_code' });
+        if (code !== demoCode) return refuseHello('bad_code');
         const previous = known.get(key);
+        if (!previous && known.size >= 8) return refuseHello('full');
         previous?.link?.close(4002, 'same player opened elsewhere');
-        player = { id: previous?.id ?? known.size, link };
+        player = { id: previous?.id ?? known.size, team: previous?.team, link };
         known.set(key, player);
         send({ t: 'welcome', player: player.id, returning: previous !== undefined });
+        if (player.team !== undefined) sendJoined(player, player.team);
         return;
       }
       if (message.t === 'join') {
@@ -83,10 +95,13 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
         if (typeof team !== 'number' || !Number.isInteger(team) || team < 0 || team > 3) {
           return send({ t: 'error', reason: 'bad_join' });
         }
-        joined = true;
-        return send({ t: 'joined', player: player.id, team, color: ['blue', 'green', 'purple', 'yellow'][team] });
+        player.team = team;
+        return sendJoined(player, team);
       }
-      if (message.t === 'control' && joined) {
+      if (message.t === 'control' && player.team !== undefined) {
+        if (message.player !== undefined && message.player !== player.id) {
+          return send({ t: 'error', reason: 'not_your_player', ref: 'control' });
+        }
         const { seq, throttle, brake, steer } = message;
         if (!inRange(seq, 1, Number.MAX_SAFE_INTEGER) || !Number.isSafeInteger(seq) ||
             !inRange(throttle, 0, 1) || !inRange(brake, 0, 1) || !inRange(steer, -1, 1)) return;

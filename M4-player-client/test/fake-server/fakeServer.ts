@@ -28,11 +28,12 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
   const playback = setInterval(() => {
     if (stateLinks.size === 0) return;
     const replayTick = startedAt === undefined ? 0 : tick - startedAt;
-    const { state } = replayFrame(replayTick);
+    const { state, fallTicksLeft } = replayFrame(replayTick);
     const players = Array.from(known.values(), (player) => {
-      const fallen = 'fallen' in state;
+      const fallen = fallTicksLeft > 0;
       const paused = state.phase !== 'playing';
       const pose = { ...player.pose, fallen, paused };
+      if (fallen || paused) player.control = { ...idleControl, seq: player.control.seq };
       player.pose = player.link && player.team !== undefined && !fallen && !paused
         ? stepBike(pose, player.control, 1 / ticksPerSecond)
         : { ...pose, speed: 0 };

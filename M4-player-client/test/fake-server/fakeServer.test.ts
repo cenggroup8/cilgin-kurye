@@ -15,7 +15,9 @@ test('recording covers all phases, a road closure, a fall and a quake', () => {
   assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
   assert.ok(states.some((state) => state.obstacles.length > 0));
   assert.ok(states.some((state) => state.players[0].pose.fallen && state.players[0].penaltySeconds > 0));
-  assert.ok(states.some((state) => state.quake?.magnitude === 6));
+  const quake = states.filter((state) => state.quake?.magnitude === 6);
+  assert.ok(quake.some((state) => state.players[0].pose.fallen && state.players[0].penaltySeconds > 0));
+  assert.ok(quake.some((state) => !state.players[0].pose.fallen && state.players[0].penaltySeconds === 0));
   assert.ok(states.some((state) => state.players[0].delivery.hasPackage));
   assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });
   const ending = states.at(-1);

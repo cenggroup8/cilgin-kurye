@@ -67,4 +67,5 @@ body {
 }
 .drive-controls button[data-control="throttle"] { background: #195839ed; }
 .drive-controls button[data-control="brake"] { background: #76382eed; }
+.drive-controls button:disabled { opacity: .55; }
 .drive-controls button.held { background: #d7fbb3; color: #182423; }

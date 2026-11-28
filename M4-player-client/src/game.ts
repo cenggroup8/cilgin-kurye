@@ -28,12 +28,28 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   const idle: Control = { seq: 0, throttle: 0, brake: 0, steer: 0 };
   let input = idle;
 
+  const buttons = root.querySelectorAll<HTMLButtonElement>('button[data-control]');
+  buttons.forEach((button) => { button.disabled = true; });
   const controls = new Controls((control) => {
     input = control;
     if (client.sendControl(control) && ready) predictor.track(input);
   });
 
+  function setDriving(enabled: boolean) {
+    if (enabled === Boolean(unbind)) return;
+    buttons.forEach((button) => { button.disabled = !enabled; });
+    if (enabled) {
+      unbind = bindControls(root, controls);
+      controls.start();
+    } else {
+      unbind?.();
+      unbind = undefined;
+      controls.stop();
+    }
+  }
+
   function reset() {
+    setDriving(false);
     ready = false;
     cars.clear();
     rivals.clear();
@@ -95,7 +111,6 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   return {
     show() {
       root.hidden = false;
-      unbind = bindControls(root, controls);
       if (!scene && !loading) void loadScene();
       resize();
       last = performance.now();
@@ -103,19 +118,13 @@ export function mountGame(root: HTMLElement, client: NetClient) {
     },
     hide() {
       root.hidden = true;
-      unbind?.();
-      unbind = undefined;
-      controls.stop();
       reset();
       frame = null;
       toast = createToastModel(performance, { durationMs: 1800 });
       cancelAnimationFrame(request);
       client.setFps(0);
     },
-    disconnected() {
-      controls.stop();
-      reset();
-    },
+    disconnected: reset,
     update(next: GameFrame, player: number, tick: number) {
       const gained = scoreToast(frame?.hud.scores, next.hud.scores, next.hud.myTeam);
       if (gained) toast.push(gained);
@@ -135,8 +144,7 @@ export function mountGame(root: HTMLElement, client: NetClient) {
       } else {
         ready = false;
       }
-      if (next.phase === 'playing') controls.start();
-      else controls.stop();
+      setDriving(next.phase === 'playing' && !!self && !self.fallen && client.connection === 'connected');
     },
   };
 }

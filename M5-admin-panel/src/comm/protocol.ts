@@ -32,7 +32,7 @@ export interface MetricSample {
 export interface BoardData {
   connected: boolean;
   samples: readonly MetricSample[];
-  quake?: { mag: number; zone: number; source?: 'hand' | 'motors' | 'admin' };
+  quake?: { mag: number; zone: number; source?: string };
 }
 
 export interface LogEntry {
@@ -119,7 +119,7 @@ function board(value: unknown): boolean {
   if (!record(value) || typeof value.connected !== 'boolean' || !samples(value.samples)) return false;
   const { quake } = value;
   return quake === undefined || (record(quake) && finite(quake.mag) && finite(quake.zone) &&
-    (quake.source === undefined || quake.source === 'hand' || quake.source === 'motors' || quake.source === 'admin'));
+    (quake.source === undefined || typeof quake.source === 'string'));
 }
 
 function timestamp(value: unknown): boolean {

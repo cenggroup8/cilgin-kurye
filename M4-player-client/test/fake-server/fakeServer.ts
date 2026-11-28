@@ -2,7 +2,8 @@ import type { Server } from 'node:http';
 import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Control } from '../../src/controls/controls.ts';
-import { recordedState, replayFrame, ticksPerSecond, type ReplayPlayer } from './recording.ts';
+import { stepBike } from '../../src/predict/stub-bike.ts';
+import { recordedState, replayFrame, spawnReplayBike, ticksPerSecond, type ReplayPlayer } from './recording.ts';
 
 export const demoCode = '123456';
 const teamColors = ['blue', 'green', 'purple', 'yellow'] as const;
@@ -27,7 +28,16 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
   const playback = setInterval(() => {
     if (stateLinks.size === 0) return;
     const replayTick = startedAt === undefined ? 0 : tick - startedAt;
-    const players = Array.from(known.values(), (player) => ({ ...player, connected: player.link !== undefined }));
+    const { state } = replayFrame(replayTick);
+    const players = Array.from(known.values(), (player) => {
+      const fallen = 'fallen' in state;
+      const paused = state.phase !== 'playing';
+      const pose = { ...player.pose, fallen, paused };
+      player.pose = player.link && player.team !== undefined && !fallen && !paused
+        ? stepBike(pose, player.control, 1 / ticksPerSecond)
+        : { ...pose, speed: 0 };
+      return { ...player, connected: player.link !== undefined };
+    });
     const bytes = encode({ t: 'state', seq: tick, s: recordedState(tick, replayTick, players) }, { ignoreUndefined: true });
     for (const publish of stateLinks.values()) publish(bytes);
     tick++;
@@ -88,7 +98,7 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
           stateLinks.delete(previous.link);
           previous.link.close(4002, 'same player opened elsewhere');
         }
-        player = previous ?? { id: known.size, name: '', control: idleControl, findMeReadyAt: 0 };
+        player = previous ?? { id: known.size, name: '', control: idleControl, pose: spawnReplayBike(known.size), findMeReadyAt: 0 };
         player.link = link;
         player.name = name.trim().slice(0, 24);
         player.control = idleControl;
@@ -107,7 +117,14 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
           return send({ t: 'error', reason: 'bad_join', ref: 'join' });
         }
         player.team = team;
-        if (startedAt === undefined || replayFrame(tick - startedAt).state.phase === 'ended') startedAt = tick;
+        if (startedAt === undefined || replayFrame(tick - startedAt).state.phase === 'ended') {
+          startedAt = tick;
+          for (const session of known.values()) {
+            session.pose = spawnReplayBike(session.id);
+            session.control = { ...idleControl, seq: session.control.seq };
+            session.findMeReadyAt = 0;
+          }
+        }
         return sendJoined(player, team);
       }
       if (message.t === 'find_me' && player.team !== undefined && tick >= player.findMeReadyAt) {

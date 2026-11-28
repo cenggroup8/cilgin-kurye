@@ -29,8 +29,7 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   let input = idle;
 
   const controls = new Controls((control) => {
-    // The predictor's angle increases towards east from south, opposite to right steering.
-    input = { ...control, steer: -control.steer };
+    input = control;
     if (client.sendControl(control) && ready) predictor.track(input);
   });
 

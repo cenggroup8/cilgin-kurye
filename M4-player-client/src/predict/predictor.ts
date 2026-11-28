@@ -75,7 +75,10 @@ export class Predictor {
 
   /** Follow the held input between sends without allocating new control numbers. */
   advance(dt: number, control: Control): void {
-    this.predicted = stepBike(this.predicted, control, dt);
+    const previous = this.predicted;
+    this.predicted = stepBike(previous, control, dt);
+    // Apply this frame's turn immediately, then ease out any server correction.
+    this.display.angle += this.predicted.angle - previous.angle;
     this.display = blendStates(this.display, this.predicted, Math.min(1, BLEND_RATE * dt));
   }
 

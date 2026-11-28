@@ -32,10 +32,23 @@ describe("stub-bike (checkbox 1)", () => {
     assert.ok(s.z > 0, "should move along +Z");
   });
 
+  it("turns over 90 degrees in either direction and keeps its heading after release", () => {
+    for (const steer of [-1, 1]) {
+      let pose = defaultBikeState();
+      for (let i = 0; i < 20; i++) {
+        pose = stepBike(pose, { seq: i + 1, throttle: 1, brake: 0, steer }, 1 / 30);
+      }
+      assert.ok(pose.angle * -steer > Math.PI / 2);
+      const straight = stepBike(pose, { seq: 21, throttle: 1, brake: 0, steer: 0 }, 1 / 30);
+      assert.equal(straight.angle, pose.angle);
+    }
+  });
+
   it("brakes to a stop", () => {
     const moving: BikeState = { x: 0, z: 0, angle: 0, speed: 5, fallen: false, paused: false };
     const s = stepBike(moving, { seq: 1, throttle: 0, brake: 1, steer: 0 }, 1.0);
-    assert.ok(s.speed <= 0, "speed should drop to zero or below");
+    assert.equal(s.speed, 0);
+    assert.equal(s.z, 0);
   });
 
   it("does not move when fallen", () => {

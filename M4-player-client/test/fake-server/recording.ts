@@ -1,4 +1,7 @@
 import type { Control } from '../../src/controls/controls.ts';
+import { defaultBikeState } from '../../src/predict/stub-bike.ts';
+import type { BikeState } from '../../src/predict/types.ts';
+import { fromPredictorPose } from '../../src/screens/hud/compass-source.ts';
 
 // The recording uses the phone game-state fields from M1-1 (#78).
 export const ticksPerSecond = 30;
@@ -24,7 +27,12 @@ export interface ReplayPlayer {
   team?: number;
   connected: boolean;
   control: Control;
+  pose: BikeState;
   findMeReadyAt: number;
+}
+
+export function spawnReplayBike(id: number): BikeState {
+  return { ...defaultBikeState(), x: 50 + 4 * id, z: 7, angle: Math.PI / 2 };
 }
 
 export function replayFrame(replayTick: number) {
@@ -54,10 +62,10 @@ export function recordedState(tick: number, replayTick: number, players: readonl
     phase: state.phase,
     gameTimeSeconds,
     remainingSeconds,
-    players: players.flatMap(({ id, name, team, connected, control, findMeReadyAt }) => team === undefined ? [] : [{
+    players: players.flatMap(({ id, name, team, connected, control, pose, findMeReadyAt }) => team === undefined ? [] : [{
       index: id, name, team, connected, isBot: false,
-      pose: { x: 50 + gameTimeSeconds * 5 + 4 * id, z: 7, heading: 90, speed: state.phase === 'playing' && !fallen ? 5 : 0,
-        lean: 0, sliding: false, fallen },
+      pose: { x: pose.x, z: pose.z, heading: fromPredictorPose(pose).headingDeg, speed: pose.speed,
+        lean: Math.abs(pose.speed) > 0.1 ? control.steer * 0.55 : 0, sliding: false, fallen },
       control: { player: id, ...control },
       delivery: { hasPackage, targetPoint: hasPackage ? 2 : -1, targetPoints: 10,
         compassTarget: { x: hasPackage ? 150 : 18, z: 7 },

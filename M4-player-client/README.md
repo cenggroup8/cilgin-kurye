@@ -53,8 +53,8 @@ npm run build       # the page in dist/, for M2 to serve
 every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
 results screen to play again. The demo includes
 countdown, score changes, a road obstruction, a fall, a pause and an earthquake.
-The server replies to controls and Find me while the recording supplies the authoritative
-positions. The local predictor uses stub physics. Open the same address on another phone
+The demo server updates each bike from its controls using the same temporary physics as the
+local predictor. Open the same address on another phone
 to join the same recording. The demo uses the shared city plan from `contracts/`.
 
 Without `--replay`, the dev server proxies `/ws` to M2 (or to another server selected with

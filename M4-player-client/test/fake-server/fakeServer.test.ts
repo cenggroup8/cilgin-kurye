@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
-import { recordedState, recordingTicks } from './recording.ts';
+import { recordedState, recordingTicks, spawnReplayBike } from './recording.ts';
 
 test('recording covers all phases, a road closure, a fall and a quake', () => {
-  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0,
+  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, pose: spawnReplayBike(1),
     control: { seq: 12, throttle: 1, brake: 0, steer: 0 } }];
   const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
   assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'paused', 'ended']));

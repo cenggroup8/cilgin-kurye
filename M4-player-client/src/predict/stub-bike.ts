@@ -20,21 +20,14 @@ export function stepBike(state: BikeState, control: Control, dt: number): BikeSt
     return state;
   }
 
-  let speed = state.speed;
-
-  // acceleration / braking
-  speed += control.throttle * ACCELERATION * dt;
-  speed -= control.brake * BRAKE_DECEL * dt;
-  speed -= Math.sign(speed) * FRICTION * dt;
-
-  // clamp
-  if (Math.abs(speed) < FRICTION * dt) speed = 0;
-  speed = Math.max(-MAX_SPEED * 0.3, Math.min(MAX_SPEED, speed));
+  const acceleration = control.throttle * ACCELERATION - control.brake * BRAKE_DECEL - FRICTION;
+  const speed = Math.max(0, Math.min(MAX_SPEED, state.speed + acceleration * dt));
 
   // steering (only when moving)
   let angle = state.angle;
   if (Math.abs(speed) > 0.1) {
-    angle += control.steer * TURN_RATE * dt;
+    // World heading turns clockwise for right input, but this angle turns the other way.
+    angle -= control.steer * TURN_RATE * dt;
   }
 
   // position

@@ -73,9 +73,9 @@ static std::string hex(const Bytes& b) {
 static bool near(double a, double b) { return std::fabs(a - b) < 1e-4; }
 
 static void testVectors() {
-  section("contract vectors: all ten decode, give the same bytes again, and the board messages encode exactly");
+  section("contract vectors: all eleven decode, give the same bytes again, and the board messages encode exactly");
   auto vs = loadVectors();
-  CHECK(vs.size() == 10, "ten vectors in contracts/board_protocol_vectors.json");
+  CHECK(vs.size() == 11, "eleven vectors in contracts/board_protocol_vectors.json");
   std::map<std::string, Bytes> by;
   for (auto& v : vs) {
     Bytes b = unhex(v.hex);
@@ -99,6 +99,12 @@ static void testVectors() {
   CHECK(s.points.size() == 1 && s.points[0].owner == 2 && near(s.points[0].v, 0.304), "delivery point");
   CHECK(s.obstacles.size() == 3 && s.obstacles[0].segment == 12 && s.obstacles[0].type == 2, "obstacles");
   CHECK(s.quake.on && near(s.quake.mag, 7) && s.quake.ageMs == 840, "earthquake");
+  CHECK(s.winners == 0, "no win field in a game: no winners");
+
+  decodeFrame(by["state_end"].data(), by["state_end"].size(), f);
+  BoardState se;
+  CHECK(readState(f.d, se), "end state content");
+  CHECK(se.phase == 4 && se.winners == 5 && !se.quake.on && se.points.empty(), "end state: teams 0 and 2 win (draw)");
 
   decodeFrame(by["config"].data(), by["config"].size(), f);
   BoardConfig c;
@@ -178,6 +184,25 @@ static void testBadInput() {
   d = f.d;
   d.map[2].second.arr[0].arr[6] = mp::Value::integer(90);  // a whole number where a float is expected
   CHECK(readState(d, s), "whole number heading is fine");
+
+  // The optional win field: 0–15 whole, used only in the end phase.
+  Bytes se = unhex(vs[1].hex);
+  CHECK(vs[1].name == "state_end", "second vector is state_end");
+  decodeFrame(se.data(), se.size(), f);
+  auto withWin = [&](mp::Value w) {
+    mp::Value e = f.d;
+    for (auto& kv : e.map)
+      if (kv.first == "win") kv.second = w;
+    return e;
+  };
+  CHECK(!readState(withWin(mp::Value::integer(16)), s), "win 16");
+  CHECK(!readState(withWin(mp::Value::integer(-1)), s), "win -1");
+  CHECK(!readState(withWin(mp::Value::real(2.5)), s), "win 2.5");
+  CHECK(!readState(withWin(mp::Value::str("5")), s), "win as text");
+  CHECK(readState(withWin(mp::Value::integer(15)), s) && s.winners == 15, "win 15: all four teams");
+  mp::Value notEnd = withWin(mp::Value::integer(3));
+  notEnd.map[0].second = mp::Value::integer(2);  // ph 2: a game, not the end
+  CHECK(readState(notEnd, s) && s.winners == 0, "win outside the end is not used");
 
   // Fuzz: broken copies of every vector and random bytes.
   uint32_t r = 7;

@@ -40,6 +40,7 @@ form.addEventListener('submit', (event) => {
   }
   const link = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   socket = link;
+  let playerId: number | undefined;
   lastState = -1;
   frames = 0;
   lastPing = performance.now();
@@ -56,17 +57,19 @@ form.addEventListener('submit', (event) => {
         send({ t: 'join', team: Number(fields.get('team')) });
         break;
       case 'joined':
-        status.textContent = `Oyuncu ${Number(message.player) + 1} bağlandı.`;
+        playerId = Number(message.player);
+        status.textContent = `Oyuncu ${playerId + 1} bağlandı.`;
         controlsRoot.hidden = false;
         controls.start();
         break;
       case 'state': {
-        const state = message.s as ReturnType<typeof recordedState> & { lastControlSeq: number };
+        const state = message.s as ReturnType<typeof recordedState>;
+        const player = state.players.find(({ index }) => index === playerId);
         lastState = Number(message.seq);
         phase.textContent = phaseLabel[state.phase] +
           (typeof state.countdownTicksLeft === 'number' ? ` · ${Math.ceil(state.countdownTicksLeft / 30)}` : '');
-        eventText.textContent = 'quake' in state ? 'Deprem' : 'fallen' in state ? 'Düşme' : 'obstacles' in state ? 'Yol çalışması' : '—';
-        controlText.textContent = `Sunucu #${state.lastControlSeq}`;
+        eventText.textContent = state.quake ? 'Deprem' : player?.pose.fallen ? 'Düşme' : state.obstacles.length ? 'Yol çalışması' : '—';
+        controlText.textContent = player ? `Sunucu #${player.control.seq}` : '—';
         break;
       }
       case 'ping': {

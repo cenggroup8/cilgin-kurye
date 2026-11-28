@@ -39,6 +39,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement): Para
   }
 
   async function submit(field: Field) {
+    if (field.sending) return;
     const { param, input } = field;
     if (input.value.trim() === formatValue(param, param.value)) return setNote(field, '', '');
     const check = checkValue(param, input.value);

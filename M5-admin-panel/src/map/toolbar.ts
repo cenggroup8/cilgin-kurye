@@ -135,7 +135,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   densityInput.max = '60';
   densityInput.value = '20';
   densityInput.title = 'NPC araç sayısı';
-  densityInput.addEventListener('input', () => {
+  densityInput.addEventListener('change', () => {
     callbacks.onDensityChange(Number(densityInput.value));
   });
   densityLabel.appendChild(densityInput);

@@ -85,7 +85,11 @@ describe("M2-3 with a fake M1 and bot phones", () => {
     again.send({ t: "snapshot_get" });
     const snap = await again.next("snapshot");
     expect(snap.params.map((p: { name: string }) => p.name)).toEqual(["board.state_hz", "net.0.up.delay_ms"]);
-    expect(snap.state.tick).toBeGreaterThan(0);
+    // The AdminState shape of M5-1 (#114), not the game state of M1.
+    expect(snap.state.phase).toBe("playing");
+    expect(snap.state.timeLeftSeconds).toBeGreaterThan(0);
+    expect(snap.state.gameCode).toBe(server.gameCode.value);
+    expect(snap.state.tick).toBeUndefined();
     expect(snap.metrics.length).toBeGreaterThan(0);
     expect(snap.board).toMatchObject({ connected: true });
     expect(snap.board.samples).toHaveLength(1);

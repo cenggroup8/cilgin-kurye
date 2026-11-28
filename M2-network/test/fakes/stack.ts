@@ -28,7 +28,7 @@ export async function startStack(opts: { port?: number; pingMs?: number } = {}):
       if (!hub?.onMessage(session, msg)) m1.input(session, msg);
     },
   });
-  hub = attachBroadcast({ server, toM1: (m) => m1.net(m), pingMs: opts.pingMs });
+  hub = attachBroadcast({ server, toM1: (m) => m1.net(m), pingMs: opts.pingMs, gameCode: () => server.gameCode.value });
   hub.params(FAKE_PARAMS);
   const h = hub;
   return {

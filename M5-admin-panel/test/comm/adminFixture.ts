@@ -3,6 +3,8 @@ import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { AdminCommand, AdminMessage, Snapshot } from '../../src/comm/protocol.ts';
 
+const matchSeconds = 120;
+
 export function attachAdminFixture(server: Server, waitForFirstState = false) {
   let active: WebSocket | undefined;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
@@ -11,7 +13,7 @@ export function attachAdminFixture(server: Server, waitForFirstState = false) {
   const snapshot: Snapshot = {
     t: 'snapshot',
     state: {
-      phase: 'lobby', timeLeftSeconds: 120, gameCode: '123456',
+      phase: 'lobby', timeLeftSeconds: matchSeconds, gameCode: '123456',
       players: [{ id: 0, team: 0, x: 18, z: 18, fallen: false }],
       npcCars: [{ id: 0, x: 21, z: 3.5 }],
       obstacles: [],
@@ -77,6 +79,13 @@ export function attachAdminFixture(server: Server, waitForFirstState = false) {
           if (phase !== 'playing' && phase !== 'paused') return fail('wrong_phase');
           snapshot.state.phase = 'ended';
           snapshot.state.timeLeftSeconds = 0;
+          break;
+        case 'reset':
+          snapshot.state.phase = 'lobby';
+          snapshot.state.timeLeftSeconds = matchSeconds;
+          snapshot.state.obstacles = [];
+          delete snapshot.board.quake;
+          send(link, { t: 'board', board: snapshot.board });
           break;
         case 'quake':
           if (phase !== 'playing' && phase !== 'paused') return fail('wrong_phase');

@@ -33,7 +33,24 @@ body {
   color: white;
   font: 700 .9rem system-ui, sans-serif;
 }
-#game { position: fixed; inset: 0; background: #152237; }
+#fullscreen-help {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(15rem, 75vw);
+  margin: .5rem 0 0;
+  padding: .75rem;
+  border-radius: .65rem;
+  background: #1c3148;
+  color: white;
+}
+#game {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  background: #152237;
+  overscroll-behavior: none;
+}
 #game canvas { display: block; width: 100%; height: 100%; }
 .scene-status {
   position: absolute;

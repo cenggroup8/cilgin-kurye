@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Çılgın Kurye",
+  "short_name": "Çılgın Kurye",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#152237",
+  "theme_color": "#152237"
+}

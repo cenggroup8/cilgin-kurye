@@ -8,5 +8,7 @@ import { BUILD_OPTIONS, ROOT } from "./esbuild-options.ts";
 const out = join(ROOT, "dist");
 await mkdir(out, { recursive: true });
 await build({ ...BUILD_OPTIONS, outdir: out, minify: true, sourcemap: true });
-await copyFile(join(ROOT, "index.html"), join(out, "index.html"));
+for (const file of ["index.html", "manifest.webmanifest"]) {
+  await copyFile(join(ROOT, file), join(out, file));
+}
 console.log(`Built the phone page into ${out}`);

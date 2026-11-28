@@ -55,7 +55,9 @@ results screen to play again. The demo includes
 countdown, score changes, a road obstruction, a fall, a pause and an earthquake.
 The demo server updates each bike from its controls using the same temporary physics as the
 local predictor. Open the same address on another phone
-to join the same recording. The demo uses the shared city plan from `contracts/`.
+to join the same match. The demo uses the shared city plan from `contracts/`.
+On iPhone, use Safari’s Share → Add to Home Screen → Open as Web App, then open the
+icon and rotate the phone. Browsers with a Fullscreen API can use **Tam ekran** in the page.
 
 Without `--replay`, the dev server proxies `/ws` to M2 (or to another server selected with
 `--server`). The page is bundled with esbuild (K14 in #22).

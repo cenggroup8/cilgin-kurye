@@ -6,7 +6,9 @@
   flex-direction: column;
   gap: 12px;
   min-height: 100dvh;
-  padding: 16px;
+  padding: max(3.75rem, calc(env(safe-area-inset-top) + 3rem))
+    max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   max-width: 28rem;
   margin: 0 auto;
   justify-content: center;
@@ -133,7 +135,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    6px max(12px, env(safe-area-inset-left));
   background: rgba(0, 0, 0, 0.45);
 }
 
@@ -187,7 +190,7 @@
   top: 0;
   left: 0;
   right: 0;
-  padding: 6px;
+  padding: calc(6px + env(safe-area-inset-top)) 6px 6px;
   background: #b00020;
   text-align: center;
 }
@@ -225,8 +228,8 @@
 
 .hud-find-me {
   position: fixed;
-  top: 52px;
-  left: 12px;
+  top: calc(3.25rem + env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
   min-height: 44px;
   padding: 8px 16px;
   border: 0;

@@ -56,6 +56,7 @@ async function rebuild(): Promise<void> {
 await rebuild();
 
 const assets = new Map([
+  ["/manifest.webmanifest", { file: join(ROOT, "manifest.webmanifest"), type: "application/manifest+json" }],
   ["/city_plan.json", { file: join(ROOT, "..", "contracts", "city_plan.json"), type: "application/json" }],
   ["/models/scooter.glb", { file: join(ROOT, "assets", "models", "scooter.glb"), type: "model/gltf-binary" }],
 ]);

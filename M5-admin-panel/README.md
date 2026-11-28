@@ -46,6 +46,7 @@ Batuhan Yanar, Ayşe Poyraz, Berk Andaçgil, Hasan Hüseyin Özdemir
 With Node 24 or later, run `npm ci` and `npm run demo` here. Open
 `http://localhost:5175`, start the match and try pausing or starting an earthquake.
 The end button asks for confirmation before sending the command.
+After the match ends, use **Lobiye dön** to prepare the next match, then **Başlat**.
 To simulate a drop, run `curl -X POST http://localhost:5175/demo/disconnect`.
 The page reconnects and reloads the demo's parameters, map state and metrics.
 Opening another tab replaces the first admin session.

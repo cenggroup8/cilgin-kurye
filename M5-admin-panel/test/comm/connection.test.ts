@@ -72,6 +72,24 @@ test('resyncs after the first game state even if another subscriber throws', { t
   assert.equal(event.entry.message, 'log_get · too_many');
 });
 
+test('returns a finished match to the lobby and can start again', { timeout: 2500 }, async (t) => {
+  const { connection, fixture } = await setup(t);
+  await next(connection, (e) => e.t === 'connection' && e.status === 'connected', () => connection.start());
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
+  assert.deepEqual(await connection.command({ name: 'param_set', args: { name: 'physics.top_speed_mps', value: 20 } }),
+    { ok: true });
+  assert.deepEqual(await connection.command({ name: 'end' }), { ok: true });
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: false, error: 'wrong_phase' });
+
+  const state = next(connection, (e) => e.t === 'state' && e.state.phase === 'lobby');
+  assert.deepEqual(await connection.command({ name: 'reset' }), { ok: true });
+  const lobby = await state;
+  assert.ok(lobby.t === 'state');
+  assert.equal(lobby.state.timeLeftSeconds, 120);
+  assert.equal(fixture.snapshot.params[0].value, 20);
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
+});
+
 async function setup(t: TestContext, waitForFirstState = false) {
   const server = createServer();
   const fixture = attachAdminFixture(server, waitForFirstState);

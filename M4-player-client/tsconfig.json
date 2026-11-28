@@ -10,10 +10,14 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
+    "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src/scene", "test/scene"]
+  "include": [
+    "src/net/**/*.ts", "src/main.ts", "src/css.d.ts", "tools/**/*.ts", "test/net/**/*.ts",
+    "src/scene", "test/scene"
+  ]
 }

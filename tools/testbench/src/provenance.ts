@@ -5,7 +5,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { BENCH_DIR, REPO_DIR } from "./modules.js";
 import type { Scenario, Source } from "./scenario.js";
 
@@ -31,8 +31,20 @@ const git = (args: string[]) => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
+// One git call takes about 80 ms on Windows and the scenarios share many files, so the answers
+// are kept: the state of the repository (HEAD, status) for 2 s, the last commit of a file for as
+// long as HEAD stays the same (the key has HEAD in it).
+const kept = new Map<string, { at: number; value: string | null }>();
+function gitKept(args: string[], ms: number, key = args.join("\0")): string | null {
+  const k = kept.get(key);
+  if (k && Date.now() - k.at < ms) return k.value;
+  const value = git(args);
+  kept.set(key, { at: Date.now(), value });
+  return value;
+}
+
 function repoUrl(): string | null {
-  const u = git(["remote", "get-url", "origin"]);
+  const u = gitKept(["remote", "get-url", "origin"], Infinity);
   if (!u) return null;
   const m = u.match(/github\.com[:/](.+?)(\.git)?$/);
   return m ? `https://github.com/${m[1]}` : null;
@@ -42,11 +54,15 @@ function repoUrl(): string | null {
 export function sourcesOf(s: Scenario): { file: string; role: SourceInfo["role"]; note?: string }[] {
   const list: { file: string; role: SourceInfo["role"]; note?: string }[] = [...s.sources];
   for (const f of s.files) list.push({ file: f, role: "code" });
-  list.push({ file: relative(REPO_DIR, s.file), role: "scenario" });
+  // Paths with "/" also on Windows: they go to git and into GitHub links.
+  const rel = (p: string) => relative(REPO_DIR, p).split(sep).join("/");
+  list.push({ file: rel(s.file), role: "scenario" });
   if (!s.run) {
     const a = join(BENCH_DIR, "adapters", s.id);
-    for (const f of ["index.ts", ...(existsSync(join(a, "link.ts")) && s.params.part === "link" ? ["link.ts"] : [])]) {
-      if (existsSync(join(a, f))) list.push({ file: relative(REPO_DIR, join(a, f)), role: "adapter" });
+    // index.ts, and the file of the part the scenario chooses (M6: link.ts, sensor.ts, leds.ts)
+    const part = typeof s.params.part === "string" ? [`${s.params.part}.ts`] : [];
+    for (const f of ["index.ts", ...part]) {
+      if (existsSync(join(a, f))) list.push({ file: rel(join(a, f)), role: "adapter" });
     }
   }
   const seen = new Set<string>();
@@ -54,9 +70,9 @@ export function sourcesOf(s: Scenario): { file: string; role: SourceInfo["role"]
 }
 
 export function provenance(s: Scenario): Provenance {
-  const head = git(["rev-parse", "HEAD"]);
+  const head = gitKept(["rev-parse", "HEAD"], 2000);
   const repo = repoUrl();
-  const status = git(["status", "--porcelain"]) ?? "";
+  const status = gitKept(["status", "--porcelain"], 2000) ?? "";
   const changedFiles = new Set(status.split("\n").filter(Boolean).map((l) => l.slice(3)));
   const changedPrefix = [...changedFiles].filter((f) => f.endsWith("/"));
   const sources: SourceInfo[] = sourcesOf(s).map((x) => {
@@ -64,7 +80,7 @@ export function provenance(s: Scenario): Provenance {
     const exists = existsSync(p);
     const isDir = exists && statSync(p).isDirectory();
     const body = exists && !isDir ? readFileSync(p) : null;
-    const commit = exists ? git(["log", "-1", "--format=%h %as %an", "--", x.file]) || null : null;
+    const commit = exists ? gitKept(["log", "-1", "--format=%h %as %an", "--", x.file], Infinity, `${head}\0${x.file}`) || null : null;
     const changed = changedFiles.has(x.file) || changedPrefix.some((d) => x.file.startsWith(d));
     return {
       ...x,
@@ -76,5 +92,5 @@ export function provenance(s: Scenario): Provenance {
       url: exists && repo && head && commit && !changed ? `${repo}/${isDir ? "tree" : "blob"}/${head}/${x.file.split("/").map(encodeURIComponent).join("/")}` : null,
     };
   });
-  return { commit: head ? head.slice(0, 7) : null, branch: git(["rev-parse", "--abbrev-ref", "HEAD"]), dirty: status.length > 0, repo, sources };
+  return { commit: head ? head.slice(0, 7) : null, branch: gitKept(["rev-parse", "--abbrev-ref", "HEAD"], 2000), dirty: status.length > 0, repo, sources };
 }

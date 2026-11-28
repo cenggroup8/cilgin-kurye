@@ -1,0 +1,33 @@
+module: M6
+title: "M6-2 vuruş algılama: 9 bölgeye birer vuruş, sonra motorlar"
+seconds: 20
+params: { part: sensor, hit_g: 2.0, noise_g: 0.01, vib_duty: 1.0, vib_ms: 1500 }
+edit:
+  - { name: hit_g, type: slider, label: "Vuruşun gücü (g, 2 g = güç 5)", min: 0.5, max: 8, step: 0.5 }
+  - { name: noise_g, type: slider, label: "Oda gürültüsü (g)", min: 0.005, max: 0.06, step: 0.005 }
+  - { name: vib_duty, type: slider, label: "İstenen motor gücü (sınır 0.8)", min: 0.2, max: 1, step: 0.1 }
+script:
+  - { at: 4.0, input: hit, value: 0 }
+  - { at: 5.2, input: hit, value: 1 }
+  - { at: 6.4, input: hit, value: 2 }
+  - { at: 7.6, input: hit, value: 3 }
+  - { at: 8.8, input: hit, value: 4 }
+  - { at: 10.0, input: hit, value: 5 }
+  - { at: 11.2, input: hit, value: 6 }
+  - { at: 12.4, input: hit, value: 7 }
+  - { at: 13.6, input: hit, value: 8 }
+  - { at: 16, input: vibrate }
+tool: c++          # sensor.cpp / leds.cpp are built with the C++ compiler (no make)
+expect: ["program builds with the firmware code", "no false event on a quiet table", "every hit gives one event", "zone right or next to it",
+         "strength follows the hit", "threshold stays above the room noise", "motor shaking is one motor event, no hit",
+         "motor power stays under the limit", "soft start: motor power never jumps", "program ends without error"]
+views: [zones]
+fake: "Sensör ve motor yerine M6-2 testlerinin sahte tahtası (sim_board.h): oda gürültüsü, yavaş eğilme, verilen yerde el vuruşu, motor sarsıntısı. M1 yerine senaryo: vuruşlar ve titreşim komutu senaryodan ya da tuşlardan gelir."
+result: "İlk 3 saniye algılayıcı odanın gürültüsünü öğrenir, olay yoktur. Sonra 9 bölgeye birer vuruş: her biri tek deprem olayı, bölge doğru ya da komşu, güç vuruşa göre (2 g → 5). 16. saniyede titreşim: tek 'motor' olayı, güç 0.8 sınırını aşmaz, yumuşak başlar."
+sources:
+  - { file: M6-led-board/firmware/src/quake/hit_detector.cpp, role: code, note: "test edilen kod: vuruş algılayıcı (M6-2)" }
+  - { file: M6-led-board/firmware/src/quake/motor_controller.cpp, role: code, note: "test edilen kod: motor denetleyici (M6-2)" }
+  - { file: M6-led-board/firmware/src/quake/calibration.h, role: code, note: "güç ölçeği ve eşik ayarları" }
+  - { file: M6-led-board/firmware/test/sim_board.h, role: fake, note: "sahte tahta: oda gürültüsü, eğilme, el vuruşu, motor sarsıntısı (M6-2 testlerinin)" }
+  - { file: tools/testbench/adapters/m6/sensor.cpp, role: test, note: "gerçek kodu sahte tahtayla 200 Hz'de çalıştıran program" }
+  - { file: contracts/board_protocol.md, role: contract, note: "Q (deprem olayı) ve V (titreşim) mesajları" }

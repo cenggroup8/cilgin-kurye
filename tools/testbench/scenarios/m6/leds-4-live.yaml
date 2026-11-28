@@ -1,0 +1,21 @@
+module: M6
+title: "M6-3 LED canlı: parlaklık, güç sınırı ve desen elle"
+params: { part: leds, board.brightness: 0.5, board.max_ma: 2000, pattern: game, players: 4 }
+inputs:
+  - { param: board.brightness, label: "LED parlaklığı" }
+  - { param: board.max_ma, label: "LED güç sınırı (mA)" }
+  - { name: pattern, type: select, label: "Desen", options: [game, white, pieces, chase], start: game }
+tool: c++          # sensor.cpp / leds.cpp are built with the C++ compiler (no make)
+expect: ["program builds with the firmware code", "current stays under max_ma", "power limit only when needed", "program ends without error"]
+views: [board]
+fake: "M6-4 (hareket ve efektler) yerine programın kendi çizdiği basit oyun karesi: yollar, takım mağazaları, kuyruklu motorlar, bir yoğun trafik yolu, yanıp sönen teslimat noktası (renkler tahta emülatöründen). Gerçek şerit sürücüsü yerine kareyi saklayan sahte çıkış. M2 config yerine parlaklık ve güç sınırı senaryodan."
+result: "Kaydırıcılarla tahtanın parlaklığı ve akım grafiği değişir; 'white' deseninde güç sınırı akımı tutar."
+sources:
+  - { file: M6-led-board/firmware/src/led/led_map.cpp, role: code, note: "test edilen kod: LED haritası (M6-3)" }
+  - { file: M6-led-board/firmware/src/led/led_map_data.h, role: data, note: "şehir planı ve şerit düzeninden üretilen 788 LED'lik tablo" }
+  - { file: M6-led-board/firmware/src/led/post_process.cpp, role: code, note: "test edilen kod: gamma, parlaklık, güç sınırı" }
+  - { file: M6-led-board/firmware/src/led/output_stage.cpp, role: code, note: "test edilen kod: çıkış aşaması ve kare raporu" }
+  - { file: M6-led-board/firmware/src/led/test_pattern.cpp, role: code, note: "test desenleri (beyaz, parçalar, koşan ışık)" }
+  - { file: tools/testbench/adapters/m6/leds.cpp, role: test, note: "gerçek kodu saniyede 60 kareyle çalıştıran program; M6-4 yerine basit oyun karesi çizer" }
+  - { file: M6-led-board/hardware/strip_layout.json, role: data, note: "şerit düzeni (M6-5)" }
+  - { file: contracts/city_plan.json, role: contract, note: "şehir planı" }

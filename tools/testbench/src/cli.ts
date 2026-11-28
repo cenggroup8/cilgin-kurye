@@ -66,7 +66,10 @@ async function runOne(a: AdapterModule, s: Scenario, flags: ReturnType<typeof ar
   const onRec = (r: Rec) => {
     const t = grey(`${(r.t ?? 0).toFixed(1).padStart(5)}s`);
     if (r.kind === "check") console.log(`${t} ${r.ok ? OK : NO} ${r.name}${r.detail ? grey(`  ${r.detail}`) : ""}`);
-    else if (r.kind === "event") console.log(`${t} • ${r.name}${r.data ? grey(` ${JSON.stringify(r.data)}`) : ""}`);
+    else if (r.kind === "event") {
+      // view.*: data for a module view only (README "Output"), not for the terminal
+      if (!r.name.startsWith("view.")) console.log(`${t} • ${r.name}${r.data ? grey(` ${JSON.stringify(r.data)}`) : ""}`);
+    }
     else if (r.kind === "metric") {
       latest.set(r.name, { value: r.value, unit: r.unit });
       if (flags.verbose) console.log(`${t}   ${r.name} = ${fmt(r.value)}${r.unit ? ` ${r.unit}` : ""}`);

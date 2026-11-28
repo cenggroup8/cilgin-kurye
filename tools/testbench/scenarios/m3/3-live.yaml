@@ -1,0 +1,24 @@
+module: M3
+title: "M3-4 NPC trafiği, canlı: araba sayısı, hız, yoğun trafik ve yol çalışması elle"
+params:
+  time_scale: 2
+  physics.npc_count: 20
+  obstacles.heavy_traffic.effect: 0.5
+inputs:
+  - { param: physics.npc_count, label: "NPC araba sayısı" }
+  - { param: physics.npc_speed_mps, label: "Boş yolda NPC hızı (m/s)" }
+  - { param: obstacles.heavy_traffic.effect, label: "Yoğun trafik etkisi (0–1)", step: 0.125 }
+  - { name: heavy_traffic, type: button, label: "Yoğun trafik, yol 33", options: ["on", "off"] }
+  - { name: road_work, type: button, label: "Yol çalışması, yol 7", options: ["on", "off"] }
+needs: [M3-physics-traffic/src/traffic/npc/npcTraffic.ts]   # M3-4, PR #65
+pr: "#65"
+expect: ["traffic runs", "cars in a lane never overlap", "no car faster than 1.1 × the free speed"]
+fake: "M1 yerine adaptör: her tick iki duran oyuncu (mağazalarında), engeller ve admin parametre değişiklikleri. M3-3 yol grafiği yerine M3'ün sahte 6 × 6 şehri (36 kavşak, 60 yol). Trafik gerçek zamandan hızlı akar (varsayılan 4×)."
+result: "Kaydırıcı ve tuşlara göre araba sayısı ve ortalama hız grafiği değişir; Durdur'a basınca kontroller gelir."
+sources:
+  - { file: M3-physics-traffic/src/traffic/npc/npcTraffic.ts, role: code, note: "test edilen kod: NPC trafiği (M3-4)" }
+  - { file: M3-physics-traffic/src/traffic/npc/idm.ts, role: code, note: "araba takibi (IDM)" }
+  - { file: M3-physics-traffic/src/traffic/npc/intersections.ts, role: code, note: "kavşak kilitleri" }
+  - { file: M3-physics-traffic/src/traffic/npc/params.ts, role: code, note: "admin parametre adları → trafik parametreleri" }
+  - { file: M3-physics-traffic/test/fakes/fakeRoadGraph.ts, role: fake, note: "sahte 6 × 6 şehir (M3-3 yol grafiği yerine)" }
+  - { file: M1-game-server/src/admin/param-list.ts, role: data, note: "kaydırıcıların sınırları (M1-5 listesi)" }

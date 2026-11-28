@@ -357,7 +357,7 @@ function rec(r) {
   timeline.tick(lastT);
   for (const v of custom) v.rec?.(r);
   if (r.kind === "metric") charts.add(r);
-  else if (r.kind === "event") timeline.add(r);
+  else if (r.kind === "event" && !r.name.startsWith("view.")) timeline.add(r); // view.*: data for a module view only
   else if (r.kind === "check") {
     checks.set(r.name, r);
     renderChecks();

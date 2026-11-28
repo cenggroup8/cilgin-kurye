@@ -1,0 +1,22 @@
+module: M6
+title: "M6-2 canlı: bölgeye vur, titreşim, bağlantı kopması elle"
+params: { part: sensor, hit_g: 2.0, noise_g: 0.01, vib_duty: 1.0, vib_ms: 1500 }
+inputs:
+  - { name: hit, type: button, label: "El vuruşu, bölge", options: [0, 1, 2, 3, 4, 5, 6, 7, 8] }
+  - { name: hit_g, type: slider, label: "Vuruşun gücü (g)", min: 0.5, max: 8, step: 0.5, start: 2 }
+  - { name: noise_g, type: slider, label: "Oda gürültüsü (g)", min: 0.005, max: 0.08, step: 0.005, start: 0.01 }
+  - { name: vibrate, type: button, label: "Bütün motorlar titreşsin" }
+  - { name: link_lost, type: button, label: "Bağlantı koptu" }
+  - { name: link_up, type: button, label: "Bağlantı geldi" }
+tool: c++          # sensor.cpp / leds.cpp are built with the C++ compiler (no make)
+expect: ["program builds with the firmware code", "no false event on a quiet table", "program ends without error"]
+views: [zones]
+fake: "Sensör ve motor yerine M6-2 testlerinin sahte tahtası (sim_board.h): oda gürültüsü, yavaş eğilme, verilen yerde el vuruşu, motor sarsıntısı. M1 yerine senaryo: vuruşlar ve titreşim komutu senaryodan ya da tuşlardan gelir."
+result: "Her vuruş ısı haritasında görünür: yeşil doğru bölge, sarı komşu bölge. Sensör sinyali ve eşik grafikte; Durdur'a basınca kontroller gelir."
+sources:
+  - { file: M6-led-board/firmware/src/quake/hit_detector.cpp, role: code, note: "test edilen kod: vuruş algılayıcı (M6-2)" }
+  - { file: M6-led-board/firmware/src/quake/motor_controller.cpp, role: code, note: "test edilen kod: motor denetleyici (M6-2)" }
+  - { file: M6-led-board/firmware/src/quake/calibration.h, role: code, note: "güç ölçeği ve eşik ayarları" }
+  - { file: M6-led-board/firmware/test/sim_board.h, role: fake, note: "sahte tahta: oda gürültüsü, eğilme, el vuruşu, motor sarsıntısı (M6-2 testlerinin)" }
+  - { file: tools/testbench/adapters/m6/sensor.cpp, role: test, note: "gerçek kodu sahte tahtayla 200 Hz'de çalıştıran program" }
+  - { file: contracts/board_protocol.md, role: contract, note: "Q (deprem olayı) ve V (titreşim) mesajları" }

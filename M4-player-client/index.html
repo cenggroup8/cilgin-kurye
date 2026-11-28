@@ -8,7 +8,22 @@
   <link rel="stylesheet" href="./main.css">
 </head>
 <body>
-  <div id="app"></div>
+  <p id="phone-status" role="status"></p>
+  <main id="app"></main>
+  <section id="game" aria-label="Oyun" hidden>
+    <canvas aria-label="3D şehir"></canvas>
+    <p class="scene-status" role="status" hidden>3D şehir yükleniyor…</p>
+    <div class="drive-controls">
+      <div>
+        <button type="button" data-control="left" aria-label="Sola dön">←</button>
+        <button type="button" data-control="right" aria-label="Sağa dön">→</button>
+      </div>
+      <div>
+        <button type="button" data-control="brake">Fren</button>
+        <button type="button" data-control="throttle">Gaz</button>
+      </div>
+    </div>
+  </section>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

@@ -7,11 +7,11 @@ const recording = [
   { ticks: 90, phase: 'countdown', timeLeftSeconds: 18, scores: [0, 0, 0, 0] },
   { ticks: 120, phase: 'playing', timeLeftSeconds: 18, scores: [0, 0, 0, 0] },
   { ticks: 90, phase: 'playing', timeLeftSeconds: 14, scores: [10, 0, 0, 0],
-    obstacles: [{ id: 1, type: 'road_work', segment: 12, lane: 0, pos: 0.5 }] },
+    obstacles: [{ id: 1, type: 'road_work', segment: 1, lane: 0, pos: 0.5 }] },
   { ticks: 60, phase: 'playing', timeLeftSeconds: 11, scores: [10, 0, 0, 0], fallen: true },
   { ticks: 60, phase: 'paused', timeLeftSeconds: 9, scores: [10, 0, 0, 0] },
   { ticks: 90, phase: 'playing', timeLeftSeconds: 9, scores: [10, 5, 0, 0],
-    quake: { mag: 6, zone: 4 } },
+    quake: { mag: 6, zone: 0 } },
   { ticks: 180, phase: 'playing', timeLeftSeconds: 6, scores: [15, 5, 0, 0] },
   { ticks: 150, phase: 'ended', timeLeftSeconds: 0, scores: [15, 5, 0, 0], winners: [0] },
 ] as const;
@@ -59,7 +59,7 @@ export function recordedState(tick: number, replayTick: number, players: readonl
         obstacles,
         obstacleVersion: obstacleVersion + Number(obstacles.length > 0),
         quake: 'quake' in state ? {
-          active: true, centerX: 250, centerZ: 250, radius: 50, magnitude: state.quake.mag,
+          active: true, centerX: 120, centerZ: 7, radius: 50, magnitude: state.quake.mag,
           startTick: tick - elapsed, endTick: tick + ticks - elapsed,
         } : null,
         npcCars: [{ id: 0, x: 50 + gameTimeSeconds * 4, z: 3.5, heading: 90, speed: 4, lane: 1, size: 5 }],

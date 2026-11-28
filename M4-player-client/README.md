@@ -32,27 +32,32 @@ test/
   fake-server/ M4-2  fake server and recorded game
 ```
 
-The code is not written yet. Each part can be built and tested alone with test data, as the module
-document describes.
+The player page combines the five packages using one connection. Each package can also be tested with its own fixtures.
 
 ## Run and test
 
 Node.js 22.18 or newer (it runs TypeScript directly).
 
 ```
-npm install
-npm test            # tests of the network client (M4-3)
+npm ci
+npm test
 npm run typecheck
 npm run dev         # phone page on port 5173; the game server is http://localhost:8080 (M2)
-npm run dev -- --server http://localhost:5174   # another server, for example a fake server
+npm run dev -- --replay   # full M4 demo, game code 123456
+npm run dev -- --replay --delay-ms 150 --loss 0.05
 npm run dev -- --fake   # no game server: a small server that follows the contract (game code 123456)
 npm run build       # the page in dist/, for M2 to serve
 ```
 
 `npm run dev` prints the address for a phone on the same Wi-Fi. The page is built again on
-every load. Everything the page does not have itself (the WebSocket `/ws`, `/city_plan.json`,
-`/models/`, `/qr.svg`) goes on to the game server, so the phone talks to one address as in the
-real game. The page is bundled with esbuild (K14 in #22).
+every load. With `--replay`, choose a team to start the looped recording. It includes
+countdown, score changes, a road obstruction, a fall, a pause and an earthquake.
+The server replies to controls and Find me while the recording supplies the authoritative
+positions. The local predictor uses stub physics. Open the same address on another phone
+to join the same recording. The demo uses the shared city plan from `contracts/`.
+
+Without `--replay`, the dev server proxies `/ws` to M2 (or to another server selected with
+`--server`). The page is bundled with esbuild (K14 in #22).
 
 ## M4-3: network client
 
@@ -64,7 +69,7 @@ The only part of the page that talks to the server. Messages: [`contracts/messag
 | Every server message is checked before use; a broken one is dropped and never throws | `src/net/decode.ts` |
 | Player key kept in the browser; control numbers that go on after a reload | `src/net/storage.ts` |
 | WebSocket, hello and join, controls and "Find me", states, pong, frame rate limit, reconnect with the same key | `src/net/client.ts` |
-| Page entry: a small network panel until the screens of M4-1 are in | `src/main.ts`, `index.html` |
+| Page entry: join, lobby, countdown, drive and results | `src/main.ts`, `src/game.ts`, `index.html` |
 | Development server and build | `tools/` |
 
 How the other parts use it:

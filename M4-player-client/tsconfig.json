@@ -17,7 +17,6 @@
     "noEmit": true
   },
   "include": [
-    "src/net/**/*.ts", "src/main.ts", "src/css.d.ts", "tools/**/*.ts", "test/net/**/*.ts",
-    "src/scene", "test/scene"
+    "src", "tools", "test/net", "test/scene", "test/predict.test.ts"
   ]
 }

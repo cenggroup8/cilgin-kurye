@@ -1,14 +1,13 @@
 // Development server for a real phone (M4-3 skeleton, #45).
 //
 //   npm run dev                                   page on port 5173, server at localhost:8080 (M2)
-//   npm run dev -- --server http://localhost:5174  the fake server of M4-2 instead
+//   npm run dev -- --replay                       full recording from the fake server of M4-2
 //   npm run dev -- --port 5000
 //   npm run dev -- --fake                         no game server needed: a small server that follows
 //                                                 contracts/messages.md answers (game code 123456)
 //
 // The page is built again on every load, so a change shows after a reload. Everything the
-// page does not have itself (the WebSocket `/ws`, `/city_plan.json`, `/models/`) goes on to
-// the server, so the phone talks to one address like in the real game.
+// page does not have itself goes on to the server, so the phone talks to one address.
 import { readFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
@@ -17,18 +16,28 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { context } from "esbuild";
 import { BUILD_OPTIONS, ROOT } from "./esbuild-options.ts";
+import { attachFakePlayerServer, demoCode } from "../test/fake-server/fakeServer.ts";
 import { ContractServer } from "../test/net/contract-server.ts";
 
 const { values } = parseArgs({ options: {
   port: { type: "string", default: "5173" },
   server: { type: "string", default: "http://localhost:8080" },
   fake: { type: "boolean", default: false },
+  replay: { type: "boolean", default: false },
+  "delay-ms": { type: "string", default: "0" },
+  loss: { type: "string", default: "0" },
 } });
 const port = Number(values.port);
+const delayMs = Number(values["delay-ms"]);
+const loss = Number(values.loss);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("--port must be 1–65535");
+if (!Number.isFinite(delayMs) || delayMs < 0 || !Number.isFinite(loss) || loss < 0 || loss > 1) {
+  throw new RangeError("Use --delay-ms >= 0 and --loss from 0 to 1");
+}
+if (values.fake && values.replay) throw new Error("Choose --fake or --replay");
 // --fake: a small server that speaks the contract, for trying the page on a phone alone.
 const fake = values.fake ? await ContractServer.start() : null;
 const target = new URL(fake ? `http://127.0.0.1:${fake.port}` : values.server!);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("--port must be 1–65535");
 const targetPort = Number(target.port || 80);
 
 const ctx = await context({ ...BUILD_OPTIONS, outdir: "out", write: false, sourcemap: "inline" });
@@ -45,6 +54,10 @@ async function rebuild(): Promise<void> {
 }
 await rebuild();
 
+const assets = new Map([
+  ["/city_plan.json", { file: join(ROOT, "..", "contracts", "city_plan.json"), type: "application/json" }],
+  ["/models/scooter.glb", { file: join(ROOT, "assets", "models", "scooter.glb"), type: "model/gltf-binary" }],
+]);
 const server = createServer(async (req, res) => {
   const path = (req.url ?? "/").split("?")[0]!;
   try {
@@ -58,6 +71,17 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store" }).end(file.body);
     return;
   }
+  const asset = assets.get(path);
+  if (asset) {
+    try {
+      const body = await readFile(asset.file);
+      res.writeHead(200, { "Content-Type": asset.type }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+    return;
+  }
+  if (values.replay) return void res.writeHead(404).end();
   // Anything else comes from the game server.
   const up = request({ host: target.hostname, port: targetPort, path: req.url, method: req.method, headers: req.headers }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
@@ -68,22 +92,26 @@ const server = createServer(async (req, res) => {
 });
 
 // WebSocket: the upgrade request and then both directions go through unchanged.
-server.on("upgrade", (req, socket, head) => {
-  const up = connect(targetPort, target.hostname, () => {
-    const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
-    for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
-    up.write(lines.join("\r\n") + "\r\n\r\n");
-    if (head.length) up.write(head);
-    socket.pipe(up).pipe(socket);
+if (values.replay) {
+  attachFakePlayerServer(server, { delayMs, loss });
+} else {
+  server.on("upgrade", (req, socket, head) => {
+    const up = connect(targetPort, target.hostname, () => {
+      const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+      for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+      up.write(lines.join("\r\n") + "\r\n\r\n");
+      if (head.length) up.write(head);
+      socket.pipe(up).pipe(socket);
+    });
+    const end = () => { socket.destroy(); up.destroy(); };
+    up.on("error", end);
+    socket.on("error", end);
   });
-  const end = () => { socket.destroy(); up.destroy(); };
-  up.on("error", end);
-  socket.on("error", end);
-});
+}
 
 server.listen(port, "0.0.0.0", () => {
-  console.log(`Phone page: http://localhost:${port}  (game server: ${fake ? "the small test server" : target.origin})`);
-  if (fake) console.log(`  game code: ${fake.code}`);
+  console.log(`Phone page: http://localhost:${port}  (game server: ${values.replay ? "M4 replay" : fake ? "the small test server" : target.origin})`);
+  if (fake || values.replay) console.log(`  game code: ${fake?.code ?? demoCode}`);
   for (const list of Object.values(networkInterfaces())) {
     for (const a of list ?? []) if (a.family === "IPv4" && !a.internal) console.log(`  on a phone in the same Wi-Fi: http://${a.address}:${port}`);
   }

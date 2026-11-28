@@ -6,7 +6,7 @@
  * entries and keep only the ones that still need to be re-simulated.
  */
 
-import type { Control } from "./types.js";
+import type { Control } from "./types.ts";
 
 export class ControlBuffer {
   private buf: Control[] = [];
@@ -20,8 +20,14 @@ export class ControlBuffer {
       brake,
       steer,
     };
-    this.buf.push(control);
+    this.track(control);
     return control;
+  }
+
+  /** Record a control whose number was assigned by the input manager. */
+  track(control: Control): void {
+    this.buf.push(control);
+    this.nextSeq = Math.max(this.nextSeq, control.seq + 1);
   }
 
   /** Drop every control whose seq <= ackedSeq (server already applied them). */

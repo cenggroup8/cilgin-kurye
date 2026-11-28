@@ -8,10 +8,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { Predictor } from "../src/predict/predictor.js";
-import { stepBike, defaultBikeState } from "../src/predict/stub-bike.js";
-import { ControlBuffer } from "../src/predict/control-buffer.js";
-import type { ServerState, BikeState } from "../src/predict/types.js";
+import { Predictor } from "../src/predict/predictor.ts";
+import { stepBike, defaultBikeState } from "../src/predict/stub-bike.ts";
+import { ControlBuffer } from "../src/predict/control-buffer.ts";
+import type { ServerState, BikeState } from "../src/predict/types.ts";
 
 // ----------------------------------------------------------------
 // Helpers
@@ -108,7 +108,7 @@ describe("server reconciliation (checkbox 4)", () => {
     p.update(1 / 30, 1, 0, 0); // seq 2
     p.update(1 / 30, 1, 0, 0); // seq 3
 
-    const beforeZ = p.getDisplayState().z;
+    assert.ok(p.getDisplayState().z > 0);
 
     // server acks seq 1, gives its own authoritative position
     const serverPos = stepBike(defaultBikeState(), { seq: 1, throttle: 1, brake: 0, steer: 0 }, 1 / 30);
@@ -245,7 +245,7 @@ describe("delay + packet loss (done criteria)", () => {
     for (let i = 0; i < 20; i++) {
       p.update(1 / 30, 1, 0, 0);
     }
-    const beforeZ = p.getDisplayState().z;
+    assert.ok(p.getDisplayState().z > 0);
 
     // server says: you crashed, you're back at z=0
     p.onServerState({
@@ -257,4 +257,24 @@ describe("delay + packet loss (done criteria)", () => {
     assert.ok(Math.abs(afterZ) < 0.1, `should snap to z~0 after crash, got ${afterZ.toFixed(3)}`);
     assert.equal(p.getDisplayState().fallen, true, "should be fallen");
   });
+});
+
+it("reconciles input from Controls and resumes after pause or fall", () => {
+  const p = new Predictor();
+  const sent = { seq: 12, throttle: 1, brake: 0, steer: 0 };
+  p.track(sent);
+  p.advance(1 / 30, sent);
+  assert.equal(p.pendingControlCount, 1);
+  assert.ok(p.getDisplayState().z > 0);
+
+  const state = { ...defaultBikeState(), lastSeq: sent.seq };
+  for (const blocked of [{ ...state, paused: true }, { ...state, fallen: true }]) {
+    p.onServerState(blocked);
+    assert.equal(p.pendingControlCount, 0);
+    p.advance(1 / 30, sent);
+    assert.equal(p.getDisplayState().z, 0);
+    p.onServerState(state);
+    p.advance(1 / 30, sent);
+    assert.ok(p.getDisplayState().z > 0);
+  }
 });

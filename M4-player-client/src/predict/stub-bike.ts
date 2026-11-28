@@ -6,7 +6,7 @@
  * decelerates, steer turns, and the bike moves along its facing direction.
  */
 
-import type { BikeState, Control } from "./types.js";
+import type { BikeState, Control } from "./types.ts";
 
 const MAX_SPEED = 12;        // units / s
 const ACCELERATION = 18;     // units / s^2

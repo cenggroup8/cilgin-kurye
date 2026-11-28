@@ -8,9 +8,9 @@
  *   6 — stop when fallen / paused → update() early-return
  */
 
-import type { BikeState, Control, ServerState } from "./types.js";
-import { ControlBuffer } from "./control-buffer.js";
-import { stepBike, defaultBikeState } from "./stub-bike.js";
+import type { BikeState, Control, ServerState } from "./types.ts";
+import { ControlBuffer } from "./control-buffer.ts";
+import { stepBike, defaultBikeState } from "./stub-bike.ts";
 
 /** Distance threshold: below this we lerp, above we snap. */
 const SNAP_THRESHOLD = 3.0;
@@ -64,13 +64,19 @@ export class Predictor {
 
     const control = this.controls.add(throttle, brake, steer);
 
-    // advance predicted state
-    this.predicted = stepBike(this.predicted, control, dt);
-
-    // blend display toward predicted
-    this.display = blendStates(this.display, this.predicted, Math.min(1, BLEND_RATE * dt));
-
+    this.advance(dt, control);
     return control;
+  }
+
+  /** Replay the same numbered input that was sent to the server. */
+  track(control: Control): void {
+    this.controls.track(control);
+  }
+
+  /** Follow the held input between sends without allocating new control numbers. */
+  advance(dt: number, control: Control): void {
+    this.predicted = stepBike(this.predicted, control, dt);
+    this.display = blendStates(this.display, this.predicted, Math.min(1, BLEND_RATE * dt));
   }
 
   // ------------------------------------------------------------------
@@ -122,7 +128,8 @@ export class Predictor {
     const dz = this.predicted.z - this.display.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
 
-    if (dist > SNAP_THRESHOLD || this.authority.fallen || this.authority.paused) {
+    if (dist > SNAP_THRESHOLD || this.authority.fallen || this.authority.paused ||
+        this.display.fallen || this.display.paused) {
       // large error, crash, or pause → snap immediately
       this.display = { ...this.predicted };
     }

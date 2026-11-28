@@ -31,10 +31,10 @@ VN (39) (input only), 0, 2, 12, 15 (they decide how the board starts), TX and RX
 | GPIO17 | LED chain B, DIN of the first piece (`v_0_0`) | level shifter 1, channel 2, then 330 Ω | M6-3 |
 | GPIO21 | MPU-6050 SDA | direct | M6-2 |
 | GPIO22 | MPU-6050 SCL | direct | M6-2 |
-| GPIO32 | shield pin **11**: speed of motor M1 | direct | M6-2 |
-| GPIO33 | shield pin **3**: speed of motor M2 | direct | M6-2 |
-| GPIO25 | shield pin **6**: speed of motor M3 | direct | M6-2 |
-| GPIO26 | shield pin **5**: speed of motor M4 | direct | M6-2 |
+| GPIO32 | shield pin **11**: speed of motor M1 | direct, 10 kΩ to GND | M6-2 |
+| GPIO33 | shield pin **3**: speed of motor M2 | direct, 10 kΩ to GND | M6-2 |
+| GPIO25 | shield pin **6**: speed of motor M3 | direct, 10 kΩ to GND | M6-2 |
+| GPIO26 | shield pin **5**: speed of motor M4 | direct, 10 kΩ to GND | M6-2 |
 | GPIO27 | shield pin **12**: latch of the 74HC595 | level shifter 1, channel 3 | M6-2 |
 | GPIO14 | shield pin **4**: clock of the 74HC595 | level shifter 1, channel 4 | M6-2 |
 | GPIO13 | shield pin **8**: data of the 74HC595 | level shifter 2, channel 1 | M6-2 |
@@ -49,6 +49,12 @@ Shield pin **7** (enable of the 74HC595) goes to **GND**: then the 74HC595 outpu
 always on, and one ESP32 pin is saved. The shield numbers are the Arduino pin numbers printed
 on the shield; the shield does not plug onto the ESP32, it is joined with male-female jumper
 wires to the pins under the shield.
+
+Each speed pin gets a **10 kΩ resistor to GND** (#106). From power on until `setup()` runs (a few
+hundred ms) the ESP32 pins are inputs and float; the L293D can read a floating enable input as
+"on", and with random bits in the 74HC595 at power on a motor could kick. The resistor holds the
+enable inputs low until the program drives them. The ESP32 drives a 10 kΩ load easily (0.33 mA at
+3.3 V), and at 1 kHz PWM it changes nothing.
 
 ### Motors
 
@@ -163,8 +169,9 @@ The supply (40 A) has a large margin for the ESP32 (about 0.25 A) and the motors
 3. MPU-6050: 3V3, GND, SDA 21, SCL 22. An I2C scan must find 0x68; a tap on the table must make
    the values jump.
 4. Shield: 5 V to its 5V pin and to EXT-PWR +M, PWRJMP removed, the 7 signal wires and pin 7 to
-   GND as in the table, one motor on M1. Send `0x27` to the 74HC595, then raise the duty on GPIO32
-   slowly.
+   GND as in the table, the four 10 kΩ resistors from the speed pins to GND, one motor on M1.
+   Power on several times without a program (or with the ESP32 held in reset): the motor must
+   not move. Then send `0x27` to the 74HC595 and raise the duty on GPIO32 slowly.
 
 The other M6 packages test their code on this setup (#28).
 
@@ -179,6 +186,7 @@ Not in the order of 24 Nov, needed for the board:
 | Wire 22 AWG, red and black | about 5 m each | feed points and jumpers between pieces |
 | Capacitor 1000 µF, 10 V or more | 2 | start of each bus |
 | Resistor 330 Ω | 2 | data lines |
+| Resistor 10 kΩ | 4 | speed pins of the motors to GND (#106) |
 | Mains cable with plug and earth | 1 | the power supply |
 | Terminal blocks or lever connectors, heat shrink | some | joining the bus wires |
 | (only if needed) 74AHCT125 or 74HCT245 | 1 | LED data, if the level shifter is too slow |

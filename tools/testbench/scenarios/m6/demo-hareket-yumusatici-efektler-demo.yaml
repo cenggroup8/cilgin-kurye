@@ -2,11 +2,11 @@
 module: M6
 title: Hareket yumuşatıcı, efektler, demo modu (M6-4)
 run:
-  cwd: M6-led-board/firmware/test
+  cwd: M6-led-board/firmware/test/led   # make test runs test_led (M6-3) and test_m64 (M6-4)
   cmd: make test
 needs:
   - M6-led-board/firmware/src/led/motion_smoother.cpp
-pr: henüz PR yok
+pr: "#105"
 tool: make
 fake: Kayıtlı tahta durumları.
 result: Noktalar yollarda akıyor, her aşamanın görünümü.

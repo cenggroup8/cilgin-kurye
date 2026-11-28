@@ -182,6 +182,29 @@ static void testPower() {
   const float ratio = static_cast<float>(out[0].g) / out[0].r;
   CHECK(std::fabs(ratio - gamma8(128) / 255.0f) < 0.05f, "red and green keep their ratio");
 
+  // Close to the idle current (788 mA) the factor is tiny and 8-bit rounding is coarse.
+  // The limit must hold for every picture, not only for the plain ones above.
+  int over = 0;
+  uint32_t seed = 1;
+  const auto next = [&seed]() {
+    seed = seed * 1103515245u + 12345u;
+    return static_cast<uint8_t>(seed >> 16);
+  };
+  for (int n = 0; n < 2000; n++) {
+    // A flat background with a brighter LED every few places, like roads with dots on them.
+    const uint8_t base = next(), top = next();
+    const int every = 1 + next() % 40;
+    Frame noisy;
+    noisy.fill(Rgb{base, base, base});
+    for (int i = 0; i < kLedCount; i += every) {
+      const uint8_t g = next();
+      noisy[i] = Rgb{top, g, next()};
+    }
+    post.setConfig(1.0f, 1000);
+    if (post.process(noisy.data(), out.data(), kLedCount).maEst > 1000) over++;
+  }
+  CHECK(over == 0, "never above max_ma, also close to the idle current");
+
   post.setConfig(1.0f, 500);  // less than the idle current of 788 LEDs
   const PostResult dark = post.process(white.data(), out.data(), kLedCount);
   CHECK(dark.powerScale == 0.0f && out[100].r == 0, "below the idle current all LEDs are off");

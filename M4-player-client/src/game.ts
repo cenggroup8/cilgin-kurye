@@ -69,7 +69,7 @@ export function mountGame(root: HTMLElement, client: NetClient) {
       if (!response.ok) throw new Error('City plan could not be loaded');
       const plan: CityPlan = await response.json();
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
-      scene = new CityScene(canvas, plan);
+      scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
       resize();
       loadStatus.hidden = true;
     } catch {

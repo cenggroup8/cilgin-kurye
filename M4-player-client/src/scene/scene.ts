@@ -41,13 +41,14 @@ export class CityScene {
   skid = 0;
   private orbit = 0;
   private clock = 0;
+  private readonly lowPower: boolean;
 
-  constructor(canvas: HTMLCanvasElement, plan: CityPlan) {
+  constructor(canvas: HTMLCanvasElement, plan: CityPlan, lowPower = false) {
+    this.lowPower = lowPower;
     this.size = plan.world.size_m;
     this.groundAt = groundHeight(plan);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.lowPower });
+    this.renderer.shadowMap.enabled = !this.lowPower;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -57,7 +58,7 @@ export class CityScene {
     this.scene.add(new THREE.HemisphereLight("#dff1ff", "#6d8a4e", 1.6));
 
     this.sun = new THREE.DirectionalLight("#fff4e0", 2.6);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this.lowPower;
     this.sun.shadow.mapSize.set(2048, 2048);
     const s = this.sun.shadow.camera;
     s.left = -70;
@@ -77,7 +78,8 @@ export class CityScene {
 
   resize(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const ratio = Math.min(window.devicePixelRatio || 1, this.lowPower ? 1.25 : 2);
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.view.resize(width / Math.max(1, height));
   }

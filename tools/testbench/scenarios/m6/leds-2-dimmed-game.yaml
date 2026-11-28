@@ -1,7 +1,7 @@
 module: M6
 title: "M6-3 LED: düşük güç sınırında oyun karesi, her LED aynı oranda kısılır"
 seconds: 10
-params: { part: leds, board.brightness: 1, board.max_ma: 900, pattern: game, players: 8 }
+params: { part: leds, board.brightness: 1, board.max_ma: 1100, pattern: game, players: 8 }
 edit:
   - { param: board.brightness, label: "LED parlaklığı" }
   - { param: board.max_ma, label: "LED güç sınırı (mA)" }

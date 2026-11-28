@@ -23,8 +23,10 @@ test('correlates replies and emits marks only for accepted commands', { timeout:
 test('reloads the full snapshot after a drop and stops retrying if replaced', { timeout: 5000 }, async (t) => {
   const { connection, fixture, url } = await setup(t);
   await next(connection, (e) => e.t === 'snapshot', () => connection.start());
+  assert.deepEqual(await connection.command({ name: 'param_set', args: { name: 'physics.top_speed_mps', value: 25 } }),
+    { ok: true });
   fixture.snapshot.params[0].value = 26;
-  fixture.snapshot.state.gameCode = 'NEXT';
+  fixture.snapshot.state.gameCode = '654321';
   fixture.snapshot.metrics.push({ name: 'traffic.car_count', time: Date.now(), value: 2 });
   fixture.snapshot.board.connected = false;
   const reconnecting = next(connection, (e) => e.t === 'connection' && e.status === 'reconnecting');
@@ -35,9 +37,10 @@ test('reloads the full snapshot after a drop and stops retrying if replaced', { 
   const event = await resynced;
   assert.ok(event.t === 'snapshot');
   assert.equal(event.params[0].value, 26);
-  assert.equal(event.state.gameCode, 'NEXT');
+  assert.equal(event.state.gameCode, '654321');
   assert.equal(event.metrics.at(-1)?.value, 2);
   assert.equal(event.board.connected, false);
+  assert.equal(event.marks?.at(-1)?.name, 'physics.top_speed_mps');
 
   const second = new AdminConnection(url);
   t.after(() => second.stop());

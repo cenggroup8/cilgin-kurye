@@ -7,10 +7,11 @@ export function attachAdminFixture(server: Server) {
   let active: WebSocket | undefined;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const now = Date.now();
+  const marks: NonNullable<Snapshot['marks']> = [];
   const snapshot: Snapshot = {
     t: 'snapshot',
     state: {
-      phase: 'lobby', timeLeftSeconds: 120, gameCode: 'DEMO',
+      phase: 'lobby', timeLeftSeconds: 120, gameCode: '123456',
       players: [{ id: 0, team: 0, x: 18, z: 18, fallen: false }],
       npcCars: [{ id: 0, x: 21, z: 3.5 }],
       obstacles: [],
@@ -20,6 +21,7 @@ export function attachAdminFixture(server: Server) {
     metrics: [{ name: 'traffic.car_count', time: now - 500, value: 0 }, { name: 'traffic.car_count', time: now, value: 1 }],
     board: { connected: true, samples: [{ name: 'board.delay_ms', time: now, value: 12 }] },
     events: [{ time: now, message: 'Demo kaydı yüklendi' }],
+    marks,
   };
 
   server.on('upgrade', (req, socket, head) => {
@@ -35,6 +37,7 @@ export function attachAdminFixture(server: Server) {
   wss.on('connection', (link: WebSocket) => {
     active?.close(4001, 'replaced by a new admin login');
     active = link;
+    link.on('error', () => link.terminate());
     link.on('close', () => { if (active === link) active = undefined; });
     link.on('message', (data, binary) => {
       if (active !== link || !binary || !Buffer.isBuffer(data)) return;
@@ -74,7 +77,7 @@ export function attachAdminFixture(server: Server) {
               !Number.isInteger(command.args.zone) || command.args.zone < -1 || command.args.zone > 8) {
             return fail('bad_args');
           }
-          snapshot.board.quake = command.args;
+          snapshot.board.quake = { ...command.args, source: 'admin' };
           snapshot.board.samples = [
             ...snapshot.board.samples.filter(({ name }) => name !== 'quake.mag'),
             { name: 'quake.mag', time: Date.now(), value: command.args.mag },
@@ -92,6 +95,7 @@ export function attachAdminFixture(server: Server) {
         default:
           return fail('unknown_command');
       }
+      marks.push({ name: command.name === 'param_set' ? command.args.name : command.name, time: Date.now() });
       send(link, { t: 'state', state: snapshot.state });
       send(link, { t: 'reply', id, ok: true });
     });

@@ -132,8 +132,14 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
 `bot.tick({ pose, carrying, delivery, neighbours }, dt)` every tick. The answer is the same
 `control` record a phone sends (`seq`, `throttle`, `brake`, `steer`).
 
-- State machine: `toStore` → `pickup` (stands still at the store) → `toDelivery` → `deliver`
+- State machine: `toStore` → `pickup` (in the store's pickup area) → `toDelivery` → `deliver`
   (stands still at the point, M1 delivers) → `toStore` again.
+- Where it goes (`BotCityPlan`, the fields of `contracts/city_plan.json`): to the store it leaves
+  the lane and drives into the middle of `stores[].pickup`; to a delivery point it comes along
+  the side of the road that has the point (`delivery_candidates[].side`, the place of M1's
+  `candidatePositions`) and stops in the lane next to it. If it stands at a point for 4 s and
+  M1 does not take the package, it comes round again. A plan without these fields: it stops at
+  the store crossing and in the middle of the road, as before.
 - Path following: looks at a point on the lane a little ahead (further when faster), slows
   before corners and before the goal.
 - Cars in front: a car (or motorcycle) near the bot's own route, measured along the route, so a
@@ -150,5 +156,7 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
 - Skill 0–1 (`skillFromLevel`): top speed 7–16 m/s, reaction 0.6–0.05 s, steer noise 0.25–0.01.
 - Metric: `bot.routeChanges`, `fleet.routeChanges()`.
 
-`npm run demo:bots [city_plan.json]` runs it with a fake M1 and no server. Tests use a small
+`npm run demo:bots [city_plan.json]` runs it with a fake M1 and no server. `test/traffic/bots/m1Rules.ts`
+follows M1's pickup and delivery rules; its tests use `contracts/city_plan.json`: every team
+picks up and delivers, and the bot stops within 4 m at all 60 delivery points. Tests use a small
 kinematic motorcycle (`test/traffic/bots/helpers.ts`) until M3-1 is merged.

@@ -100,7 +100,7 @@ export function buildPath(
   frames: readonly EdgeFrame[],
   edgeIds: readonly number[],
   lane: number,
-  opts: { start?: Vec2; startEdgeS?: number; endS?: number } = {},
+  opts: { start?: Vec2; startEdgeS?: number; endS?: number; tail?: readonly Vec2[] } = {},
 ): Path {
   const points: Vec2[] = [];
   const ids: number[] = [];
@@ -118,6 +118,8 @@ export function buildPath(
     push(lanePoint(graph, f, lane, from), edgeId);
     push(lanePoint(graph, f, lane, to), edgeId);
   });
+  // Off the road at the end (into a store's pickup area), still counted on the last edge.
+  for (const p of opts.tail ?? []) push(p, edgeIds[edgeIds.length - 1]);
   if (points.length === 1) {
     points.push({ ...points[0] });
     ids.push(ids[0]);

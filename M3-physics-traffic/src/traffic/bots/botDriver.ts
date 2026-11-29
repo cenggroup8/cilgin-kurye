@@ -20,11 +20,32 @@
  */
 import type { Obstacle, Vec2 } from '../../common/types.js';
 import { Rng } from '../../common/rng.js';
+import { fromContractPoint } from '../../common/coords.js';
 import { buildEdgeFrames, lanePoint, type EdgeFrame } from '../graph/laneGeometry.js';
 import type { CityPlan } from '../graph/cityPlan.js';
 import { RoutePlanner, type RouteParams } from '../routes/routePlanner.js';
 import { angleDiff, buildPath, type Path } from './path.js';
 import { checkSkill, skillFromLevel, type BotSkill } from './skill.js';
+
+/**
+ * The fields of contracts/city_plan.json that the bots read: the routing fields, and where
+ * M1 gives a package (`stores[].pickup`) and puts a delivery point (`delivery_candidates[].side`,
+ * at the edge of the road; M1-game-server/src/delivery/candidates.ts). Without them a bot stops
+ * at the store's crossing and in the middle of the road, as before.
+ */
+export interface BotCityPlan extends CityPlan {
+  stores: readonly { team: number; node: number; pickup?: { x: number; z: number; radius_m: number } }[];
+  delivery_candidates: readonly { id: number; segment: number; t: number; side?: string }[];
+}
+
+/** Where a bot must go: a point next to the road, the edge it comes along, and the part off the road. */
+interface Target {
+  edgeId: number;
+  /** Where the bot stops (or turns off the road) on that edge. */
+  s: number;
+  /** Points off the road after the edge, last one = the goal. */
+  tail: Vec2[];
+}
 
 /** The record a phone sends (contracts/messages.md, `control`). */
 export interface BotControl {
@@ -78,6 +99,8 @@ export interface BotTuning {
   cornerSpeed: number;
   /** Bike max steer angle used to scale the steer output, radians. */
   maxSteerAngle: number;
+  /** Seconds standing at a delivery point before the bot decides it is in the wrong place. */
+  deliverWaitSeconds: number;
   /** Free space kept to a car in front when standing, metres. */
   followGap: number;
   /** Extra space for each m/s of the bot's speed (time gap), seconds. */
@@ -91,6 +114,7 @@ export const DEFAULT_BOT_TUNING: BotTuning = {
   brakeDecel: 4,
   cornerSpeed: 5,
   maxSteerAngle: 0.6,
+  deliverWaitSeconds: 4,
   followGap: 2,
   followHeadway: 0.8,
 };
@@ -111,13 +135,31 @@ export class BotFleet {
   readonly bots = new Map<number, BotDriver>();
   private readonly candidates: Map<number, { segment: number; t: number }>;
   private readonly storeNodes: Map<number, number>;
+  /** Delivery points next to the road (M3 coordinates), when the plan gives their side. */
+  private readonly candidatePoints = new Map<number, Vec2>();
+  /** Pickup areas of the stores, by store node. */
+  private readonly pickups = new Map<number, { at: Vec2; radius: number }>();
   private routeVersion = 0;
 
-  constructor(plan: CityPlan, readonly tuning: BotTuning = DEFAULT_BOT_TUNING) {
+  constructor(plan: BotCityPlan, readonly tuning: BotTuning = DEFAULT_BOT_TUNING) {
     this.planner = new RoutePlanner(plan);
     this.frames = buildEdgeFrames(this.planner.graph);
     this.candidates = new Map(plan.delivery_candidates.map(({ id, segment, t }) => [id, { segment, t }]));
     this.storeNodes = new Map(plan.stores.map(({ team, node }) => [team, node]));
+    // The same place as M1's candidatePositions(): the edge of the road on the point's side.
+    const edge = plan.grid.lanes_per_direction * plan.grid.lane_width_m;
+    const off: Record<string, [number, number]> = { N: [0, -edge], S: [0, edge], E: [edge, 0], W: [-edge, 0] };
+    for (const c of plan.delivery_candidates) {
+      const seg = plan.segments.find((g) => g.id === c.segment);
+      const a = seg && plan.nodes.find((n) => n.id === seg.a);
+      const b = seg && plan.nodes.find((n) => n.id === seg.b);
+      const o = c.side ? off[c.side] : undefined;
+      if (!a || !b || !o) continue;
+      this.candidatePoints.set(c.id, fromContractPoint(a.x + (b.x - a.x) * c.t + o[0], a.z + (b.z - a.z) * c.t + o[1]));
+    }
+    for (const st of plan.stores) {
+      if (st.pickup) this.pickups.set(st.node, { at: fromContractPoint(st.pickup.x, st.pickup.z), radius: st.pickup.radius_m });
+    }
   }
 
   /** Obstacle list or road speeds changed. Bots get new routes when a route may be different. */
@@ -153,6 +195,33 @@ export class BotFleet {
   candidate(id: number): { segment: number; t: number } | undefined {
     return this.candidates.get(id);
   }
+
+  /** Delivery point next to the road, or undefined when the plan has no side for it. */
+  candidatePoint(id: number): Vec2 | undefined {
+    return this.candidatePoints.get(id);
+  }
+
+  pickup(storeNode: number): { at: Vec2; radius: number } | undefined {
+    return this.pickups.get(storeNode);
+  }
+
+  /**
+   * The edge to come along so that the point is on the right (traffic drives on the right, so
+   * the bot rides on that side), and where on it to stop. Null when no road passes the point.
+   */
+  approach(p: Vec2, maxSide: number): { edgeId: number; s: number; side: number }[] {
+    const out: { edgeId: number; s: number; side: number }[] = [];
+    for (const e of this.planner.graph.edges) {
+      const f = this.frames[e.id];
+      const dx = p.x - f.start.x;
+      const dy = p.y - f.start.y;
+      const s = dx * f.dir.x + dy * f.dir.y;
+      const side = dx * f.right.x + dy * f.right.y;
+      if (s < 0 || s > f.length || side <= 0 || side > maxSide) continue;
+      out.push({ edgeId: e.id, s, side });
+    }
+    return out.sort((a, b) => a.side - b.side);
+  }
 }
 
 export class BotDriver {
@@ -175,6 +244,8 @@ export class BotDriver {
   private clock = 0;
   /** Something is right in front this tick. */
   private blocked = false;
+  /** Time standing at the delivery point without M1 taking the package. */
+  private waitTime = 0;
 
   constructor(
     private readonly fleet: BotFleet,
@@ -232,8 +303,18 @@ export class BotDriver {
     }
     if (this.phase === 'pickup' || this.phase === 'deliver') {
       this.stuckTime = 0;
+      // Standing at the delivery point and M1 does not take the package: the bot is in the wrong
+      // place, so it comes round again. (At the store waiting is right: M1 may have no point free.)
+      if (this.phase === 'deliver' && pose.speed < 0.5) this.waitTime += dt;
+      if (this.phase === 'deliver' && this.waitTime > this.fleet.tuning.deliverWaitSeconds) {
+        this.waitTime = 0;
+        this.phase = 'toDelivery';
+        this.plan(pose, goal, true);
+        return this.control(0, 1, 0);
+      }
       return this.control(0, 1, this.steerTo(pose, end, dt));
     }
+    this.waitTime = 0;
 
     // Look ahead point: further ahead when faster.
     const look = 3 + 0.6 * pose.speed;
@@ -285,41 +366,74 @@ export class BotDriver {
 
     let route: number[] | null = null;
     let endS: number | undefined;
-    const c = goal.kind === 'delivery' ? this.fleet.candidate(goal.id) : undefined;
-    const search = (node: number, incoming: number) => goal.kind === 'store'
-      ? planner.route(node, goal.id, incoming)
-      : planner.routeToCandidate(node, goal.id);
-    let r = search(startNode, here.edgeId);
-    if (avoidRoad !== undefined && r && r.edgeIds.length > 0 && graph.edges[r.edgeIds[0]].roadId === avoidRoad) {
-      // The best way goes back onto the blocked road: take the best way that starts on another road.
-      r = null;
-      let best = Infinity;
-      for (const e of graph.outgoing(startNode)) {
-        if (e.roadId === avoidRoad) continue;
-        const rest = search(e.to, e.id);
-        const seconds = rest ? rest.seconds + this.fleet.frames[e.id].length / this.skill.maxSpeedMps : Infinity;
-        if (rest && seconds < best) {
-          best = seconds;
-          r = { edgeIds: [e.id, ...rest.edgeIds], seconds };
+    let tail: Vec2[] = [];
+    const targets = this.targets(goal);
+    if (targets.length > 0) {
+      // Come along the edge that has the goal on its right, stop there (or turn off into the store).
+      const v = this.skill.maxSpeedMps;
+      let best: { edges: number[]; seconds: number; target: Target } | null = null;
+      for (const target of targets) {
+        const e = graph.edges[target.edgeId];
+        let way: { edges: number[]; seconds: number } | null = null;
+        if (here.edgeId === target.edgeId && target.s > here.s + 2) {
+          way = { edges: [], seconds: (target.s - here.s) / v };
+        } else {
+          const starts = avoidRoad === undefined
+            ? [{ node: startNode, incoming: here.edgeId, first: [] as number[], extra: 0 }]
+            : graph.outgoing(startNode).filter((o) => o.roadId !== avoidRoad).map((o) => ({
+              node: o.to, incoming: o.id, first: [o.id], extra: this.fleet.frames[o.id].length / v,
+            }));
+          for (const st of starts) {
+            const r = st.node === e.from ? { edgeIds: [], seconds: 0 } : planner.route(st.node, e.from, st.incoming);
+            if (!r) continue;
+            const seconds = st.extra + r.seconds + target.s / v;
+            if (!way || seconds < way.seconds) way = { edges: [...st.first, ...r.edgeIds, target.edgeId], seconds };
+          }
+        }
+        if (way && (!best || way.seconds < best.seconds)) best = { ...way, target };
+      }
+      if (best) {
+        route = best.edges;
+        endS = best.target.s;
+        tail = best.target.tail;
+      }
+    } else {
+      const c = goal.kind === 'delivery' ? this.fleet.candidate(goal.id) : undefined;
+      const search = (node: number, incoming: number) => goal.kind === 'store'
+        ? planner.route(node, goal.id, incoming)
+        : planner.routeToCandidate(node, goal.id);
+      let r = search(startNode, here.edgeId);
+      if (avoidRoad !== undefined && r && r.edgeIds.length > 0 && graph.edges[r.edgeIds[0]].roadId === avoidRoad) {
+        // The best way goes back onto the blocked road: take the best way that starts on another road.
+        r = null;
+        let best = Infinity;
+        for (const e of graph.outgoing(startNode)) {
+          if (e.roadId === avoidRoad) continue;
+          const rest = search(e.to, e.id);
+          const seconds = rest ? rest.seconds + this.fleet.frames[e.id].length / this.skill.maxSpeedMps : Infinity;
+          if (rest && seconds < best) {
+            best = seconds;
+            r = { edgeIds: [e.id, ...rest.edgeIds], seconds };
+          }
         }
       }
-    }
-    if (goal.kind === 'store') {
-      route = r?.edgeIds ?? null;
-    } else {
-      if (c && r) {
-        route = r.edgeIds;
-        const last = route[route.length - 1];
-        // The candidate may be on the edge the bot is on right now.
-        const onHere = graph.edges[here.edgeId].roadId === c.segment;
-        if (onHere) {
-          const s = here.edgeId % 2 === 0 ? c.t : 1 - c.t;
-          const atS = s * this.fleet.frames[here.edgeId].length;
-          if (atS > here.s + 2) route = [];
+      if (goal.kind === 'store') {
+        route = r?.edgeIds ?? null;
+      } else {
+        if (c && r) {
+          route = r.edgeIds;
+          const last = route[route.length - 1];
+          // The candidate may be on the edge the bot is on right now.
+          const onHere = graph.edges[here.edgeId].roadId === c.segment;
+          if (onHere) {
+            const s = here.edgeId % 2 === 0 ? c.t : 1 - c.t;
+            const atS = s * this.fleet.frames[here.edgeId].length;
+            if (atS > here.s + 2) route = [];
+          }
+          const lastId = route.length > 0 ? last : here.edgeId;
+          const f = c.t * this.fleet.frames[lastId].length;
+          endS = lastId % 2 === 0 ? f : this.fleet.frames[lastId].length - f;
         }
-        const lastId = route.length > 0 ? last : here.edgeId;
-        const f = c.t * this.fleet.frames[lastId].length;
-        endS = lastId % 2 === 0 ? f : this.fleet.frames[lastId].length - f;
       }
     }
     const old = this.pathEdges;
@@ -332,6 +446,7 @@ export class BotDriver {
         start: { x: pose.x, y: pose.y },
         startEdgeS: here.s,
         endS: route.length === 0 ? Math.max(here.s, endS ?? 0) : endS,
+        tail,
       });
       this.pathEdges = edges;
     }
@@ -340,6 +455,32 @@ export class BotDriver {
     this.goal = goal;
     this.progress = 0;
     this.routeVersion = this.fleet.version;
+  }
+
+  /**
+   * Where the goal is next to the road, when the plan says it: a delivery point at the edge of
+   * the road on its side, or the store's pickup area beside its crossing.
+   */
+  private targets(goal: Goal): Target[] {
+    const graph = this.fleet.planner.graph;
+    const laneOff = (this.lane() + 0.5) * graph.laneWidth;
+    if (goal.kind === 'delivery') {
+      const p = this.fleet.candidatePoint(goal.id);
+      if (!p) return [];
+      // The point is at the edge of the road: stop in the lane next to it.
+      return this.fleet.approach(p, graph.laneWidth * graph.roads[0].lanesPerDirection + 1)
+        .map(({ edgeId, s }) => ({ edgeId, s, tail: [] }));
+    }
+    const pk = this.fleet.pickup(goal.id);
+    if (!pk) return [];
+    // The pickup area is off the road: leave the lane before it and drive in to its middle.
+    return this.fleet.approach(pk.at, 60).map(({ edgeId, s, side }) => {
+      const f = this.fleet.frames[edgeId];
+      const turnS = Math.max(0, s - Math.min(8, side - laneOff));
+      const edgeOfRoad = { x: f.start.x + f.dir.x * s + f.right.x * (graph.laneWidth * graph.roads[0].lanesPerDirection + 1),
+        y: f.start.y + f.dir.y * s + f.right.y * (graph.laneWidth * graph.roads[0].lanesPerDirection + 1) };
+      return { edgeId, s: turnS, tail: [edgeOfRoad, pk.at] };
+    });
   }
 
   private lane(): number {

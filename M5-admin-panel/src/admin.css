@@ -140,7 +140,7 @@
 .ck-admin .board-pill.online::before { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
 
 .ck-admin .main-column { min-width: 0; display: flex; flex-direction: column; }
-.ck-admin main { width: 100%; max-width: 1720px; padding: var(--s5) var(--s5) var(--s6); outline: none; }
+.ck-admin main { width: 100%; max-width: 1720px; margin-inline: auto; padding: var(--s5) var(--s5) var(--s6); outline: none; }
 .ck-admin .page-head { display: grid; gap: 6px; margin-bottom: var(--s5); }
 .ck-admin section[data-page] h1:focus { outline: none; }
 
@@ -206,30 +206,24 @@
 
 /* ── Dashboard grid ─────────────────────────────────────────────────────── */
 .ck-admin .dash {
-  display: grid; gap: var(--s4);
+  display: grid;
   grid-template-columns: minmax(0, 2.4fr) minmax(14rem, 1fr);
-  grid-template-areas:
-    "map    strip"
-    "map    entity"
-    "map    eq"
-    "map    quake"
-    "kpi    kpi"
-    "quick  recent";
+  gap: var(--s4);
   align-items: start;
 }
-.ck-admin .strip-card { grid-area: strip; --accent: var(--blue); }
-.ck-admin .map-card { grid-area: map; --accent: var(--orange); }
-.ck-admin .kpi-row { grid-area: kpi; }
-.ck-admin .entity-card { grid-area: entity; --accent: var(--emerald); }
-.ck-admin .eq-card { grid-area: eq; --accent: var(--cyan); }
-.ck-admin .dash .quake-card { grid-area: quake; }
-.ck-admin .quick-card { grid-area: quick; --accent: var(--blue); }
-.ck-admin .recent-card { grid-area: recent; --accent: var(--purple); }
+.ck-admin :is(.dash-main, .dash-aside) { display: grid; gap: var(--s4); min-width: 0; }
+.ck-admin .dash-main { container-type: inline-size; }
+.ck-admin .map-card { --accent: var(--orange); }
+.ck-admin .entity-card { --accent: var(--emerald); }
+.ck-admin .eq-card { --accent: var(--cyan); }
+.ck-admin #quake-alert { --accent: var(--coral); }
+.ck-admin .quick-card { --accent: var(--blue); }
+.ck-admin .recent-card { --accent: var(--purple); }
 
 /* Team scores stay next to the map. The match timer is in the command bar. */
 .ck-admin .strip-card { --accent: var(--orange); padding: var(--s3) var(--s4) var(--s4); }
 .ck-admin .strip-card h2 { margin-bottom: var(--s3); }
-.ck-admin .teams { list-style: none; padding: 0; display: grid; gap: var(--s2); }
+.ck-admin .teams { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
 .ck-admin .team {
   display: grid;
   gap: 3px;
@@ -247,17 +241,14 @@
 .ck-admin .led.on { background: var(--team); }
 
 /* Telemetry: four modules, each with its own colour. */
-.ck-admin .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); height: 100%; }
+.ck-admin .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .ck-admin .kpi {
   --accent: var(--cyan);
-  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2px;
-  padding: var(--s4); border-radius: var(--r-l);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--raised)), #101829 70%);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  box-shadow: var(--lift);
-  transition: transform .18s var(--ease), border-color .18s var(--ease);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: var(--s4); border-radius: var(--r-m);
+  background: var(--raised);
+  border: 1px solid var(--edge);
 }
-.ck-admin .kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .ck-admin .kpi.tone-blue { --accent: var(--blue); }
 .ck-admin .kpi.tone-cyan { --accent: var(--cyan); }
 .ck-admin .kpi.tone-green { --accent: var(--emerald); }
@@ -271,7 +262,8 @@
 .ck-admin .kpi-detail { color: var(--ink-3); font: .74rem/1.4 var(--mono); }
 .ck-admin .kpi .area-spark { width: 100%; height: 40px; margin-top: auto; padding-top: var(--s2); color: var(--accent); }
 .ck-admin .area-spark .line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.ck-admin .kpi-bar { height: 10px; margin-top: auto; border-radius: 999px; background: rgba(8, 13, 25, .8); overflow: hidden; box-shadow: inset 0 0 0 1px var(--edge); }
+.ck-admin .kpi-bar { height: 8px; margin-top: auto; border-radius: 999px; background: rgba(8, 13, 25, .8); overflow: hidden; box-shadow: inset 0 0 0 1px var(--edge); }
+.ck-admin .kpi:has(.kpi-bar) .kpi-detail { margin-bottom: var(--s2); }
 .ck-admin .kpi-bar span { display: block; height: 100%; border-radius: inherit; background: repeating-linear-gradient(90deg, var(--accent) 0 10px, color-mix(in srgb, var(--accent) 70%, #000) 10px 12px); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); transition: width .4s var(--ease); }
 
 /* Couriers and roads */
@@ -287,17 +279,22 @@
 .ck-admin .chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
 .ck-admin .chip { padding: 3px 10px; border-radius: 999px; font-size: .76rem; font-weight: 600; color: #fde68a; background: rgba(245, 158, 11, .12); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, .35); }
 
-/* Ping equaliser */
-.ck-admin .eq { list-style: none; padding: 10px 8px 8px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s2); align-items: end; border-radius: var(--r-m); background: rgba(8, 13, 25, .6); box-shadow: inset 0 0 0 1px var(--edge); }
-.ck-admin .eq-bar { display: grid; justify-items: center; gap: 5px; --c: var(--emerald); }
-.ck-admin .eq-bar[data-level="warn"] { --c: var(--warn); }
-.ck-admin .eq-bar[data-level="bad"] { --c: var(--bad); }
-.ck-admin .eq-col { display: grid; gap: 3px; width: 100%; max-width: 1.6rem; }
-.ck-admin .seg { height: 6px; border-radius: 2px; background: rgba(148, 163, 184, .1); transition: background .25s var(--ease); }
-.ck-admin .seg.on { background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent); }
-.ck-admin .eq-value { font: 600 .72rem/1.2 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.ck-admin .eq-label { font: 600 .7rem/1.2 var(--mono); color: var(--ink-3); }
-.ck-admin .eq-scale { margin-top: var(--s3); color: var(--ink-3); font: .72rem/1.4 var(--mono); }
+/* Phone latency */
+.ck-admin .eq-card > h2 { margin-bottom: var(--s2); }
+.ck-admin .eq-intro { margin-bottom: var(--s3); color: var(--ink-3); font-size: .8rem; }
+.ck-admin .eq { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.ck-admin .eq-bar { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 5px; padding: 6px 8px; border-radius: var(--r-s); background: var(--bg-2); }
+.ck-admin .eq-card [data-level="good"] { --c: var(--emerald); }
+.ck-admin .eq-card [data-level="warn"] { --c: var(--warn); }
+.ck-admin .eq-card [data-level="bad"] { --c: var(--coral); }
+.ck-admin .eq-meter { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
+.ck-admin .seg { height: 3px; border-radius: 2px; background: var(--edge-2); }
+.ck-admin .seg.on { background: var(--c); }
+.ck-admin :is(.eq-value, .eq-label) { font: 600 .72rem/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.ck-admin .eq-value { justify-self: end; color: var(--ink-2); white-space: nowrap; }
+.ck-admin .eq-label { color: var(--ink-3); }
+.ck-admin .eq-scale { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); list-style: none; padding: 0; margin-top: var(--s3); color: var(--ink-3); font-size: .72rem; }
+.ck-admin .eq-scale li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; vertical-align: .1em; border-radius: 50%; background: var(--c); }
 
 /* Earthquake: the one red module on the page. */
 .ck-admin .quake-card {
@@ -311,24 +308,13 @@
 .ck-admin .quake-title { display: flex; align-items: center; gap: 10px; margin-bottom: var(--s3); color: var(--coral); }
 .ck-admin .quake-title svg { width: 1.9rem; height: 1.9rem; padding: 5px; border-radius: 9px; background: rgba(239, 68, 68, .16); box-shadow: inset 0 0 0 1px rgba(239, 68, 68, .4); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ck-admin .quake-title h2 { color: #fff; }
-.ck-admin .seismo { display: block; width: 100%; height: 46px; margin-bottom: var(--s3); color: var(--coral); border-radius: 8px; background: repeating-linear-gradient(90deg, rgba(255, 107, 114, .07) 0 1px, transparent 1px 24px); }
-.ck-admin .seismo path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 4px rgba(255, 107, 114, .7)); }
-.ck-admin .seismo line { stroke: rgba(255, 107, 114, .25); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ck-admin .quake-body { display: grid; gap: var(--s2); }
-.ck-admin .quake-state { font-weight: 700; color: var(--red-ink); }
+.ck-admin .quake-state { font-size: .88rem; font-weight: 650; }
 .ck-admin .quake-detail { color: var(--ink-2); font-size: .88rem; }
-.ck-admin .quake-go {
-  display: block; margin-top: var(--s3); padding: 11px var(--s4) 9px; border-radius: var(--r-m); text-align: center; text-decoration: none;
-  font: 700 1.02rem/1.3 var(--display); color: #fff; letter-spacing: .01em;
-  background: linear-gradient(180deg, #ef4450, #c62533); border: 1px solid #ff8a90; border-bottom: 3px solid #7c121c;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 0 0 3px rgba(239, 68, 68, .14), 0 10px 24px -10px rgba(239, 68, 68, .8);
-  transition: transform .08s var(--ease), filter .15s var(--ease);
-}
-.ck-admin .quake-go:hover { filter: brightness(1.1); transform: translateY(-1px); }
-.ck-admin .quake-go:active { transform: translateY(2px); }
+.ck-admin .quake-go { justify-self: start; margin-top: var(--s1); }
 
 /* Quick settings: adjustment modules */
-.ck-admin .quicks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
+.ck-admin .quicks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .ck-admin .quick { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-m); background: rgba(8, 13, 25, .55); box-shadow: inset 0 0 0 1px var(--edge); transition: box-shadow .15s var(--ease); }
 .ck-admin .quick:hover, .ck-admin .quick:focus-within { box-shadow: inset 0 0 0 1px rgba(54, 120, 255, .45); }
 .ck-admin .quick-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
@@ -443,14 +429,21 @@
 .ck-admin.is-stale .topbar .timer { color: var(--ink-3); text-shadow: none; }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
+@container (min-width: 38rem) {
+  .ck-admin .quicks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 42rem) {
+  .ck-admin .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 68rem) {
   .ck-admin .topbar { gap: var(--s3); }
   .ck-admin .mark { order: 6; flex-basis: 100%; }
 }
 @media (max-width: 60rem) {
-  .ck-admin .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ck-admin .quicks { grid-template-columns: minmax(0, 1fr); }
-  .ck-admin .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "strip" "kpi" "entity" "eq" "quake" "quick" "recent"; }
+  .ck-admin .dash { grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
+  .ck-admin :is(.dash-main, .dash-aside) { display: contents; }
+  .ck-admin .map-card { order: -2; }
+  .ck-admin .strip-card { order: -1; }
 }
 @media (max-width: 52rem) {
   .ck-admin .topbar { position: static; padding: var(--s3) var(--s4); gap: var(--s3); }
@@ -470,7 +463,6 @@
   .ck-admin main { padding: var(--s4) var(--s3) var(--s6); }
   .ck-admin .banner { margin: var(--s3) var(--s3) 0; }
   .ck-admin .card { padding: var(--s4); }
-  .ck-admin .teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ck-admin .kpi-value { font-size: 1.4rem; }
   .ck-admin .log li { grid-template-columns: auto 1fr; }
   .ck-admin .log .msg { grid-column: 1 / -1; }
@@ -484,9 +476,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ck-admin *, .ck-admin *::before, .ck-admin *::after { transition: none !important; animation: none !important; }
-  .ck-admin .kpi:hover, .ck-admin button:hover:not(:disabled), .ck-admin .quake-go:hover { transform: none; }
+  .ck-admin button:hover:not(:disabled) { transform: none; }
 }
 @media (forced-colors: active) {
-  .ck-admin :is(.led.on, .seg.on, .status-row .dot, .board-pill::before, .server-pill::before) { forced-color-adjust: none; }
+  .ck-admin :is(.led.on, .seg.on, .status-row .dot),
+  .ck-admin :is(.eq-scale li, .board-pill, .server-pill)::before { forced-color-adjust: none; }
   .ck-admin .nav a[aria-current="page"] { outline: 2px solid CanvasText; }
 }

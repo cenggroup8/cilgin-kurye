@@ -11,6 +11,8 @@ import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, typ
 
 const DOTS = 30;
 const EQ_SEGMENTS = 12;
+const PING_GOOD_BELOW_MS = 60;
+const PING_WARN_MAX_MS = 150;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -27,7 +29,7 @@ export function litDots(scores: readonly (number | undefined)[], dots = DOTS): n
 
 /** Lit segments of each equaliser bar: the ping against a scale of at least 150 ms. */
 export function eqSegments(pings: readonly (number | undefined)[], segments = EQ_SEGMENTS): number[] {
-  const top = Math.max(150, ...pings.map((p) => p ?? 0));
+  const top = Math.max(PING_WARN_MAX_MS, ...pings.map((p) => p ?? 0));
   return pings.map((p) => (p === undefined || p <= 0 ? 0 : Math.max(1, Math.min(segments, Math.round((p / top) * segments)))));
 }
 
@@ -99,7 +101,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const c = couriers(store);
     const net = playerNet(store);
     const ping = average(net.map((n) => n.pingMs));
-    const pingTrend = areaSparkline(averageSeries(store, /^net\.\d+\.ping_ms$/), 'Ortalama ping eğilimi');
+    const pingTrend = areaSparkline(averageSeries(store, /^net\.\d+\.ping_ms$/), 'Ortalama telefon gecikmesi eğilimi');
     const npcSpeed = store.metrics.get('traffic.npc_speed_mps');
     const board = store.board;
     const delay = store.metrics.get('board.delay_ms');
@@ -111,8 +113,8 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
         extra: c && c.total > 0 ? bar(c.riding, c.total, `${c.total} kuryeden ${c.riding} yolda`) : undefined,
       }),
       kpi({
-        title: 'Ortalama ping', iconName: 'signal',
-        tone: ping === undefined ? 'cyan' : ping > 150 ? 'red' : ping > 60 ? 'amber' : 'cyan',
+        title: 'Ortalama gecikme', iconName: 'signal',
+        tone: ping === undefined || ping < PING_GOOD_BELOW_MS ? 'cyan' : ping > PING_WARN_MAX_MS ? 'red' : 'amber',
         value: formatNumber(ping, 'ms'),
         detail: net.length > 0 ? `${net.length} telefon ölçülüyor` : 'Ölçüm yok',
         extra: pingTrend,
@@ -157,35 +159,50 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     entity.replaceChildren(...parts);
   }
 
-  // ── Ping of every phone as an LED equaliser ──
+  // ── Round-trip latency by player ──
+  const eqIntro = el('p', 'eq-intro', 'Telefon ile sunucu arasındaki gidiş-dönüş süresi.');
+  const eqScale = el('ul', 'eq-scale');
+  eqScale.setAttribute('aria-label', 'Gecikme aralıkları');
+  ([
+    ['good', `İyi <${PING_GOOD_BELOW_MS} ms`],
+    ['warn', `Orta ${PING_GOOD_BELOW_MS}–${PING_WARN_MAX_MS} ms`],
+    ['bad', `Yüksek >${PING_WARN_MAX_MS} ms`],
+  ] as const).forEach(([level, label]) => {
+    const item = el('li', undefined, label);
+    item.dataset.level = level;
+    eqScale.append(item);
+  });
+
   function renderEq() {
     const net = playerNet(store);
     if (net.length === 0) {
       eq.replaceChildren(el('p', 'empty', store.synced
-        ? 'Telefonlar bağlanınca sunucu her birinin pingini saniyede iki kez ölçer.' : 'Sunucudan ilk veriler bekleniyor…'));
+        ? 'Telefonlar bağlanınca gecikme burada görünür.' : 'Sunucudan ilk veriler bekleniyor…'));
       return;
     }
     const lit = eqSegments(net.map((n) => n.pingMs));
     const bars = el('ol', 'eq');
     net.forEach((n, i) => {
       const li = el('li', 'eq-bar');
-      const ping = n.pingMs ?? 0;
-      li.dataset.level = ping > 150 ? 'bad' : ping > 60 ? 'warn' : 'good';
-      const column = el('div', 'eq-col');
-      column.setAttribute('role', 'img');
-      column.setAttribute('aria-label', `Oyuncu ${n.player + 1}: ${formatNumber(n.pingMs, 'ms')}`);
-      for (let k = EQ_SEGMENTS - 1; k >= 0; k--) column.append(el('span', k < lit[i]! ? 'seg on' : 'seg'));
-      li.append(el('span', 'eq-value', formatNumber(n.pingMs)), column, el('span', 'eq-label', `O${n.player + 1}`));
+      const ping = n.pingMs;
+      if (ping !== undefined) li.dataset.level = ping < PING_GOOD_BELOW_MS ? 'good' : ping <= PING_WARN_MAX_MS ? 'warn' : 'bad';
+      const label = el('span', 'eq-label', `O${n.player + 1}`);
+      label.setAttribute('aria-hidden', 'true');
+      const playerName = el('span', 'visually-hidden', `Oyuncu ${n.player + 1}`);
+      const meter = el('div', 'eq-meter');
+      meter.setAttribute('aria-hidden', 'true');
+      for (let k = 0; k < EQ_SEGMENTS; k++) meter.append(el('span', k < lit[i]! ? 'seg on' : 'seg'));
+      li.append(label, playerName, el('span', 'eq-value', formatNumber(ping, 'ms')), meter);
       bars.append(li);
     });
-    eq.replaceChildren(bars, el('p', 'eq-scale', 'ms, oyuncu başına. Yeşil 60 ms altı, sarı 150 ms altı, kırmızı üstü.'));
+    eq.replaceChildren(eqIntro, bars, eqScale);
   }
 
   // ── Earthquake card: built once, so a keyboard focus on its link is never lost ──
   const quakeState = el('p', 'quake-state');
   const quakeLast = el('p', 'quake-detail');
   const quakeBoard = el('p', 'quake-detail');
-  const quakeGo = el('a', 'quake-go', 'Deprem paneline git');
+  const quakeGo = el('a', 'link quake-go', 'Deprem paneline git');
   quakeGo.href = '#/deprem';
   quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard, quakeGo);
   const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };

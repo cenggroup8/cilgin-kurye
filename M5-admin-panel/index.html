@@ -56,54 +56,51 @@
             <h1 id="h-panel" tabindex="-1">Kontrol paneli</h1>
           </div>
           <div class="dash">
-            <section class="card map-card" aria-labelledby="h-map-small">
-              <div class="card-head">
-                <h2 id="h-map-small"><span class="h-icon"><span data-lucide="map"></span></span>Canlı harita</h2>
-                <a class="map-expand" href="#/harita" aria-label="Haritayı büyük göster" title="Haritayı büyük göster"><span data-lucide="zoom-in"></span></a>
-              </div>
-              <div class="map-slot" data-map-slot="panel"></div>
-            </section>
-            <section class="card strip-card" aria-labelledby="h-match-score">
-              <h2 id="h-match-score"><span class="h-icon"><span data-lucide="package"></span></span>Takım skorları</h2>
-              <div id="match-strip"></div>
-            </section>
-            <section class="kpi-row" aria-label="Telemetri">
-              <div id="kpi-tiles" class="kpis"></div>
-            </section>
-            <section class="card entity-card" aria-labelledby="h-entity">
-              <h2 id="h-entity"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17h3l2.5-6h5l2 4H20M7.5 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm14 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM13 7h3l2 4" /></svg></span>Kuryeler ve yollar</h2>
-              <div id="entity-status"></div>
-            </section>
-            <section class="card eq-card" aria-labelledby="h-eq">
-              <h2 id="h-eq"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0" /><circle cx="12" cy="20" r="1" /></svg></span>Telefon pingleri</h2>
-              <div id="net-eq"></div>
-            </section>
-            <section class="card quake-card" id="quake-alert" aria-labelledby="h-quake-alert">
-              <div class="quake-title">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-5 3 10 3-14 3 13 2-4h3" /></svg>
-                <h2 id="h-quake-alert">Deprem</h2>
-              </div>
-              <svg class="seismo" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true">
-                <line x1="0" y1="22" x2="240" y2="22" />
-                <path d="M0 22h46l4-3 4 5 4-9 5 16 5-24 6 30 5-22 4 12 4-6 4 2h40l3-4 4 7 4-10 4 12 4-5h64" />
-              </svg>
-              <div class="quake-body"></div>
-            </section>
-            <section class="card quick-card" aria-labelledby="h-quick">
-              <div class="card-head">
-                <h2 id="h-quick"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></span>Hızlı ayarlar</h2>
-                <a class="link" href="#/parametreler">Bütün parametreler</a>
-              </div>
-              <div id="quick-controls" class="quicks"></div>
-            </section>
-            <section class="card recent-card" aria-labelledby="h-recent">
-              <div class="card-head">
-                <h2 id="h-recent"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg></span>Son olaylar</h2>
-                <span class="muted" id="event-count"></span>
-                <a class="link" href="#/olaylar">Hepsi</a>
-              </div>
-              <ol id="recent-events" class="log"></ol>
-            </section>
+            <div class="dash-main">
+              <section class="card map-card" aria-labelledby="h-map-small">
+                <div class="card-head">
+                  <h2 id="h-map-small"><span class="h-icon"><span data-lucide="map"></span></span>Canlı harita</h2>
+                  <a class="map-expand" href="#/harita" aria-label="Haritayı büyük göster" title="Haritayı büyük göster"><span data-lucide="zoom-in"></span></a>
+                </div>
+                <div class="map-slot" data-map-slot="panel"></div>
+              </section>
+              <section class="kpi-row" aria-label="Telemetri">
+                <div id="kpi-tiles" class="kpis"></div>
+              </section>
+              <section class="card quick-card" aria-labelledby="h-quick">
+                <div class="card-head">
+                  <h2 id="h-quick"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></span>Hızlı ayarlar</h2>
+                  <a class="link" href="#/parametreler">Bütün parametreler</a>
+                </div>
+                <div id="quick-controls" class="quicks"></div>
+              </section>
+            </div>
+            <div class="dash-aside">
+              <section class="card strip-card" aria-labelledby="h-match-score">
+                <h2 id="h-match-score"><span class="h-icon"><span data-lucide="package"></span></span>Takım skorları</h2>
+                <div id="match-strip"></div>
+              </section>
+              <section class="card entity-card" aria-labelledby="h-entity">
+                <h2 id="h-entity"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17h3l2.5-6h5l2 4H20M7.5 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm14 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM13 7h3l2 4" /></svg></span>Kuryeler ve yollar</h2>
+                <div id="entity-status"></div>
+              </section>
+              <section class="card eq-card" aria-labelledby="h-eq">
+                <h2 id="h-eq"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0" /><circle cx="12" cy="20" r="1" /></svg></span>Telefon gecikmesi</h2>
+                <div id="net-eq"></div>
+              </section>
+              <section class="card" id="quake-alert" aria-labelledby="h-quake-alert">
+                <h2 id="h-quake-alert"><span class="h-icon"><span data-lucide="activity"></span></span>Deprem</h2>
+                <div class="quake-body"></div>
+              </section>
+              <section class="card recent-card" aria-labelledby="h-recent">
+                <div class="card-head">
+                  <h2 id="h-recent"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg></span>Son olaylar</h2>
+                  <span class="muted" id="event-count"></span>
+                  <a class="link" href="#/olaylar">Hepsi</a>
+                </div>
+                <ol id="recent-events" class="log"></ol>
+              </section>
+            </div>
           </div>
         </section>
 

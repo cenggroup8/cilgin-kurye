@@ -13,6 +13,16 @@ nothing from mail or chat.
 
 ## Requests to Hasan Hüseyin
 
+State on 30 November. The first six rows are closed: #83, #116 and #119 are merged (Hasan Hüseyin
+approved #116), and #86 was closed after #117.
+
+| Request | Source | State |
+|---|---|---|
+| Demo riders in lanes, slowdown, `obstacle_ahead` | Batuhan, [#49](https://github.com/cenggroup8/cilgin-kurye/issues/49#issuecomment-7254925365) | Done in #125, [answered](https://github.com/cenggroup8/cilgin-kurye/issues/49#issuecomment-7262842965) |
+| Anything left on #86? | Batuhan, [#86](https://github.com/cenggroup8/cilgin-kurye/pull/86#issuecomment-7254447815) | Nothing, [answered](https://github.com/cenggroup8/cilgin-kurye/pull/86#issuecomment-7262843674) |
+
+### Table of 29 November
+
 | Task | Source | State on 29 November | Next |
 |---|---|---|---|
 | Enter sends `param_set` twice | Ayşe, review on #83 | Fixed (fb7612c) with a test, pushed, [answered](https://github.com/cenggroup8/cilgin-kurye/pull/83#discussion_r4729159829) | Review of #83 |

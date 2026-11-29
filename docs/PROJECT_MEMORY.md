@@ -1,6 +1,6 @@
 # Project memory
 
-State on 29 November 2026 (`main` = cdfd742). Check GitHub before relying on it.
+State on 30 November 2026 (`main` = 43b378a). Check GitHub before relying on it.
 Module descriptions are in each module's README; this file keeps what they do not.
 
 ## Goal and date
@@ -28,10 +28,10 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 
 | Package | State |
 |---|---|
-| M2-3 state broadcaster, ping, bots (#36) | Merged (#84, #103). `state` to the admin does not yet have the `AdminState` shape; Umutcan's #116 fixes it and waits for review. |
-| M5-2 parameter manager, fake server (#49) | #83 open against `main`, mergeable. #117 contains its older commits. |
-| Admin layout | #86 draft on top of #83. #117 contains it up to 25b2795. On #86 the hidden map logs a negative `arc` radius; #117 skips drawing it (f5d7f71). |
-| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85). Part 2 not written, see below. |
+| M2-3 state broadcaster, ping, bots (#36) | Done and merged (#84, #103). Umutcan's #116 added the `AdminState` shape. |
+| M5-2 parameter manager, fake server (#49) | Merged (#83, through #117). #125 open: demo riders in lanes, traffic slowdown, `obstacle_ahead` on the courier's road. |
+| Admin layout | Merged through #117; #86 closed. Batuhan changed the dashboard after that (#121). |
+| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85), power limit fix merged (#119). Part 2 not written, see below. |
 
 ### M6-3 part 2 (not started)
 
@@ -39,8 +39,8 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 - Wiring in `firmware/src/main.cpp`: load settings, USB console, `outputStage.setConfig/send`,
   fill the status message with `fps`, `maEst`, `errors`.
 - Library chosen: FastLED, NeoPixelBus if it causes trouble (#64).
-- Needs PlatformIO to build and a real board to verify. Umutcan's M6-2 PRs (#106, #109) also
-  change `main.cpp`, so agree on the order first.
+- Needs PlatformIO to build and a real board to verify. M6-2 is on `main` now; its calibration
+  uses defaults until M6-3 loads the stored values.
 
 ## Decisions
 
@@ -53,14 +53,12 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 
 ## Known problems
 
-- `main` on 29 November has only M5-1 in the admin page; the unified panel is #117.
-- Berk's map (#77): earlier review found a negative arc radius when the canvas width is 0, and
-  team colours that differ from the rest of the panel. Not rechecked against #117.
+- #50 holds Batuhan's notes for Berk's map (icons, lane width, cursor preview).
 - `M5-admin-panel/src/params/paramManager.ts` has no DOM test environment; its test uses a small stub.
+- The fake server's heavy traffic factor is a demo value, not M3 physics.
 
 ## Next steps
 
-1. Decide on the approval of #116 (test note posted).
-2. Agree with Batuhan whether #83 and #86 merge before #117 or close after it.
-3. Get #119 reviewed.
-4. M6-3 part 2.
+1. Get #125 reviewed (Batuhan).
+2. M6-3 part 2.
+3. Open decisions of #22 that touch M5 and M6 (K7, K10, K11).

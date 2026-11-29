@@ -39,6 +39,10 @@ interface Search {
   previous: number[];
 }
 
+function isMeasuredSpeed(speed: number | undefined): speed is number {
+  return speed !== undefined && Number.isFinite(speed) && speed >= 0;
+}
+
 export class RoutePlanner {
   readonly graph;
   private readonly frames;
@@ -70,7 +74,7 @@ export class RoutePlanner {
     this.update([]);
   }
 
-  /** Call with the current obstacle list and per-segment NPC speeds. Missing speeds mean free flow. */
+  /** NPC speeds already reflect heavy traffic. The multiplier estimates it on unmeasured roads. */
   update(
     obstacles: readonly Obstacle[],
     roadSpeedsMps: ReadonlyMap<number, number> = new Map(),
@@ -86,14 +90,14 @@ export class RoutePlanner {
     for (const { type, roadId } of obstacles) {
       if (!this.graph.roads[roadId]) continue;
       const factor = type === 'roadWork' ? Infinity
-        : type === 'heavyTraffic' ? next.heavyTrafficMultiplier
+        : type === 'heavyTraffic' && !isMeasuredSpeed(roadSpeedsMps.get(roadId)) ? next.heavyTrafficMultiplier
         : type === 'accident' ? next.accidentMultiplier : 1;
       obstacleCosts[roadId] = Math.max(obstacleCosts[roadId], factor);
     }
     const costs = this.lengths.map((length, id) => {
       const speed = roadSpeedsMps.get(id);
-      const expectedSpeed = speed === undefined || !Number.isFinite(speed) || speed < 0
-        ? next.cruiseSpeedMps : Math.min(next.cruiseSpeedMps, Math.max(1, speed));
+      const expectedSpeed = isMeasuredSpeed(speed)
+        ? Math.min(next.cruiseSpeedMps, Math.max(1, speed)) : next.cruiseSpeedMps;
       return length * obstacleCosts[id] / expectedSpeed;
     });
     const changed = this.costs.length === 0 ||

@@ -27,6 +27,11 @@ const VECTORS = {
     dp: [[2, 0.7, 0.304, 0]],
     ob: [[12, 2, 0], [41, 3, 1], [20, 1, 0]],
     eq: [1, 0.52, 0.48, 7, 840] } },
+  // The end of a game: teams 0 and 2 have the same score (a draw), so two bits in `win`.
+  state_end: { t: "S", v: 1, sid: SID, seq: 61200, ts: 362000, d: {
+    ph: 4, tl: 0,
+    p: [[2, 1, 0, 1, 0.4248, 0.1962, 88, 0.5]],
+    dp: [], ob: [], eq: [], win: 5 } },
   config: { t: "C", v: 1, sid: SID, seq: 4, ts: 0, ack: true, d: {
     plan: PLAN, bright: 0.6, max_ma: 4000,
     tones: [[80, 160, 255], [0, 60, 220], [90, 255, 90], [0, 150, 40],

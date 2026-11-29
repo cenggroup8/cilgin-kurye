@@ -57,7 +57,9 @@ PostResult PostProcessor::process(const Rgb* in, Rgb* out, uint16_t count) const
     float f = lit > 0.0f ? (maxMa_ - idle) / lit : 0.0f;
     if (f < 0.0f) f = 0.0f;
     // Rounding can add a little; lower the factor until the estimate is under the limit.
-    for (int tries = 0; tries < 8; tries++) {
+    // Close to the idle current 8-bit steps are coarse and small cuts may change nothing,
+    // so after a few tries the cuts get bigger. The limit is never exceeded.
+    for (int tries = 0;; tries++) {
       for (uint16_t i = 0; i < count; i++) {
         out[i].r = scale(kGamma[in[i].r], bright_ * f);
         out[i].g = scale(kGamma[in[i].g], bright_ * f);
@@ -65,7 +67,8 @@ PostResult PostProcessor::process(const Rgb* in, Rgb* out, uint16_t count) const
       }
       r.maEst = estimateMa(out, count);
       if (r.maEst <= maxMa_ || f == 0.0f) break;
-      f *= 0.98f;
+      f *= tries < 8 ? 0.98f : 0.9f;
+      if (f < 0.001f) f = 0.0f;  // every output is 0 from here on
     }
     r.powerScale = f;
     r.limited = true;

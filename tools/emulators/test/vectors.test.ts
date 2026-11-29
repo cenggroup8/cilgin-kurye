@@ -27,8 +27,8 @@ function build(side: "server" | "board", v: BoardMsg): BoardMsg {
 }
 
 describe("contract vectors", () => {
-  it("has all ten", () => {
-    expect(VECTORS.map((v) => v.name).sort()).toEqual(["ack", "config", "hello", "ping", "pong", "quake", "sensor", "state", "status", "vibrate"]);
+  it("has all eleven", () => {
+    expect(VECTORS.map((v) => v.name).sort()).toEqual(["ack", "config", "hello", "ping", "pong", "quake", "sensor", "state", "state_end", "status", "vibrate"]);
   });
 
   for (const v of VECTORS) {
@@ -40,7 +40,7 @@ describe("contract vectors", () => {
   }
 
   it("server emulator encodes S, C, V, P and A byte for byte", () => {
-    for (const n of ["state", "config", "vibrate", "ping", "ack"]) {
+    for (const n of ["state", "state_end", "config", "vibrate", "ping", "ack"]) {
       const v = byName(n);
       expect(hex(build("server", v.json)), n).toBe(v.msgpack_hex);
     }

@@ -84,6 +84,11 @@ for (const v of vec.vectors) {
   check(pack(v.json).equals(raw), `vector ${v.name}: encode gives other bytes`);
   check(raw.length === v.bytes, `vector ${v.name}: byte count`);
   if (v.json.d && "plan" in v.json.d) check(v.json.d.plan === plan.version, `vector ${v.name}: plan version is not ${plan.version}`);
+  if (v.json.t === "S" && v.json.d && "win" in v.json.d) {
+    const w = v.json.d.win;
+    check(Number.isInteger(w) && w >= 0 && w <= 15, `vector ${v.name}: win must be a whole number 0–15`);
+    check(v.json.d.ph === 4, `vector ${v.name}: win only in phase 4 (end)`);
+  }
   // float32 keeps about 7 digits, so numbers are compared with 7 digits.
   const round = (obj) => JSON.parse(JSON.stringify(obj, (_k, x) => (typeof x === "number" ? Number(x.toPrecision(7)) : x)));
   let back;
@@ -101,7 +106,7 @@ const worst = { t: "S", v: 1, sid: 4294967295, seq: 4294967295, ts: 4294967295, 
   p: Array.from({ length: 8 }, (_, i) => [i, i >> 1, i % 2, 31, 0.123456, 0.654321, 359.9, 19.99]),
   dp: Array.from({ length: 8 }, (_, i) => [i, 0.123456, 0.654321, 1]),
   ob: Array.from({ length: 60 }, (_, s) => [s, 3, 2]),
-  eq: [1, 0.5, 0.5, 10, 65535] } };
+  eq: [1, 0.5, 0.5, 10, 65535], win: 15 } };
 const size = pack(worst).length;
 check(size < 1400, `largest board state is ${size} bytes (limit 1400)`);
 

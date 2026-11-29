@@ -3,9 +3,10 @@ import { createServer } from 'node:http';
 import { attachAdminFixture } from './adminFixture.ts';
 
 const files = await Promise.all([
-  ['/', 'index.html', 'text/html'],
-  ['/main.js', 'main.js', 'text/javascript'],
-  ['/main.css', 'main.css', 'text/css'],
+  ['/', 'index.html', 'text/html; charset=utf-8'],
+  ['/main.js', 'main.js', 'text/javascript; charset=utf-8'],
+  ['/main.css', 'main.css', 'text/css; charset=utf-8'],
+  ['/cilgin-kurye-192.png', 'cilgin-kurye-192.png', 'image/png'],
 ].map(async ([path, name, type]) => [
   path, { body: await readFile(new URL(`../../dist/${name}`, import.meta.url)), type },
 ] as const));
@@ -20,7 +21,7 @@ const server = createServer((req, res) => {
   }
   const file = routes.get((req.url ?? '').split('?')[0]);
   if (!file) return res.writeHead(404).end();
-  res.writeHead(200, { 'Content-Type': `${file.type}; charset=utf-8` }).end(file.body);
+  res.writeHead(200, { 'Content-Type': file.type }).end(file.body);
 });
 const fixture = attachAdminFixture(server);
 const port = Number(process.env.M5_DEMO_PORT ?? 5175);

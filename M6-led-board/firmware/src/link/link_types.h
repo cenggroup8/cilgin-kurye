@@ -57,6 +57,7 @@ struct BoardState {
   std::vector<DeliveryPoint> points;
   std::vector<Obstacle> obstacles;
   Earthquake quake;
+  uint8_t winners = 0;      // winner teams as bits (bit i = team i), only in phase 4; 0: all teams
   uint32_t seq = 0;         // order number of the message
   uint32_t receivedMs = 0;  // board time when it came
 };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { BikeModel, shownLean } from "../../src/scene/bike.ts";
-import { chaseSpot } from "../../src/scene/camera.ts";
+import { ChaseCamera, chaseSpot } from "../../src/scene/camera.ts";
 import { CarLayer } from "../../src/scene/cars.ts";
 import { buildCity } from "../../src/scene/city.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
@@ -106,6 +106,23 @@ test("the chase camera is behind and above the motorcycle and looks ahead", () =
     assert.ok((look.x - 100) * f.x + (look.z - 50) * f.z > 0);
     assert.ok(eye.y > 2);
   }
+});
+
+test("camera shake starts and stops on the first frame of the new quake state", () => {
+  const rider = { x: 100, z: 50, heading: 90, speed: 0 };
+  const camera = new ChaseCamera(1);
+  camera.follow(rider, 1 / 60);
+  const normalPosition = camera.camera.position.clone();
+  const normalRotation = camera.camera.quaternion.clone();
+
+  camera.quakeStrength = 0.6;
+  camera.follow(rider, 1 / 60);
+  assert.ok(camera.camera.position.distanceTo(normalPosition) > 0.05);
+
+  camera.quakeStrength = 0;
+  camera.follow(rider, 1 / 60);
+  assert.ok(camera.camera.position.distanceTo(normalPosition) < 1e-9);
+  assert.ok(camera.camera.quaternion.angleTo(normalRotation) < 1e-7);
 });
 
 test("NPC cars use one draw call for any number of cars, up to the capacity", () => {

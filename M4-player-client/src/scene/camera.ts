@@ -26,9 +26,8 @@ export class ChaseCamera {
   private readonly push = new Spring(0, 2.2, 0.45);
   private placed = false;
   private fov = 60;
-  private quake = 0;
   private clock = 0;
-  quakeTarget = 0;
+  quakeStrength = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.3, 1600);
@@ -47,8 +46,7 @@ export class ChaseCamera {
     const f = forwardOf(target.heading);
     const shake = this.push.step(0, dt);
     this.clock += dt;
-    this.quake += (this.quakeTarget - this.quake) * smoothing(this.quakeTarget > this.quake ? 6 : 2, dt);
-    const q = this.quake;
+    const q = this.quakeStrength;
     const t = this.clock;
     const jx = (Math.sin(t * 23.3) * 0.6 + Math.sin(t * 37.1 + 1.3) * 0.4) * 0.32 * q;
     const jy = (Math.sin(t * 29.7 + 0.4) * 0.6 + Math.sin(t * 43.9) * 0.4) * 0.18 * q;

@@ -11,11 +11,9 @@ const recording = [
   { ticks: 120, phase: 'playing', timeLeftSeconds: 18, scores: [0, 0, 0, 0] },
   { ticks: 90, phase: 'playing', timeLeftSeconds: 14, scores: [10, 0, 0, 0],
     obstacles: [{ id: 1, type: 'road_work', segment: 1, lane: 0, pos: 0.5 }] },
-  { ticks: 60, phase: 'playing', timeLeftSeconds: 11, scores: [10, 0, 0, 0], fallTicks: 60 },
-  { ticks: 60, phase: 'paused', timeLeftSeconds: 9, scores: [10, 0, 0, 0] },
-  { ticks: 90, phase: 'playing', timeLeftSeconds: 9, scores: [10, 5, 0, 0],
-    fallTicks: 60, quake: { mag: 6 } },
-  { ticks: 180, phase: 'playing', timeLeftSeconds: 6, scores: [15, 5, 0, 0] },
+  { ticks: 60, phase: 'playing', timeLeftSeconds: 11, scores: [10, 0, 0, 0] },
+  { ticks: 60, phase: 'playing', timeLeftSeconds: 9, scores: [10, 5, 0, 0], quake: { mag: 6 } },
+  { ticks: 210, phase: 'playing', timeLeftSeconds: 7, scores: [15, 5, 0, 0] },
   { ticks: 150, phase: 'ended', timeLeftSeconds: 0, scores: [15, 5, 0, 0], winners: [0] },
 ] as const;
 
@@ -40,7 +38,7 @@ export function replayFrame(replayTick: number) {
   let obstacleVersion = 0;
   for (const state of recording) {
     if (elapsed < state.ticks) {
-      const fallTicksLeft = 'fallTicks' in state ? Math.max(0, state.fallTicks - elapsed) : 0;
+      const fallTicksLeft = 'quake' in state ? state.ticks - elapsed : 0;
       return { state, elapsed, obstacleVersion, fallTicksLeft };
     }
     if ('obstacles' in state) obstacleVersion += 2;

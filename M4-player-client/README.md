@@ -52,7 +52,7 @@ npm run build       # the page in dist/, for M2 to serve
 `npm run dev` prints the address for a phone on the same Wi-Fi. The page is built again on
 every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
 results screen to play again. The demo includes
-countdown, score changes, a road obstruction, a fall, a pause and an earthquake.
+countdown, score changes, a road obstruction and an earthquake that knocks the riders down.
 The demo server updates each bike from its controls using the same temporary physics as the
 local predictor. Open the same address on another phone
 to join the same match. The demo uses the shared city plan from `contracts/`.

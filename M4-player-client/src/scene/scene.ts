@@ -107,7 +107,7 @@ export class CityScene {
 
     const self = state.players.find((p) => p.id === state.self);
     if (self && dt > 0) this.shiftGears(self, dt);
-    this.view.quakeTarget = self ? quakeShake(state.quake ?? null, self.x, self.z) : 0;
+    this.view.quakeStrength = self ? quakeShake(state.quake ?? null, self.x, self.z) : 0;
     this.scene.fog = this.cameraMode === "chase" ? this.fog : null;
     const focus = self ?? { x: this.size / 2, z: this.size / 2 };
     this.orbit += dt * 0.45;

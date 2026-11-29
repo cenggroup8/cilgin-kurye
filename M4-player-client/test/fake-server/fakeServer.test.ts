@@ -5,19 +5,15 @@ import { test } from 'node:test';
 import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
-import { recordedState, recordingTicks, spawnReplayBike } from './recording.ts';
+import { recordedState, recordingTicks, spawnReplayBike, ticksPerSecond } from './recording.ts';
 
-test('recording covers all phases, a road closure, a fall and a quake', () => {
+test('demo follows countdown, driving, a road closure and results', () => {
   const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, pose: spawnReplayBike(1),
     control: { seq: 12, throttle: 1, brake: 0, steer: 0 } }];
   const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
-  assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'paused', 'ended']));
+  assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'ended']));
   assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
   assert.ok(states.some((state) => state.obstacles.length > 0));
-  assert.ok(states.some((state) => state.players[0].pose.fallen && state.players[0].penaltySeconds > 0));
-  const quake = states.filter((state) => state.quake?.magnitude === 6);
-  assert.ok(quake.some((state) => state.players[0].pose.fallen && state.players[0].penaltySeconds > 0));
-  assert.ok(quake.some((state) => !state.players[0].pose.fallen && state.players[0].penaltySeconds === 0));
   assert.ok(states.some((state) => state.players[0].delivery.hasPackage));
   assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });
   const ending = states.at(-1);
@@ -25,6 +21,25 @@ test('recording covers all phases, a road closure, a fall and a quake', () => {
   assert.deepEqual(ending.winners, [0]);
   assert.deepEqual(ending.scores[0], { team: 0, score: 15 });
   assert.equal(recordedState(recordingTicks * 2, recordingTicks * 2, players).phase, 'ended');
+});
+
+test('quake, fall and driving recovery share the same demo tick boundaries', () => {
+  const players = [{ id: 0, name: 'Kurye', team: 0, connected: true, findMeReadyAt: 0,
+    pose: spawnReplayBike(0), control: { seq: 0, throttle: 0, brake: 0, steer: 0 } }];
+  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
+  const start = states.findIndex((state) => state.quake?.active);
+  assert.ok(start > 0);
+  const end = states[start]!.quake!.endTick;
+  assert.equal(end - start, 2 * ticksPerSecond);
+  assert.equal(states[start - 1]!.phase, 'playing');
+  assert.equal(states[end]!.phase, 'playing');
+  for (const state of states) {
+    const affected = state.tick >= start && state.tick < end;
+    const rider = state.players[0]!;
+    assert.equal(Boolean(state.quake?.active), affected);
+    assert.equal(rider.pose.fallen, affected);
+    assert.equal(rider.penaltySeconds, affected ? (end - state.tick) / ticksPerSecond : 0);
+  }
 });
 
 test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {

@@ -7,6 +7,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 
+#include "led/board_renderer.h"
+#include "led/demo_mode.h"
 #include "link/link.h"
 #include "link/net_arduino.h"
 #include "quake/i2c_arduino.h"
@@ -65,6 +67,16 @@ void sendSamples(int hz, const float* values, int count, void*) {
   boardLink->sendSensor(uint16_t(hz), values, size_t(count));
 }
 
+// M6-4: drawing. Build with -DM6_DEMO=1 for the demo mode (a whole game with no server).
+#ifndef M6_DEMO
+#define M6_DEMO 0
+#endif
+led::BoardRenderer renderer;
+led::DemoMode demo;
+led::Frame frame;
+uint32_t lastFrameMs = 0;
+constexpr uint32_t kFrameMs = 16;  // 60 frames per second
+
 }  // namespace
 
 void setup() {
@@ -115,8 +127,23 @@ void loop() {
 
   // 4. One LED frame (M6-4 draws, M6-3 sends to the strips).
   //    The LED part reads only: link.latestState(), link.config(), link.linkState().
-  if (link.stateVersion() != usedStateVersion) usedStateVersion = link.stateVersion();
+  // States are taken at once; the frame is drawn at most 60 times per second.
+  const bool drawNow = now - lastFrameMs >= kFrameMs;
+  if (drawNow) lastFrameMs = now;
+  if (M6_DEMO) {
+    const led::DemoFrame d = demo.step(now);
+    if (d.newState) renderer.onState(d.state, now);
+    renderer.setWinners(d.winners);
+    if (drawNow) renderer.draw(frame, now, link.config(), d.link);
+  } else {
+    if (link.stateVersion() != usedStateVersion) {
+      usedStateVersion = link.stateVersion();
+      renderer.onState(link.latestState(), now);
+    }
+    if (drawNow) renderer.draw(frame, now, link.config(), link.linkState());
+  }
   if (link.configVersion() != usedConfigVersion) usedConfigVersion = link.configVersion();
+  // M6-3: if (drawNow) outputStage.send(frame, now);
 
   // 5. Reports (M6-3 fills the status, M6-1 sends it).
   if (now - lastStatusMs >= 1000) {

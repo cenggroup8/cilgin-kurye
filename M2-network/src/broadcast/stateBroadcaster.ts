@@ -1,4 +1,5 @@
 import { encode } from "@msgpack/msgpack";
+import { toAdminState } from "./adminState.js";
 
 /**
  * State broadcaster (M2-3, plan #24 section 3.2, "Kodlanmış durum").
@@ -10,7 +11,7 @@ import { encode } from "@msgpack/msgpack";
  * Message shapes are a draft until M2-2 writes the phone and admin messages into
  * contracts/ (#35):
  *   to phones  {t:"state", seq, s}   seq = tick number, s = the frozen game state of M1
- *   to admin   {t:"state", state}    the shape that M5-1 (#73) reads
+ *   to admin   {t:"state", state}    `AdminState` of M5-1 (adminState.ts)
  */
 
 /** What M1 gives at the end of a tick (M1-1 `buildGameState` and `buildBoardState`). */
@@ -39,7 +40,7 @@ export interface BoardSink {
 export interface BroadcasterOptions {
   tickHz?: number;
   adminHz?: number;
-  /** Makes the smaller admin state. Default: the game state without the per-player controls. */
+  /** Makes the admin state. Default: `toAdminState` without a game code (the hub gives one). */
   adminView?: (game: unknown) => unknown;
   board?: BoardSink;
   now?: () => number;
@@ -88,7 +89,7 @@ export class StateBroadcaster {
     this.tickHz = opts.tickHz ?? 30;
     const adminHz = opts.adminHz ?? 10;
     this.adminEvery = Math.max(1, Math.round(this.tickHz / adminHz));
-    this.adminView = opts.adminView ?? smallAdminState;
+    this.adminView = opts.adminView ?? ((game) => toAdminState(game));
     this.now = opts.now ?? Date.now;
     this.maxBacklog = opts.maxBacklogBytes ?? 64 * 1024;
     this.windowStart = this.now();
@@ -144,22 +145,4 @@ export class StateBroadcaster {
     this.windowBytes = 0;
     this.windowStart = t - ((t - this.windowStart) % 1000);
   }
-}
-
-/**
- * The admin does not need the controls of every player 10 times per second (they are in
- * the game log), so they are left out. Everything else of the state stays.
- */
-export function smallAdminState(game: unknown): unknown {
-  if (typeof game !== "object" || game === null) return game;
-  const g = game as { players?: unknown };
-  if (!Array.isArray(g.players)) return game;
-  return {
-    ...g,
-    players: g.players.map((p) => {
-      if (typeof p !== "object" || p === null) return p;
-      const { control: _control, ...rest } = p as Record<string, unknown>;
-      return rest;
-    }),
-  };
 }

@@ -1,7 +1,7 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
 
-type MatchCommand = 'start' | 'pause' | 'resume' | 'end';
+type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
 
 const labels: Readonly<Record<string, string>> = {
   start: 'Maçı başlat', pause: 'Maçı duraklat', resume: 'Maça devam et', end: 'Maçı bitir',
@@ -21,6 +21,7 @@ const connectionLabels: Record<ConnectionStatus, string> = {
 };
 const allowed: Record<MatchCommand, readonly Phase[]> = {
   start: ['lobby'], pause: ['countdown', 'playing'], resume: ['paused'], end: ['countdown', 'playing', 'paused'],
+  reset: ['ended'],
 };
 
 export function commandLabel(name: string): string {
@@ -51,6 +52,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
       button.disabled = busy || !connected || !currentPhase || !allowed[command].includes(currentPhase);
       if (command === 'resume') button.hidden = currentPhase !== 'paused';
       if (command === 'pause') button.hidden = currentPhase === 'paused';
+      if (command === 'reset') button.hidden = currentPhase !== 'ended';
     }
     quakeButton.disabled = busy || !connected || (currentPhase !== 'playing' && currentPhase !== 'paused');
   }

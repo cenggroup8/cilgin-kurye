@@ -17,5 +17,5 @@ describe("catalog and provenance", () => {
         expect(missing, `${m.mod} ${e.scenario.name}`).toEqual([]);
       }
     }
-  }, 30_000); // one or more git calls per source file: just over the 5 s default
+  }, 30_000); // one git call per file: about 4 s on Windows
 });

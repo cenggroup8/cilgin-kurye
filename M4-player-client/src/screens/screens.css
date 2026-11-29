@@ -15,6 +15,16 @@
   font-family: system-ui, sans-serif;
 }
 
+.join-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.join-brand img { border-radius: 10px; }
+.join-brand strong, .join-brand small { display: block; }
+.join-brand small { color: #475569; }
+
 .screen h1 {
   margin: 0 0 8px;
   font-size: 1.5rem;

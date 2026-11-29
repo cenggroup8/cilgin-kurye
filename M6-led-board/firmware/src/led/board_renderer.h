@@ -39,7 +39,7 @@ class BoardRenderer {
 
   /**
    * Winner teams for the end view, as bits (bit i = team i). More than one bit is a draw.
-   * The board state has no scores yet, so the server or the demo sets this; 0 shows all teams.
+   * Set from `BoardState.winners` (the `win` field of the S message) or by the demo; 0 shows all teams.
    */
   void setWinners(uint8_t teamMask) { winners_ = teamMask; }
 

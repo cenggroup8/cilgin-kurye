@@ -139,6 +139,7 @@ void loop() {
     if (link.stateVersion() != usedStateVersion) {
       usedStateVersion = link.stateVersion();
       renderer.onState(link.latestState(), now);
+      renderer.setWinners(link.latestState().winners);  // `win` of the S message, 0 outside phase 4
     }
     if (drawNow) renderer.draw(frame, now, link.config(), link.linkState());
   }

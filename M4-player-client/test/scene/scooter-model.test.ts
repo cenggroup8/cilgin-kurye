@@ -12,13 +12,13 @@ type Gltf = {
   accessors: { count: number; min?: number[]; max?: number[] }[];
 };
 
-function readGlb(path: string): Gltf {
+function readGlb(path: URL): Gltf {
   const buf = readFileSync(path);
   const length = buf.readUInt32LE(12);
   return JSON.parse(buf.subarray(20, 20 + length).toString("utf8"));
 }
 
-const glb = readGlb(new URL("../../assets/models/scooter.glb", import.meta.url).pathname);
+const glb = readGlb(new URL("../../assets/models/scooter.glb", import.meta.url));
 
 test("the scooter file has every node the game moves, with 3 materials", () => {
   const names = glb.nodes.map((n) => n.name);

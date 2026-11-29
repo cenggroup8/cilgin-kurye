@@ -9,6 +9,10 @@ import { joinUrl, qrSvg } from "./joinInfo.js";
 export interface StaticPaths {
   /** Folder with phone.html and admin.html. */
   pagesDir: string;
+  /** Built M4 page and assets, served at /. */
+  playerBuildDir?: string;
+  /** Built M5 page and assets, served under /admin/. */
+  adminBuildDir?: string;
   /** Folder with the 3D models. Served under /models/. */
   modelsDir: string;
   /** The shared city plan file. Served as /city_plan.json. */
@@ -27,7 +31,9 @@ export interface HttpOptions {
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".glb": "model/gltf-binary",
@@ -35,6 +41,10 @@ const TYPES: Record<string, string> = {
   ".bin": "application/octet-stream",
   ".jpg": "image/jpeg",
 };
+
+const ADMIN_PREFIX = "/admin/";
+const ADMIN_ASSETS = ["main.js", "main.css", "cilgin-kurye-192.png"];
+const PLAYER_ASSETS = [...ADMIN_ASSETS, "cilgin-kurye-512.png", "manifest.webmanifest"];
 
 const require = createRequire(import.meta.url);
 const MSGPACK_BROWSER = join(
@@ -61,9 +71,13 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
   switch (path) {
     case "/":
     case "/index.html":
+      if (await sendBuiltPage(res, paths.playerBuildDir)) return;
       return sendFile(res, join(paths.pagesDir, "phone.html"));
     case "/admin":
     case "/admin.html":
+    case ADMIN_PREFIX:
+      // The panel's relative asset URLs resolve under /admin/.
+      if (await sendBuiltPage(res, paths.adminBuildDir, path === ADMIN_PREFIX ? undefined : ADMIN_PREFIX + url.search)) return;
       return sendFile(res, join(paths.pagesDir, "admin.html"));
     case "/city_plan.json":
       return sendFile(res, paths.cityPlanFile);
@@ -75,11 +89,30 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
       return send(res, 200, TYPES[".svg"], await qrSvg(link()));
   }
 
+  const adminAsset = path.startsWith(ADMIN_PREFIX);
+  const asset = path.slice(adminAsset ? ADMIN_PREFIX.length : 1);
+  const buildDir = adminAsset ? paths.adminBuildDir : paths.playerBuildDir;
+  if (buildDir && (adminAsset ? ADMIN_ASSETS : PLAYER_ASSETS).includes(asset)) {
+    return sendFile(res, join(buildDir, asset));
+  }
   if (path.startsWith("/models/")) {
     const file = insideFolder(paths.modelsDir, path.slice("/models/".length));
     if (file) return sendFile(res, file);
   }
   send(res, 404, "text/plain", "not found");
+}
+
+async function sendBuiltPage(res: ServerResponse, dir?: string, redirect?: string): Promise<boolean> {
+  if (!dir) return false;
+  const body = await readFile(join(dir, "index.html")).catch(() => undefined);
+  if (!body) return false;
+  if (redirect) {
+    res.writeHead(302, { Location: redirect, "Cache-Control": "no-store" });
+    res.end();
+  } else {
+    send(res, 200, TYPES[".html"], body);
+  }
+  return true;
 }
 
 /** Gives the full path only if it stays inside the folder (no "../" tricks). */

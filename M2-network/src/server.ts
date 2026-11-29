@@ -1,5 +1,5 @@
 import type { AddressInfo } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GameCode } from "./http/gameCode.js";
 import { createHttpServer, type StaticPaths } from "./http/httpServer.js";
@@ -9,11 +9,14 @@ import { SessionRegistry } from "./session/registry.js";
 import type { JoinAnswer, PlayerEvents, Session } from "./session/types.js";
 import { attachWebSockets } from "./session/wsServer.js";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = resolve(HERE, "..", "..");
+const SOURCE_PARENT = dirname(dirname(fileURLToPath(import.meta.url)));
+const MODULE = basename(SOURCE_PARENT) === "dist" ? dirname(SOURCE_PARENT) : SOURCE_PARENT;
+const REPO = dirname(MODULE);
 
 export const DEFAULT_PATHS: StaticPaths = {
-  pagesDir: join(HERE, "http", "pages"),
+  pagesDir: join(MODULE, "src", "http", "pages"),
+  playerBuildDir: join(REPO, "M4-player-client", "dist"),
+  adminBuildDir: join(REPO, "M5-admin-panel", "dist"),
   // M4 keeps its models in assets/models/ (scooter.glb, #87); the page asks for ./models/<file>.
   modelsDir: join(REPO, "M4-player-client", "assets", "models"),
   cityPlanFile: join(REPO, "contracts", "city_plan.json"),

@@ -4,6 +4,8 @@ title: Parametre yöneticisi ve kayıtlı oyunlu sahte sunucu (M5-2)
 run:
   cwd: M5-admin-panel
   cmd: npm run fake-server
+install:
+  - M5-admin-panel
 needs:
   - M5-admin-panel/test/fake-server/fakeServer.ts
 files:

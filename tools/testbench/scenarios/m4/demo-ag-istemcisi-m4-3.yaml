@@ -1,0 +1,21 @@
+# M4-3 alone: the network client against a fake server that follows contracts/messages.md.
+module: M4
+title: Ağ istemcisi (M4-3)
+run:
+  cwd: M4-player-client
+  cmd: node --test "test/net/*.test.ts"
+install:
+  - M4-player-client
+needs:
+  - M4-player-client/src/net/client.ts
+pr: "#93"
+files:
+  - M4-player-client/src/net/client.ts
+  - M4-player-client/src/net/decode.ts
+  - M4-player-client/src/net/storage.ts
+  - M4-player-client/test/net/contract-server.ts
+  - M4-player-client/test/net/client.test.ts
+  - M4-player-client/test/net/parts.test.ts
+  - contracts/messages.md
+fake: Sözleşmeye uyan sahte sunucu (test/net/contract-server.ts) — hello/welcome, join/joined, saniyede 30 state, ping, net, 4002 ve 4003 kapanışları; M2 ve M1 yok.
+result: 19 test geçer — kayıtlı anahtarla katılım, yanlış kodda red, aynı anahtar ikinci sayfada açılınca eskisi durur, yenilemeden ve Wi-Fi kopmasından sonra aynı oyuncu ve takım, sessiz bağlantı 3 s'de fark edilir, kopukken basılan "Beni bul" geri gelince gider.

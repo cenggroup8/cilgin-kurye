@@ -1,0 +1,21 @@
+# M5-4 alone: the graph engine with the recorded game of the M5-2 fake server.
+module: M5
+title: Grafik motoru (M5-4)
+run:
+  cwd: M5-admin-panel
+  cmd: node --test "test/graphs/*.test.ts"
+install:
+  - M5-admin-panel
+needs:
+  - M5-admin-panel/src/graphs/model.ts
+pr: "#100"
+files:
+  - M5-admin-panel/src/graphs/model.ts
+  - M5-admin-panel/src/graphs/charts.ts
+  - M5-admin-panel/src/graphs/csv.ts
+  - M5-admin-panel/test/graphs/model.test.ts
+  - M5-admin-panel/test/graphs/fake-server.test.ts
+  - M5-admin-panel/test/fake-server/fakeServer.ts
+  - contracts/messages.md
+fake: M5-2'nin sahte sunucusu (#83) — kayıtlı oyun, saniyede 2 metrics, tahta örnekleri ve deprem, snapshot.marks; M1 ve M2 yok.
+result: 26 test geçer — her ölçüm doğru grafiğe gider, ayar değişikliği her grafikte tek çizgi, deprem sismik grafikte güç ve bölgesiyle, bağlantı kopup gelince değerler tekrarsız dolar, CSV grafiklerle aynı, sayfa yenilenince çizgiler geri gelir.

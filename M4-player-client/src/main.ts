@@ -1,0 +1,127 @@
+import './screens/screens.css';
+import './game.css';
+import { mountGame } from './game.ts';
+import { readGameState, teamId } from './game-state.ts';
+import { browserStore, NetClient } from './net/index.ts';
+import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
+import { createEndView, type EndView } from './screens/end-view.ts';
+import { bindFullscreen } from './screens/fullscreen.ts';
+import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
+import { createJoinView, type JoinView } from './screens/join-view.ts';
+import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
+import { ScreenManager } from './screens/screen-manager.ts';
+
+const storage = browserStore();
+const client = new NetClient({ store: storage });
+const screens = new ScreenManager();
+const app = document.querySelector<HTMLElement>('#app')!;
+const game = mountGame(document.querySelector<HTMLElement>('#game')!, client);
+const status = document.querySelector<HTMLElement>('#phone-status')!;
+const actions = document.querySelector<HTMLElement>('#session-actions')!;
+const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
+const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
+const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
+const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
+const replay = document.documentElement.hasAttribute('data-replay');
+const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
+let join: JoinView | undefined;
+let lobby: LobbyView | undefined;
+let countdown: CountdownView | undefined;
+let end: EndView | undefined;
+
+function hello(name: string, code: string) {
+  storage.setItem('ck.left', '0');
+  storage.setItem('ck.name', name);
+  storage.setItem('ck.code', code);
+  joinValues.name = name;
+  joinValues.code = code;
+  status.textContent = '';
+  join?.setRefusal(null);
+  client.hello(name, code);
+}
+
+function showJoin() {
+  join = createJoinView(app, { initialName: joinValues.name, initialCode: joinValues.code, onSubmit: hello });
+  join.setRefusal(screens.joinRefusal);
+}
+showJoin();
+
+screens.subscribe((screen, previous) => {
+  join?.destroy();
+  lobby?.destroy();
+  countdown?.destroy();
+  end?.destroy();
+  join = lobby = countdown = end = undefined;
+  if (previous === 'game') game.hide();
+  status.hidden = screen === 'game';
+  leaveButton.hidden = screen === 'join';
+  actions.toggleAttribute('data-playing', screen === 'game');
+  closeFullscreenHelp();
+  switch (screen) {
+    case 'join': showJoin(); break;
+    case 'lobby': lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
+    case 'countdown': countdown = createCountdownView(app); break;
+    case 'game': game.show(); break;
+    case 'end':
+      end = createEndView(app, replay ? () => {
+        const team = client.player?.team;
+        if (team != null) client.join(team);
+      } : undefined);
+      break;
+  }
+});
+
+client.subscribe((event) => {
+  switch (event.t) {
+    case 'welcome': {
+      if (joinValues.codeFromUrl && codeFromSearch(location.search) !== joinValues.code) {
+        const url = new URL(location.href);
+        url.searchParams.delete('code');
+        history.replaceState(history.state, '', url);
+        joinValues.codeFromUrl = false;
+      }
+      screens.onWelcome();
+      break;
+    }
+    case 'refused':
+      screens.onRefused(event.reason);
+      join?.setRefusal(event.reason);
+      break;
+    case 'connection':
+      if (event.state !== 'connected') game.disconnected();
+      if (event.state === 'replaced') screens.onSessionLost();
+      join?.setBusy(event.state === 'connecting');
+      status.textContent = event.state === 'replaced' ? 'Bu oyuncu başka bir sekmede açıldı.'
+        : event.state === 'reconnecting' ? 'Bağlantı koptu, yeniden bağlanıyor…' : '';
+      break;
+    case 'error':
+      if (event.ref === 'join' && lobby) status.textContent = 'Takım seçilemedi.';
+      break;
+    case 'joined':
+      status.textContent = '';
+      break;
+    case 'state': {
+      const player = client.player;
+      if (!player) break;
+      const team = teamId(player.team);
+      const frame = readGameState(event.update.state, player.player, team);
+      if (!frame) break;
+      screens.onPhase(team === null ? 'lobby' : frame.phase);
+      lobby?.update(frame.teamCounts, team);
+      countdown?.update(frame.countdown);
+      end?.update(frame.hud.scores, frame.winners, team);
+      if (screens.sceneWanted) game.update(frame, player.player, event.update.seq);
+      break;
+    }
+  }
+});
+
+leaveButton.addEventListener('click', () => {
+  storage.setItem('ck.left', '1');
+  screens.onSessionLost();
+  client.close();
+});
+
+addEventListener('online', () => client.wake());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) client.wake(); });
+if (storage.getItem('ck.left') !== '1' && joinValues.name && joinValues.code) hello(joinValues.name, joinValues.code);

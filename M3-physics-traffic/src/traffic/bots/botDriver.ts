@@ -78,6 +78,10 @@ export interface BotTuning {
   cornerSpeed: number;
   /** Bike max steer angle used to scale the steer output, radians. */
   maxSteerAngle: number;
+  /** Free space kept to a car in front when standing, metres. */
+  followGap: number;
+  /** Extra space for each m/s of the bot's speed (time gap), seconds. */
+  followHeadway: number;
 }
 
 export const DEFAULT_BOT_TUNING: BotTuning = {
@@ -87,6 +91,8 @@ export const DEFAULT_BOT_TUNING: BotTuning = {
   brakeDecel: 4,
   cornerSpeed: 5,
   maxSteerAngle: 0.6,
+  followGap: 2,
+  followHeadway: 0.8,
 };
 
 interface Goal {
@@ -379,10 +385,20 @@ export class BotDriver {
     for (const n of neighbours) {
       const ahead = this.aheadOnPath(pose, n);
       if (ahead === null) continue;
-      const gap = ahead - 2 - (n.length ?? 2) / 2;
-      const safe = Math.max(0, n.speed) + Math.sqrt(2 * t.brakeDecel * Math.max(0, gap - 2));
-      if (gap < 2) this.blocked = true;
-      v = Math.min(v, gap < 2 ? 0 : safe);
+      // Free space between the bot and the car, and the space the bot wants at its speed.
+      const gap = ahead - 1 - (n.length ?? 2) / 2;
+      const want = t.followGap + t.followHeadway * pose.speed;
+      const carV = Math.max(0, n.speed);
+      if (gap < 1) {
+        this.blocked = true;
+        v = 0;
+      } else if (gap < want) {
+        // Too close: fall back behind the car.
+        v = Math.min(v, carV * (gap / want));
+      } else {
+        // Room to close in: as fast as still lets it brake down to the car's speed in time.
+        v = Math.min(v, carV + Math.sqrt(2 * t.brakeDecel * (gap - want)));
+      }
     }
     return Math.max(0, v);
   }

@@ -137,8 +137,10 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
 - Path following: looks at a point on the lane a little ahead (further when faster), slows
   before corners and before the goal.
 - Cars in front: a car (or motorcycle) near the bot's own route, measured along the route, so a
-  car in the next road after a turn counts too. The bot keeps a gap that depends on the car
-  length (`neighbours[].length`) and brakes fully when something stands right in front.
+  car in the next road after a turn counts too. The bot wants a free space of 2 m + 0.8 s ×
+  its speed (`followGap`, `followHeadway`), slows early enough to reach the car's speed at that
+  space, falls back when it is closer, brakes fully below 1 m, and speeds up again as soon as
+  the lane is free. The car length comes in `neighbours[].length`.
   Tested in NPC traffic (M3-4, 80 cars, 5 seeds): all deliveries done, no running into a car in
   the bot's lane.
 - Fallen: sends empty controls and goes on in the same state when M1 lifts it.

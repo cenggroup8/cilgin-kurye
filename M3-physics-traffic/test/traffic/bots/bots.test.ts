@@ -172,6 +172,44 @@ describe('bot drivers (M3-5)', () => {
     }
   });
 
+  it('follows a slow car at a gap that grows with speed, and speeds up when the lane is free', () => {
+    const { fleet, bot, bike } = setup(1);
+    const car = { x: 0, y: 0, speed: 6, length: 4.5 };
+    let placed = -1;
+    const gaps: { gap: number; v: number }[] = [];
+    let backToSpeed = -1;
+    runDeliveries(fleet, bot, bike, [59], {
+      maxSeconds: 60,
+      neighbours: (t) => {
+        if (bot.phase !== 'toDelivery' || t < 15) return [];
+        if (placed < 0) {
+          // A car 40 m in front in the bot's lane, slower than the bot.
+          car.x = bike.x + Math.cos(bike.heading) * 40;
+          car.y = bike.y + Math.sin(bike.heading) * 40;
+          placed = t;
+        }
+        if (t - placed < 12) {
+          car.x += Math.cos(bike.heading) * car.speed / 30;
+          car.y += Math.sin(bike.heading) * car.speed / 30;
+          if (t - placed > 6) gaps.push({ gap: Math.hypot(car.x - bike.x, car.y - bike.y) - 1 - car.length / 2, v: bike.speed });
+          return [car];
+        }
+        // The car turned off: the lane is free.
+        if (backToSpeed < 0 && bike.speed > 12) backToSpeed = t - placed - 12;
+        return [];
+      },
+    });
+    const steady = gaps[gaps.length - 1];
+    expect(steady.v).toBeGreaterThan(4);
+    expect(steady.v).toBeLessThan(7);
+    // Wanted: 2 m + 0.8 s x speed (about 7 m at 6 m/s).
+    expect(steady.gap).toBeGreaterThan(5);
+    expect(steady.gap).toBeLessThan(10);
+    expect(Math.min(...gaps.map((g) => g.gap))).toBeGreaterThan(4);
+    expect(backToSpeed).toBeGreaterThanOrEqual(0);
+    expect(backToSpeed).toBeLessThan(4);
+  });
+
   it('keeps a gap to a slow car in front', () => {
     const { fleet, bot, bike } = setup(1);
     let minGap = Infinity;

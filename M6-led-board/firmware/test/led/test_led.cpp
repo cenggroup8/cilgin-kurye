@@ -340,6 +340,14 @@ static void testBoardConsole() {
   console.handle("restart", 0);
   CHECK(console.restartRequested(), "restart is asked from the main loop");
 
+  // A mistyped calibration name would be saved and never read, so the board says so.
+  const std::string typo = console.handle("set cal.noiseFactor 5", 0);
+  CHECK(typo.find("warning") != std::string::npos && typo.find("q_noise_k") != std::string::npos,
+        "an unknown calibration name is answered with the known names");
+  CHECK(console.handle("set cal.q_noise_k 5", 0).find("warning") == std::string::npos, "a known name is quiet");
+  CHECK(console.handle("set cal.q_flip_x 1", 0).find("warning") == std::string::npos, "mounting flags are known too");
+  CHECK(console.handle("set cal.q_noise_k much", 0).rfind("error", 0) == 0, "a refused value stays an error");
+
   CHECK(sys::statusMa(1234) == 1234 && sys::statusMa(70000) == 65535, "the status field has 16 bits");
 }
 

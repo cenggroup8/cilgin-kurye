@@ -149,6 +149,8 @@ chain B on GPIO17 (`hardware/pins_and_power.md`).
 **Not tried on a board yet.** The program builds for the ESP32 (`pio run`); the colour order, the
 frame rate with 788 LEDs and the flash settings must be checked on the real board. First check:
 `test white` (power), `test segment 0` (red at node a, blue at node b), then `fps` in the status.
+If the LEDs flicker or show wrong colours, follow "LED data" in `hardware/pins_and_power.md`
+(first without the level shifter, through the 330 Ω resistor).
 
 ## M6-4: motion smoother, layers and effects, demo mode
 

@@ -3,13 +3,15 @@ module: M5
 title: Parametre yöneticisi ve kayıtlı oyunlu sahte sunucu (M5-2)
 run:
   cwd: M5-admin-panel
-  cmd: npm run fake-server
+  cmd: node --test "test/fake-server/*.test.ts" test/params/paramManager.test.ts
 install:
   - M5-admin-panel
 needs:
   - M5-admin-panel/test/fake-server/fakeServer.ts
+  - M5-admin-panel/test/params/paramManager.test.ts
 files:
   - M5-admin-panel/test/fake-server/fakeServer.ts
+  - M5-admin-panel/test/params/paramManager.test.ts
 pr: "#83"
-fake: Kayıtlı bir oyunu oynatan sahte sunucu.
-result: Formlar M1-5 parametre listesinden kuruluyor; değişiklikler cevap alıyor.
+fake: Testler kayıtlı oyunlu sahte sunucuyu kendileri açıp kapatır.
+result: Sahte sunucu ve parametre yöneticisi testleri geçer; formlar M1-5 listesinden kuruluyor, değişiklikler cevap alıyor.

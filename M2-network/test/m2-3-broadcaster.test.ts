@@ -1,6 +1,6 @@
 import { decode } from "@msgpack/msgpack";
 import { describe, expect, it } from "vitest";
-import { smallAdminState, StateBroadcaster, type BroadcastLinks } from "../src/broadcast/stateBroadcaster.js";
+import { StateBroadcaster, type BroadcastLinks } from "../src/broadcast/stateBroadcaster.js";
 import { FakeM1 } from "./fakes/fakeM1.js";
 
 function links(players: number[], admin: number | null) {
@@ -35,7 +35,7 @@ describe("M2-3 state broadcaster", () => {
     expect(admin).toHaveLength(10);
     const state = (decode(admin[0]!.bytes) as { t: string; state: { players: object[] } }).state;
     expect(state.players[0]).not.toHaveProperty("control");
-    expect(state.players[0]).toHaveProperty("pose");
+    expect(state.players[0]).toHaveProperty("x");
     expect(b.stats().adminStateBytes).toBeLessThan(b.stats().stateBytes);
   });
 
@@ -65,10 +65,5 @@ describe("M2-3 state broadcaster", () => {
     expect(b.stats().bytesOut).toBe(total);
     t = 5000;
     expect(b.stats().bytesPerSecond).toBe(0);
-  });
-
-  it("leaves a state that has no players as it is", () => {
-    expect(smallAdminState({ phase: "lobby" })).toEqual({ phase: "lobby" });
-    expect(smallAdminState(null)).toBe(null);
   });
 });

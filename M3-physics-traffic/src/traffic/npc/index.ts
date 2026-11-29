@@ -1,6 +1,7 @@
 export { NpcTraffic, type NpcTrafficOptions } from './npcTraffic.js';
 export * from './types.js';
 export { DEFAULT_IDM, idmAcceleration, type IdmParams } from './idm.js';
+export { roadSpeeds } from './roadSpeeds.js';
 export {
   checkTrafficParams,
   heavyTrafficFromEffect,

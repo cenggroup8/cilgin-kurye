@@ -85,6 +85,7 @@ encodes the message, so the conversion is in one place (`u = x / size_m`, `v = z
 | `dp` | Delivery points, one list for each point | doc 10.3 |
 | `ob` | Obstacles, one list for each obstacle | doc 10.3 |
 | `eq` | Earthquake, one list. Proposal: an empty list when there is no earthquake | doc 10.3 |
+| `win` | Optional. Winner teams as bits (bit i = team i, 0–15), only in phase 4 (end). More than one bit is a draw. Missing or 0: the board shows all teams | proposal (#105) |
 
 The four fields below are lists in a fixed order, to keep the message small.
 

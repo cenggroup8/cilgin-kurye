@@ -1,5 +1,7 @@
 // PC tests for the LED output part (M6-3): LED map, test patterns, post processing,
 // power limit, frame report and settings. Run: make test
+#include "../../src/sys/board_console.h"
+#include "../../src/sys/line_reader.h"
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -302,6 +304,45 @@ static void testSettings() {
         "reset goes back to the built-in values");
 }
 
+// --- USB console of the board ----------------------------------------------------------
+
+static std::string typeLine(sys::LineReader& reader, const char* text) {
+  std::string got;
+  for (const char* c = text; *c; c++)
+    if (reader.add(*c)) got = reader.take();
+  return got;
+}
+
+static void testBoardConsole() {
+  section("USB console: lines from the cable, test patterns on the strips, restart");
+  sys::LineReader reader;
+  CHECK(typeLine(reader, "show\r\n") == "show", "a line ends with CR or LF");
+  CHECK(typeLine(reader, "\n\n").empty(), "empty lines are nothing");
+  CHECK(typeLine(reader, "sex\bt a\n") == "set a", "backspace takes the last character away");
+  const std::string tooLong(200, 'x');
+  CHECK(typeLine(reader, (tooLong + "\n").c_str()).empty(), "a too long line is dropped, not cut");
+  CHECK(typeLine(reader, "save\n") == "save", "the next line works again");
+
+  sys::MemoryStore store;
+  sys::SettingsConsole settings(store, sys::Settings{"net", "password1", "10.0.0.2", {}});
+  FakeOutput fake;
+  OutputStage stage(fake);
+  stage.begin();
+  sys::BoardConsole console(settings, stage);
+
+  CHECK(console.handle("test white", 0).rfind("ok", 0) == 0 && stage.pattern() == Pattern::White, "pattern on");
+  CHECK(console.handle("test segment 59", 0).rfind("ok", 0) == 0 && stage.pattern() == Pattern::Segment, "last road");
+  CHECK(console.handle("test segment 60", 0).rfind("error", 0) == 0, "there is no road 60");
+  CHECK(console.handle("test rainbow", 0).rfind("error", 0) == 0 && stage.pattern() == Pattern::Segment,
+        "an unknown pattern changes nothing");
+  CHECK(console.handle("test off", 0).rfind("ok", 0) == 0 && stage.pattern() == Pattern::None, "back to the game");
+  CHECK(!console.restartRequested(), "no restart yet");
+  console.handle("restart", 0);
+  CHECK(console.restartRequested(), "restart is asked from the main loop");
+
+  CHECK(sys::statusMa(1234) == 1234 && sys::statusMa(70000) == 65535, "the status field has 16 bits");
+}
+
 int main() {
   testMap();
   testLookups();
@@ -309,6 +350,7 @@ int main() {
   testPost();
   testPower();
   testOutputStage();
+  testBoardConsole();
   testFrameStats();
   testSettings();
   std::printf("\n%d checks, %d failed\n", checks, failed);

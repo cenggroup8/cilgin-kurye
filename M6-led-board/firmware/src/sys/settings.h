@@ -8,7 +8,8 @@
 //   set wifi_ssid <name>       up to 32 characters, spaces allowed
 //   set wifi_pass <password>   empty or 8–63 characters
 //   set backup_host <address>  IPv4 address or host name of the backup server
-//   set cal.<name> <number>    a calibration value of M6-2 (for example cal.noiseFactor)
+//   set cal.<name> <number>    a calibration value of M6-2 (for example cal.q_noise_k; names in
+//                              quake/calibration.cpp), used after `save` and `restart`
 //   save                       write to flash; the new Wi-Fi is used after `restart`
 //   reset                      back to the values of secrets.h
 //   test <pattern> [segment]   LED test pattern: off, pieces, chase, segment, white

@@ -124,7 +124,8 @@ Open points:
 | Post processing: colour correction for the eye (gamma 2.2), brightness of the config, power limit (the whole frame is dimmed by one factor when it would need more than `max_ma`) | `firmware/src/led/post_process.h` |
 | Output stage: mixed frame of M6-4 → post processing → the two chains; frame report (`fps`, `ma_est`, `err`) for the status message | `firmware/src/led/output_stage.h`, `firmware/src/sys/frame_stats.h` |
 | Settings in flash (Wi-Fi, backup server, M6-2 calibration values) and the USB console | `firmware/src/sys/settings.h`, `firmware/src/sys/settings_nvs.h` |
-| Where the colours leave the program; the driver is not written yet (see below) | `firmware/src/led/strip_output.h` |
+| Where the colours leave the program, and the FastLED driver of the two strips | `firmware/src/led/strip_output.h`, `fastled_output.h` |
+| Console lines: test patterns, restart | `firmware/src/sys/board_console.h`, `line_reader.h` |
 
 ```
 node tools/make_led_map/make-led-map.mjs           # from the repository root: writes the header
@@ -138,14 +139,16 @@ The USB commands (115200 baud): `show`, `set wifi_ssid <name>`, `set wifi_pass <
 `test <off|pieces|chase|segment|white> [segment]`. A changed Wi-Fi name is used after
 `save` and `restart`, with no new build.
 
-In the main loop (once M6-1, #64, is in): step 4 ends with `outputStage.send(frame, millis())`,
-the config goes in with `outputStage.setConfig(cfg.bright, cfg.maxMa)` when its version
-changes, and step 5 fills `StatusOut` with `outputStage.fps()`, `outputStage.maEst()` and
-`outputStage.errors(millis())`.
+The main loop (`firmware/src/main.cpp`) loads the settings at start (Wi-Fi, backup server, M6-2
+calibration), takes `bright` and `max_ma` from the config, sends every drawn frame to the strips and
+puts `fps`, `ma_est` and `err` into the status message.
 
-**Not done yet: the strip driver.** The project documents do not name an LED library. The
-driver must send chain A on GPIO16 and chain B on GPIO17 at the same time (two RMT channels,
-`hardware/pins_and_power.md`). It goes behind `StripOutput` once the team chooses the library.
+The strips are driven by `firmware/src/led/fastled_output.h` (FastLED, #64): chain A on GPIO16,
+chain B on GPIO17 (`hardware/pins_and_power.md`).
+
+**Not tried on a board yet.** The program builds for the ESP32 (`pio run`); the colour order, the
+frame rate with 788 LEDs and the flash settings must be checked on the real board. First check:
+`test white` (power), `test segment 0` (red at node a, blue at node b), then `fps` in the status.
 
 ## M6-4: motion smoother, layers and effects, demo mode
 

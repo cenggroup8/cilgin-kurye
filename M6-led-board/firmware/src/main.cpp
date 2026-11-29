@@ -9,6 +9,8 @@
 
 #include "led/board_renderer.h"
 #include "led/demo_mode.h"
+#include "led/fastled_output.h"
+#include "led/output_stage.h"
 #include "link/link.h"
 #include "link/net_arduino.h"
 #include "quake/i2c_arduino.h"
@@ -16,6 +18,9 @@
 #include "quake/mpu6050.h"
 #include "quake/quake_unit.h"
 #include "quake/shield_pins_arduino.h"
+#include "sys/board_console.h"
+#include "sys/line_reader.h"
+#include "sys/settings_nvs.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"  // Wi-Fi name and password, backup server address (not in git)
@@ -35,6 +40,20 @@ quake::MotorShield motorShield(shieldPins);
 quake::ArduinoI2c imuBus;
 quake::Mpu6050 imu(imuBus);
 quake::QuakeUnit* quakeUnit = nullptr;  // made in setup(), after the shield
+
+// M6-3: settings in flash, the LED strips and the USB console.
+sys::NvsStore flash;
+led::FastLedOutput strips;
+led::OutputStage outputStage(strips);
+sys::BoardConsole* console = nullptr;  // made in setup(), after the flash is open
+sys::LineReader usbLine;
+
+// M6-2 reads its calibration from the same flash values (`set cal.q_...` on the cable).
+class CalibrationStore : public quake::SettingsStore {
+ public:
+  bool getFloat(const char* key, float& out) const override { return flash.getFloat(key, out); }
+  void putFloat(const char* key, float value) override { flash.putFloat(key, value); }
+};
 
 uint32_t lastStatusMs = 0;
 uint32_t usedStateVersion = 0;
@@ -86,27 +105,32 @@ void setup() {
   Serial.begin(115200);
   if (!shieldOk) Serial.println("motor shield: a PWM pin did not start, that motor stays off");
 
+  // Settings of this board (M6-3). Without flash the values of secrets.h are used.
+  if (!flash.begin()) Serial.println("settings: flash did not open, using the built-in values");
+  static sys::SettingsConsole settings(flash, sys::Settings{WIFI_SSID, WIFI_PASSWORD, BACKUP_SERVER, {}});
+  outputStage.begin();
+  static sys::BoardConsole usbConsole(settings, outputStage);
+  console = &usbConsole;
+
   // Motion sensor. If it does not answer, the board runs without hit detection and the
-  // driver tries again about once a second. Calibration: defaults until M6-3 loads the
-  // settings (calibration.h keys).
+  // driver tries again about once a second. Calibration: from the settings, read once here.
   imuBus.begin();
   if (imu.begin()) Serial.printf("motion sensor: ok, id 0x%02X\n", imu.whoAmI());
   else Serial.printf("motion sensor: not found (id 0x%02X), will try again\n", imu.whoAmI());
-  static quake::QuakeUnit unit(imu, motorShield);
+  static quake::QuakeUnit unit(imu, motorShield, quake::loadCalibration(CalibrationStore{}));
   unit.onEvent(sendQuake, nullptr);
   unit.onSamples(sendSamples, nullptr);
   quakeUnit = &unit;
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // does not wait; the link waits for ready()
+  WiFi.begin(settings.settings().wifiSsid.c_str(), settings.settings().wifiPass.c_str());  // does not wait
 
   boardlink::LinkSettings s;
-  s.backupHost = BACKUP_SERVER;
+  s.backupHost = settings.settings().backupHost;
   s.fw = kFirmware;
   static boardlink::Link link(net, s);
   boardLink = &link;
-
-  // M6-3: LED strips and settings.
+  outputStage.setConfig(link.config().bright, link.config().maxMa);
 }
 
 void loop() {
@@ -143,8 +167,11 @@ void loop() {
     }
     if (drawNow) renderer.draw(frame, now, link.config(), link.linkState());
   }
-  if (link.configVersion() != usedConfigVersion) usedConfigVersion = link.configVersion();
-  // M6-3: if (drawNow) outputStage.send(frame, now);
+  if (link.configVersion() != usedConfigVersion) {
+    usedConfigVersion = link.configVersion();
+    outputStage.setConfig(link.config().bright, link.config().maxMa);
+  }
+  if (drawNow) outputStage.send(frame, now);
 
   // 5. Reports (M6-3 fills the status, M6-1 sends it).
   if (now - lastStatusMs >= 1000) {
@@ -153,6 +180,21 @@ void loop() {
     st.fw = kFirmware;
     st.rssi = static_cast<int16_t>(WiFi.RSSI());
     st.heap = ESP.getFreeHeap();
+    st.fps = outputStage.fps();
+    st.maEst = sys::statusMa(outputStage.maEst());
+    st.err = outputStage.errors(now);
     link.sendStatus(st);
+  }
+
+  // 6. USB console (M6-3): only the characters that are already there.
+  while (Serial.available() > 0) {
+    if (usbLine.add(static_cast<char>(Serial.read()))) {
+      Serial.println(console->handle(usbLine.take(), now).c_str());
+    }
+  }
+  if (console->restartRequested()) {
+    quakeUnit->loop(micros(), now, false);  // stops the motors
+    Serial.flush();
+    ESP.restart();
   }
 }

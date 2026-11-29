@@ -58,6 +58,11 @@ export interface WorldBoardState {
   obstacles: readonly WorldObstacle[];
   /** Null when there is no earthquake. */
   quake: WorldQuake | null;
+  /**
+   * Winner teams (0–3) at the end of a game (M1-2 `Match.winners`); more than one is a draw.
+   * Optional: sent as `win` only in the end phase.
+   */
+  winners?: readonly number[];
 }
 
 /** Side of the city in metres (`world.size_m` in contracts/city_plan.json). */
@@ -74,7 +79,7 @@ export function toBoardState(w: WorldBoardState, sizeM = WORLD_SIZE_M): Record<s
   const u = (x: number) => clamp01(x / sizeM);
   const ph = PHASE[w.phase];
   if (ph === undefined) throw new Error(`unknown phase ${String(w.phase)}`);
-  return {
+  const d: Record<string, unknown> = {
     ph,
     tl: Math.max(0, Math.round(w.timeLeft_s)),
     p: w.players.map((p) => [
@@ -100,6 +105,19 @@ export function toBoardState(w: WorldBoardState, sizeM = WORLD_SIZE_M): Record<s
     // Proposal in board_protocol.md: an empty list when there is no earthquake.
     eq: w.quake ? [1, u(w.quake.x), u(w.quake.z), w.quake.mag, Math.max(0, Math.round(w.quake.ms))] : [],
   };
+  // Winner teams as bits, only at the end (board_protocol.md, `win`). No winners: no field.
+  if (ph === PHASE.ended && w.winners && w.winners.length > 0) d.win = winBits(w.winners);
+  return d;
+}
+
+/** Teams 0–3 as bits (bit i = team i). Other team numbers throw, like unknown phases. */
+export function winBits(teams: readonly number[]): number {
+  let bits = 0;
+  for (const t of teams) {
+    if (!Number.isInteger(t) || t < 0 || t > 3) throw new Error(`unknown winner team ${String(t)}`);
+    bits |= 1 << t;
+  }
+  return bits;
 }
 
 function clamp01(v: number): number {

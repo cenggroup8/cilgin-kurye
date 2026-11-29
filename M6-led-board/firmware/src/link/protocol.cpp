@@ -133,6 +133,12 @@ bool readState(const mp::Value& d, BoardState& out) {
     if (!in(x[0], 0, 1) || !in(x[1], 0, 1) || !in(x[2], 0, 1) || !in(x[3], 0, 10) || !in(x[4], 0, 4294967295.0)) return false;
     s.quake = {x[0] >= 0.5, static_cast<float>(x[1]), static_cast<float>(x[2]), static_cast<float>(x[3]), static_cast<uint32_t>(x[4])};
   }
+  // Optional: winner teams at the end. A wrong value refuses the state; outside the end it is not used.
+  if (const mp::Value* win = d.get("win")) {
+    int64_t w;
+    if (!whole(win, 0, 15, w)) return false;
+    if (s.phase == 4) s.winners = static_cast<uint8_t>(w);
+  }
   out = std::move(s);
   return true;
 }

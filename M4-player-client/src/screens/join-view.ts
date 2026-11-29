@@ -27,6 +27,11 @@ export interface JoinView {
 export function createJoinView(root: HTMLElement, options: JoinViewOptions): JoinView {
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
+  const brand = el(doc, "header", { class: "join-brand" });
+  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye-192.png", width: "48", height: "48" });
+  const wordmark = el(doc, "div");
+  wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"), el(doc, "small", {}, "Board&Byte Games"));
+  brand.append(mark, wordmark);
   const title = el(doc, "h1", {}, TEXT.join.title);
 
   const nameLabel = el(doc, "label", { for: "join-name" }, TEXT.join.name);
@@ -55,7 +60,7 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const message = el(doc, "p", { class: "form-message", role: "alert" });
   const button = el(doc, "button", { type: "submit", class: "primary" }, TEXT.join.button) as HTMLButtonElement;
 
-  form.append(title, nameLabel, nameInput, codeLabel, codeInput, message, button);
+  form.append(brand, title, nameLabel, nameInput, codeLabel, codeInput, message, button);
   root.append(form);
 
   codeInput.addEventListener("input", () => {

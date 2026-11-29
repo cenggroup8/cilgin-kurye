@@ -8,6 +8,7 @@ import { bindTopbar, commandLabel } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
 import { bindDashboard } from './ui/dashboard.ts';
 import { formatTime, markLabel } from './ui/format.ts';
+import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
 import { bindQuickControls } from './ui/quickControls.ts';
 import { startRouter, type Page } from './ui/router.ts';
@@ -16,6 +17,8 @@ import { AdminStore } from './ui/store.ts';
 // The admin page: one connection (M5-1), one store, and the pages that read the store.
 // M5-1 top bar and earthquake form, M5-2 parameter forms and M5-3 map keep their own code;
 // this file only puts them on the pages.
+
+mountPageIcons();
 
 const connection = new AdminConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/admin`);
 // Redraw at most once per frame, however many messages came in between.

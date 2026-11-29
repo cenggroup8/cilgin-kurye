@@ -1,10 +1,10 @@
 import { eventItem } from './eventItem.ts';
-import { formatClock, formatNumber, OBSTACLE_LABELS, PHASE_LABELS, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { formatNumber, OBSTACLE_LABELS, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { icon, type IconName } from './icons.ts';
 import { areaSparkline } from './sparkline.ts';
 import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
 
-// The dashboard of the command center: the match LED strip, telemetry cards, the couriers,
+// The dashboard of the command center: the team scores, telemetry cards, the couriers,
 // the ping of every phone, the earthquake card and the newest events. Every number comes
 // from the server; a value that has not come yet is a dash, and a trend line is drawn only
 // when there are real samples behind it.
@@ -40,9 +40,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
   const recent = root.querySelector<HTMLOListElement>('#recent-events')!;
   const eventCount = root.querySelector<HTMLElement>('#event-count')!;
 
-  // ── Match LED strip: built once, later only text and lit segments change ──
-  const clock = el('p', 'clock', '—:—');
-  const phase = el('p', 'phase-chip', '—');
+  // The match clock and current phase live in the command bar.
   const teams = el('ol', 'teams');
   const meters: Array<{ score: HTMLElement; meta: HTMLElement; dots: HTMLElement[] }> = [];
   TEAM_NAMES.forEach((name, team) => {
@@ -60,17 +58,9 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     teams.append(li);
     meters.push({ score, meta, dots });
   });
-  const clockBox = el('div', 'clock-box');
-  clockBox.append(el('p', 'clock-label', 'Kalan süre'), clock, phase);
-  strip.append(clockBox, teams);
+  strip.append(teams);
 
   function renderStrip() {
-    const state = store.state;
-    clock.textContent = formatClock(state?.timeLeftSeconds);
-    phase.textContent = state ? PHASE_LABELS[state.phase] : 'Durum bekleniyor';
-    strip.dataset.phase = state?.phase ?? 'none';
-    // The dial turns red in the last 30 seconds of a running match.
-    strip.dataset.urgent = String(state?.phase === 'playing' && state.timeLeftSeconds <= 30);
     const rows = teamRows(store);
     const lit = litDots(rows.map((r) => r.score));
     rows.forEach((row, i) => {

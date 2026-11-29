@@ -5,22 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Çılgın Kurye Yönetim</title>
+  <link rel="icon" type="image/png" href="./cilgin-kurye-192.png">
   <link rel="stylesheet" href="./main.css">
 </head>
 <body class="ck-admin">
   <a class="skip" href="#content">İçeriğe geç</a>
   <header class="topbar">
     <a class="brand" href="#/panel" aria-label="Çılgın Kurye, kontrol paneli">
-      <span class="emblem" aria-hidden="true">
-        <svg viewBox="0 0 48 48">
-          <rect class="emblem-grid" x="3" y="3" width="42" height="42" rx="10" />
-          <path class="emblem-road" d="M3 24h42M24 3v42" />
-          <circle class="emblem-led led-a" cx="13.5" cy="24" r="2" /><circle class="emblem-led led-b" cx="34.5" cy="24" r="2" />
-          <circle class="emblem-led led-c" cx="24" cy="13.5" r="2" />
-          <path class="emblem-scooter" d="M11 33h6l4-9h8l3 6h5M17.5 34a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm20 0a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM27 18h4l3 6" />
-        </svg>
-      </span>
-      <span class="brand-text"><strong>Çılgın Kurye</strong><small>LED şehir komuta merkezi</small></span>
+      <img class="emblem" src="./cilgin-kurye-192.png" width="44" height="44" alt="">
+      <span class="brand-text"><strong>Çılgın Kurye</strong><small>Board&amp;Byte Games</small></span>
     </a>
     <dl class="match">
       <div><dt>Durum</dt><dd id="phase">—</dd></div>
@@ -42,13 +35,13 @@
     <aside class="sidebar">
       <nav class="nav" aria-label="Sayfalar">
         <ul>
-          <li><a href="#/panel" data-nav="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" /></svg>Kontrol paneli</a></li>
-          <li><a href="#/harita" data-nav="harita"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>Canlı harita</a></li>
-          <li><a href="#/parametreler" data-nav="parametreler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>Parametreler</a></li>
-          <li><a href="#/ag" data-nav="ag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0" /><circle cx="12" cy="20" r="1" /></svg>Ağ</a></li>
-          <li><a href="#/metrikler" data-nav="metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>Metrikler</a></li>
-          <li><a href="#/deprem" data-nav="deprem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-5 3 10 3-14 3 13 2-4h3" /></svg>Deprem</a></li>
-          <li><a href="#/olaylar" data-nav="olaylar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>Olay günlüğü</a></li>
+          <li><a href="#/panel" data-nav="panel"><span data-lucide="layout-dashboard"></span>Kontrol paneli</a></li>
+          <li><a href="#/harita" data-nav="harita"><span data-lucide="map"></span>Canlı harita</a></li>
+          <li><a href="#/parametreler" data-nav="parametreler"><span data-lucide="sliders-horizontal"></span>Parametreler</a></li>
+          <li><a href="#/ag" data-nav="ag"><span data-lucide="wifi"></span>Ağ</a></li>
+          <li><a href="#/metrikler" data-nav="metrikler"><span data-lucide="chart-no-axes-column-increasing"></span>Metrikler</a></li>
+          <li><a href="#/deprem" data-nav="deprem"><span data-lucide="activity"></span>Deprem</a></li>
+          <li><a href="#/olaylar" data-nav="olaylar"><span data-lucide="list"></span>Olay günlüğü</a></li>
         </ul>
       </nav>
       <p class="board-pill board" id="board-status">Tahta bekleniyor</p>
@@ -61,18 +54,18 @@
         <section data-page="panel" aria-labelledby="h-panel">
           <div class="page-head">
             <h1 id="h-panel" tabindex="-1">Kontrol paneli</h1>
-            <p class="lead">Maçın, kuryelerin, ağın ve LED tahtanın canlı durumu.</p>
           </div>
           <div class="dash">
-            <section class="card strip-card" aria-label="Maç durumu">
-              <div id="match-strip" class="match-strip"></div>
-            </section>
             <section class="card map-card" aria-labelledby="h-map-small">
               <div class="card-head">
-                <h2 id="h-map-small"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg></span>Canlı harita</h2>
-                <a class="link" href="#/harita">Büyük göster</a>
+                <h2 id="h-map-small"><span class="h-icon"><span data-lucide="map"></span></span>Canlı harita</h2>
+                <a class="map-expand" href="#/harita" aria-label="Haritayı büyük göster" title="Haritayı büyük göster"><span data-lucide="zoom-in"></span></a>
               </div>
               <div class="map-slot" data-map-slot="panel"></div>
+            </section>
+            <section class="card strip-card" aria-labelledby="h-match-score">
+              <h2 id="h-match-score"><span class="h-icon"><span data-lucide="package"></span></span>Takım skorları</h2>
+              <div id="match-strip"></div>
             </section>
             <section class="kpi-row" aria-label="Telemetri">
               <div id="kpi-tiles" class="kpis"></div>

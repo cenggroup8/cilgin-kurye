@@ -56,8 +56,10 @@ countdown, score changes, a road obstruction and an earthquake that knocks the r
 The demo server updates each bike from its controls using the same temporary physics as the
 local predictor. Open the same address on another phone
 to join the same match. The demo uses the shared city plan from `contracts/`.
-On iPhone, use Safari’s Share → Add to Home Screen → Open as Web App, then open the
-icon and rotate the phone. Browsers with a Fullscreen API can use **Tam ekran** in the page.
+Tap **Tam ekran** to play without browser bars, including in Chrome on Android.
+If fullscreen is unavailable, the button shows instructions for the current browser.
+On iPhone, Safari’s Share → Add to Home Screen → Open as Web App opens the game from
+the home screen. In Chrome on Android, use the browser’s Install option if offered.
 
 Without `--replay`, the dev server proxies `/ws` to M2 (or to another server selected with
 `--server`). The page is bundled with esbuild (K14 in #22).

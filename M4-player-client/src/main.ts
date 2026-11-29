@@ -5,6 +5,7 @@ import { readGameState, teamId } from './game-state.ts';
 import { browserStore, NetClient } from './net/index.ts';
 import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
 import { createEndView, type EndView } from './screens/end-view.ts';
+import { bindFullscreen } from './screens/fullscreen.ts';
 import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
@@ -19,6 +20,7 @@ const status = document.querySelector<HTMLElement>('#phone-status')!;
 const actions = document.querySelector<HTMLElement>('#session-actions')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
 const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
+const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
 const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
 const replay = document.documentElement.hasAttribute('data-replay');
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
@@ -54,7 +56,7 @@ screens.subscribe((screen, previous) => {
   status.hidden = screen === 'game';
   leaveButton.hidden = screen === 'join';
   actions.toggleAttribute('data-playing', screen === 'game');
-  fullscreenHelp.hidden = true;
+  closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;
     case 'lobby': lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
@@ -112,26 +114,6 @@ client.subscribe((event) => {
       break;
     }
   }
-});
-
-const ios = navigator as Navigator & { standalone?: boolean };
-const fullscreen = document.fullscreenEnabled;
-fullscreenButton.hidden = matchMedia('(display-mode: standalone)').matches ||
-  ios.standalone === true || (!fullscreen && ios.standalone === undefined);
-fullscreenButton.addEventListener('click', async () => {
-  if (fullscreen) {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-      return;
-    } catch {
-      if (ios.standalone === undefined) fullscreenHelp.textContent = 'Tam ekran açılamadı.';
-    }
-  }
-  fullscreenHelp.hidden = !fullscreenHelp.hidden;
-});
-document.addEventListener('fullscreenchange', () => {
-  fullscreenButton.textContent = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran';
 });
 
 leaveButton.addEventListener('click', () => {

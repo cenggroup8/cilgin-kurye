@@ -3,10 +3,12 @@
 //   npm run dev                                   page on port 5173, server at localhost:8080 (M2)
 //   npm run dev -- --replay                       full recording from the fake server of M4-2
 //   npm run dev -- --port 5000
+//   npm run dev -- --replay --lan 192.168.1.20      the address in the QR code, when the computer has more than one
 //   npm run dev -- --fake                         no game server needed: a small server that follows
 //                                                 contracts/messages.md answers (game code 123456)
 //
-// The page is built again on every load, so a change shows after a reload. Everything the
+// The terminal shows a QR code of the address (with the game code when it is known), so a phone
+// joins by scanning it. The page is built again on every load, so a change shows after a reload. Everything the
 // page does not have itself goes on to the server, so the phone talks to one address.
 import { readFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
@@ -18,6 +20,7 @@ import { context } from "esbuild";
 import { BUILD_OPTIONS, ROOT } from "./esbuild-options.ts";
 import { attachFakePlayerServer, demoCode } from "../test/fake-server/fakeServer.ts";
 import { ContractServer } from "../test/net/contract-server.ts";
+import { phoneAddresses, phoneUrl, qrTerminal } from "./phone-address.ts";
 
 const { values } = parseArgs({ options: {
   port: { type: "string", default: "5173" },
@@ -26,6 +29,7 @@ const { values } = parseArgs({ options: {
   replay: { type: "boolean", default: false },
   "delay-ms": { type: "string", default: "0" },
   loss: { type: "string", default: "0" },
+  lan: { type: "string" },
 } });
 const port = Number(values.port);
 const delayMs = Number(values["delay-ms"]);
@@ -113,10 +117,20 @@ if (values.replay) {
   });
 }
 
-server.listen(port, "0.0.0.0", () => {
+server.listen(port, "0.0.0.0", async () => {
   console.log(`Phone page: http://localhost:${port}  (game server: ${values.replay ? "M4 replay" : fake ? "the small test server" : target.origin})`);
-  if (fake || values.replay) console.log(`  game code: ${fake?.code ?? demoCode}`);
-  for (const list of Object.values(networkInterfaces())) {
-    for (const a of list ?? []) if (a.family === "IPv4" && !a.internal) console.log(`  on a phone in the same Wi-Fi: http://${a.address}:${port}`);
+  // With a known game code the QR code also fills in the code on the join screen.
+  const code = fake?.code ?? (values.replay ? demoCode : undefined);
+  if (code) console.log(`  game code: ${code}`);
+  const lan = phoneAddresses(networkInterfaces());
+  for (const a of lan) console.log(`  on a phone in the same Wi-Fi: ${phoneUrl(a.address, port, code)}  (${a.name})`);
+  const chosen = values.lan ?? lan[0]?.address;
+  if (!chosen) {
+    console.log("  No network address: connect this computer to the Wi-Fi of the phone (or to its hotspot).");
+    return;
   }
+  const url = phoneUrl(chosen, port, code);
+  console.log(`\nScan with the phone camera (${url}):\n`);
+  console.log(await qrTerminal(url));
+  if (lan.length > 1 && !values.lan) console.log(`  The QR code shows the first address. For another one: npm run dev -- ${values.replay ? "--replay " : values.fake ? "--fake " : ""}--lan <address>`);
 });

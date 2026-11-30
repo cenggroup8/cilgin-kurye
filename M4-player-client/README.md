@@ -49,8 +49,13 @@ npm run dev -- --fake   # no game server: a small server that follows the contra
 npm run build       # the page in dist/, for M2 to serve
 ```
 
-`npm run dev` prints the address for a phone on the same Wi-Fi. The page is built again on
-every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
+`npm run dev` prints the address for a phone on the same Wi-Fi and a QR code of it: scan it with the
+phone camera. With `--replay` or `--fake` the QR code also carries the game code (`?code=123456`), so
+the join screen fills it in. The Wi-Fi adapter comes first; if the computer has more addresses (WSL,
+Hyper-V, VirtualBox, VPN) and the QR code shows the wrong one, choose it: `npm run dev -- --replay
+--lan 192.168.1.20`. If the phone cannot open the page, see that both are on the same Wi-Fi (a school
+network often keeps devices apart: use a phone hotspot) and that Windows lets Node.js through its
+firewall on this network. The page is built again on every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
 results screen to play again. The demo includes
 countdown, score changes, a road obstruction and an earthquake that knocks the riders down.
 The demo server updates each bike from its controls using the same temporary physics as the

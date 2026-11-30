@@ -137,4 +137,6 @@ export interface PhysicsParams {
   gripQuake: number;
   /** physics.fall_speed_mps */
   fallSpeed: number;
+  /** obstacles.accident.speed_mps: speed limit (m/s) in the slow zone around an accident, forward speed only */
+  accidentSpeed: number;
 }

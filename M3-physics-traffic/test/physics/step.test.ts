@@ -4,6 +4,7 @@ import {
   applyParamChanges,
   createWorld,
   DEFAULT_PHYSICS_PARAMS,
+  PHYSICS_PARAM_KEYS,
   EMPTY_STAGES,
   stepPhysics,
   SUBSTEP_ORDER,
@@ -94,5 +95,27 @@ describe('physics parameters', () => {
     expect(p.gripQuake).toBe(0.3);
     expect(p.grip).toBe(DEFAULT_PHYSICS_PARAMS.grip);
     expect(DEFAULT_PHYSICS_PARAMS.topSpeed).toBe(15);
+  });
+
+  it('the accident speed limit starts at 5 m/s and has the admin name obstacles.accident.speed_mps', () => {
+    expect(DEFAULT_PHYSICS_PARAMS.accidentSpeed).toBe(5);
+    expect(PHYSICS_PARAM_KEYS.accidentSpeed).toBe('obstacles.accident.speed_mps');
+  });
+
+  it('changes only the accident speed limit with obstacles.accident.speed_mps, and does not touch the old object', () => {
+    const p = applyParamChanges(DEFAULT_PHYSICS_PARAMS, { 'obstacles.accident.speed_mps': 12 });
+    expect(p.accidentSpeed).toBe(12);
+    expect({ ...p, accidentSpeed: DEFAULT_PHYSICS_PARAMS.accidentSpeed }).toEqual(DEFAULT_PHYSICS_PARAMS);
+    expect(DEFAULT_PHYSICS_PARAMS.accidentSpeed).toBe(5);
+  });
+
+  it('still ignores names that are not physics parameters (also next to the new one)', () => {
+    const p = applyParamChanges(DEFAULT_PHYSICS_PARAMS, {
+      'obstacles.accident.speed_mps': 8,
+      'obstacles.heavy_traffic.effect': 0.9,
+      'obstacles.accident.rate_per_min': 3,
+      'game.penalty_s': 7,
+    });
+    expect(p).toEqual({ ...DEFAULT_PHYSICS_PARAMS, accidentSpeed: 8 });
   });
 });

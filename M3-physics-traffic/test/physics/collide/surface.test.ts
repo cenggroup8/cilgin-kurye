@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Obstacle } from '../../../src/common/types.js';
 import {
   addBike,
+  applyParamChanges,
   BIKE_STAGES,
   createWorld,
   DEFAULT_PHYSICS_PARAMS,
@@ -18,14 +19,13 @@ import type { SurfaceScene } from '../../../src/physics/world.js';
 import { colliderSurface, obstacleShapes, obstacleSites } from '../../../src/physics/collide/index.js';
 import {
   ACCIDENT_SLOW_RADIUS_M,
-  ACCIDENT_SLOW_SPEED_MPS,
   PUDDLE_LENGTH_M,
   PUDDLE_ROAD_WIDTH_M,
 } from '../../../src/physics/collide/constants.js';
 import { m3City } from '../../fakes/cityPlan.js';
 
 const graph = m3City().graph;
-const P = DEFAULT_PHYSICS_PARAMS; // grip 1, gripPuddle 0.4, gripQuake 0.5
+const P = DEFAULT_PHYSICS_PARAMS; // grip 1, gripPuddle 0.4, gripQuake 0.5, accidentSpeed 5
 const STAGES = { ...EMPTY_STAGES, ...BIKE_STAGES };
 
 // Road 0 of the fake plan graph: east-west at y = 0, forward edge 0 goes east (x 7 to 93), its lane 0 is at
@@ -114,8 +114,8 @@ describe('colliderSurface: zones', () => {
   it('the slow zone of an accident: a circle of 15 m, the border is inside, for all lanes and both directions', () => {
     const w = worldWith();
     const s = scene([accident({ lane: 0 })]); // centre (50, -1.75)
-    for (const y of [-5.25, -1.75, 1.75, 5.25]) expect(at(w, 50, y, s).speedCap, `y ${y}`).toBe(ACCIDENT_SLOW_SPEED_MPS);
-    expect(at(w, 50 + ACCIDENT_SLOW_RADIUS_M, -1.75, s).speedCap).toBe(ACCIDENT_SLOW_SPEED_MPS); // border
+    for (const y of [-5.25, -1.75, 1.75, 5.25]) expect(at(w, 50, y, s).speedCap, `y ${y}`).toBe(P.accidentSpeed);
+    expect(at(w, 50 + ACCIDENT_SLOW_RADIUS_M, -1.75, s).speedCap).toBe(P.accidentSpeed); // border
     expect(at(w, 50 + ACCIDENT_SLOW_RADIUS_M + 0.01, -1.75, s).speedCap).toBeNull();
     expect(at(w, 50 - ACCIDENT_SLOW_RADIUS_M - 0.01, -1.75, s).speedCap).toBeNull();
     expect(at(w, 50, -1.75 - ACCIDENT_SLOW_RADIUS_M - 0.01, s).speedCap).toBeNull();
@@ -126,7 +126,7 @@ describe('colliderSurface: zones', () => {
   it('an accident without a lane has its centre on the centre line', () => {
     const w = worldWith();
     const s = scene([accident()]); // centre (50, 0)
-    expect(at(w, 50, 14.9, s).speedCap).toBe(ACCIDENT_SLOW_SPEED_MPS);
+    expect(at(w, 50, 14.9, s).speedCap).toBe(P.accidentSpeed);
     expect(at(w, 50, 15.1, s).speedCap).toBeNull();
   });
 
@@ -180,7 +180,7 @@ describe('colliderSurface: several zones, other providers, no scene', () => {
   it('two accidents: the speed limit is the lowest, and the base limit counts too', () => {
     const w = worldWith();
     const s = scene([accident({ lane: 0 }), accident({ id: 6, roadId: 5 })]);
-    expect(at(w, 50, -1.75, s).speedCap).toBe(ACCIDENT_SLOW_SPEED_MPS);
+    expect(at(w, 50, -1.75, s).speedCap).toBe(P.accidentSpeed);
     const base: SurfaceProvider = (_x, _y, p) => ({ grip: p.grip, speedCap: 3 });
     const w2 = worldWith();
     w2.surfaceAt = colliderSurface(w2, base);
@@ -296,10 +296,10 @@ describe('colliderSurface: driving', () => {
   it('the slow zone of an accident brakes to 5 m/s in every lane and in both directions, and not outside', () => {
     for (const [y, heading] of [[-5.25, 0], [-1.75, 0], [1.75, Math.PI], [5.25, Math.PI]] as const) {
       const bike = drive(worldWith(), [accident({ lane: 0 })], 50, y, heading, 14, 60);
-      expect(bike.speed, `y ${y}`).toBeCloseTo(ACCIDENT_SLOW_SPEED_MPS, 6);
+      expect(bike.speed, `y ${y}`).toBeCloseTo(P.accidentSpeed, 6);
     }
     const free = drive(worldWith(), [accident({ lane: 0 })], 80, -1.75, 0, 14, 60); // 30 m away
-    expect(free.speed).toBeGreaterThan(ACCIDENT_SLOW_SPEED_MPS + 5);
+    expect(free.speed).toBeGreaterThan(P.accidentSpeed + 5);
   });
 
   it('the speed limit is only for the forward speed: a motorcycle that reverses is not held at the limit', () => {
@@ -355,5 +355,68 @@ describe('the predictor and the server give the same ground', () => {
       slid = Math.max(slid, Math.abs(s.slip));
     }
     expect(slid).toBeGreaterThan(0.3); // the ride really slid
+  });
+});
+
+describe('the speed limit of an accident is the admin parameter obstacles.accident.speed_mps', () => {
+  const KEY = 'obstacles.accident.speed_mps';
+  const zone = scene([accident({ lane: 0 })]); // centre (50, -1.75)
+
+  it('starts at 5 m/s, like the registry of M1', () => {
+    expect(P.accidentSpeed).toBe(5);
+    expect(at(worldWith(), 50, -1.75, zone).speedCap).toBe(5);
+  });
+
+  it('the limit near an accident follows the parameter: 10 gives 10, 2 gives 2', () => {
+    const w = worldWith();
+    w.params = applyParamChanges(w.params, { [KEY]: 10 });
+    expect(at(w, 50, -1.75, zone).speedCap).toBe(10);
+    expect(at(w, 50 + ACCIDENT_SLOW_RADIUS_M, -1.75, zone).speedCap).toBe(10); // the border is inside
+    expect(at(w, 50 + ACCIDENT_SLOW_RADIUS_M + 0.01, -1.75, zone).speedCap).toBeNull();
+    w.params = applyParamChanges(w.params, { [KEY]: 2 });
+    expect(at(w, 50, -1.75, zone).speedCap).toBe(2);
+  });
+
+  it('two accidents give the same limit, and a lower limit of the base provider still wins', () => {
+    const w = worldWith();
+    w.params.accidentSpeed = 10;
+    const two = scene([accident({ lane: 0 }), accident({ id: 6, roadId: 5 })]);
+    expect(at(w, 50, -1.75, two).speedCap).toBe(10);
+    w.surfaceAt = colliderSurface(w, (_x, _y, p) => ({ grip: p.grip, speedCap: 3 }));
+    expect(at(w, 50, -1.75, two).speedCap).toBe(3);
+    w.surfaceAt = colliderSurface(w, (_x, _y, p) => ({ grip: p.grip, speedCap: 12 }));
+    expect(at(w, 50, -1.75, two).speedCap).toBe(10);
+  });
+
+  it('a change in the middle of the game is felt by the next tick (the stages read world.params every time)', () => {
+    const world = worldWith();
+    const bike = addBike(world, 0, { x: 50, y: -1.75, heading: 0 });
+    bike.speed = 14;
+    const ticks = (n: number, from: number): void => {
+      for (let t = from; t < from + n; t++) {
+        stepPhysics(world, input([accident({ lane: 0 })], null, { tick: t, bikes: [{ player: 0, speedFactor: 1, control: { throttle: 1, brake: 0, steer: 0, seq: t } }] }), STAGES);
+        bike.x = 50; // stay in the zone
+        bike.y = -1.75;
+      }
+    };
+    ticks(60, 0);
+    expect(bike.speed).toBeCloseTo(5, 6);
+    world.params = applyParamChanges(world.params, { [KEY]: 10 }); // the admin raises the limit
+    ticks(1, 60);
+    expect(bike.speed).toBeGreaterThan(5); // already faster in the very next tick
+    ticks(59, 61);
+    expect(bike.speed).toBeCloseTo(10, 6);
+    world.params = applyParamChanges(world.params, { [KEY]: 2 }); // and lowers it again
+    ticks(60, 120);
+    expect(bike.speed).toBeCloseTo(2, 6);
+  });
+
+  it('the limit is still only for the forward speed, also with a low parameter', () => {
+    const world = worldWith();
+    world.params = applyParamChanges(world.params, { [KEY]: 2 });
+    const bike = addBike(world, 0, { x: 50, y: -1.75, heading: 0 });
+    bike.speed = -2.4; // going backwards, faster than the limit of 2
+    stepPhysics(world, input([accident({ lane: 0 })], null, { bikes: [{ player: 0, speedFactor: 1, control: { throttle: 0, brake: 1, steer: 0, seq: 0 } }] }), STAGES);
+    expect(bike.speed).toBeLessThan(-2.4);
   });
 });

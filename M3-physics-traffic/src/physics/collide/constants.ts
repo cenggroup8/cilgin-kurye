@@ -39,9 +39,6 @@ export const MAX_CONTACTS_PER_BIKE = 8;
 /** Radius of the slow zone around an accident. */
 export const ACCIDENT_SLOW_RADIUS_M = 15;
 
-/** Speed limit (m/s) inside the slow zone of an accident. */
-export const ACCIDENT_SLOW_SPEED_MPS = 5;
-
 /**
  * TAHMİN. The smallest hit speed (m/s) that is sent to the traffic part as a
  * CarHit. A light scrape (below this) must not stop an NPC car for hitStopTime

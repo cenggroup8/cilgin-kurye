@@ -13,3 +13,14 @@ export type {
   Rng,
   StandUpRequest,
 } from "./estimates.js";
+export { Quakes, zoneCenter } from "./quakes.js";
+export type { QuakesDeps } from "./quakes.js";
+export type {
+  ActiveQuake,
+  BoardPort,
+  BoardQuakeEvent,
+  QuakeCityPlan,
+  QuakePlayer,
+  QuakeSource,
+  VibrateCommand,
+} from "./estimates.js";

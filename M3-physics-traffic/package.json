@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit && npm run typecheck:physics",
     "typecheck:physics": "tsc -p tsconfig.physics.json",
     "demo:npc": "tsx debug/npc-demo.ts",
+    "demo:routes": "tsx debug/routes-demo.ts",
+    "demo:bots": "tsx debug/bots-demo.ts",
     "debug": "vite debug --port 5173 --strictPort"
   },
   "engines": {

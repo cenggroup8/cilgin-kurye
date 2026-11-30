@@ -30,8 +30,7 @@ test/
   fake-server/ M5-2  fake server and recorded game
 ```
 
-The code is not written yet. Each part can be built and tested alone with test data, as the module
-document describes.
+Each part can be built and tested with test data, as the module document describes.
 
 ## Team
 
@@ -41,3 +40,92 @@ Batuhan Yanar, Ayşe Poyraz, Berk Andaçgil, Hasan Hüseyin Özdemir
 
 - Modules and Requirements v2.1: [PDF](../docs/modules-and-requirements/Cilgin_Kurye_Modules_and_Requirements.pdf) · [Markdown](../docs/modules-and-requirements/Cilgin_Kurye_Modules_and_Requirements.md)
 - Plan for the 4 December demo: issue #27
+
+## M5-1 demo
+
+With Node 24 or later, run `npm ci` and `npm run demo` here. Open
+`http://localhost:5175`, start the match and try pausing or starting an earthquake.
+The end button asks for confirmation before sending the command.
+After the match ends, use **Lobiye dön** to prepare the next match, then **Başlat**.
+To simulate a drop, run `curl -X POST http://localhost:5175/demo/disconnect`.
+The page reconnects and reloads the demo's parameters, map state and metrics.
+Opening another tab replaces the first admin session.
+
+`AdminConnection` connects to `/ws/admin`. Its `subscribe()` method delivers
+snapshots and updates to the parameter, map and graph packages. Use `command()`
+for a request and its reply. The connection emits one change mark for each
+successful reply. The snapshot also contains recent server-side marks.
+See [`contracts/messages.md`](../contracts/messages.md) for the MessagePack
+messages. The demo under `test/comm` is a fixture for this package. The shared
+playback server belongs to M5-2 (#49).
+
+Run `npm test`, `npm run typecheck` and `npm run build` to verify the package.
+The build writes the admin page to `dist/`.
+
+## M5-2: parameter manager and fake server
+
+| Part | Files |
+|---|---|
+| Form layout and checks: groups in page order, one table per group for names like `obstacles.<type>.<field>`, a network table with one row per player and one for the board | `src/params/paramModel.ts` |
+| Forms on the page: a wrong value is shown and not sent, the server's error is shown and the old value stays, a value changed elsewhere updates the form | `src/params/paramManager.ts`, `src/params/params.css` |
+| Fake server: plays a recorded game with metrics, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
+| Recorded game (one seed, always the same game) | `test/fake-server/recording.ts` |
+
+The forms are built only from the parameter list. A new parameter in
+`M1-game-server/src/admin/param-list.ts` (M1-5) shows up in the fake server and in the
+forms with no change here. The fake server reads that file, so both use the same names
+and limits.
+
+One command for every M5 package:
+
+```
+npm ci
+npm run fake-server              # http://localhost:5175, the game is already running
+npm run fake-server -- --lobby   # start in the lobby instead
+curl -X POST http://localhost:5175/fake/disconnect   # drop the admin link
+curl -X POST "http://localhost:5175/fake/board?on=0" # board link lost (on=1: back)
+```
+
+In a test, `attachFakeServer(server, { autoplay: false })` gives the same server with no
+timers; `step(ms)` moves the game forward. The fake server sends the state 10 times and the
+metrics twice per second, keeps two minutes of metric history for the snapshot after a
+reconnect, and a delay or loss set in the network table shows up in the measured ping and loss.
+
+It answers the admin messages of `contracts/messages.md` (#90): `snapshot_get` with one
+`snapshot` (parameters, state, metric history, board data, log and change marks), `params_get` with `params`,
+`log_get {since?}` with `log`, and every `cmd` with one `reply`. A message it cannot use gets
+`error` with `bad_message`, `unknown_type` or `bad_field`, and the fake server keeps running.
+
+The metric names (`score.<team>`, `traffic.*`, `speed.mean_mps`, `falls.total`,
+`net.<p>.ping_ms|jitter_ms|loss_pct|fps`, `board.delay_ms`, `board.loss_pct`,
+`board.accel_g`, `quake.mag`, `delivery.time_s`, `delivery.distance_m`) are provisional
+until M1, M2 and M3 publish their metric lists with #35.
+
+## M5-3: live map
+
+Open **Canlı harita** to try the obstacle brushes, eraser, road closure and
+player tools. The dashboard and the map page share the same live canvas.
+
+## M5-4: graph engine
+
+| Part | Files |
+|---|---|
+| Data of the graphs: every metric and board sample as a time series (15 minutes kept), change marks at server time, earthquake marks with strength, zone and source; history after a reconnect is merged, never twice | `src/graphs/model.ts` |
+| Which metric goes in which graph (one table; a metric no graph knows gets a graph of its own) and the data of one graph for a time window | `src/graphs/charts.ts` |
+| CSV file from the same data the graphs draw: one row per value, change and earthquake | `src/graphs/csv.ts` |
+| Drawing with uPlot: live graphs, a thin vertical line with the name on every graph for each change, the seismic graph with the earthquake marks; 1, 2, 5 minutes or all; game or network graphs; CSV button | `src/graphs/view.ts`, `src/graphs/graphs.css` |
+
+```ts
+mountGraphs({ root, seismicRoot, connection });   // connection: AdminConnection of M5-1
+```
+
+Graphs: team scores, delivery times and distances, motorcycle speeds, falls, NPC speed and
+count, ping (with the board delay), jitter, loss (with the board), frame rate, and the seismic
+graph of the board sensor. A change mark comes from M5-1 when a command is accepted; it is made
+on the admin's clock and moved to the server's clock, so the line stands where the samples are
+even when the admin page runs on another laptop.
+
+```
+npm test                 # graphs: test/graphs (model, CSV, and against the fake server)
+npm run fake-server      # http://localhost:5175: open Metrikler or Deprem for the graphs
+```

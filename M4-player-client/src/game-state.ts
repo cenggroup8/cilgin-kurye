@@ -1,0 +1,91 @@
+import type { ObstacleType, SceneCar, SceneObstacle, ScenePlayer, SceneQuake } from './scene/types.ts';
+import { toHudFrame, type GameStateGuess, type PlayerGuess } from './screens/hud/hud-source.ts';
+import type { Phase, TeamId } from './screens/placeholder-types.ts';
+
+interface PhonePlayer extends PlayerGuess {
+  connected?: boolean;
+  isBot?: boolean;
+  tone?: number;
+  pose?: Partial<Omit<ScenePlayer, 'id' | 'team' | 'tone'>>;
+  control?: { seq?: number };
+  delivery?: PlayerGuess['delivery'] & { compassTarget?: { x?: number; z?: number } | null };
+}
+
+interface PhoneState extends GameStateGuess {
+  phase?: string;
+  countdownTicksLeft?: number;
+  winners?: number[];
+  players?: readonly PhonePlayer[];
+  npcCars?: readonly { id?: number; x?: number; z?: number; heading?: number; size?: number; offroad?: boolean }[];
+  obstacles?: readonly Partial<SceneObstacle>[];
+  quake?: { active?: boolean; centerX?: number; centerZ?: number; radius?: number; magnitude?: number } | null;
+}
+
+function numeric(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function items<T>(value: readonly T[] | undefined): readonly T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function teamId(value: unknown): TeamId | null {
+  return value === 0 || value === 1 || value === 2 || value === 3 ? value : null;
+}
+
+const phases: ReadonlySet<string> = new Set(['lobby', 'countdown', 'playing', 'paused', 'ended']);
+const obstacleTypes: ReadonlySet<ObstacleType> = new Set(['heavy_traffic', 'road_work', 'accident', 'puddle']);
+
+export function readGameState(raw: Record<string, unknown>, self: number, assignedTeam: TeamId | null) {
+  const state = raw as PhoneState;
+  if (typeof state.phase !== 'string' || !phases.has(state.phase)) return null;
+  const teamCounts = [0, 0, 0, 0];
+  const players: ScenePlayer[] = [];
+  let lastControl = 0;
+  let target: { x: number; z: number } | null = null;
+  for (const p of items(state.players)) {
+    const team = teamId(p?.team);
+    if (team === null || !numeric(p?.index)) continue;
+    if (p.connected !== false && !p.isBot) teamCounts[team]!++;
+    const tone = numeric(p.tone) ? p.tone : p.index % 2;
+    if (p.index === self) {
+      lastControl = numeric(p.control?.seq) ? p.control.seq : 0;
+      const point = p.delivery?.compassTarget;
+      if (numeric(point?.x) && numeric(point?.z)) target = { x: point.x, z: point.z };
+    }
+    const pose = p.pose;
+    if (!numeric(pose?.x) || !numeric(pose.z) || !numeric(pose.heading)) continue;
+    players.push({
+      id: p.index, team, tone, x: pose.x, z: pose.z, heading: pose.heading,
+      lean: numeric(pose.lean) ? pose.lean : 0, speed: numeric(pose.speed) ? pose.speed : 0,
+      fallen: pose.fallen === true, sliding: pose.sliding === true,
+    });
+  }
+  const cars: SceneCar[] = [];
+  for (const car of items(state.npcCars)) {
+    if (!numeric(car?.id) || !numeric(car.x) || !numeric(car.z) || !numeric(car.heading)) continue;
+    cars.push({
+      id: car.id, x: car.x, z: car.z, heading: car.heading,
+      length: numeric(car.size) ? car.size : 4.5, width: 2, offroad: car.offroad === true,
+    });
+  }
+  const obstacles: SceneObstacle[] = [];
+  for (const o of items(state.obstacles)) {
+    if (numeric(o?.id) && o.type && obstacleTypes.has(o.type) && numeric(o.segment) && numeric(o.lane) && numeric(o.pos)) {
+      obstacles.push({ id: o.id, type: o.type, segment: o.segment, lane: o.lane, pos: o.pos });
+    }
+  }
+  const q = state.quake;
+  const quake: SceneQuake | null = q?.active && numeric(q.centerX) && numeric(q.centerZ) &&
+    numeric(q.radius) && numeric(q.magnitude)
+    ? { x: q.centerX, z: q.centerZ, radius: q.radius, magnitude: q.magnitude } : null;
+  const hud = toHudFrame(state, self);
+  hud.myTeam ??= assignedTeam;
+  return {
+    phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
+    countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
+    winners: items(state.winners).filter(numeric),
+  };
+}
+
+export type GameFrame = NonNullable<ReturnType<typeof readGameState>>;

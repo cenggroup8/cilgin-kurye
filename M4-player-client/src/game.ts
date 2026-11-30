@@ -6,7 +6,7 @@ import { MAX_SPEED } from './predict/stub-bike.ts';
 import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { fromPredictorPose } from './screens/hud/compass-source.ts';
 import { createGameView } from './screens/hud/game-view.ts';
-import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';
+import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
 export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, replay: boolean) {
@@ -41,6 +41,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
   const cars = new SnapshotBuffer(blendCar);
   const rivals = new SnapshotBuffer(blendPlayer);
   let toast = createToastModel(performance, { durationMs: 1800 });
+  let toaster = createFrameToaster(toast);
   let frame: GameFrame | null = null;
   let self: ScenePlayer | undefined;
   let scene: CityScene | undefined;
@@ -140,7 +141,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     hud.update({
       frame: frame.hud, selfPose: worldPose, target: frame.target, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
-      viewport: { width: innerWidth, height: innerHeight },
+      viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
     });
   }
 
@@ -161,6 +162,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
       reset();
       frame = null;
       toast = createToastModel(performance, { durationMs: 1800 });
+      toaster = createFrameToaster(toast);
       cancelAnimationFrame(request);
       client.setFps(0);
       audio.update(0, 0, 0);
@@ -169,8 +171,9 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     },
     disconnected: reset,
     update(next: GameFrame, player: number, tick: number) {
-      const gained = scoreToast(frame?.hud.scores, next.hud.scores, next.hud.myTeam);
-      if (gained) toast.push(gained);
+      // The server sends no pickup or delivery event: the messages come from the changes of
+      // `hasPackage` and of the score of the own team (`frameToast`).
+      toaster.update({ phase: next.phase, ...next.hud });
       frame = next;
       self = next.players.find(({ id }) => id === player);
       const now = performance.now() / 1000;

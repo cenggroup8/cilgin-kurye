@@ -7,7 +7,7 @@
 // here. The 3D scene (M4-5) is behind this HUD, the buttons of the controls (M4-2)
 // are in front of it at the bottom corners.
 
-import { compassAngle, type CompassSelf, type CompassTarget } from "./compass-model.ts";
+import { compassAngle, smoothAngle, type CompassSelf, type CompassTarget } from "./compass-model.ts";
 import { createCompassView } from "./compass-view.ts";
 import { createFindMeView } from "./find-me-view.ts";
 import { createHudView, type HudViewState } from "./hud-view.ts";
@@ -25,6 +25,12 @@ export interface GameViewState extends HudViewState {
   target: CompassTarget | null;
   /** The size of the page in pixels. */
   viewport: { width: number; height: number };
+  /**
+   * Seconds since the last frame. With it the arrow of the compass follows the real angle
+   * smoothly; without it (a page that draws one frame, like the screen gallery) it shows the
+   * real angle at once.
+   */
+  dt?: number;
 }
 
 export interface GameView {
@@ -37,12 +43,15 @@ export function createGameView(root: HTMLElement, options: GameViewOptions): Gam
   const compass = createCompassView(root);
   const findMe = createFindMeView(root, { onFindMe: options.onFindMe });
   const orientation = createOrientationView(root);
+  /** The angle that the arrow shows now, or null while there is no arrow. */
+  let shown: number | null = null;
 
   return {
     update(state) {
       hud.update({ frame: state.frame, toast: state.toast, connection: state.connection });
-      const angleDeg = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
-      compass.update({ angleDeg, hasPackage: state.frame.hasPackage });
+      const real = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
+      shown = real === null ? null : shown === null || state.dt === undefined ? real : smoothAngle(shown, real, state.dt);
+      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage });
       findMe.update({ cooldownTicks: state.frame.findMeCooldownTicks });
       orientation.update(state.viewport);
     },

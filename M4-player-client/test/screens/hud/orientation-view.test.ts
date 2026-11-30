@@ -12,7 +12,7 @@ function setup() {
 test("before the first update the warning is hidden", () => {
   const o = setup();
   assert.equal(o.warning.getAttribute("data-hidden"), "true");
-  assert.equal(o.warning.textContent, "Turn your phone sideways");
+  assert.equal(o.warning.textContent, "Telefonu yan çevir");
 });
 
 test("a phone held upright shows the warning", () => {

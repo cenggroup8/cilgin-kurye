@@ -6,10 +6,10 @@ test("there are four teams in the order of contracts/README.md", () => {
   assert.deepEqual(
     TEAMS.map((t) => [t.id, t.name]),
     [
-      [0, "Blue"],
-      [1, "Green"],
-      [2, "Purple"],
-      [3, "Yellow"],
+      [0, "Mavi"],
+      [1, "Yeşil"],
+      [2, "Mor"],
+      [3, "Sarı"],
     ],
   );
 });
@@ -22,21 +22,21 @@ test("an empty lobby: every team can be picked", () => {
     assert.equal(slot.full, false);
     assert.equal(slot.mine, false);
   }
-  assert.equal(slots[0]!.label, "Blue · 0/2");
+  assert.equal(slots[0]!.label, "Mavi · 0/2");
 });
 
 test("a full team cannot be picked and says so", () => {
   const slot = teamSlots([2, 0, 0, 0], null)[0]!;
   assert.equal(slot.full, true);
   assert.equal(slot.selectable, false);
-  assert.equal(slot.label, "Blue · 2/2 · Full");
+  assert.equal(slot.label, "Mavi · 2/2 · Dolu");
 });
 
 test("the own team is marked, and it is not pressed again", () => {
   const slots = teamSlots([0, 1, 0, 0], 1);
   assert.equal(slots[1]!.mine, true);
   assert.equal(slots[1]!.selectable, false);
-  assert.equal(slots[1]!.label, "Green · 1/2 · Your team");
+  assert.equal(slots[1]!.label, "Yeşil · 1/2 · Senin takımın");
   assert.equal(slots[0]!.selectable, true);
 });
 
@@ -44,7 +44,7 @@ test("the own team in a full team shows Your team, not Full", () => {
   const slot = teamSlots([0, 0, 2, 0], 2)[2]!;
   assert.equal(slot.full, true);
   assert.equal(slot.mine, true);
-  assert.equal(slot.label, "Purple · 2/2 · Your team");
+  assert.equal(slot.label, "Mor · 2/2 · Senin takımın");
 });
 
 test("a short, negative or wrong count is read as an empty team", () => {
@@ -59,5 +59,5 @@ test("a short, negative or wrong count is read as an empty team", () => {
 test("a count above the limit is full and shows 2/2", () => {
   const slot = teamSlots([5, 0, 0, 0], null)[0]!;
   assert.equal(slot.full, true);
-  assert.equal(slot.label, "Blue · 2/2 · Full");
+  assert.equal(slot.label, "Mavi · 2/2 · Dolu");
 });

@@ -81,6 +81,10 @@ npm run demo:npc    # two minutes of NPC traffic with fake data, prints metrics 
   of its path and its exit lane has room (`intersections.ts`).
 - The car count moves to the admin value a few cars per tick; new cars never appear near a player;
   stuck cars are removed and added again elsewhere; heavy traffic adds slow cars on its road.
+- Road speeds for the route planner (M3-3) and the bots (M3-5): `roadSpeeds(traffic.graph, cars)`
+  gives the mean speed of the driving cars on each road (m/s, key = road id). Hit cars and cars off
+  the road do not count, so one hit car does not make a road look blocked; a real queue still does.
+  M1 passes it to `RoutePlanner.update(obstacles, roadSpeeds(...))` each tick.
 
 **Pause and new game.** While the game is paused M1 does not call `step()`, so nothing moves and
 no timer runs. For a new game M1 calls `reset(seed)` (or makes a new `NpcTraffic`): all cars and
@@ -94,7 +98,7 @@ const traffic = new NpcTraffic(graph, { seed });
 // every tick, before physics:
 const { cars, metrics } = traffic.step({
   dt,                                                  // s, must be > 0; cut to 0.1
-  players,                                             // M3 coordinates
+  players: fromContractPlayers(m1.players),            // x, z, heading in degrees, speed, fallen
   obstacles: fromContractObstacles(m1.obstacles.items, graph), // type 'heavy_traffic', segment, lane 0-4, pos 0-1
   carHits,                                             // from the physics step before
   params: trafficParamChanges(changedAdminValues),     // registry names, see below
@@ -124,3 +128,39 @@ Abdullatif Yılmaz, Hasan Alperen Elmas, Batuhan Yanar, Selim Barut, Muhib Taha 
 
 - Modules and Requirements v2.1: [PDF](../docs/modules-and-requirements/Cilgin_Kurye_Modules_and_Requirements.pdf) · [Markdown](../docs/modules-and-requirements/Cilgin_Kurye_Modules_and_Requirements.md)
 - Plan for the 4 December demo: issue #25
+
+## Bots (M3-5)
+
+`src/traffic/bots/` drives the AI bots. `BotFleet` owns the route planner (M3-3) and the bots;
+M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
+`bot.tick({ pose, carrying, delivery, neighbours }, dt)` every tick. The answer is the same
+`control` record a phone sends (`seq`, `throttle`, `brake`, `steer`).
+
+- State machine: `toStore` → `pickup` (in the store's pickup area) → `toDelivery` → `deliver`
+  (stands still at the point, M1 delivers) → `toStore` again.
+- Where it goes (`BotCityPlan`, the fields of `contracts/city_plan.json`): to the store it leaves
+  the lane and drives into the middle of `stores[].pickup`; to a delivery point it comes along
+  the side of the road that has the point (`delivery_candidates[].side`, the place of M1's
+  `candidatePositions`) and stops in the lane next to it. If it stands at a point for 4 s and
+  M1 does not take the package, it comes round again. A plan without these fields: it stops at
+  the store crossing and in the middle of the road, as before.
+- Path following: looks at a point on the lane a little ahead (further when faster), slows
+  before corners and before the goal.
+- Cars in front: a car (or motorcycle) near the bot's own route, measured along the route, so a
+  car in the next road after a turn counts too. The bot wants a free space of 2 m + 0.8 s ×
+  its speed (`followGap`, `followHeadway`), slows early enough to reach the car's speed at that
+  space, falls back when it is closer, brakes fully below 1 m, and speeds up again as soon as
+  the lane is free. The car length comes in `neighbours[].length`.
+  Tested in NPC traffic (M3-4, 80 cars, 5 seeds): all deliveries done, no running into a car in
+  the bot's lane.
+- Fallen: sends empty controls and goes on in the same state when M1 lifts it.
+- Stuck (standing still before the goal for 2.5 s): asks for a new route; the second time it
+  turns round and leaves the road at the other end by another road.
+- New obstacle list: every bot gets a new route when the planner says routes changed.
+- Skill 0–1 (`skillFromLevel`): top speed 7–16 m/s, reaction 0.6–0.05 s, steer noise 0.25–0.01.
+- Metric: `bot.routeChanges`, `fleet.routeChanges()`.
+
+`npm run demo:bots [city_plan.json]` runs it with a fake M1 and no server. `test/traffic/bots/m1Rules.ts`
+follows M1's pickup and delivery rules; its tests use `contracts/city_plan.json`: every team
+picks up and delivers, and the bot stops within 4 m at all 60 delivery points. Tests use a small
+kinematic motorcycle (`test/traffic/bots/helpers.ts`) until M3-1 is merged.

@@ -12,7 +12,17 @@ export interface ControlMessage { t: "control"; seq: number; throttle: number; b
 export interface FindMeMessage { t: "find_me" }
 export interface PongMessage { t: "pong"; id: number; ct: number; fps: number; last: number }
 
-export type PhoneMessage = HelloMessage | JoinMessage | ControlMessage | FindMeMessage | PongMessage;
+/** Private to the replay server. The live M2 connection never sends this message. */
+export interface DemoOptions { delayMs: number; lossPercent: number; keepObstacles: boolean }
+export function readDemoOptions(value: Record<string, unknown>): DemoOptions | undefined {
+  const { delayMs, lossPercent, keepObstacles } = value;
+  if (typeof delayMs !== 'number' || !Number.isFinite(delayMs) || delayMs < 0 || delayMs > 2_147_483_647 ||
+      typeof lossPercent !== 'number' || !Number.isFinite(lossPercent) || lossPercent < 0 || lossPercent > 100 ||
+      typeof keepObstacles !== 'boolean') return undefined;
+  return { delayMs, lossPercent, keepObstacles };
+}
+export type PhoneMessage = HelloMessage | JoinMessage | ControlMessage | FindMeMessage | PongMessage |
+  ({ t: 'demo_options' } & Partial<DemoOptions>);
 
 // ---- server → phone ----
 
@@ -24,7 +34,8 @@ export interface StateMessage { t: "state"; seq: number; s: Record<string, unkno
 export interface PingMessage { t: "ping"; id: number; st: number }
 export interface NetMessage { t: "net"; fps_limit: number }
 
-export type ServerMessage = WelcomeMessage | JoinedMessage | ErrorMessage | StateMessage | PingMessage | NetMessage;
+export type ServerMessage = WelcomeMessage | JoinedMessage | ErrorMessage | StateMessage | PingMessage | NetMessage |
+  ({ t: 'demo_options' } & DemoOptions);
 
 /** Reasons of a refused hello; the link is then closed with 4003 (contract, M2-1). */
 export type Refusal = "bad_code" | "full" | "bad_hello";

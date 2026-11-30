@@ -1,6 +1,6 @@
 # Project memory
 
-State on 30 November 2026 (`main` = 43b378a, #125, #126 and #127 open). Check GitHub before relying on it.
+State on 30 November 2026 (`main` = 0eedeed, #125 and #127 open). Check GitHub before relying on it.
 Module descriptions are in each module's README; this file keeps what they do not.
 
 ## Goal and date
@@ -31,7 +31,7 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 | M2-3 state broadcaster, ping, bots (#36) | Done and merged (#84, #103). Umutcan's #116 added the `AdminState` shape. |
 | M5-2 parameter manager, fake server (#49) | Merged (#83, through #117). #125 open: demo riders in lanes, traffic slowdown, `obstacle_ahead` on the courier's road. |
 | Admin layout | Merged through #117; #86 closed. Batuhan changed the dashboard after that (#121). |
-| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85), power limit fix merged (#119). Part 2 (strip driver, main loop) is in #126, not tried on a board. |
+| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85), power limit fix merged (#119). Part 2 (strip driver, main loop) merged (#126), not tried on a board; follow-up #127 open. |
 
 ### M6-3 part 2 (#126)
 
@@ -59,6 +59,6 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 
 ## Next steps
 
-1. Get #125 reviewed (Batuhan). #126 is approved; merge it, then #127 (Umutcan's notes).
+1. Get #125 reviewed (Batuhan) and #127 (Umutcan).
 2. Try the strips on the board (send `loop` during `test white`).
 3. Open decisions of #22 that touch M5 and M6 (K7, K10, K11).

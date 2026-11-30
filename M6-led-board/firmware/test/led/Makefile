@@ -7,7 +7,7 @@ CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Wpedantic
 
 LED_SRC = ../../src/led/led_map.cpp ../../src/led/post_process.cpp ../../src/led/test_pattern.cpp \
-          ../../src/led/output_stage.cpp ../../src/sys/settings.cpp
+          ../../src/led/output_stage.cpp ../../src/sys/settings.cpp ../../src/sys/board_console.cpp ../../src/quake/calibration.cpp
 LED_HDR = $(wildcard ../../src/led/*.h) $(wildcard ../../src/sys/*.h)
 
 M64_SRC = ../../src/led/led_map.cpp ../../src/led/road_graph.cpp ../../src/led/motion_smoother.cpp \

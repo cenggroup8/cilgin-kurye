@@ -39,7 +39,7 @@ export class EngineAudio {
   private sub!: OscillatorNode;
   private pulse!: OscillatorNode;
   private pulseDepth!: GainNode;
-  private sample: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private sample: { source: AudioBufferSourceNode; twin: AudioBufferSourceNode; gain: GainNode } | null = null;
   private sampleUrls: string[] = [];
   private squealUrl: string | null = null;
   private squeal: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -117,15 +117,23 @@ export class EngineAudio {
         const res = await fetch(url);
         if (!res.ok) continue;
         const buffer = seamless(this.ctx, await this.ctx.decodeAudioData(await res.arrayBuffer()));
-        const source = this.ctx.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
         const gain = this.ctx.createGain();
         gain.gain.value = 0;
-        source.connect(gain);
         gain.connect(this.master);
-        source.start();
-        this.sample = { source, gain };
+        const voice = (offset: number, level: number) => {
+          const v = this.ctx!.createBufferSource();
+          v.buffer = buffer;
+          v.loop = true;
+          const g = this.ctx!.createGain();
+          g.gain.value = level;
+          v.connect(g);
+          g.connect(gain);
+          v.start(0, offset);
+          return v;
+        };
+        const source = voice(0, 0.62);
+        const twin = voice(buffer.duration * 0.43, 0.48);
+        this.sample = { source, twin, gain };
         const now = this.ctx.currentTime;
         this.body.gain.cancelScheduledValues(now);
         this.body.gain.setTargetAtTime(0, now, 0.05);
@@ -257,8 +265,10 @@ export class EngineAudio {
     const t = this.ctx.currentTime;
     const wobble = 1 + Math.sin(this.time * 1.7) * 0.012 + Math.sin(this.time * 0.43) * 0.02;
     if (this.sample) {
-      this.sample.source.playbackRate.setTargetAtTime((0.6 + rpm * 1.15) * wobble, t, 0.04);
-      this.sample.gain.gain.setTargetAtTime(0.55 + load * 0.45, t, 0.08);
+      const rate = 0.68 + Math.min(1, rpm) * 0.82;
+      this.sample.source.playbackRate.setTargetAtTime(rate, t, 0.06);
+      this.sample.twin.playbackRate.setTargetAtTime(rate * 1.017, t, 0.06);
+      this.sample.gain.gain.setTargetAtTime(0.6 + load * 0.4, t, 0.12);
       return;
     }
     const base = (30 + rpm * 105) * wobble;

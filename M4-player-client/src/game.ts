@@ -2,6 +2,7 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { Predictor } from './predict/predictor.ts';
+import { MAX_SPEED } from './predict/stub-bike.ts';
 import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { fromPredictorPose } from './screens/hud/compass-source.ts';
 import { createGameView } from './screens/hud/game-view.ts';
@@ -92,6 +93,10 @@ export function mountGame(root: HTMLElement, client: NetClient) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     frameRate.limit = client.fpsLimit;
+    if (scene) {
+      scene.targetFps = frameRate.limit ?? 60;
+      scene.topSpeed = MAX_SPEED;
+    }
     const drawDt = frameRate.frame(now, dt);
     if (!frame || drawDt === null) return;
     if (ready && frame.phase === 'playing' && client.connection === 'connected') {

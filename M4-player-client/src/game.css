@@ -1,3 +1,4 @@
+html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   color: #111827;
@@ -44,6 +45,7 @@ body {
   background: #1c3148;
   color: white;
 }
+#game, #game * { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #game {
   position: fixed;
   inset: 0;

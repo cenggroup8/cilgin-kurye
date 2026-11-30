@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { Predictor } from "../src/predict/predictor.ts";
-import { stepBike, defaultBikeState } from "../src/predict/stub-bike.ts";
+import { stepBike, defaultBikeState, leanOf, turnRate } from "../src/predict/stub-bike.ts";
 import { ControlBuffer } from "../src/predict/control-buffer.ts";
 import type { ServerState, BikeState } from "../src/predict/types.ts";
 
@@ -35,13 +35,21 @@ describe("stub-bike (checkbox 1)", () => {
   it("turns over 90 degrees in either direction and keeps its heading after release", () => {
     for (const steer of [-1, 1]) {
       let pose = defaultBikeState();
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 90; i++) {
         pose = stepBike(pose, { seq: i + 1, throttle: 1, brake: 0, steer }, 1 / 30);
       }
       assert.ok(pose.angle * -steer > Math.PI / 2);
-      const straight = stepBike(pose, { seq: 21, throttle: 1, brake: 0, steer: 0 }, 1 / 30);
+      const straight = stepBike(pose, { seq: 91, throttle: 1, brake: 0, steer: 0 }, 1 / 30);
       assert.equal(straight.angle, pose.angle);
     }
+  });
+
+  it("turns tight when slow and wide when fast, like the M3 model", () => {
+    const slow = turnRate(3, 1);
+    const fast = turnRate(12, 1);
+    assert.ok(slow > fast, `${slow} vs ${fast}`);
+    assert.ok(fast < 1, "no snap turns at top speed");
+    assert.ok(leanOf(12, 1) > 0 && leanOf(12, -1) < 0);
   });
 
   it("brakes to a stop", () => {

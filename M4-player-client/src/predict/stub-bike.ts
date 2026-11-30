@@ -8,11 +8,23 @@
 
 import type { BikeState, Control } from "./types.ts";
 
-const MAX_SPEED = 12;        // units / s
-const ACCELERATION = 18;     // units / s^2
-const BRAKE_DECEL = 24;      // units / s^2
-const FRICTION = 4;          // passive drag, units / s^2
-const TURN_RATE = 3.0;       // radians / s at full steer
+export const MAX_SPEED = 15;
+const ACCELERATION = 9;
+const BRAKE_DECEL = 10;
+const DRAG = 0.15;
+const WHEEL_MAX = (35 * Math.PI) / 180;
+const WHEEL_REF_SPEED = 5;
+const WHEELBASE = 1.4;
+const G = 9.81;
+
+export function turnRate(speed: number, steer: number): number {
+  const wheel = steer * WHEEL_MAX / (1 + (speed / WHEEL_REF_SPEED) ** 2);
+  return (speed * Math.tan(wheel)) / WHEELBASE;
+}
+
+export function leanOf(speed: number, steer: number): number {
+  return Math.atan((speed * turnRate(speed, steer)) / G);
+}
 
 /** Advance a bike state by dt seconds under the given control. */
 export function stepBike(state: BikeState, control: Control, dt: number): BikeState {
@@ -20,14 +32,16 @@ export function stepBike(state: BikeState, control: Control, dt: number): BikeSt
     return state;
   }
 
-  const acceleration = control.throttle * ACCELERATION - control.brake * BRAKE_DECEL - FRICTION;
+  const drive = control.throttle * ACCELERATION * Math.max(0, 1 - state.speed / MAX_SPEED);
+  const drag = control.throttle > 0 ? 0 : DRAG * state.speed + 0.6;
+  const acceleration = drive - control.brake * BRAKE_DECEL - drag;
   const speed = Math.max(0, Math.min(MAX_SPEED, state.speed + acceleration * dt));
 
   // steering (only when moving)
   let angle = state.angle;
   if (Math.abs(speed) > 0.1) {
     // World heading turns clockwise for right input, but this angle turns the other way.
-    angle -= control.steer * TURN_RATE * dt;
+    angle -= turnRate(speed, control.steer) * dt;
   }
 
   // position

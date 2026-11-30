@@ -2,24 +2,31 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Controls, type Control } from '../../src/controls/controls.ts';
 
-test('combines touches independently and immediately publishes every effective change', (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] });
+test('combines touches independently: pedals act at once, steering ramps in and out', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
   const sent: Control[] = [];
   const controls = new Controls((input) => sent.push(input));
   controls.start();
   controls.set('pointer:1', 'throttle');
+  assert.equal(sent.at(-1)?.throttle, 1);
   controls.set('pointer:2', 'left');
   controls.set('key:ArrowLeft', 'left');
   controls.set('pointer:2');
-  assert.deepEqual(sent.at(-1), { seq: 3, throttle: 1, brake: 0, steer: -1 });
+  assert.ok((sent.at(-1)?.steer ?? 0) > -0.2, 'no jump to full lock');
+  for (let i = 0; i < 15; i++) t.mock.timers.tick(33);
+  assert.equal(sent.at(-1)?.steer, -1, 'full lock after about half a second');
   controls.set('key:ArrowLeft');
-  assert.deepEqual(sent.at(-1), { seq: 4, throttle: 1, brake: 0, steer: 0 });
+  for (let i = 0; i < 10; i++) t.mock.timers.tick(33);
+  assert.equal(sent.at(-1)?.steer, 0, 'back to straight after letting go');
   controls.clear();
-  assert.deepEqual(sent.at(-1), { seq: 5, throttle: 0, brake: 0, steer: 0 });
-
-  for (let i = 0; i < 10; i++) t.mock.timers.tick(100);
-  assert.deepEqual(sent.map(({ seq }) => seq), Array.from({ length: 15 }, (_, i) => i + 1));
+  assert.deepEqual({ ...sent.at(-1), seq: 0 }, { seq: 0, throttle: 0, brake: 0, steer: 0 });
+  const seqs = sent.map(({ seq }) => seq);
+  assert.deepEqual(seqs, Array.from({ length: seqs.length }, (_, i) => i + 1));
+  const before = sent.length;
+  for (let i = 0; i < 30; i++) t.mock.timers.tick(33);
+  assert.ok(sent.length - before >= 9, `resends at least 10 times a second, got ${sent.length - before}`);
   controls.stop();
+  const stopped = sent.length;
   t.mock.timers.tick(500);
-  assert.equal(sent.length, 15);
+  assert.equal(sent.length, stopped);
 });

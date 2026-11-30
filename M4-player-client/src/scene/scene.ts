@@ -19,6 +19,9 @@ export function quakeShake(quake: SceneQuake | null, x: number, z: number): numb
   return Math.max(0, Math.min(1, quake.magnitude / 10)) * Math.max(0, Math.min(1, near));
 }
 
+const QUALITY_DESKTOP = [2, 1.5, 1.25, 1];
+const QUALITY_PHONE = [2.5, 2, 1.75, 1.5, 1.25, 1];
+
 export class CityScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -47,13 +50,20 @@ export class CityScene {
   private orbit = 0;
   private clock = 0;
   private readonly lowPower: boolean;
+  private width = 0;
+  private height = 0;
+  private step = 0;
+  private slow = 0;
+  private fast = 0;
+  private frameTime = 1 / 60;
+  targetFps = 60;
 
   constructor(canvas: HTMLCanvasElement, plan: CityPlan, lowPower = false) {
     this.lowPower = lowPower;
     this.size = plan.world.size_m;
     this.groundAt = groundHeight(plan);
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.lowPower });
-    this.renderer.shadowMap.enabled = !this.lowPower;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -63,8 +73,8 @@ export class CityScene {
     this.scene.add(new THREE.HemisphereLight("#dff1ff", "#6d8a4e", 1.6));
 
     this.sun = new THREE.DirectionalLight("#fff4e0", 2.6);
-    this.sun.castShadow = !this.lowPower;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(this.lowPower ? 1024 : 2048, this.lowPower ? 1024 : 2048);
     const s = this.sun.shadow.camera;
     s.left = -70;
     s.right = 70;
@@ -81,15 +91,52 @@ export class CityScene {
     this.view = new ChaseCamera(canvas.clientWidth / Math.max(1, canvas.clientHeight));
   }
 
+  get pixelRatio(): number {
+    return this.renderer.getPixelRatio();
+  }
+
+  private applyRatio(): void {
+    const ladder = this.lowPower ? QUALITY_PHONE : QUALITY_DESKTOP;
+    const ratio = Math.min(window.devicePixelRatio || 1, ladder[Math.min(this.step, ladder.length - 1)]);
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
+    if (this.width > 0 && this.height > 0) this.renderer.setSize(this.width, this.height, false);
+  }
+
+  private adaptQuality(dt: number): void {
+    if (dt <= 0 || dt > 0.25) return;
+    this.frameTime += (dt - this.frameTime) * 0.05;
+    const fps = 1 / this.frameTime;
+    const ladder = this.lowPower ? QUALITY_PHONE : QUALITY_DESKTOP;
+    if (fps < this.targetFps * 0.8) {
+      this.slow += dt;
+      this.fast = 0;
+      if (this.slow > 1.5 && this.step < ladder.length - 1) {
+        this.step++;
+        this.slow = 0;
+        this.applyRatio();
+      }
+    } else if (fps > this.targetFps * 0.95) {
+      this.fast += dt;
+      this.slow = 0;
+      if (this.fast > 6 && this.step > 0) {
+        this.step--;
+        this.fast = 0;
+        this.applyRatio();
+      }
+    }
+  }
+
   resize(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, this.lowPower ? 1.25 : 2);
-    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
+    this.width = width;
+    this.height = height;
+    this.applyRatio();
     this.renderer.setSize(width, height, false);
     this.view.resize(width / Math.max(1, height));
   }
 
   update(state: SceneState, dt: number): void {
+    this.adaptQuality(dt);
     const seen = new Set<number>();
     for (const p of state.players) {
       seen.add(p.id);

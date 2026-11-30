@@ -33,6 +33,12 @@ export class Predictor {
 
   private controls = new ControlBuffer();
 
+  /** Time run with the newest control since it was sent; the server has not finished that tick yet. */
+  private sinceTrack = 0;
+
+  /** What is still to fade away after a server correction: drawn pose minus predicted pose. */
+  private offset = { x: 0, z: 0, angle: 0 };
+
   constructor(initial?: BikeState) {
     const start = initial ?? defaultBikeState();
     this.display = { ...start };
@@ -71,15 +77,16 @@ export class Predictor {
   /** Replay the same numbered input that was sent to the server. */
   track(control: Control): void {
     this.controls.track(control);
+    this.sinceTrack = 0;
   }
 
   /** Follow the held input between sends without allocating new control numbers. */
   advance(dt: number, control: Control): void {
-    const previous = this.predicted;
-    this.predicted = stepBike(previous, control, dt);
-    // Apply this frame's turn immediately, then ease out any server correction.
-    this.display.angle += this.predicted.angle - previous.angle;
-    this.display = blendStates(this.display, this.predicted, Math.min(1, BLEND_RATE * dt));
+    this.predicted = stepBike(this.predicted, control, dt);
+    this.sinceTrack += dt;
+    const keep = Math.exp(-BLEND_RATE * dt);
+    this.offset = { x: this.offset.x * keep, z: this.offset.z * keep, angle: this.offset.angle * keep };
+    this.display = this.withOffset();
   }
 
   // ------------------------------------------------------------------
@@ -112,9 +119,12 @@ export class Predictor {
     // (skip re-simulation if the server says we're fallen or paused)
     let simState: BikeState = { ...this.authority };
     if (!this.authority.fallen && !this.authority.paused) {
-      for (const ctrl of this.controls.pending()) {
-        simState = stepBike(simState, ctrl, SIM_DT);
-      }
+      const pending = this.controls.pending();
+      pending.forEach((ctrl, i) => {
+        // The newest control has only run for part of its tick on this phone so far.
+        const dt = i === pending.length - 1 ? Math.min(this.sinceTrack, SIM_DT) : SIM_DT;
+        simState = stepBike(simState, ctrl, dt);
+      });
     }
 
     // Checkbox 5 — reconcile (lerp or snap)
@@ -127,16 +137,29 @@ export class Predictor {
   // ------------------------------------------------------------------
 
   private reconcile(): void {
-    const dx = this.predicted.x - this.display.x;
-    const dz = this.predicted.z - this.display.z;
+    const dx = this.display.x - this.predicted.x;
+    const dz = this.display.z - this.predicted.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
 
     if (dist > SNAP_THRESHOLD || this.authority.fallen || this.authority.paused ||
         this.display.fallen || this.display.paused) {
       // large error, crash, or pause → snap immediately
+      this.offset = { x: 0, z: 0, angle: 0 };
       this.display = { ...this.predicted };
+      return;
     }
-    // else: display will smoothly blend toward predicted in update()
+    // keep the drawn pose where it is and fade the difference out in advance()
+    this.offset = { x: dx, z: dz, angle: wrap(this.display.angle - this.predicted.angle) };
+    this.display = this.withOffset();
+  }
+
+  private withOffset(): BikeState {
+    return {
+      ...this.predicted,
+      x: this.predicted.x + this.offset.x,
+      z: this.predicted.z + this.offset.z,
+      angle: this.predicted.angle + this.offset.angle,
+    };
   }
 
   // ------------------------------------------------------------------
@@ -174,6 +197,7 @@ export class Predictor {
     this.display = { ...s };
     this.authority = { ...s };
     this.predicted = { ...s };
+    this.offset = { x: 0, z: 0, angle: 0 };
     this.controls.clear();
   }
 }
@@ -182,25 +206,8 @@ export class Predictor {
 // Helpers
 // ------------------------------------------------------------------
 
-function blendStates(a: BikeState, b: BikeState, t: number): BikeState {
-  return {
-    x: lerp(a.x, b.x, t),
-    z: lerp(a.z, b.z, t),
-    angle: lerpAngle(a.angle, b.angle, t),
-    speed: lerp(a.speed, b.speed, t),
-    fallen: b.fallen,
-    paused: b.paused,
-  };
-}
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
-function lerpAngle(a: number, b: number, t: number): number {
-  let diff = b - a;
-  // wrap to -PI..PI
-  diff = ((diff + Math.PI) % (Math.PI * 2)) - Math.PI;
-  if (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * t;
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }

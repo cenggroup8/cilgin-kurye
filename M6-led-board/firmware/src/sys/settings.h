@@ -14,7 +14,7 @@
 //   reset                      back to the values of secrets.h
 //   test <pattern> [segment]   LED test pattern: off, pieces, chase, segment, white
 //   restart
-//   loop                       longest round of the main loop since the last `loop` (main.cpp)
+//   loop                       longest round of the main loop since the last `loop` (board_console.h)
 #pragma once
 #include <cstdint>
 #include <map>

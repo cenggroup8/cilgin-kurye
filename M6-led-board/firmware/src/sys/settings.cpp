@@ -137,7 +137,7 @@ std::string SettingsConsole::handle(const std::string& rawLine, ConsoleAction& a
     action.arg = arg;
     return "ok test " + name;
   }
-  return "error: unknown command `" + cmd + "`; commands: show, set, save, reset, test, restart";
+  return "error: unknown command `" + cmd + "`; commands: show, set, save, reset, test, restart, loop";
 }
 
 std::string SettingsConsole::set(const std::string& key, const std::string& value) {

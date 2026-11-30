@@ -370,6 +370,19 @@ static void testBoardConsole() {
   CHECK(console.handle("set cal.q_flip_x 1", 0).find("warning") == std::string::npos, "mounting flags are known too");
   CHECK(console.handle("set cal.q_noise_k much", 0).rfind("error", 0) == 0, "a refused value stays an error");
 
+  // `loop`: the longest round of the main loop since the last `loop`.
+  console.loopStarted(1000);
+  console.loopStarted(3000);
+  console.loopStarted(9500);
+  CHECK(console.handle(" loop ", 0) == "longest loop 6500 us", "the longest round, also with spaces around");
+  console.loopStarted(90000);  // the round that printed the answer does not count
+  console.loopStarted(91200);
+  CHECK(console.handle("loop", 0) == "longest loop 1200 us", "counted again from the last answer");
+  console.loopStarted(0xFFFFFF00u);
+  console.loopStarted(0x00000100u);
+  CHECK(console.handle("loop", 0) == "longest loop 512 us", "micros() may start again from 0");
+  CHECK(console.handle("dance", 0).find("loop") != std::string::npos, "the list of commands names loop");
+
   CHECK(sys::statusMa(1234) == 1234 && sys::statusMa(70000) == 65535, "the status field has 16 bits");
 }
 

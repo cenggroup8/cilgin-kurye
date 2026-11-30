@@ -63,13 +63,20 @@ export class EngineAudio {
     if (this.ctx) void this.loadSample();
   }
 
-  start(): void {
-    if (this.ctx) {
-      if (this.ctx.state !== "running") void this.ctx.resume();
-      return;
+  async start(): Promise<boolean> {
+    try {
+      const ctx = this.ctx ?? this.createContext();
+      if (!ctx) return false;
+      if (ctx.state !== "running") await ctx.resume();
+      return ctx.state === "running";
+    } catch {
+      return false;
     }
+  }
+
+  private createContext(): AudioContext | null {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
+    if (!Ctx) return null;
     const ctx = new Ctx();
     this.ctx = ctx;
     this.master = ctx.createGain();
@@ -108,6 +115,7 @@ export class EngineAudio {
     if (this.sampleUrls.length) void this.loadSample();
     if (this.squealUrl) void this.loadSqueal();
     void this.loadEffects();
+    return ctx;
   }
 
   private async loadSample(): Promise<void> {

@@ -9,7 +9,7 @@ import { createGameView } from './screens/hud/game-view.ts';
 import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
-export function mountGame(root: HTMLElement, client: NetClient) {
+export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
@@ -17,9 +17,27 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   const frameRate = new FrameRate();
   const audio = new EngineAudio();
   audio.useGameSounds();
-  audio.start();
-  const wake = () => audio.start();
-  for (const type of ['pointerdown', 'touchstart', 'touchend', 'keydown', 'click']) window.addEventListener(type, wake, { capture: true });
+  audio.setMuted(true);
+  const audioSession = (navigator as Navigator & { audioSession?: { type: 'auto' | 'playback' } }).audioSession;
+  let soundEnabled = false;
+
+  function setAudioPlaying(playing: boolean) {
+    if (audioSession) audioSession.type = playing ? 'playback' : 'auto';
+    audio.setMuted(!playing);
+  }
+
+  soundButton.addEventListener('click', async () => {
+    if (soundEnabled) {
+      soundEnabled = false;
+      soundButton.textContent = 'Sesi aç';
+    } else {
+      // Select media playback even when the iPhone's ringer is silenced.
+      if (audioSession) audioSession.type = 'playback';
+      soundEnabled = await audio.start();
+      soundButton.textContent = soundEnabled ? 'Sesi kapat' : 'Sesi yeniden aç';
+    }
+    setAudioPlaying(!root.hidden && soundEnabled);
+  });
   const cars = new SnapshotBuffer(blendCar);
   const rivals = new SnapshotBuffer(blendPlayer);
   let toast = createToastModel(performance, { durationMs: 1800 });
@@ -128,6 +146,8 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   return {
     show() {
       root.hidden = false;
+      soundButton.hidden = false;
+      setAudioPlaying(soundEnabled);
       if (!scene && !loading) void loadScene();
       resize();
       last = performance.now();
@@ -135,6 +155,8 @@ export function mountGame(root: HTMLElement, client: NetClient) {
     },
     hide() {
       root.hidden = true;
+      soundButton.hidden = true;
+      setAudioPlaying(false);
       reset();
       frame = null;
       toast = createToastModel(performance, { durationMs: 1800 });

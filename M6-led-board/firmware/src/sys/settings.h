@@ -14,6 +14,7 @@
 //   reset                      back to the values of secrets.h
 //   test <pattern> [segment]   LED test pattern: off, pieces, chase, segment, white
 //   restart
+//   loop                       longest round of the main loop since the last `loop` (main.cpp)
 #pragma once
 #include <cstdint>
 #include <map>
@@ -58,7 +59,8 @@ struct Settings {
 
 /** Reads the store; values that are not there keep the defaults (from secrets.h). */
 Settings loadSettings(const SettingsStore& store, const Settings& defaults);
-void saveSettings(SettingsStore& store, const Settings& s);
+/** With `builtIn`, values that still are the built-in ones stay out of the flash. */
+void saveSettings(SettingsStore& store, const Settings& s, const Settings* builtIn = nullptr);
 
 /** What a command line asks the rest of the program to do. */
 struct ConsoleAction {

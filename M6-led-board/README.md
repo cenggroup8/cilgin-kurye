@@ -136,7 +136,9 @@ cd firmware/test/led && make test                  # PC tests (g++ or clang, C++
 
 The USB commands (115200 baud): `show`, `set wifi_ssid <name>`, `set wifi_pass <password>`,
 `set backup_host <address>`, `set cal.<name> <number>`, `save`, `reset`, `restart`,
-`test <off|pieces|chase|segment|white> [segment]`. A changed Wi-Fi name is used after
+`test <off|pieces|chase|segment|white> [segment]`, `loop` (longest round of the main loop).
+`save` writes a Wi-Fi name, password or backup address only when it differs from `secrets.h`
+(or was saved before); a saved one wins over `secrets.h` until `reset`. A changed Wi-Fi name is used after
 `save` and `restart`, with no new build.
 
 The main loop (`firmware/src/main.cpp`) loads the settings at start (Wi-Fi, backup server, M6-2
@@ -150,7 +152,10 @@ chain B on GPIO17 (`hardware/pins_and_power.md`).
 frame rate with 788 LEDs and the flash settings must be checked on the real board. First check:
 `test white` (power), `test segment 0` (red at node a, blue at node b), then `fps` in the status.
 If the LEDs flicker or show wrong colours, follow "LED data" in `hardware/pins_and_power.md`
-(first without the level shifter, through the 330 Ω resistor).
+(first without the level shifter, through the 330 Ω resistor). If it still flickers only with
+Wi-Fi on, try `-DLED_STRIP_RMT_DEFAULT_MEM_BLOCK_SYMBOLS_MULTIPLIER=4` in `build_flags` (more
+RMT memory for each strip; it builds, not tried on a board).
+Send `loop` while `test white` runs: above 5000 us the motion sensor loses samples.
 
 ## M6-4: motion smoother, layers and effects, demo mode
 

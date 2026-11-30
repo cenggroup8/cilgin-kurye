@@ -302,6 +302,28 @@ static void testSettings() {
   CHECK(after.handle("dance", act).rfind("error", 0) == 0, "unknown command");
   CHECK(after.handle("reset", act).rfind("ok", 0) == 0 && after.settings().wifiSsid == "from-secrets" && flash.strings.empty(),
         "reset goes back to the built-in values");
+
+  // Saving only a calibration value leaves the built-in Wi-Fi values out of the flash, so a
+  // new secrets.h still counts after the next upload.
+  sys::MemoryStore calOnly;
+  {
+    sys::SettingsConsole con(calOnly, defaults);
+    con.handle("set cal.q_noise_k 5", act);
+    con.handle("save", act);
+  }
+  CHECK(calOnly.strings.count("wifi_ssid") == 0 && calOnly.strings.count("wifi_pass") == 0 &&
+            calOnly.strings.count("backup_host") == 0, "built-in values are not copied to flash");
+  sys::Settings newer = defaults;
+  newer.wifiSsid = "new-secrets";
+  sys::SettingsConsole later(calOnly, newer);
+  CHECK(later.settings().wifiSsid == "new-secrets" && later.settings().cal.at("q_noise_k") == 5.0f,
+        "the new secrets.h counts and the calibration stays");
+  later.handle("set wifi_ssid other", act);
+  later.handle("save", act);
+  later.handle("set wifi_ssid new-secrets", act);
+  later.handle("save", act);
+  CHECK(sys::SettingsConsole(calOnly, defaults).settings().wifiSsid == "new-secrets",
+        "a value that was saved before is overwritten, also with the built-in one");
 }
 
 // --- USB console of the board ----------------------------------------------------------

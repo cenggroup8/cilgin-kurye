@@ -74,10 +74,15 @@ Settings loadSettings(const SettingsStore& store, const Settings& defaults) {
   return s;
 }
 
-void saveSettings(SettingsStore& store, const Settings& s) {
-  store.putString(kSsid, s.wifiSsid);
-  store.putString(kPass, s.wifiPass);
-  store.putString(kBackup, s.backupHost);
+void saveSettings(SettingsStore& store, const Settings& s, const Settings* builtIn) {
+  // A value that is still the built-in one is not written, unless the flash already has it.
+  const auto put = [&](const char* key, const std::string& value, const std::string* same) {
+    std::string old;
+    if (same == nullptr || value != *same || store.getString(key, old)) store.putString(key, value);
+  };
+  put(kSsid, s.wifiSsid, builtIn ? &builtIn->wifiSsid : nullptr);
+  put(kPass, s.wifiPass, builtIn ? &builtIn->wifiPass : nullptr);
+  put(kBackup, s.backupHost, builtIn ? &builtIn->backupHost : nullptr);
   std::string keys;
   for (const auto& [name, value] : s.cal) {
     store.putFloat(name.c_str(), value);
@@ -107,7 +112,7 @@ std::string SettingsConsole::handle(const std::string& rawLine, ConsoleAction& a
     return set(key, value);
   }
   if (cmd == "save") {
-    saveSettings(store_, current_);
+    saveSettings(store_, current_, &defaults_);
     dirty_ = false;
     return "ok saved; `restart` to use the new Wi-Fi settings";
   }

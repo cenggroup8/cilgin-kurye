@@ -104,6 +104,11 @@
 @keyframes ck-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
 .ck-admin .match-controls { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ck-admin .lobby-join img {
+  display: block; width: min(100%, 224px); height: auto; aspect-ratio: 1;
+  margin: var(--s3) auto; padding: 6px; border-radius: var(--r-s); background: white;
+}
+.ck-admin .lobby-join img[hidden] { display: none; }
 .ck-admin .banner { margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); border: 1px solid rgba(245, 158, 11, .45); background: rgba(245, 158, 11, .1); color: #fde68a; border-radius: var(--r-s); }
 
 /* ── Shell and sidebar ──────────────────────────────────────────────────── */

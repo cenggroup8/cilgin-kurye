@@ -38,6 +38,9 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const phase = document.querySelector<HTMLElement>('#phase')!;
   const remaining = document.querySelector<HTMLElement>('#remaining')!;
   const code = document.querySelector<HTMLElement>('#game-code')!;
+  const join = document.querySelector<HTMLElement>('#lobby-join')!;
+  const qr = join.querySelector('img')!;
+  const qrStatus = join.querySelector('p')!;
   const boardStatus = document.querySelector<HTMLElement>('#board-status')!;
   const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-command]');
   const quake = document.querySelector<HTMLFormElement>('#quake')!;
@@ -45,6 +48,28 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   let currentPhase: Phase | undefined;
   let connected = false;
   let busy = false;
+
+  qr.addEventListener('load', () => {
+    qr.hidden = false;
+    qrStatus.textContent = 'Telefonunun kamerasıyla kodu okut.';
+  });
+  qr.addEventListener('error', () => {
+    qr.hidden = true;
+    qrStatus.textContent = 'QR yüklenemedi. Üstteki oyun koduyla katılabilirsin.';
+  });
+
+  function updateJoinCode(gameCode: string) {
+    join.hidden = !connected || currentPhase !== 'lobby' || !/^\d{6}$/.test(gameCode);
+    if (join.hidden) {
+      qr.removeAttribute('src');
+      return;
+    }
+    const source = `/qr.svg?code=${gameCode}`;
+    if (qr.getAttribute('src') === source) return;
+    qr.hidden = true;
+    qrStatus.textContent = 'QR yükleniyor…';
+    qr.src = source;
+  }
 
   function updateButtons() {
     for (const button of buttons) {
@@ -64,6 +89,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     remaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
     remaining.dataset.urgent = String(state.phase === 'playing' && seconds <= 30);
     code.textContent = state.gameCode;
+    updateJoinCode(state.gameCode);
     updateButtons();
   }
 
@@ -106,6 +132,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
         connected = update.status === 'connected';
         status.hidden = connected;
         status.textContent = connectionLabels[update.status];
+        updateJoinCode(code.textContent ?? '');
         updateButtons();
         break;
       case 'snapshot':

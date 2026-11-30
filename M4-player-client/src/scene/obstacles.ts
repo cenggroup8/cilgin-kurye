@@ -59,6 +59,7 @@ export class ObstacleLayer {
   private readonly plan: CityPlan;
   private readonly meshes: Record<keyof typeof CAPACITY, THREE.InstancedMesh>;
   private key = "";
+  private puddles: Placement[] = [];
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -98,13 +99,17 @@ export class ObstacleLayer {
     this.key = key;
     const parts: Record<keyof typeof CAPACITY, Part[]> = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
     const placed: { p: Placement; parts: typeof parts }[] = [];
+    this.puddles = [];
     for (const o of list) {
       const p = placeObstacle(this.plan, o);
       if (!p) continue;
       const own: typeof parts = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
       if (o.type === "road_work") this.roadWork(own);
       else if (o.type === "accident") this.accident(own, o, p);
-      else if (o.type === "puddle") own.puddle.push({ along: 0, side: 0, y: 0.03, sx: PUDDLE_LENGTH_M, sy: 1, sz: p.width * 0.95 });
+      else if (o.type === "puddle") {
+        this.puddles.push(p);
+        own.puddle.push({ along: 0, side: 0, y: 0.03, sx: PUDDLE_LENGTH_M, sy: 1, sz: p.width * 0.95 });
+      }
       placed.push({ p, parts: own });
     }
     for (const key of Object.keys(parts) as (keyof typeof CAPACITY)[]) {
@@ -120,6 +125,16 @@ export class ObstacleLayer {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+  }
+
+  inPuddle(x: number, z: number): boolean {
+    return this.puddles.some((p) => {
+      const dx = x - p.x;
+      const dz = z - p.z;
+      const along = dx * p.ux + dz * p.uz;
+      const side = -dx * p.uz + dz * p.ux;
+      return Math.abs(along) <= PUDDLE_LENGTH_M / 2 && Math.abs(side) <= p.width / 2;
+    });
   }
 
   private roadWork(out: Record<keyof typeof CAPACITY, Part[]>): void {

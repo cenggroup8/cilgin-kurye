@@ -1,4 +1,12 @@
 const VOLUME = 0.36;
+
+export const SOUNDS = {
+  engine: "./models/sounds/engine-loop.wav",
+  squeal: "./models/sounds/tyre-squeal.wav",
+  crash: "./models/sounds/crash.wav",
+  quake: "./models/sounds/quake-loop.wav",
+  splashes: ["./models/sounds/splash-1.wav", "./models/sounds/splash-2.wav", "./models/sounds/splash-3.wav"],
+};
 const SEAM_S = 0.015;
 
 export function crossfadeLoop(input: Float32Array, fade: number): Float32Array<ArrayBuffer> {
@@ -31,11 +39,15 @@ export class EngineAudio {
   private sub!: OscillatorNode;
   private pulse!: OscillatorNode;
   private pulseDepth!: GainNode;
-  private sample: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private sample: { source: AudioBufferSourceNode; twin: AudioBufferSourceNode; gain: GainNode } | null = null;
   private sampleUrls: string[] = [];
   private squealUrl: string | null = null;
   private squeal: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private muted = false;
+  private effects: { crash?: string; quake?: string; splashes?: string[] } = {};
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private rumble: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private lastSplash = 0;
   private time = 0;
 
   get isMuted(): boolean {
@@ -51,13 +63,20 @@ export class EngineAudio {
     if (this.ctx) void this.loadSample();
   }
 
-  start(): void {
-    if (this.ctx) {
-      if (this.ctx.state !== "running") void this.ctx.resume();
-      return;
+  async start(): Promise<boolean> {
+    try {
+      const ctx = this.ctx ?? this.createContext();
+      if (!ctx) return false;
+      if (ctx.state !== "running") await ctx.resume();
+      return ctx.state === "running";
+    } catch {
+      return false;
     }
+  }
+
+  private createContext(): AudioContext | null {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
+    if (!Ctx) return null;
     const ctx = new Ctx();
     this.ctx = ctx;
     this.master = ctx.createGain();
@@ -95,6 +114,8 @@ export class EngineAudio {
     this.pulse.start();
     if (this.sampleUrls.length) void this.loadSample();
     if (this.squealUrl) void this.loadSqueal();
+    void this.loadEffects();
+    return ctx;
   }
 
   private async loadSample(): Promise<void> {
@@ -102,17 +123,25 @@ export class EngineAudio {
     for (const url of this.sampleUrls) {
       try {
         const res = await fetch(url);
-        if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("audio")) continue;
+        if (!res.ok) continue;
         const buffer = seamless(this.ctx, await this.ctx.decodeAudioData(await res.arrayBuffer()));
-        const source = this.ctx.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
         const gain = this.ctx.createGain();
         gain.gain.value = 0;
-        source.connect(gain);
         gain.connect(this.master);
-        source.start();
-        this.sample = { source, gain };
+        const voice = (offset: number, level: number) => {
+          const v = this.ctx!.createBufferSource();
+          v.buffer = buffer;
+          v.loop = true;
+          const g = this.ctx!.createGain();
+          g.gain.value = level;
+          v.connect(g);
+          g.connect(gain);
+          v.start(0, offset);
+          return v;
+        };
+        const source = voice(0, 0.62);
+        const twin = voice(buffer.duration * 0.43, 0.48);
+        this.sample = { source, twin, gain };
         const now = this.ctx.currentTime;
         this.body.gain.cancelScheduledValues(now);
         this.body.gain.setTargetAtTime(0, now, 0.05);
@@ -151,6 +180,84 @@ export class EngineAudio {
     }
   }
 
+  useEffects(effects: { crash?: string; quake?: string; splashes?: string[] }): void {
+    this.effects = effects;
+    if (this.ctx) void this.loadEffects();
+  }
+
+  private async buffer(url: string, seam = false): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    const known = this.buffers.get(url);
+    if (known) return known;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const raw = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      const b = seam ? seamless(this.ctx, raw) : raw;
+      this.buffers.set(url, b);
+      return b;
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadEffects(): Promise<void> {
+    const { crash, quake, splashes = [] } = this.effects;
+    await Promise.all([crash, ...splashes].filter((u): u is string => !!u).map((u) => this.buffer(u)));
+    if (quake && !this.rumble && this.ctx) {
+      const b = await this.buffer(quake, true);
+      if (b && !this.rumble) {
+        const source = this.ctx.createBufferSource();
+        source.buffer = b;
+        source.loop = true;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(this.master);
+        source.start();
+        this.rumble = { source, gain };
+      }
+    }
+  }
+
+  private shot(url: string | undefined, level: number, rate: number): void {
+    if (!this.ctx || !url || this.muted) return;
+    const b = this.buffers.get(url);
+    if (!b) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = b;
+    source.playbackRate.value = rate;
+    const gain = this.ctx.createGain();
+    gain.gain.value = level;
+    source.connect(gain);
+    gain.connect(this.master);
+    source.start();
+  }
+
+  crash(strength: number): void {
+    const k = Math.max(0, Math.min(1, strength));
+    this.shot(this.effects.crash, 0.45 + 0.55 * k, 0.94 + Math.random() * 0.12);
+  }
+
+  splash(strength: number): void {
+    const list = this.effects.splashes ?? [];
+    if (!list.length || !this.ctx) return;
+    const k = Math.max(0, Math.min(1, strength));
+    const now = this.ctx.currentTime;
+    if (now - this.lastSplash < 0.18) return;
+    this.lastSplash = now;
+    this.shot(list[Math.floor(Math.random() * list.length)], 0.25 + 0.6 * k, 0.9 + Math.random() * 0.2);
+  }
+
+  quake(amount: number): void {
+    if (!this.ctx || !this.rumble) return;
+    const t = this.ctx.currentTime;
+    const k = Math.max(0, Math.min(1, amount));
+    const g = this.rumble.gain.gain;
+    g.setTargetAtTime(k * 0.95, t, k > g.value ? 0.35 : 1.1);
+    this.rumble.source.playbackRate.setTargetAtTime(0.9 + k * 0.18, t, 0.5);
+  }
+
   skid(amount: number, speed: number): void {
     if (!this.ctx || !this.squeal) return;
     const t = this.ctx.currentTime;
@@ -166,8 +273,10 @@ export class EngineAudio {
     const t = this.ctx.currentTime;
     const wobble = 1 + Math.sin(this.time * 1.7) * 0.012 + Math.sin(this.time * 0.43) * 0.02;
     if (this.sample) {
-      this.sample.source.playbackRate.setTargetAtTime((0.6 + rpm * 1.15) * wobble, t, 0.04);
-      this.sample.gain.gain.setTargetAtTime(0.55 + load * 0.45, t, 0.08);
+      const rate = 0.68 + Math.min(1, rpm) * 0.82;
+      this.sample.source.playbackRate.setTargetAtTime(rate, t, 0.06);
+      this.sample.twin.playbackRate.setTargetAtTime(rate * 1.017, t, 0.06);
+      this.sample.gain.gain.setTargetAtTime(0.6 + load * 0.4, t, 0.12);
       return;
     }
     const base = (30 + rpm * 105) * wobble;
@@ -188,6 +297,12 @@ export class EngineAudio {
     g.setValueAtTime(g.value, t);
     g.linearRampToValueAtTime(VOLUME * 0.45, t + 0.04);
     g.linearRampToValueAtTime(VOLUME, t + 0.18);
+  }
+
+  useGameSounds(): void {
+    this.useSample(SOUNDS.engine);
+    this.useSqueal(SOUNDS.squeal);
+    this.useEffects({ crash: SOUNDS.crash, quake: SOUNDS.quake, splashes: SOUNDS.splashes });
   }
 
   setMuted(muted: boolean): void {

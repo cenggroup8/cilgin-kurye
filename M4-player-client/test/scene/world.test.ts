@@ -89,3 +89,15 @@ test("wheels stay on top: road 0, sidewalk and lawn at their own heights", () =>
   assert.equal(at(18, 18), LAWN_TOP);
   assert.equal(at(-30, 50), 0);
 });
+
+test("the puddle knows when the bike is in it, for the splash sound", () => {
+  const layer = new ObstacleLayer(plan);
+  layer.update([{ id: 1, type: "puddle", segment: 0, lane: 1, pos: 0.5 }]);
+  const lane = plan.grid.lane_width_m;
+  assert.equal(layer.inPuddle(50, lane / 2), true);
+  assert.equal(layer.inPuddle(53.9, lane / 2), true);
+  assert.equal(layer.inPuddle(55, lane / 2), false);
+  assert.equal(layer.inPuddle(50, -lane / 2), false);
+  layer.update([]);
+  assert.equal(layer.inPuddle(50, lane / 2), false);
+});

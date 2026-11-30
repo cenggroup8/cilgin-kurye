@@ -124,10 +124,11 @@ const soundBtn = $("sound");
 const fullBtn = $("full");
 const hint = $("hint");
 const audio = new EngineAudio();
-audio.useSample("./sounds/engine-loop.wav");
-audio.useSqueal("./sounds/tyre-squeal.wav");
+audio.useGameSounds();
 audio.start();
 
+scene.onCrash = (strength) => audio.crash(strength);
+scene.onSplash = (strength) => audio.splash(strength);
 scene.onShift = (_shift, gear) => {
   gearText.textContent = String(gear);
   gearText.classList.remove("bump");
@@ -387,6 +388,7 @@ function frame(now: number): void {
   toggles.quake.classList.toggle("on", quakeOn);
   audio.update(paused ? 0.1 : scene.gearbox.rpm, paused ? 0 : scene.gearbox.load, drawDt);
   audio.skid(paused ? 0 : scene.skid, b.speed);
+  audio.quake(paused ? 0 : scene.quakeLevel);
   scene.render();
 
   const speed = Math.round(Math.abs(b.speed) * 3.6);

@@ -155,7 +155,8 @@ If the LEDs flicker or show wrong colours, follow "LED data" in `hardware/pins_a
 (first without the level shifter, through the 330 Ω resistor). If it still flickers only with
 Wi-Fi on, try `-DLED_STRIP_RMT_DEFAULT_MEM_BLOCK_SYMBOLS_MULTIPLIER=4` in `build_flags` (more
 RMT memory for each strip; it builds, not tried on a board).
-Send `loop` while `test white` runs: above 5000 us the motion sensor loses samples.
+Loop time: send `test white`, then `loop` once (it starts the count again), wait a few seconds
+and send `loop`: above 5000 us the motion sensor loses samples.
 
 ## M6-4: motion smoother, layers and effects, demo mode
 

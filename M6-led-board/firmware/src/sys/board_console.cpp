@@ -41,6 +41,13 @@ std::string unknownCalibration(const std::string& line, const std::string& answe
 }  // namespace
 
 std::string BoardConsole::handle(const std::string& line, uint32_t nowMs) {
+  const size_t first = line.find_first_not_of(" \t");
+  if (first != std::string::npos && line.substr(first, line.find_last_not_of(" \t") - first + 1) == "loop") {
+    const std::string answer = "longest loop " + std::to_string(longestUs_) + " us";
+    longestUs_ = 0;
+    timing_ = false;  // the round that prints the answer does not count
+    return answer;
+  }
   ConsoleAction action;
   const std::string answer = settings_.handle(line, action);
   if (action.kind == ConsoleAction::Restart) restart_ = true;

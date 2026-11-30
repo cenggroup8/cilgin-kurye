@@ -47,10 +47,6 @@ led::FastLedOutput strips;
 led::OutputStage outputStage(strips);
 sys::BoardConsole* console = nullptr;  // made in setup(), after the flash is open
 sys::LineReader usbLine;
-// The longest round of loop() since the last `loop` command. The motion sensor is read once
-// per round at most, so a round above 5 ms costs it samples.
-uint32_t lastLoopUs = 0;
-uint32_t longestLoopUs = 0;
 
 // M6-2 reads its calibration from the same flash values (`set cal.q_...` on the cable).
 class CalibrationStore : public quake::SettingsStore {
@@ -138,9 +134,7 @@ void setup() {
 }
 
 void loop() {
-  const uint32_t startUs = micros();
-  if (lastLoopUs != 0 && startUs - lastLoopUs > longestLoopUs) longestLoopUs = startUs - lastLoopUs;
-  lastLoopUs = startUs;
+  console->loopStarted(micros());
   const uint32_t now = millis();
   boardlink::Link& link = *boardLink;
 
@@ -196,14 +190,7 @@ void loop() {
   // 6. USB console (M6-3): only the characters that are already there.
   while (Serial.available() > 0) {
     if (usbLine.add(static_cast<char>(Serial.read()))) {
-      const std::string line = usbLine.take();
-      if (line == "loop") {
-        Serial.printf("longest loop %lu us\n", static_cast<unsigned long>(longestLoopUs));
-        longestLoopUs = 0;
-        lastLoopUs = 0;  // the round that printed does not count
-      } else {
-        Serial.println(console->handle(line, now).c_str());
-      }
+      Serial.println(console->handle(usbLine.take(), now).c_str());
     }
   }
   if (console->restartRequested()) {

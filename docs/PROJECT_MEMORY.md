@@ -1,6 +1,6 @@
 # Project memory
 
-State on 30 November 2026 (`main` = 68d3c13, #125 and #128 open). Check GitHub before relying on it.
+State on 30 November 2026 (`main` = 5facaff, #125 open, grid test in a draft PR). Check GitHub before relying on it.
 Module descriptions are in each module's README; this file keeps what they do not.
 
 ## Goal and date
@@ -31,7 +31,7 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 | M2-3 state broadcaster, ping, bots (#36) | Done and merged (#84, #103). Umutcan's #116 added the `AdminState` shape. |
 | M5-2 parameter manager, fake server (#49) | Merged (#83, through #117). #125 open: demo riders in lanes, traffic slowdown, `obstacle_ahead` on the courier's road. |
 | Admin layout | Merged through #117; #86 closed. Batuhan changed the dashboard after that (#121). |
-| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85), power limit fix merged (#119). Part 2 (strip driver, main loop) merged (#126), not tried on a board; follow-up #127 merged, small notes in #128. |
+| M6-3 LED map, post processing, output, settings (#54) | Part 1 merged (#85), power limit fix merged (#119). Part 2 (strip driver, main loop) merged (#126), not tried on a board; follow-ups #127 and #128 merged. |
 
 ### M6-3 part 2 (#126)
 
@@ -53,12 +53,14 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 
 - The M5 panel shows no QR code (noted by Umutcan on #124, Batuhan's PR).
 - Bots deliver almost nothing when road speeds are passed every tick (noted on #123, M3-5).
+- A board at hand is wired as 12 strips of 86 LEDs on separate pins (`tools/led_grid_test`, draft
+  PR), not as the two chains of `strip_layout.json`. Agree the final layout with Muhib.
 - #50 holds Batuhan's notes for Berk's map (icons, lane width, cursor preview).
 - `M5-admin-panel/src/params/paramManager.ts` has no DOM test environment; its test uses a small stub.
 - The fake server's heavy traffic factor is a demo value, not M3 physics.
 
 ## Next steps
 
-1. Get #125 reviewed (Batuhan) and #128 (Umutcan).
+1. Get #125 reviewed (Batuhan).
 2. Try the strips on the board (send `loop` during `test white`).
 3. Open decisions of #22 that touch M5 and M6 (K7, K10, K11).

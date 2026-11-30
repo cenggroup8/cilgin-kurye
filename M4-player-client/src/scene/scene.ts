@@ -37,6 +37,11 @@ export class CityScene {
   topSpeed = 15;
   readonly gearbox = new Gearbox();
   onShift: ((shift: Shift, gear: number) => void) | null = null;
+  onCrash: ((strength: number) => void) | null = null;
+  onSplash: ((strength: number) => void) | null = null;
+  private wasFallen = false;
+  private wasWet = false;
+  private splashClock = 0;
   private selfSpeed = 0;
   skid = 0;
   private orbit = 0;
@@ -125,6 +130,16 @@ export class CityScene {
 
   private shiftGears(self: ScenePlayer, dt: number): void {
     const accel = (self.speed - this.selfSpeed) / dt;
+    if (self.fallen && !this.wasFallen) this.onCrash?.(Math.min(1, Math.abs(this.selfSpeed) / 12));
+    this.wasFallen = self.fallen;
+    const speed = Math.abs(self.speed);
+    const wet = !self.fallen && speed > 1.5 && this.obstacles.inPuddle(self.x, self.z);
+    this.splashClock -= dt;
+    if (wet && (!this.wasWet || this.splashClock <= 0)) {
+      this.onSplash?.(Math.min(1, speed / 14) * (this.wasWet ? 0.7 : 1));
+      this.splashClock = 0.42 - Math.min(0.2, speed * 0.012);
+    }
+    this.wasWet = wet;
     this.selfSpeed = self.speed;
     const moving = Math.abs(self.speed) > 2.5 && !self.fallen;
     const braking = moving ? Math.max(0, Math.min(1, (-accel - 4.5) / 5)) : 0;
@@ -144,6 +159,10 @@ export class CityScene {
       for (let i = 0; i < 3; i++) this.fx.puff(self.x - f.x * 1.2 + f.z * 0.2, 0.5, self.z - f.z * 1.2 - f.x * 0.2, 0.16, 0.8, 1.3);
     }
     this.onShift?.(shift, this.gearbox.gear);
+  }
+
+  get quakeLevel(): number {
+    return this.view.quakeStrength;
   }
 
   private emit(p: ScenePlayer, dt: number): void {

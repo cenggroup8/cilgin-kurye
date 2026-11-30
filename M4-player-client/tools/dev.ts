@@ -79,7 +79,8 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store" }).end(file.body);
     return;
   }
-  const asset = assets.get(path);
+  const sound = /^\/models\/sounds\/[\w.-]+\.wav$/.test(path) ? { file: join(ROOT, "assets", path.slice(1)), type: "audio/wav" } : undefined;
+  const asset = assets.get(path) ?? sound;
   if (asset) {
     try {
       const body = await readFile(asset.file);

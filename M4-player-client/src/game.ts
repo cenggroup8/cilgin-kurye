@@ -2,7 +2,7 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { Predictor } from './predict/predictor.ts';
-import { CityScene, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { fromPredictorPose } from './screens/hud/compass-source.ts';
 import { createGameView } from './screens/hud/game-view.ts';
 import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';
@@ -14,6 +14,11 @@ export function mountGame(root: HTMLElement, client: NetClient) {
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
   const predictor = new Predictor();
   const frameRate = new FrameRate();
+  const audio = new EngineAudio();
+  audio.useGameSounds();
+  audio.start();
+  const wake = () => audio.start();
+  for (const type of ['pointerdown', 'touchstart', 'touchend', 'keydown', 'click']) window.addEventListener(type, wake, { capture: true });
   const cars = new SnapshotBuffer(blendCar);
   const rivals = new SnapshotBuffer(blendPlayer);
   let toast = createToastModel(performance, { durationMs: 1800 });
@@ -70,6 +75,9 @@ export function mountGame(root: HTMLElement, client: NetClient) {
       const plan: CityPlan = await response.json();
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
+      scene.onShift = () => audio.shift();
+      scene.onCrash = (strength) => audio.crash(strength);
+      scene.onSplash = (strength) => audio.splash(strength);
       resize();
       loadStatus.hidden = true;
     } catch {
@@ -100,6 +108,10 @@ export function mountGame(root: HTMLElement, client: NetClient) {
       scene.update({ self: self?.id ?? null, players, cars: cars.sample(now / 1000), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
       scene.render();
       client.setFps(frameRate.fps);
+      const live = frame.phase === 'playing' && !!drawn;
+      audio.update(live ? scene.gearbox.rpm : 0.1, live ? scene.gearbox.load : 0, drawDt);
+      audio.skid(live ? scene.skid : 0, drawn?.speed ?? 0);
+      audio.quake(scene.quakeLevel);
     }
     hud.update({
       frame: frame.hud, selfPose: worldPose, target: frame.target, toast: toast.pull(),
@@ -123,6 +135,9 @@ export function mountGame(root: HTMLElement, client: NetClient) {
       toast = createToastModel(performance, { durationMs: 1800 });
       cancelAnimationFrame(request);
       client.setFps(0);
+      audio.update(0, 0, 0);
+      audio.skid(0, 0);
+      audio.quake(0);
     },
     disconnected: reset,
     update(next: GameFrame, player: number, tick: number) {

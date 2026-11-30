@@ -95,8 +95,9 @@ Open points for the team:
 |---|---|
 | State broadcaster: the frozen state of a tick is encoded once and every phone gets the same bytes; a smaller state for the admin 10 times per second; the board state to the board link (M2-4) | `src/broadcast/stateBroadcaster.ts` |
 | Ping twice per second; round trip time, jitter (RFC 3550 smoothing), clock offset, frame rate and the last state of each phone | `src/metrics/pingMeter.ts` |
+| Admin state: M1's game state in the `AdminState` shape of M5-1 (phase, time left, game code, players, NPC cars, obstacles, delivery targets); an empty lobby state before the first tick | `src/broadcast/adminState.ts` |
 | Metrics and board data on to the admin; two minutes of history, the full parameter list and the current state for an admin page that connects again (`snapshot_get`) | `src/broadcast/adminFeed.ts` |
-| Everything in the server: `attachBroadcast({ server, toM1, board })` | `src/broadcast/broadcastHub.ts` |
+| Everything in the server: `attachBroadcast({ server, toM1, board, gameCode })` | `src/broadcast/broadcastHub.ts` |
 | Fake M1: a moving test state 30 times per second in the shape of M1-1 (#78), metrics twice per second, writes down every input | `test/fakes/fakeM1.ts` |
 | Bot phones (up to 8): join, send controls 10 times per second and "Find me", answer pings (late on purpose if asked), send broken messages on purpose (`sendBroken`), count the states | `test/fakes/botPhone.ts` |
 

@@ -46,14 +46,19 @@ Each part can be built and tested alone with test data, as the module document d
 
 ## M6-2 Hit detector and motor controller
 
-Code in `firmware/src/quake/`. It is plain C++17 with no Arduino headers, so the same files
-run in the ESP32 program and in the PC tests.
+Code in `firmware/src/quake/`. It is plain C++17 with no Arduino headers (except
+`shield_pins_arduino.h` and `i2c_arduino.h`, built only for the board), so the same files run in
+the ESP32 program and in the PC tests.
 
 | File | What it does |
 |---|---|
 | `fixed_rate.h` | Reads the sensor at a fixed rate (200 Hz) without waiting in the main loop |
 | `hit_detector.*` | Filter, room noise threshold, hit window, strength 0–10, zone 0–8, confidence, wait after a hit, one event for motor shaking |
 | `motor_controller.*` | Four motors with a soft start, a strength and time limit, and a stop at once when the link is lost |
+| `motor_shield.*` | Output to the bought motor shield (2 × L293D + 74HC595): one PWM speed pin per motor, the direction byte `0x27` once at start. Pins as in `hardware/pins_and_power.md` |
+| `shield_pins_arduino.h` | The shield's pin calls on the ESP32 (`pinMode`, `digitalWrite`, `ledcAttach`, `ledcWrite`); the PC tests use a fake |
+| `mpu6050.*` | Motion sensor driver (MPU-6050 on I2C, 0x68): 200 samples per second, ±16 g, ±500 °/s, its own filter at about 94 Hz; tries again about once a second when the sensor does not answer |
+| `i2c_arduino.h` | The sensor's I2C bus on the ESP32 (Wire, GPIO21/22, 400 kHz, short timeout); the PC tests use a fake |
 | `sample_batcher.h` | Sensor samples for the seismic graph: 100 per second in groups of 10, short peaks are kept |
 | `calibration.*` | Calibration values and their keys in the board settings (flash, changed over USB) |
 | `quake_unit.h` | Puts the parts together for the main loop. M6-1 gives the link state and sends the events and samples |
@@ -77,6 +82,8 @@ How a hit is found:
 
 Motors: bit i of the vibrate mask is motor i, under zone 0, 2, 6 and 8 (bits 0 to 3).
 Limits by default: strength at most 0.8, time at most 5 s, soft start at least 150 ms.
+The shield runs the speed pins with 1 kHz, 8-bit PWM (strength 1 = 255). `begin()` is the first
+call in `setup()`: until then the speed pins float, and the L293D may read that as "on".
 
 ### Tests on the PC
 
@@ -139,6 +146,35 @@ changes, and step 5 fills `StatusOut` with `outputStage.fps()`, `outputStage.maE
 **Not done yet: the strip driver.** The project documents do not name an LED library. The
 driver must send chain A on GPIO16 and chain B on GPIO17 at the same time (two RMT channels,
 `hardware/pins_and_power.md`). It goes behind `StripOutput` once the team chooses the library.
+
+## M6-4: motion smoother, layers and effects, demo mode
+
+| Part | Files |
+|---|---|
+| Road graph from the LED map: 36 crossings, 60 roads, the shortest way on the roads, walking on with "straight on" at a crossing | `firmware/src/led/road_graph.h` |
+| Motion smoother: between two states the dot moves along the roads and through the crossings from where it is drawn now, in the measured time between states. With no new state it goes on along its road with its last speed for 1.5 s. A way longer than 0.45 of the board is a jump (new game) | `firmware/src/led/motion_smoother.h` |
+| Layers and effects, phase views, "searching" view | `firmware/src/led/board_renderer.h` |
+| Demo mode: a 59 s game from a script, no server | `firmware/src/led/demo_mode.h` |
+
+Layers from the bottom: roads (dim white, stores in the team colour), obstacles (heavy traffic:
+red dashes that crawl; road work: still red with gaps; accident: fast red blink; puddle: light
+blue), delivery points (blink in the owner colour, white flash when delivered), motorcycles (dot
+and a fading tail of `anim.tail` LEDs; white for 1 s on "Find me"; a fallen dot blinks; two dots
+on one LED take turns every 300 ms), short effects (earthquake ring from the centre, delivery flash).
+
+Phases: lobby (roads breathe), countdown (the board pulses every second, brighter to the start),
+game, pause (the game dimmed, stores pulse), end (a chase in the winner colour; a draw takes turns).
+The board state has no scores, so the winner teams are set with `renderer.setWinners(mask)`;
+until the protocol carries them the end view shows all four teams.
+
+Default player tones (when the config sends none): light/dark = sky blue/deep blue, lime/sea green,
+violet/magenta, yellow/orange. They differ by hue, so a small dot can be named. The "three people
+name all 8 colours" check must be done on the real board.
+
+```
+cd firmware/test/led && make test   # M6-3 and M6-4 PC tests
+# demo mode on the board: add -DM6_DEMO=1 to build_flags in platformio.ini, then pio run
+```
 
 ## Team
 

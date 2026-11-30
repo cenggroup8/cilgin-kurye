@@ -20,9 +20,9 @@ const round = (x: unknown): unknown =>
   JSON.parse(JSON.stringify(x, (_k, v) => (typeof v === "number" ? Number(v.toPrecision(7)) : v)));
 
 describe("board codec with the contract vectors", () => {
-  it("has all ten vectors", () => {
+  it("has all eleven vectors", () => {
     expect(VECTORS.map((v) => v.name).sort()).toEqual(
-      ["ack", "config", "hello", "ping", "pong", "quake", "sensor", "state", "status", "vibrate"],
+      ["ack", "config", "hello", "ping", "pong", "quake", "sensor", "state", "state_end", "status", "vibrate"],
     );
   });
 

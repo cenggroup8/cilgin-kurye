@@ -2,7 +2,8 @@ import type { SessionRegistry } from "../session/registry.js";
 import type { Session } from "../session/types.js";
 import { PingMeter } from "../metrics/pingMeter.js";
 import { AdminFeed, type BoardData, type MetricSample, type ParamRow } from "./adminFeed.js";
-import { smallAdminState, StateBroadcaster, type BoardSink, type BroadcastStats, type FrozenTick } from "./stateBroadcaster.js";
+import { emptyAdminState, toAdminState } from "./adminState.js";
+import { StateBroadcaster, type BoardSink, type BroadcastStats, type FrozenTick } from "./stateBroadcaster.js";
 
 /**
  * M2-3 in the server: state broadcaster, ping and measurements, admin feed.
@@ -46,7 +47,13 @@ export interface HubOptions {
   pingMs?: number;
   /** Turn off to drive `pingRound()` by hand in tests. */
   timers?: boolean;
+  /**
+   * Makes the admin state from M1's game state. Default: `toAdminState`, the `AdminState`
+   * shape of M5-1 (contracts/messages.md).
+   */
   adminView?: (game: unknown) => unknown;
+  /** The current game code (M2-1 `server.gameCode.value`), for the admin state. */
+  gameCode?: () => string;
   historyMs?: number;
   now?: () => number;
 }
@@ -81,7 +88,8 @@ export interface BroadcastHub {
 export function attachBroadcast(opts: HubOptions): BroadcastHub {
   const { server } = opts;
   const now = opts.now ?? Date.now;
-  const adminView = opts.adminView ?? smallAdminState;
+  const gameCode = opts.gameCode ?? (() => "");
+  const adminView = opts.adminView ?? ((game: unknown) => toAdminState(game, gameCode()));
   const meter = new PingMeter(now);
   const sendAdmin = (msg: unknown) => {
     const admin = server.registry.adminConn;
@@ -185,7 +193,8 @@ export function attachBroadcast(opts: HubOptions): BroadcastHub {
         return true;
       }
       if (session.role === "admin" && t === "snapshot_get") {
-        feed.setState(lastGame === null ? null : adminView(lastGame));
+        // Before the first tick the admin gets an empty lobby state, never null (#114).
+        feed.setState(lastGame === null ? emptyAdminState(gameCode()) : adminView(lastGame));
         server.send(session.connId, feed.snapshot());
         return true;
       }

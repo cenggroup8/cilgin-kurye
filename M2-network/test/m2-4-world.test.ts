@@ -8,8 +8,9 @@ import { type WorldBoardState, WORLD_SIZE_M, toBoardState } from "../src/board/w
 import { BoardEmu } from "./fakes/boardEmu.js";
 
 const contract = (name: string) => JSON.parse(readFileSync(new URL(`../../contracts/${name}`, import.meta.url), "utf8"));
-const STATE_VECTOR = (contract("board_protocol_vectors.json").vectors as { name: string; json: any; msgpack_hex: string }[])
-  .find((v) => v.name === "state")!;
+const VECTORS = contract("board_protocol_vectors.json").vectors as { name: string; json: any; msgpack_hex: string }[];
+const STATE_VECTOR = VECTORS.find((v) => v.name === "state")!;
+const STATE_END_VECTOR = VECTORS.find((v) => v.name === "state_end")!;
 
 /** The world that the state vector shows: player 2 (team 1, bot, carries a package) at x 212.4 m, z 98.1 m … */
 const WORLD: WorldBoardState = {
@@ -54,6 +55,32 @@ describe("world state to the S lists", () => {
     expect(round(toBoardState({ ...WORLD, players: [{ ...WORLD.players[0]!, inGame: false, carrying: false, bot: false }] }).p)).toEqual([
       [2, 1, 0, 0, 0.4248, 0.1962, 88, 11.2],
     ]);
+  });
+
+  it("end of a game: the winner teams as bits, the d of the state_end vector to the byte", () => {
+    const d = toBoardState({
+      phase: "ended",
+      timeLeft_s: 0,
+      players: [{ ...WORLD.players[0]!, inGame: true, carrying: false, bot: false, speed: 0.5 }],
+      deliveries: [],
+      obstacles: [],
+      quake: null,
+      winners: [0, 2], // a draw
+    });
+    expect(d.win).toBe(5);
+    expect(round(d)).toEqual(round(STATE_END_VECTOR.json.d));
+    const msg = { ...STATE_END_VECTOR.json, d };
+    expect(Buffer.from(encode(msg)).toString("hex")).toBe(STATE_END_VECTOR.msgpack_hex);
+  });
+
+  it("win only at the end and only with winners; a wrong team throws", () => {
+    expect("win" in toBoardState({ ...WORLD, winners: [1] })).toBe(false); // playing
+    expect("win" in toBoardState({ ...WORLD, phase: "ended" })).toBe(false); // no winners given
+    expect("win" in toBoardState({ ...WORLD, phase: "ended", winners: [] })).toBe(false);
+    expect(toBoardState({ ...WORLD, phase: "ended", winners: [3] }).win).toBe(8);
+    expect(toBoardState({ ...WORLD, phase: "ended", winners: [0, 1, 2, 3] }).win).toBe(15);
+    expect(() => toBoardState({ ...WORLD, phase: "ended", winners: [4] })).toThrow(/winner team 4/);
+    expect(() => toBoardState({ ...WORLD, phase: "ended", winners: [1.5] })).toThrow(/winner team/);
   });
 
   it("keeps places on the board and the heading in 0–360", () => {

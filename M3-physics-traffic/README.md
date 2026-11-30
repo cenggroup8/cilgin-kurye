@@ -81,6 +81,10 @@ npm run demo:npc    # two minutes of NPC traffic with fake data, prints metrics 
   of its path and its exit lane has room (`intersections.ts`).
 - The car count moves to the admin value a few cars per tick; new cars never appear near a player;
   stuck cars are removed and added again elsewhere; heavy traffic adds slow cars on its road.
+- Road speeds for the route planner (M3-3) and the bots (M3-5): `roadSpeeds(traffic.graph, cars)`
+  gives the mean speed of the driving cars on each road (m/s, key = road id). Hit cars and cars off
+  the road do not count, so one hit car does not make a road look blocked; a real queue still does.
+  M1 passes it to `RoutePlanner.update(obstacles, roadSpeeds(...))` each tick.
 
 **Pause and new game.** While the game is paused M1 does not call `step()`, so nothing moves and
 no timer runs. For a new game M1 calls `reset(seed)` (or makes a new `NpcTraffic`): all cars and

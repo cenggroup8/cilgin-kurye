@@ -67,4 +67,17 @@ describe('RoutePlanner', () => {
       expect(table[team].times_s[candidate]).toBeCloseTo(50 / 15);
     }
   });
+
+  it('uses measured traffic speeds once and estimates congestion when the speed is missing', () => {
+    const planner = new RoutePlanner(cityPlan(2));
+    const traffic = { id: 1, type: 'heavyTraffic', roadId: 0 } as const;
+    planner.update([traffic], new Map([[0, 5]]));
+    expect(planner.routeToCandidate(0, 0)?.seconds).toBeCloseTo(50 / 5);
+    expect(planner.update([traffic], new Map([[0, 0]]))).toBe(true);
+    expect(planner.routeToCandidate(0, 0)?.seconds).toBeCloseTo(50 / 1);
+    expect(planner.update([traffic], new Map([[0, NaN]]))).toBe(true);
+    expect(planner.routeToCandidate(0, 0)?.seconds).toBeCloseTo(50 * 2 / 15);
+    planner.update([traffic, { id: 2, type: 'roadWork', roadId: 0 }], new Map([[0, 5]]));
+    expect(planner.routeToCandidate(0, 0)).toBeNull();
+  });
 });

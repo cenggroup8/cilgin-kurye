@@ -52,6 +52,9 @@ npm run demo:checks # M2-2: bad messages never reach M1 (see below)
 `npm run demo` prints the game code, the phone address and a QR code. The admin page is at
 `http://localhost:8080/admin`. `PORT=9000 npm run demo` uses another port.
 
+Build M4 and M5 with `npm run build` in their module folders to serve the player page at `/`
+and the admin panel at `/admin/`. M2 falls back to its demo pages for builds that are missing.
+
 ## M2-1: web server, join, sessions
 
 | Part | Files |
@@ -59,7 +62,7 @@ npm run demo:checks # M2-2: bad messages never reach M1 (see below)
 | Six digit game code, new code on request | `src/http/gameCode.ts` |
 | QR code with the address of the main computer and the game code | `src/http/joinInfo.ts` |
 | Pages, 3D models (`/models/`), city plan (`/city_plan.json`), `/join`, `/qr.svg` | `src/http/httpServer.ts` |
-| Placeholder phone and admin pages (the real ones come from M4 and M5) | `src/http/pages/` |
+| Fallback phone and admin demo pages | `src/http/pages/` |
 | Session record, player key, 8 places, one admin | `src/session/registry.ts` |
 | WebSocket links: `/ws` for phones, `/ws/admin` for the admin | `src/session/wsServer.ts` |
 | Starts everything | `src/server.ts` |

@@ -62,6 +62,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     phase.textContent = phaseLabels[state.phase];
     const seconds = Math.ceil(Math.max(0, state.timeLeftSeconds));
     remaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    remaining.dataset.urgent = String(state.phase === 'playing' && seconds <= 30);
     code.textContent = state.gameCode;
     updateButtons();
   }

@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { RecordingM1, TestLink, waitFor } from "./helpers.js";
 
 let server: M2Server;
 let m1: RecordingM1;
+let dir: string;
 let links: TestLink[] = [];
 
 async function phone(): Promise<TestLink> {
@@ -16,7 +17,7 @@ async function phone(): Promise<TestLink> {
 }
 
 beforeEach(async () => {
-  const dir = mkdtempSync(join(tmpdir(), "m2-1-"));
+  dir = mkdtempSync(join(tmpdir(), "m2-1-"));
   mkdirSync(join(dir, "models"));
   writeFileSync(join(dir, "models", "store.glb"), "GLB");
   writeFileSync(join(dir, "city_plan.json"), '{"version":"test"}');
@@ -25,7 +26,10 @@ beforeEach(async () => {
     port: 0,
     publicHost: "192.168.1.20",
     events: m1,
-    paths: { modelsDir: join(dir, "models"), cityPlanFile: join(dir, "city_plan.json") },
+    paths: {
+      modelsDir: join(dir, "models"), cityPlanFile: join(dir, "city_plan.json"),
+      playerBuildDir: join(dir, "player"), adminBuildDir: join(dir, "admin"),
+    },
   });
 });
 
@@ -33,6 +37,7 @@ afterEach(async () => {
   links.forEach((l) => l.close());
   links = [];
   await server.close();
+  rmSync(dir, { recursive: true, force: true });
 });
 
 const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`);
@@ -54,6 +59,31 @@ describe("web server and join", () => {
     expect(info.url).toBe(`http://192.168.1.20:${server.port}/?code=${info.code}`);
     const svg = await (await get("/qr.svg")).text();
     expect(svg).toContain("<svg");
+  });
+
+  it("serves the built pages, with separate assets for the player and admin", async () => {
+    for (const app of ["player", "admin"]) {
+      const out = join(dir, app);
+      mkdirSync(out);
+      writeFileSync(join(out, "index.html"), `<title>${app}</title>`);
+      writeFileSync(join(out, "main.js"), `/* ${app} */`);
+      writeFileSync(join(out, "main.css"), "body {}");
+      writeFileSync(join(out, "cilgin-kurye-192.png"), app);
+    }
+    writeFileSync(join(dir, "player", "cilgin-kurye-512.png"), "large player icon");
+    writeFileSync(join(dir, "player", "manifest.webmanifest"), '{"icons":[]}');
+    expect(await (await get("/?code=123456")).text()).toBe("<title>player</title>");
+    const admin = await get("/admin.html");
+    expect(new URL(admin.url).pathname).toBe("/admin/");
+    expect(await admin.text()).toBe("<title>admin</title>");
+    expect(await (await get("/main.js")).text()).toBe("/* player */");
+    expect(await (await get("/admin/main.js")).text()).toBe("/* admin */");
+    expect((await get("/admin/main.css")).headers.get("content-type")).toMatch(/^text\/css/);
+    expect(await (await get("/cilgin-kurye-192.png")).text()).toBe("player");
+    expect(await (await get("/admin/cilgin-kurye-192.png")).text()).toBe("admin");
+    expect((await get("/cilgin-kurye-512.png")).headers.get("content-type")).toBe("image/png");
+    expect((await get("/manifest.webmanifest")).headers.get("content-type")).toBe("application/manifest+json");
+    expect((await get("/admin/..%2fcity_plan.json")).status).toBe(404);
   });
 
   it("by default the models come from M4-player-client/assets/models", () => {

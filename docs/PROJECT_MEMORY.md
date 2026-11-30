@@ -1,6 +1,6 @@
 # Project memory
 
-State on 30 November 2026 (`main` = 43b378a, #125 and #126 open). Check GitHub before relying on it.
+State on 30 November 2026 (`main` = 43b378a, #125, #126 and #127 open). Check GitHub before relying on it.
 Module descriptions are in each module's README; this file keeps what they do not.
 
 ## Goal and date
@@ -51,12 +51,14 @@ M2 shows a fake M1, 8 bot phones and a test board program.
 
 ## Known problems
 
+- The M5 panel shows no QR code (noted by Umutcan on #124, Batuhan's PR).
+- Bots deliver almost nothing when road speeds are passed every tick (noted on #123, M3-5).
 - #50 holds Batuhan's notes for Berk's map (icons, lane width, cursor preview).
 - `M5-admin-panel/src/params/paramManager.ts` has no DOM test environment; its test uses a small stub.
 - The fake server's heavy traffic factor is a demo value, not M3 physics.
 
 ## Next steps
 
-1. Get #125 reviewed (Batuhan) and #126 (Umutcan, Muhib).
-2. Try #126 on the board.
+1. Get #125 reviewed (Batuhan). #126 is approved; merge it, then #127 (Umutcan's notes).
+2. Try the strips on the board (send `loop` during `test white`).
 3. Open decisions of #22 that touch M5 and M6 (K7, K10, K11).

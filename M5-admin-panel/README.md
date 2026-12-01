@@ -86,6 +86,10 @@ curl -X POST http://localhost:5175/fake/disconnect   # drop the admin link
 curl -X POST "http://localhost:5175/fake/board?on=0" # board link lost (on=1: back)
 ```
 
+Couriers ride in the lane next to the centre line, cars in the outer lane. A `heavy_traffic`
+obstacle slows the riders on its road and direction (`obstacles.heavy_traffic.effect`), and
+`obstacle_ahead` puts the obstacle 30 m in front of the chosen courier.
+
 In a test, `attachFakeServer(server, { autoplay: false })` gives the same server with no
 timers; `step(ms)` moves the game forward. The fake server sends the state 10 times and the
 metrics twice per second, keeps two minutes of metric history for the snapshot after a

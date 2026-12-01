@@ -5,7 +5,7 @@ import { PARAMS } from '../../../M1-game-server/src/admin/param-list.ts';
 import type {
   AdminMessage, AdminState, BoardData, LogEntry, MetricSample, Parameter, Phase, Snapshot,
 } from '../../src/comm/protocol.ts';
-import { makeRecording, OBSTACLE_TYPES, PLAYER_COUNT, positionAt, random, TEAMS, type Recording } from './recording.ts';
+import { makeRecording, OBSTACLE_TYPES, placeAt, PLAYER_COUNT, random, TEAMS, type RecordedPlayer, type Recording } from './recording.ts';
 
 // Fake server for the admin page (M5-2, #49). It stands in for M2 and plays a recorded game
 // with metrics, the parameter list and board data. It answers every command with "ok" or an
@@ -22,6 +22,9 @@ const HISTORY_MS = 120_000; // the recent history after a reconnect
 const COUNTDOWN_MS = 3000;
 const SEGMENTS = 60;
 const MAX_LANE = 4;
+const PLAYER_SIDE = 1; // couriers ride next to the centre line, cars at the side of the road
+const CAR_SIDE = 2;
+const AHEAD_M = 30; // where `obstacle_ahead` puts the obstacle
 
 /** Phases in which each command is allowed, the same table as `ALLOWED` in M1-5. */
 const ALLOWED: Readonly<Record<string, readonly Phase[]>> = {
@@ -98,6 +101,9 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   let scores = new Array<number>(TEAMS).fill(0);
   let fallenUntil = new Array<number>(PLAYER_COUNT).fill(-1);
   let falls = 0;
+  // Metres that every courier and car has ridden on its loop.
+  let playerMetres = recording.players.map(() => 0);
+  let carMetres = recording.npcCars.map(() => 0);
   const obstacles = new Map<number, Obstacle>();
   const deliveryPoints = Array.from({ length: PLAYER_COUNT }, (_, id) => ({ id, x: 0, z: 0 }));
   // Board.
@@ -129,20 +135,44 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     scores = new Array<number>(TEAMS).fill(0);
     fallenUntil = new Array<number>(PLAYER_COUNT).fill(-1);
     obstacles.clear();
+    playerMetres = recording.players.map(() => 0);
+    carMetres = recording.npcCars.map(() => 0);
     quake = undefined;
     quakeUntil = -Infinity;
     nextObstacleId = 1;
+  }
+
+  /** Heavy traffic on the road and in the direction of a rider slows it down. */
+  function trafficFactor(rider: RecordedPlayer, metres: number, side: 1 | 2): number {
+    const { segment, lane } = placeAt(rider, metres, side);
+    const jammed = [...obstacles.values()].some((o) => o.type === 'heavy_traffic' && o.segment === segment &&
+      (o.lane === 0 || o.lane <= 2 === lane <= 2));
+    return jammed ? 1 - 0.9 * value('obstacles.heavy_traffic.effect', 0.5) : 1;
+  }
+
+  const topFactor = () => value('physics.top_speed_mps', 15) / 15;
+  const playerSpeed = (rider: RecordedPlayer) =>
+    rider.speedMps * topFactor() * trafficFactor(rider, playerMetres[rider.id], PLAYER_SIDE);
+
+  function ride(ms: number) {
+    for (const rider of recording.players) playerMetres[rider.id] += playerSpeed(rider) * ms / 1000;
+    for (const car of recording.npcCars) {
+      carMetres[car.id] += car.speedMps * trafficFactor(car, carMetres[car.id], CAR_SIDE) * ms / 1000;
+    }
   }
 
   function state(): AdminState {
     const seconds = playedMs / 1000;
     const players = recording.players.map((rider) => {
       const fallen = fallenUntil[rider.id] > seconds;
-      const { x, z } = positionAt(rider, seconds);
+      const { x, z } = placeAt(rider, playerMetres[rider.id], PLAYER_SIDE);
       return { id: rider.id, team: rider.team, x, z, fallen };
     });
     const npcCount = Math.min(recording.npcCars.length, Math.round(value('physics.npc_count', 20) / 5));
-    const npcCars = recording.npcCars.slice(0, npcCount).map((car) => ({ id: car.id, ...positionAt(car, seconds) }));
+    const npcCars = recording.npcCars.slice(0, npcCount).map((car) => {
+      const { x, z } = placeAt(car, carMetres[car.id], CAR_SIDE);
+      return { id: car.id, x, z };
+    });
     return {
       phase,
       timeLeftSeconds: Math.max(0, recording.seconds - seconds),
@@ -227,9 +257,8 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     put('traffic.npc_speed_mps', Math.max(1, value('physics.npc_speed_mps', 11) * slowdown));
     const seconds = playedMs / 1000;
     const moving = recording.players.filter((p) => fallenUntil[p.id] <= seconds);
-    const topFactor = value('physics.top_speed_mps', 15) / 15;
     const meanSpeed = phase === 'playing' && moving.length > 0
-      ? moving.reduce((s, p) => s + p.speedMps * topFactor, 0) / recording.players.length : 0;
+      ? moving.reduce((s, p) => s + playerSpeed(p), 0) / recording.players.length : 0;
     put('speed.mean_mps', meanSpeed);
     put('falls.total', falls);
     // The network emulator settings of M2-4 (#63) show up in the measured values.
@@ -277,6 +306,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     } else if (phase === 'playing') {
       playedMs += ms;
       playEvents();
+      ride(ms);
       if (playedMs >= recording.seconds * 1000) {
         phase = 'ended';
         log('Süre bitti');
@@ -377,8 +407,9 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
         const type = OBSTACLE_TYPES.find((t) => t === a.type);
         if (!type || !int(a.player, 0, PLAYER_COUNT - 1)) return reply('bad_args');
         const id = nextObstacleId++;
-        const segment = Math.floor(noise() * SEGMENTS);
-        obstacles.set(id, { id, type, segment, lane: 1, pos: 0.5 });
+        const player = a.player as number;
+        const { segment, lane, pos } = placeAt(recording.players[player], playerMetres[player] + AHEAD_M, PLAYER_SIDE);
+        obstacles.set(id, { id, type, segment, lane, pos: Number(pos.toFixed(3)) });
         break;
       }
       case 'quake':

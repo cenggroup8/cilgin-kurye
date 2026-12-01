@@ -8,6 +8,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "fake-server": "npm run build && node test/fake-server/server.ts",
+    "demo:params": "node test/fake-server/paramsDemo.ts",
     "demo:map": "npm run build && node test/map/mapDemoServer.ts"
   },
   "dependencies": {

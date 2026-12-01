@@ -116,6 +116,10 @@ npm run demo:broadcast                              # fake M1 + 8 bots for 10 s,
 DEMO_SECONDS=600 PING_DELAY_MS=80 npm run demo:broadcast    # long run, bots answer pings 80 ms late
 ```
 
+The demo prints its INPUT (fake M1, 8 bots, the added delay, an admin page) and its OUTPUT:
+states each phone got, the measured ping next to the added delay, the messages that reached
+the fake M1 and the states and metrics the admin page got.
+
 Measured on a laptop, fake M1 at 30 ticks per second with 8 bots: every phone got every
 state (300/300 in 10 s), the state of the fake M1 is about 2.8 kB, encoding it takes about
 0.1 ms, and all phones together get about 650 KiB/s. With bots that answer 80 ms late, the

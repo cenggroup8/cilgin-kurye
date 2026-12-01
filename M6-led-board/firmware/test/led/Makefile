@@ -1,5 +1,6 @@
 # PC tests for the LED part: output (M6-3, test_led) and motion, layers, demo (M6-4, test_m64). Run from this folder:
 #   make test    build and run
+#   make demo    M6-3 demo: fake input in, what the strips and the console give out
 #   make clean
 # The LED map header is made by tools/make_led_map/make-led-map.mjs; `make map` checks
 # that it is up to date with the city plan and the strip layout (needs Node.js).
@@ -16,6 +17,14 @@ M64_SRC = ../../src/led/led_map.cpp ../../src/led/road_graph.cpp ../../src/led/m
 test: build/test_led build/test_m64
 	./build/test_led
 	./build/test_m64
+
+# M6-3 demo: fake input in, what the strips and the console give out.
+demo: build/demo_m6_3
+	./build/demo_m6_3
+
+build/demo_m6_3: demo_m6_3.cpp $(LED_SRC) $(LED_HDR)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -o $@ demo_m6_3.cpp $(LED_SRC)
 
 test-m64: build/test_m64
 	./build/test_m64

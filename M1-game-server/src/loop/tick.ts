@@ -86,10 +86,8 @@ export const simpleMatch: MatchStep = {
         w.phase = "playing";
         w.gameTimeTicks = 0;
       }
-    }
-
-    // Oyun saati
-    if (w.phase === "playing") {
+    } else if (w.phase === "playing") {
+      // Oyun saati: geri sayımın bittiği tick'te ilerlemez (Match.tick gibi)
       w.gameTimeTicks++;
       if (w.gameTimeTicks >= MATCH_DURATION_TICKS) {
         w.phase = "ended";

@@ -79,6 +79,21 @@ describe("runTick", () => {
     expect(world.phase).toBe("playing");
   });
 
+  it("runs the rules for the full match length after the countdown, like Match", () => {
+    const world = createInitialWorld();
+    world.phase = "countdown";
+    world.countdownTicks = COUNTDOWN_TICKS;
+    const rng = new SeededRng(1);
+    let ruleTicks = 0;
+    const d = deps({ match: simpleMatch, delivery: { update: () => void ruleTicks++ } });
+    for (let i = 0; i < COUNTDOWN_TICKS; i++) runTick(world, emptyTickInput(), rng, d);
+    expect(world.phase).toBe("playing");
+    expect(world.gameTimeTicks).toBe(0);
+    for (let i = 0; i < MATCH_DURATION_TICKS; i++) runTick(world, emptyTickInput(), rng, d);
+    expect(world.phase).toBe("ended");
+    expect(ruleTicks).toBe(MATCH_DURATION_TICKS);
+  });
+
   it("advances game time in playing phase", () => {
     const world = createInitialWorld();
     world.phase = "playing";

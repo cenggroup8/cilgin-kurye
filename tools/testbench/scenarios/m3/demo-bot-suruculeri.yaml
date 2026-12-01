@@ -1,0 +1,18 @@
+# An existing demo or test, run as a command. Bots of M3-5 (#104), with the city plan.
+module: M3
+title: Bot sürücüleri (M3-5)
+run:
+  cwd: M3-physics-traffic
+  cmd: npm run demo:bots -- ../contracts/city_plan.json
+install:
+  - M3-physics-traffic
+needs:
+  - M3-physics-traffic/src/traffic/bots/index.ts
+files:
+  - M3-physics-traffic/src/traffic/bots/
+  - M3-physics-traffic/debug/bots-demo.ts
+  - M3-physics-traffic/test/traffic/bots/m1Rules.ts
+  - contracts/city_plan.json
+pr: "#104"
+fake: "M1 yerine sahte oyun: botlar paketi mağazanın alma alanında alır, teslimat noktasına 4 m yaklaşınca teslim eder (M1'in kuralları). Telefon yok, sunucu yok."
+result: "Beceri 0, 0,5 ve 1 için dört teslimatın süresi (beceri arttıkça kısalır); yolda bir yol kapanınca bot başka yoldan gider ve rota değişikliği sayılır."

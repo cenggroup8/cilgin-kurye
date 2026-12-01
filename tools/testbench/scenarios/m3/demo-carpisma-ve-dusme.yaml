@@ -1,11 +1,20 @@
-# An existing demo or test, run as a command. From #108 (Muhib).
+# An existing demo or test, run as a command. From #108 (Muhib), files and command as #80 came.
 module: M3
 title: Çarpışma ve düşme (M3-2)
 run:
   cwd: M3-physics-traffic
-  cmd: npm test
+  cmd: npx vitest run test/physics/collide
+install:
+  - M3-physics-traffic
 needs:
-  - M3-physics-traffic/src/physics/collide/colliders.ts
+  - M3-physics-traffic/src/physics/collide/index.ts
+files:
+  - M3-physics-traffic/src/physics/collide/shapes.ts
+  - M3-physics-traffic/src/physics/collide/resolve.ts
+  - M3-physics-traffic/src/physics/collide/cars-and-bikes.ts
+  - M3-physics-traffic/src/physics/collide/obstacles.ts
+  - M3-physics-traffic/src/physics/collide/fall-judge.ts
+  - M3-physics-traffic/test/physics/collide/
 pr: "#80"
-fake: Sahte binalar, engeller, NPC arabalar.
-result: Duvara, arabaya ve motora çarpma; hızlı çarpmada düşme.
+fake: "M1 yerine testlerin kendi sahnesi: binalar, şehrin dış duvarı, engeller, NPC arabalar ve motorlar, verilen hız ve yönle."
+result: "Motor binaya, dış duvara, engele, NPC arabaya ve başka bir motora çarpınca dışarı itilir; düşme hızının üstündeki çarpmada düşer, altında sekip devam eder; hızlı motor ince duvarın içinden geçmez. Bütün çarpışma testleri geçer."

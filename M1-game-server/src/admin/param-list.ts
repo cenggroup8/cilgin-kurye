@@ -31,8 +31,13 @@ function obstacles(): ParamDef[] {
   return OBSTACLE_TYPES.flatMap((t): ParamDef[] => [
     { name: `obstacles.${t}.rate_per_min`, group: "obstacles", min: 0, max: 10, start: 1, owner: "M1", label: `${t}: how often it appears by itself (per minute)` },
     { name: `obstacles.${t}.duration_s`, group: "obstacles", min: 5, max: 180, start: 30, owner: "M1", label: `${t}: how long it stays (s)` },
-    { name: `obstacles.${t}.effect`, group: "obstacles", min: 0, max: 1, start: 0.5, owner: "M3", label: `${t}: strength of the effect (0–1)` },
-  ]);
+  ]).concat(
+    // What an obstacle does is given by its own parameter (#80): road work is a solid barrier,
+    // the puddle uses physics.grip_puddle, the accident has a speed limit around it.
+    { name: "obstacles.accident.speed_mps", group: "obstacles", min: 2, max: 15, start: 5, owner: "M3", label: "accident: top speed near the accident (m/s)" },
+    // Heavy traffic: what it does belongs to the NPC traffic of M3-4 (more or slower cars).
+    { name: "obstacles.heavy_traffic.effect", group: "obstacles", min: 0, max: 1, start: 0.5, owner: "M3", label: "heavy_traffic: more and slower NPC cars on the road (0–1)" },
+  );
 }
 
 function players(): ParamDef[] {
@@ -92,7 +97,7 @@ function board(): ParamDef[] {
     ...queues("board", "board", "Board"),
     { name: "board.state_hz", group: "board", min: 10, max: 30, start: 30, integer: true, owner: "M2", label: "Board states per second" },
     { name: "board.brightness", group: "board", min: 0.1, max: 1, start: 0.5, owner: "M6", label: "LED brightness" },
-    { name: "board.max_ma", group: "board", min: 500, max: 4000, start: 2000, integer: true, owner: "M6", label: "LED power limit (mA)" },
+    { name: "board.max_ma", group: "board", min: 1000, max: 10000, start: 8000, integer: true, owner: "M6", label: "LED power limit (mA)" },
   ];
 }
 

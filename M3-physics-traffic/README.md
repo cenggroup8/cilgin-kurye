@@ -81,6 +81,11 @@ npm run demo:npc    # two minutes of NPC traffic with fake data, prints metrics 
   of its path and its exit lane has room (`intersections.ts`).
 - The car count moves to the admin value a few cars per tick; new cars never appear near a player;
   stuck cars are removed and added again elsewhere; heavy traffic adds slow cars on its road.
+- Car hits (`CarHit` from M3-2): below `offroadImpactSpeed` (7 m/s) the car stops for
+  `hitStopTime`; above it the car is moved a little in the direction of the hit (0.1 m per m/s,
+  at most 1.5 m, over 0.4 s, slowing down) and removed after `offroadTime`. Until then the cars
+  behind stop for it. M3-2 gives the direction as `pushX, pushY` (the contact normal turned round);
+  without it the car moves to its right side.
 - Road speeds for the route planner (M3-3) and the bots (M3-5): `roadSpeeds(traffic.graph, cars)`
   gives the mean speed of the driving cars on each road (m/s, key = road id). Hit cars and cars off
   the road do not count, so one hit car does not make a road look blocked; a real queue still does.

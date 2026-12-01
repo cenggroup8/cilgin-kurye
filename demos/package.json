@@ -1,0 +1,21 @@
+{
+  "name": "cilgin-kurye-demos",
+  "private": true,
+  "type": "module",
+  "description": "Her modülün ayrı sunum demosu",
+  "scripts": {
+    "m1": "node demo.mjs m1",
+    "m2": "node demo.mjs m2",
+    "m3": "node demo.mjs m3",
+    "m4": "node demo.mjs m4",
+    "m5": "node demo.mjs m5",
+    "m6": "node demo.mjs m6"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "esbuild": "^0.28.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

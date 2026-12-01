@@ -9,7 +9,7 @@ import { createGameView } from './screens/hud/game-view.ts';
 import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
-export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement) {
+export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, replay: boolean) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
@@ -129,6 +129,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
       const players = rivals.sample(now / 1000);
       if (drawn) players.unshift(drawn);
       scene.update({ self: self?.id ?? null, players, cars: cars.sample(now / 1000), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
+      if (replay) scene.setDemoDeliveryTarget(frame.hud.hasPackage ? frame.target : null);
       scene.render();
       client.setFps(frameRate.fps);
       const live = frame.phase === 'playing' && !!drawn;

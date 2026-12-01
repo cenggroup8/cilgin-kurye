@@ -24,6 +24,9 @@
 .join-brand img { border-radius: 10px; }
 .join-brand strong, .join-brand small { display: block; }
 .join-brand small { color: #475569; }
+.install-tip { color: #334155; font-size: .9rem; }
+.install-tip summary { cursor: pointer; }
+.install-tip p { margin: .45rem 0 0; }
 
 .screen h1 {
   margin: 0 0 8px;

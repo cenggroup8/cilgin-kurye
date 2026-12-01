@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "demo:match": "tsx test/scenarios/match-demo.ts",
+    "demo:loop": "tsx test/scenarios/loop-demo.ts",
     "demo:quake": "tsx test/scenarios/quake-demo.ts"
   },
   "engines": {

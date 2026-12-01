@@ -84,23 +84,57 @@ export function makeRecording(seed = 396): Recording {
   return { seed, seconds: GAME_SECONDS, players, npcCars, events };
 }
 
-/** Where a rider of the recording is after `seconds` of riding. */
-export function positionAt(rider: RecordedPlayer, seconds: number): { x: number; z: number } {
-  const points = rider.loop.map(([r, c]) => ({ x: c * BLOCK_M, z: r * BLOCK_M }));
-  const lengths = points.map((p, i) => {
-    const q = points[(i + 1) % points.length];
+const LANE_M = 3.5;
+
+export interface RoadPlace {
+  x: number;
+  z: number;
+  /** Road segment under the rider and how far along it from node a (contracts/README.md). */
+  segment: number;
+  pos: number;
+  /** Lane 1 or 2 in the direction of the segment, 3 or 4 the other way. */
+  lane: number;
+}
+
+/**
+ * Where a rider is after `metres` of its loop, on the right side of the road: `side` 1 is the
+ * lane next to the centre line, 2 the lane at the side of the road.
+ */
+export function placeAt(rider: RecordedPlayer, metres: number, side: 1 | 2): RoadPlace {
+  const corners = rider.loop.map(([r, c]) => ({ x: c * BLOCK_M, z: r * BLOCK_M }));
+  const count = corners.length;
+  // The way along each side of the loop, as a unit step.
+  const ways = corners.map((p, i) => {
+    const q = corners[(i + 1) % count];
+    return { dx: Math.sign(q.x - p.x), dz: Math.sign(q.z - p.z) };
+  });
+  // Corners of the lane: moved to the right of the road that comes in and the road that goes out.
+  const offset = (side - 0.5) * LANE_M;
+  const lane = corners.map((p, i) => {
+    const before = ways[(i + count - 1) % count];
+    const after = ways[i];
+    return { x: p.x - (before.dz + after.dz) * offset, z: p.z + (before.dx + after.dx) * offset };
+  });
+  const lengths = lane.map((p, i) => {
+    const q = lane[(i + 1) % count];
     return Math.abs(q.x - p.x) + Math.abs(q.z - p.z);
   });
   const total = lengths.reduce((a, b) => a + b, 0);
-  let d = ((seconds * rider.speedMps) % total + total) % total;
-  for (let i = 0; i < points.length; i++) {
-    if (d <= lengths[i]) {
-      const p = points[i];
-      const q = points[(i + 1) % points.length];
-      const f = lengths[i] === 0 ? 0 : d / lengths[i];
-      return { x: p.x + (q.x - p.x) * f, z: p.z + (q.z - p.z) * f };
-    }
-    d -= lengths[i];
-  }
-  return points[0];
+  let d = ((metres % total) + total) % total;
+  let i = 0;
+  while (i < count - 1 && d > lengths[i]) d -= lengths[i++];
+  const { dx, dz } = ways[i];
+  const x = lane[i].x + dx * d;
+  const z = lane[i].z + dz * d;
+
+  const along = (dx !== 0 ? x : z) / BLOCK_M;
+  const block = Math.min(4, Math.max(0, Math.floor(along)));
+  const line = (dx !== 0 ? corners[i].z : corners[i].x) / BLOCK_M;
+  return {
+    x,
+    z,
+    segment: dx !== 0 ? 5 * line + block : 30 + 6 * block + line,
+    pos: Math.min(1, Math.max(0, along - block)),
+    lane: dx + dz > 0 ? side : side + 2,
+  };
 }

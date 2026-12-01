@@ -1,0 +1,295 @@
+// M1 demosu: gerçek M1 parçaları, 30 tik/s. M2 yerine sayfadaki düğmeler,
+// M3 yerine motorları yollar boyunca hedefe yürüten basit bir sahte hareket var.
+// Oyun kuralları bu dosyada değil, M1-game-server/src içinde.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AdminHandler, type Result } from "../../M1-game-server/src/admin/admin.js";
+import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
+import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
+import { candidatePositions, Deliveries } from "../../M1-game-server/src/delivery/index.js";
+import type { PlayerView, Point } from "../../M1-game-server/src/delivery/index.js";
+import { ObstacleList } from "../../M1-game-server/src/hazards/obstacles.js";
+import { Penalties } from "../../M1-game-server/src/hazards/penalties.js";
+import { Match, TICKS_PER_SECOND } from "../../M1-game-server/src/match/match.js";
+import { FakeRng, fakeTravel } from "../../M1-game-server/test/delivery-fakes.js";
+import { demoBaslat, REPO } from "../ortak/kit.js";
+import { tanim } from "./tanim.js";
+import { etkiHesapla } from "./etki.js";
+
+const plan = JSON.parse(readFileSync(join(REPO, "contracts/city_plan.json"), "utf8"));
+const HENUZ_YOK: Result = { ok: false, error: "m1_4_main_de_yok" };
+
+// --- gerçek M1 parçaları ---------------------------------------------------
+const params = new ParamRegistry(PARAMS);
+let match = new Match();
+let deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
+let obstacles = new ObstacleList({ params, clock: match });
+let penalties = new Penalties({ params, clock: match });
+let admin = kurAdmin();
+function kurAdmin() {
+  return new AdminHandler({
+  params,
+  match: {
+    get phase() { return match.phase; },
+    start: (bots) => match.start(bots),
+    pause: () => match.pause(),
+    resume: () => match.resume(),
+    end: () => match.end(deliveries.scores()),
+    reset: () => {
+      obstacles.clear();
+      penalties.clear();
+      deliveries.reset();
+      for (const p of match.roster) deliveries.removePlayer(p.playerNo);
+      motorlar.clear();
+      return match.reset();
+    },
+  },
+  hazards: {
+    addObstacle: (o) => obstacles.addObstacle(o),
+    removeObstacle: (id) => obstacles.removeObstacle(id),
+    closeRoad: (s) => obstacles.closeRoad(s),
+    obstacleAhead: () => HENUZ_YOK,
+    quake: () => HENUZ_YOK,
+  },
+  network: { newGameCode: () => olay("kod", "M2'den yeni oyun kodu istendi") },
+  sinks: Object.fromEntries((["M2", "M3", "M4", "M6"] as const).map((m) => [m, (ad: string, deger: number) => {
+    demo?.say("o-param", { [m]: `${ad}=${deger}` });
+    if (!topluGonderim) olay("paramGitti", `${ad} = ${deger} değeri ${m} modülüne gönderildi`, "iyi");
+  }])),
+});
+}
+/** Her şeyi baştan kurar: gerçek M1 parçalarının yeni örnekleri. */
+function sifirdanKur(): void {
+  params.resetAll();
+  match = new Match();
+  deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
+  obstacles = new ObstacleList({ params, clock: match });
+  penalties = new Penalties({ params, clock: match });
+  admin = kurAdmin();
+}
+let topluGonderim = false;
+
+// --- sahte M3: yollar boyunca hedefe yürüyen motorlar ------------------------
+interface Motor { x: number; z: number; hiz: number; hedef?: string; yol: Point[]; dustu: boolean }
+const motorlar = new Map<number, Motor>();
+const yolculuk = fakeTravel(candidatePositions(plan));
+let hizKati = 1;
+let demo: Awaited<ReturnType<typeof demoBaslat>> | undefined;
+const insanlar = new Map<string, { no: number; ad: string; bagli: boolean }>();
+
+const olay = (tip: string, metin: string, sinif = "") => demo?.yayinla("olay", { tip, metin, sinif });
+const SEBEP: Record<string, string> = {
+  team_full: "takım dolu", wrong_phase: "bu aşamada yapılamaz", out_of_range: "sınır dışı değer", unknown_road: "böyle bir yol yok",
+  m1_4_main_de_yok: "bu kısım henüz ana dalda yok", not_in_lobby: "oyun lobide değil", bad_args: "eksik ya da yanlış bilgi",
+  unknown_param: "böyle bir ayar yok", bad_value: "geçersiz değer", no_players: "oyuncu yok", not_paused: "oyun duraklatılmamış",
+  cannot_pause: "şu an duraklatılamaz", not_running: "çalışan bir maç yok", unknown_obstacle: "böyle bir engel yok", unknown_lane: "böyle bir şerit yok", bad_team: "böyle bir takım yok", full: "oyun dolu",
+};
+const TAKIM_ADI = ["mavi", "yeşil", "mor", "sarı"];
+const sebep = (e: string) => `${SEBEP[e] ?? e} (${e})`;
+let tikNo = 0;
+const ASAMA: Record<string, string> = { lobby: "lobi", countdown: "geri sayım", playing: "oyun", paused: "duraklatıldı", ended: "bitti" };
+const ENGEL: Record<string, string> = { puddle: "su birikintisi", road_work: "yol çalışması", accident: "kaza", heavy_traffic: "yoğun trafik" };
+const isim = (no: number) => match.roster.find((p) => p.playerNo === no)?.name ?? `Oyuncu ${no}`;
+
+const yolda = (v: number) => Math.round(v / 100) * 100;
+/** Hedefe yol çizgileri üzerinden gider: önce en yakın yola, sonra doğu-batı, sonra kuzey-güney. */
+function rota(m: Motor, hedef: Point): Point[] {
+  const z = yolda(m.z), x = yolda(hedef.x);
+  return [{ x: m.x, z }, { x, z }, { x, z: hedef.z }, { x: hedef.x, z: hedef.z }];
+}
+
+function motorYuru(no: number, hedef: Point, dustu: boolean): Motor {
+  let m = motorlar.get(no)!;
+  m.dustu = dustu;
+  const anahtar = `${hedef.x},${hedef.z}`;
+  if (m.hedef !== anahtar) {
+    m.hedef = anahtar;
+    m.yol = rota(m, hedef);
+  }
+  let kalan = dustu ? 0 : (22 + (no % 4) * 2) / TICKS_PER_SECOND;
+  m.hiz = 0;
+  while (kalan > 0 && m.yol.length) {
+    const n = m.yol[0]!;
+    const d = Math.hypot(n.x - m.x, n.z - m.z);
+    if (d <= kalan) {
+      m.x = n.x;
+      m.z = n.z;
+      m.yol.shift();
+      kalan -= d;
+    } else {
+      m.x += ((n.x - m.x) / d) * kalan;
+      m.z += ((n.z - m.z) / d) * kalan;
+      kalan = 0;
+    }
+    m.hiz = m.yol.length ? 22 : 0; // vardığında durur: teslimat durunca yapılır
+  }
+  return m;
+}
+
+/** Bir oyun tiki: gerçek parçalar M1 planındaki sırayla çağrılır. */
+function tik(): void {
+  tikNo++;
+  for (const e of match.tick(deliveries.scores())) {
+    demo?.say("o-olay", e);
+    if (e.type === "phase") olay("asama", `Aşama: ${ASAMA[e.from]} → ${ASAMA[e.to]}`, "iyi");
+    else if (e.type === "game_over") olay("bitti", `Oyun bitti. ${e.draw ? "Beraberlik" : "Kazanan"}: ${e.winners.map((w) => TAKIM_ADI[w]).join(", ")} takım`, "iyi");
+    else if (e.type === "bot_took_over") olay("bot", `${isim(e.playerNo)} 30 saniyedir yok: motorunu bot devraldı`, "hata");
+    else olay("dondu", `${isim(e.playerNo)} geri döndü${e.fromBot ? ", motorunu bottan geri aldı" : ""}`, "iyi");
+  }
+  if (match.phase !== "lobby") {
+    for (const p of match.roster) {
+      if (motorlar.has(p.playerNo)) continue;
+      deliveries.addPlayer(p.playerNo, p.team);
+      const depo = plan.stores[p.team].pickup;
+      motorlar.set(p.playerNo, { x: depo.x + (depo.x < 250 ? 60 : -60) + (p.playerNo % 2) * 12, z: yolda(depo.z), hiz: 0, yol: [], dustu: false });
+    }
+  }
+  for (const o of obstacles.tick()) {
+    demo?.say("o-olay", o);
+    olay("engelBitti", `${ENGEL[o.type]} engelinin süresi doldu ve kalktı`);
+  }
+  for (const k of penalties.tick()) {
+    demo?.say("o-olay", k);
+    olay("kaldir", `${isim(k.player)} için ceza bitti: M3'e “motoru kaldır”`, "iyi");
+  }
+  if (!match.canMove) return;
+  const gorus: PlayerView[] = match.roster.map((p) => {
+    const d = deliveries.player(p.playerNo, match.gameTimeTicks);
+    const m = motorYuru(p.playerNo, d.compassTarget, penalties.remainingTicks(p.playerNo) > 0);
+    return { id: p.playerNo, team: p.team, x: m.x, z: m.z, speed: m.hiz, fallen: m.dustu };
+  });
+  if (tikNo % 30 === 0) {
+    demo?.say("g-fizik", gorus[0]);
+  }
+  for (const e of deliveries.update(match.gameTimeTicks, gorus, (t) => {
+    const tablo = yolculuk(t);
+    demo?.say("g-trafik", { team: t, nokta: Object.keys(tablo.times_s).length });
+    return tablo;
+  })) {
+    demo?.say("o-olay", e);
+    if (e.type === "picked_up") olay("paket", `${isim(e.player)} depodan paket aldı (${e.far ? "uzak" : "yakın"} adres, ${e.points} puan)`);
+    else if (e.type === "delivered") olay("teslim", `${isim(e.player)} teslim etti: takım ${e.team} +${e.points} puan`, "iyi");
+  }
+}
+
+function durum() {
+  const t = match.gameTimeTicks;
+  return {
+    asama: match.phase,
+    gerisayim: Math.ceil(match.countdownTicksLeft / TICKS_PER_SECOND),
+    kalan: Math.ceil(match.timeLeftTicks / TICKS_PER_SECOND),
+    puan: deliveries.scores(),
+    kazanan: match.winners,
+    hizKati,
+    oyuncular: match.roster.map((p) => {
+      const m = motorlar.get(p.playerNo);
+      const d = m ? deliveries.player(p.playerNo, t) : undefined;
+      return {
+        no: p.playerNo, takim: p.team, ad: p.name, insan: p.human, bagli: p.connected, bot: p.botControlled,
+        bekleme: p.lostTicks === null || p.botControlled ? null : Math.ceil((match.config.lostWaitTicks - p.lostTicks) / TICKS_PER_SECOND),
+        x: m?.x, z: m?.z, ceza: penalties.remainingTicks(p.playerNo) / TICKS_PER_SECOND,
+        paket: d?.hasPackage, hedef: d?.compassTarget, puan: d?.points, bulBekle: d?.findMeWait_s, bulYaniyor: d?.findMeActive,
+      };
+    }),
+    engeller: obstacles.items.map((o) => ({ ...o, kalan: (obstacles.ticksLeft(o.id) ?? 0) / TICKS_PER_SECOND })),
+  };
+}
+
+let komutNo = 0;
+let insanNo = 0;
+const int = (v: unknown) => Math.trunc(Number(v));
+
+demo = await demoBaslat({
+  dizin: dirname(fileURLToPath(import.meta.url)),
+  tanim,
+  ek: () => ({ plan: { nodes: plan.nodes, segments: plan.segments, stores: plan.stores, buildings: plan.buildings }, params: params.list() }),
+  eylemler: {
+    katil: (a) => {
+      const ad = String(a.ad || `Oyuncu ${insanNo}`).slice(0, 24);
+      const var_ = insanlar.get(ad);
+      const no = var_?.no ?? [0, 1, 2, 3, 4, 5, 6, 7].find((n) => ![...insanlar.values()].some((i) => i.no === n))!;
+      if (no === undefined) return { ok: false, error: "full" };
+      demo!.say("g-join", { ad, team: int(a.takim) });
+      const r = match.join(`anahtar-${ad}`, no, ad, int(a.takim));
+      if (r.ok) {
+        insanlar.set(ad, { no, ad, bagli: true });
+        insanNo++;
+      }
+      olay(r.ok ? "katildi" : "katilRed", r.ok ? `${ad}, ${TAKIM_ADI[int(a.takim)]} takıma katıldı` : `${ad}, ${TAKIM_ADI[int(a.takim)]} takıma katılamadı: ${sebep(r.error)}`, r.ok ? "iyi" : "hata");
+      return r;
+    },
+    kopma: (a) => {
+      const p = match.roster.find((x) => x.playerNo === int(a.no) && x.human);
+      if (!p?.playerKey) return { ok: false };
+      demo!.say("g-join", { no: p.playerNo, connected: !p.connected });
+      if (p.connected) olay("koptu", `${p.name} telefon bağlantısını kaybetti; yeri 30 saniye saklanıyor`, "hata");
+      if (p.connected) match.lost(p.playerKey);
+      else match.returned(p.playerKey);
+      return { ok: true };
+    },
+    bul: (a) => {
+      const no = int(a.no);
+      if (!motorlar.has(no)) { olay("bul", "“Beni bul” için oyunun başlamış olması gerekir", "hata"); return { ok: false }; }
+      demo!.say("g-bul", { player: no });
+      const ok = deliveries.findMe(match.gameTimeTicks, no);
+      olay("bul", `${isim(no)} “Beni bul” dedi: ${ok ? "LED'i 1 saniye yanıp söner" : "reddedildi, bekleme süresi dolmadı"}`, ok ? "iyi" : "hata");
+      return { ok };
+    },
+    dusur: (a) => {
+      const no = int(a.no);
+      if (!motorlar.has(no) || !match.canMove) { olay("dustu", "Düşme olayı yalnız oyun sürerken işlenir", "hata"); return { ok: false }; }
+      demo!.say("g-fizik", { fall: no });
+      const basladi = penalties.onFall(no);
+      olay("dustu", basladi ? `${isim(no)} düştü: ${params.get("game.penalty_s")} saniye ceza, paketi kaybolmaz` : `${isim(no)} zaten cezada`, "hata");
+      return { ok: basladi };
+    },
+    komut: (a) => {
+      const cmd = { id: ++komutNo, name: String(a.name), args: (a.args ?? {}) as Record<string, unknown> };
+      demo!.say("g-admin", cmd);
+      topluGonderim = cmd.name === "start" || cmd.name === "param_reset";
+      const out = admin.apply(cmd);
+      topluGonderim = false;
+      demo!.say("o-cevap", out.reply);
+      const yazi = String(a.yazi || cmd.name);
+      olay(out.reply.ok ? "komutTamam" : "komutRed", `${yazi} ⇒ ${out.reply.ok ? "kabul edildi" : `reddedildi: ${sebep(out.reply.error)}`}`, out.reply.ok ? "iyi" : "hata");
+      return { ...out.reply, params: params.list() };
+    },
+    etki: (a) => {
+      const ad = String(a.ad);
+      const r = params.check(ad, Number(a.deger));
+      if (!r.ok) return { ok: false, error: sebep(r.error) };
+      return { ok: true, etki: etkiHesapla(plan, (x) => params.get(x), r.name, r.value, insanlar.size || 2) };
+    },
+    sifirla: () => {
+      sifirdanKur();
+      motorlar.clear();
+      insanlar.clear();
+      tikNo = 0;
+      hizKati = 1;
+      olay("sifir", "Demo baştan kuruldu: boş lobi, başlangıç ayarları", "iyi");
+      return { ok: true, params: params.list() };
+    },
+    hiz: (a) => {
+      hizKati = [1, 4, 8].includes(Number(a.kat)) ? Number(a.kat) : 1;
+      return { ok: true };
+    },
+  },
+});
+
+const basla = performance.now();
+let gercek = 0;
+let sonYayin = 0;
+const dongu = setInterval(() => {
+  const gereken = Math.floor(((performance.now() - basla) * TICKS_PER_SECOND) / 1000);
+  while (gercek < gereken) {
+    gercek++;
+    for (let i = 0; i < hizKati; i++) tik();
+  }
+  if (performance.now() - sonYayin > 100) {
+    sonYayin = performance.now();
+    demo!.say("o-durum");
+    demo!.yayinla("durum", durum());
+  }
+}, 5);
+demo.kapaninca(() => clearInterval(dongu));

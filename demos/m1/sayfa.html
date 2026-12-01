@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M1 demo</title><link rel="stylesheet" href="ortak.css">
+<style>
+.takimlar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.takim { border: 2px solid var(--cizgi); border-top-width: 8px; border-radius: 14px; padding: 10px 12px; }
+.takim h4 { margin: 0 0 8px; display: flex; justify-content: space-between; }
+.yer { border-radius: 10px; background: var(--zemin); padding: 8px 10px; margin-top: 6px; font-weight: 600; min-height: 56px; }
+.yer small { display: block; font-weight: 400; color: var(--soluk); } .yer.bos { color: #a7b0bc; font-weight: 400; }
+.haritali { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .haritali { grid-template-columns: 1fr; } }
+canvas.sehir.secilir { cursor: crosshair; }
+.engelbar .satir { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.uyari { background: #fff4de; border: 1px solid #f1d08a; border-radius: 10px; padding: 10px 14px; margin-top: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ayarlar { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .ayarlar { grid-template-columns: 1fr; } }
+.ayarliste { list-style: none; margin: 10px 0 0; padding: 0; max-height: 58vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.ayarliste li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; font-size: 14.5px; }
+.ayarliste li:hover { background: var(--zemin); } .ayarliste li.secili { border-color: var(--mavi); background: #eef4ff; }
+.ayarliste b { font-variant-numeric: tabular-nums; }
+.nokta { width: 10px; height: 10px; border-radius: 50%; background: var(--yesil); } .nokta.gonderilir { background: var(--mavi); } .nokta.bekliyor { background: #b9c0c9; }
+.etiketler { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soluk); margin-top: 8px; } .etiketler .nokta { display: inline-block; margin-right: 5px; }
+.ayardetay h2 { margin: 0; font-size: 22px; } .ayardetay .teknik { font: 13px ui-monospace, Menlo, monospace; color: var(--soluk); }
+.ikialan { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.ikialan > div { background: var(--zemin); border-radius: 12px; padding: 10px 14px; } .ikialan p { margin: 4px 0 0; }
+.deger { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.deger input[type=range] { flex: 1; min-width: 200px; } .deger input[type=number] { width: 110px; padding: 9px 10px; font-size: 18px; font-weight: 700; border: 1px solid #cbd2da; border-radius: 10px; }
+.akisyolu { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.akisyolu span { border-radius: 12px; padding: 12px 18px; background: var(--zemin); font-weight: 700; } .akisyolu span.m1 { background: var(--yazi); color: #fff; } .akisyolu i { font-style: normal; color: #a7b0bc; font-size: 24px; }
+.surebar { display: grid; grid-template-columns: 110px 1fr 64px; gap: 10px; align-items: center; margin: 10px 0; }
+.surebar .iz { background: var(--zemin); border-radius: 6px; height: 22px; } .surebar .iz div { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .2s; }
+.grafiknotu { font-size: 13px; color: var(--soluk); margin: 8px 0 0; }
+</style></head>
+<body>
+<div id="gorunumler" hidden>
+<section class="kart" data-g="durum">
+  <div class="sayilar">
+    <div><div class="etiket">Aşama</div><div class="dev" id="asama">–</div></div>
+    <div><div class="etiket">Kalan süre</div><div class="dev" id="kalan">–</div></div>
+    <div style="grid-column: span 2"><div class="etiket">Takım puanları</div><div class="dev" id="puan">–</div></div>
+  </div>
+  <div class="grupic" style="margin-top:10px"><span class="etiket">Oyun saati</span><button data-hiz="1">Normal</button><button data-hiz="4">4 kat hızlı</button><button data-hiz="8">8 kat hızlı</button><span style="flex:1"></span><button id="sifirla" class="kotu">Demoyu sıfırla</button></div>
+</section>
+<section class="kart" data-g="fKatil" id="fKatil"></section>
+<section class="kart" data-g="fMac" id="fMac"></section>
+<section class="kart engelbar" data-g="fEngel">
+  <div class="satir">
+    <div><div class="etiket">1 · Aracı seçin</div><div class="secici" id="araclar"></div></div>
+    <div><div class="etiket">Şerit</div><div class="secici" id="seritler"></div></div>
+  </div>
+  <p style="margin:8px 0 0;font-weight:600">2 · Haritada bir yola tıklayın. <span style="font-weight:400;color:var(--soluk)" id="engelIpucu"></span></p>
+  <div class="uyari" id="engelUyari" hidden></div>
+  <div class="grupic" style="margin-top:10px" id="engelEk"></div>
+</section>
+<section data-g="ayar" class="ayarlar">
+  <div class="kart"><div class="secici" id="aGrup"></div><div class="secici" id="aOyuncu" style="margin-top:8px"></div>
+    <div class="etiketler"><span><i class="nokta"></i>M1 kullanır</span><span><i class="nokta gonderilir"></i>başka modüle gider</span><span><i class="nokta bekliyor"></i>kodu bekliyor</span></div>
+    <ul class="ayarliste" id="aListe"></ul></div>
+  <div class="kart ayardetay">
+    <h2 id="aAd"></h2><div class="teknik" id="aTeknik"></div>
+    <div class="ikialan"><div><div class="etiket">Ne işe yarar</div><p id="aNe"></p></div><div><div class="etiket">Neyi etkiler</div><p id="aEtki"></p></div></div>
+    <div class="deger"><input type="range" id="aKaydir"><input type="number" id="aSayi" step="any"><button class="buyukdugme ana" id="aGonder">Bu değeri uygula</button></div>
+    <p class="grafiknotu" id="aSinir"></p>
+    <div id="aGrafik" style="margin-top:12px"></div>
+  </div>
+</section>
+<section class="kart" data-g="oyuncular"><h3>Oyuncular — her oyuncuya ayrı girdi verilebilir</h3><table class="tablo"><thead><tr><th>No</th><th>İsim</th><th>Takım</th><th>Durum</th><th>Paket</th><th>Girdi ver</th></tr></thead><tbody id="oyuncuSatir"></tbody></table></section>
+<section class="kart" data-g="takimlar"><h3>Takımlar</h3><div class="takimlar" id="takimlar"></div></section>
+<div class="haritali" data-g="harita">
+  <section class="kart"><h3>Şehir <span id="hizYazi"></span></h3><canvas id="harita" class="sehir" width="900" height="900"></canvas></section>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <section class="kart" id="engelKart"><h3>Yoldaki engeller</h3><table class="tablo"><tbody id="engelSatir"></tbody></table></section>
+    <section class="kart"><h3>Oyunda ne oluyor?</h3><ul class="olaylar" id="olaylar"></ul></section>
+  </div>
+</div>
+<div data-g="puanGrafik" id="puanGrafik"></div>
+<section class="kart" data-g="akis"><h3>M1'in son çıktıları</h3><ul class="olaylar" id="cevaplar"></ul></section>
+</div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

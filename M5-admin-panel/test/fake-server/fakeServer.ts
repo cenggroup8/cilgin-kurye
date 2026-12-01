@@ -5,7 +5,7 @@ import { PARAMS } from '../../../M1-game-server/src/admin/param-list.ts';
 import type {
   AdminMessage, AdminState, BoardData, LogEntry, MetricSample, Parameter, Phase, Snapshot,
 } from '../../src/comm/protocol.ts';
-import { makeRecording, OBSTACLE_TYPES, PLAYER_COUNT, positionAt, random, TEAMS, type Recording } from './recording.ts';
+import { makeRecording, OBSTACLE_TYPES, placeAt, PLAYER_COUNT, random, TEAMS, type RecordedPlayer, type Recording } from './recording.ts';
 
 // Fake server for the admin page (M5-2, #49). It stands in for M2 and plays a recorded game
 // with metrics, the parameter list and board data. It answers every command with "ok" or an
@@ -22,6 +22,9 @@ const HISTORY_MS = 120_000; // the recent history after a reconnect
 const COUNTDOWN_MS = 3000;
 const SEGMENTS = 60;
 const MAX_LANE = 4;
+const PLAYER_SIDE = 1; // couriers ride next to the centre line, cars at the side of the road
+const CAR_SIDE = 2;
+const AHEAD_M = 30; // where `obstacle_ahead` puts the obstacle
 
 /** Phases in which each command is allowed, the same table as `ALLOWED` in M1-5. */
 const ALLOWED: Readonly<Record<string, readonly Phase[]>> = {
@@ -55,6 +58,8 @@ export interface FakeServerOptions {
   params?: readonly Parameter[];
   /** Clock in milliseconds. Default: `Date.now`. */
   now?: () => number;
+  /** Every message from the admin page (`in`) and to it (`out`), for the demo page. */
+  onTraffic?: (direction: 'in' | 'out', message: unknown) => void;
 }
 
 export interface ReceivedCommand {
@@ -85,6 +90,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const commands: ReceivedCommand[] = [];
   let active: WebSocket | undefined;
+  let nextDemoId = 1_000_000_000;
 
   // Game.
   let phase: Phase = 'lobby';
@@ -98,6 +104,9 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   let scores = new Array<number>(TEAMS).fill(0);
   let fallenUntil = new Array<number>(PLAYER_COUNT).fill(-1);
   let falls = 0;
+  // Metres that every courier and car has ridden on its loop.
+  let playerMetres = recording.players.map(() => 0);
+  let carMetres = recording.npcCars.map(() => 0);
   const obstacles = new Map<number, Obstacle>();
   const deliveryPoints = Array.from({ length: PLAYER_COUNT }, (_, id) => ({ id, x: 0, z: 0 }));
   // Board.
@@ -129,20 +138,44 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     scores = new Array<number>(TEAMS).fill(0);
     fallenUntil = new Array<number>(PLAYER_COUNT).fill(-1);
     obstacles.clear();
+    playerMetres = recording.players.map(() => 0);
+    carMetres = recording.npcCars.map(() => 0);
     quake = undefined;
     quakeUntil = -Infinity;
     nextObstacleId = 1;
+  }
+
+  /** Heavy traffic on the road and in the direction of a rider slows it down. */
+  function trafficFactor(rider: RecordedPlayer, metres: number, side: 1 | 2): number {
+    const { segment, lane } = placeAt(rider, metres, side);
+    const jammed = [...obstacles.values()].some((o) => o.type === 'heavy_traffic' && o.segment === segment &&
+      (o.lane === 0 || o.lane <= 2 === lane <= 2));
+    return jammed ? 1 - 0.9 * value('obstacles.heavy_traffic.effect', 0.5) : 1;
+  }
+
+  const topFactor = () => value('physics.top_speed_mps', 15) / 15;
+  const playerSpeed = (rider: RecordedPlayer) =>
+    rider.speedMps * topFactor() * trafficFactor(rider, playerMetres[rider.id], PLAYER_SIDE);
+
+  function ride(ms: number) {
+    for (const rider of recording.players) playerMetres[rider.id] += playerSpeed(rider) * ms / 1000;
+    for (const car of recording.npcCars) {
+      carMetres[car.id] += car.speedMps * trafficFactor(car, carMetres[car.id], CAR_SIDE) * ms / 1000;
+    }
   }
 
   function state(): AdminState {
     const seconds = playedMs / 1000;
     const players = recording.players.map((rider) => {
       const fallen = fallenUntil[rider.id] > seconds;
-      const { x, z } = positionAt(rider, seconds);
+      const { x, z } = placeAt(rider, playerMetres[rider.id], PLAYER_SIDE);
       return { id: rider.id, team: rider.team, x, z, fallen };
     });
     const npcCount = Math.min(recording.npcCars.length, Math.round(value('physics.npc_count', 20) / 5));
-    const npcCars = recording.npcCars.slice(0, npcCount).map((car) => ({ id: car.id, ...positionAt(car, seconds) }));
+    const npcCars = recording.npcCars.slice(0, npcCount).map((car) => {
+      const { x, z } = placeAt(car, carMetres[car.id], CAR_SIDE);
+      return { id: car.id, x, z };
+    });
     return {
       phase,
       timeLeftSeconds: Math.max(0, recording.seconds - seconds),
@@ -172,6 +205,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   }
 
   function send(message: AdminMessage | ContractOnly) {
+    options.onTraffic?.('out', message);
     if (active?.readyState === WebSocket.OPEN) active.send(encode(message));
   }
 
@@ -227,9 +261,8 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     put('traffic.npc_speed_mps', Math.max(1, value('physics.npc_speed_mps', 11) * slowdown));
     const seconds = playedMs / 1000;
     const moving = recording.players.filter((p) => fallenUntil[p.id] <= seconds);
-    const topFactor = value('physics.top_speed_mps', 15) / 15;
     const meanSpeed = phase === 'playing' && moving.length > 0
-      ? moving.reduce((s, p) => s + p.speedMps * topFactor, 0) / recording.players.length : 0;
+      ? moving.reduce((s, p) => s + playerSpeed(p), 0) / recording.players.length : 0;
     put('speed.mean_mps', meanSpeed);
     put('falls.total', falls);
     // The network emulator settings of M2-4 (#63) show up in the measured values.
@@ -277,6 +310,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     } else if (phase === 'playing') {
       playedMs += ms;
       playEvents();
+      ride(ms);
       if (playedMs >= recording.seconds * 1000) {
         phase = 'ended';
         log('Süre bitti');
@@ -297,9 +331,12 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     }
   }
 
+  let lastReply: { ok: boolean; error?: string } = { ok: true };
+
   function handle(cmd: ReceivedCommand) {
     commands.push(cmd);
     const reply = (error?: string) => {
+      lastReply = error === undefined ? { ok: true } : { ok: false, error };
       if (error === undefined) {
         // An accepted command is a change mark (the parameter's name for param_set), as in M2-3.
         const param = cmd.name === 'param_set' ? cmd.args?.name : undefined;
@@ -377,8 +414,9 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
         const type = OBSTACLE_TYPES.find((t) => t === a.type);
         if (!type || !int(a.player, 0, PLAYER_COUNT - 1)) return reply('bad_args');
         const id = nextObstacleId++;
-        const segment = Math.floor(noise() * SEGMENTS);
-        obstacles.set(id, { id, type, segment, lane: 1, pos: 0.5 });
+        const player = a.player as number;
+        const { segment, lane, pos } = placeAt(recording.players[player], playerMetres[player] + AHEAD_M, PLAYER_SIDE);
+        obstacles.set(id, { id, type, segment, lane, pos: Number(pos.toFixed(3)) });
         break;
       }
       case 'quake':
@@ -410,8 +448,10 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
       try {
         message = decode(data);
       } catch {
+        options.onTraffic?.('in', { t: '(not MessagePack)', bytes: data.length });
         return send({ t: 'error', reason: 'bad_message' });
       }
+      options.onTraffic?.('in', message);
       // Refused messages get the `error` of contracts/messages.md (#90), as the real server does.
       if (typeof message !== 'object' || message === null || Array.isArray(message)) return send({ t: 'error', reason: 'bad_message' });
       const m = message as { t?: unknown; id?: unknown; name?: unknown; args?: unknown; since?: unknown };
@@ -441,6 +481,14 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     snapshot,
     param: (name: string) => params.get(name),
     get phase() { return phase; },
+    /**
+     * Runs a command as if the admin page sent it (the demo page, M5-2). The reply also goes
+     * to the admin page; its id is out of the page's range, so the page leaves it alone.
+     */
+    command(name: string, args?: Record<string, unknown>) {
+      handle({ id: nextDemoId++, name, ...(args ? { args } : {}) });
+      return lastReply;
+    },
     /** Closes the admin connection without a close message, like a lost Wi-Fi link. */
     drop: () => active?.terminate(),
     setBoardConnected(connected: boolean) {

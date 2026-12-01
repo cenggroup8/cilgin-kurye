@@ -52,6 +52,6 @@ export function acikla(p) {
     if (m[1] !== undefined) not = "Ana daldaki M2 kodu ağ kötüleştirmeyi şu an yalnız tahta bağlantısına uygular.";
   } else [ad, ne, etki] = [p.name, p.label, ""];
   let durum = p.owner === "M1" ? "m1" : "gonderilir";
-  if (p.owner === "M1" && (p.group === "quake" || p.name.endsWith("rate_per_min"))) { durum = "bekliyor"; not = p.group === "quake" ? "Bu ayarı okuyacak deprem kodu (M1-4, #135) henüz ana dalda yok. Değer sınır kontrolünden geçip saklanır, etkisi gösterilemez." : "Engelleri kendiliğinden çıkaran kod henüz ana dalda yok. Değer saklanır, etkisi gösterilemez."; }
+  if (p.owner === "M1" && p.name.endsWith("rate_per_min")) { durum = "bekliyor"; not = "Engelleri kendiliğinden çıkaran kod henüz ana dalda yok. Değer saklanır, etkisi gösterilemez."; }
   return { ad, ne, etki, durum, not, modul: MODUL[p.owner] ?? "M1" };
 }

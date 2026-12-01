@@ -14,8 +14,8 @@ const ENGEL_ADI = { puddle: "Su birikintisi", road_work: "Yol çalışması", ac
 
 let durum = { asama: "lobby", oyuncular: [], engeller: [], puan: [0, 0, 0, 0] };
 const olaylar = [];
-const CEVAP = new Set(["katildi", "katilRed", "komutTamam", "komutRed", "paramGitti", "dustu", "kaldir", "bul", "koptu", "dondu", "bot", "bitti", "teslim", "sifir"]);
-const SERIT = new Set(["katildi", "katilRed", "komutTamam", "komutRed", "paramGitti", "dustu", "bul", "koptu", "dondu", "sifir", "asama", "bitti", "engelBitti"]);
+const CEVAP = new Set(["deprem", "depremSonuc", "depremBitti", "katildi", "katilRed", "komutTamam", "komutRed", "paramGitti", "dustu", "kaldir", "bul", "koptu", "dondu", "bot", "bitti", "teslim", "sifir"]);
+const SERIT = new Set(["deprem", "depremSonuc", "katildi", "katilRed", "komutTamam", "komutRed", "paramGitti", "dustu", "bul", "koptu", "dondu", "sifir", "asama", "bitti", "engelBitti"]);
 dinle("olay", (o) => {
   olaylar.push(o);
   if (CEVAP.has(o.tip)) akisEkle($("cevaplar"), o.metin, o.sinif, 6);
@@ -36,7 +36,7 @@ const kmt = (ad, alt, name, args, tur) => dugme(ad, alt, () => komut(ad, name, a
 /* ------------------------------------------------ harita ------------------------------------------------ */
 const canvas = $("harita");
 const H = haritaKur(canvas, plan);
-let arac = "puddle", serit = 0, imlec = null, engelModu = false;
+let arac = "puddle", serit = 0, imlec = null, engelModu = false, depremModu = false;
 const yaricap = 13;
 
 function ciz() {
@@ -47,9 +47,26 @@ function ciz() {
   for (const e of d.engeller) {
     const p = H.nokta(e.segment, e.pos);
     if (e.lane === 0 && e.type === "road_work") { c.strokeStyle = "rgba(239,68,68,.55)"; c.lineWidth = 24; H.cizgi(e.segment); }
+    if (e.source === "quake") continue;
     c.fillStyle = e.type === "puddle" ? "#38bdf8" : e.type === "heavy_traffic" ? "#f59e0b" : "#ef4444";
     c.fillRect(X(p.x) - yaricap, X(p.z) - yaricap, 2 * yaricap, 2 * yaricap);
     c.fillStyle = "#fff"; c.font = "bold 17px system-ui"; c.fillText(ENGEL[e.type] + (e.lane ? ` · şerit ${e.lane}` : ""), X(p.x), X(p.z) - 25);
+  }
+  if (depremModu) {
+    c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; c.setLineDash([4, 6]);
+    for (let i = 0; i < 9; i++) {
+      const x = X(((i % 3) * 500) / 3), z = X((Math.floor(i / 3) * 500) / 3), boy = X(500 / 3) - X(0);
+      if (i === bolge || bolge === -1) { c.fillStyle = "rgba(255,255,255,.07)"; c.fillRect(x, z, boy, boy); }
+      c.strokeRect(x, z, boy, boy);
+      c.fillStyle = "#fff"; c.font = "bold 22px system-ui"; c.fillText(String(i), x + 24, z + 24);
+    }
+    c.setLineDash([]);
+  }
+  if (d.deprem) {
+    const r = X(d.deprem.r) - X(0);
+    c.beginPath(); c.arc(X(d.deprem.x), X(d.deprem.z), r, 0, 7);
+    c.fillStyle = "rgba(239,68,68,.22)"; c.fill(); c.strokeStyle = "#ef4444"; c.lineWidth = 4; c.stroke();
+    c.fillStyle = "#fff"; c.font = "bold 22px system-ui"; c.fillText(`Deprem ${d.deprem.guc} · ${Math.ceil(d.deprem.kalan)} s`, X(d.deprem.x), X(d.deprem.z));
   }
   for (const p of d.oyuncular) {
     if (p.x === undefined) continue;
@@ -100,8 +117,17 @@ function secici(kap, secenekler, simdiki, sec) {
 secici($("araclar"), [...Object.entries(ENGEL_ADI), ["kapat", "Yolu kapat"], ["sil", "Engel sil"]], arac, (v) => (arac = v));
 secici($("seritler"), [[0, "Tüm yol"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]], serit, (v) => (serit = v));
 $("engelEk").append(
-  kmt("Hatalı örnek: yol 99", "reddedilmeli", "road_close", { segment: 99 }, "kotu"),
-  kmt("Deprem", "kodu henüz ana dalda yok (#135)", "quake", { mag: 6, zone: 4 }, "kotu"));
+  kmt("Hatalı örnek: yol 99", "reddedilmeli", "road_close", { segment: 99 }, "kotu"));
+
+/* ------------------------------------------------ deprem ------------------------------------------------ */
+const BOLGE = ["Kuzeybatı", "Kuzey", "Kuzeydoğu", "Batı", "Orta", "Doğu", "Güneybatı", "Güney", "Güneydoğu"];
+let bolge = 4, guc = 8;
+const bolgeYazi = () => (bolge === -1 ? "bütün şehir" : `${BOLGE[bolge]} bölgesi`);
+secici($("bolgeler"), [...BOLGE.map((a, i) => [i, `${i} · ${a}`]), [-1, "Bütün şehir"]], bolge, (v) => { bolge = v; ciz(); });
+secici($("gucler"), [2, 4, 6, 8, 10].map((g) => [g, String(g)]), guc, (v) => (guc = v));
+$("depremEk").append(
+  dugme("Admin: deprem başlat", "quake komutu", () => komut(`Deprem, güç ${guc}, ${bolgeYazi()}`, "quake", { mag: guc, zone: bolge }), "ana"),
+  dugme("Tahtaya el vur", "M6 yerine taklit olay", () => { sunum.girdi(`Tahtaya el vurma, güç ${guc}, ${bolgeYazi()}`); eylem("elvur", { mag: guc, zone: bolge }); }));
 
 let sonUyari = "";
 function engelUyari() {
@@ -109,15 +135,17 @@ function engelUyari() {
   const gerek = !["playing", "paused"].includes(a);
   if (a === sonUyari) return;
   sonUyari = a;
-  $("engelUyari").hidden = !gerek;
-  if (!gerek) return;
-  $("engelUyari").replaceChildren(`M1 engeli yalnız oyun sürerken ya da duraklatılmışken kabul eder. Şu an: ${ASAMA[a]}.`,
-    a === "countdown" ? "" : el("button", { class: "buyukdugme ana", onclick: async () => {
-      sunum.girdi("Maçı başlat");
-      if (durum.asama === "ended") await komut("Lobiye dön", "reset");
-      if (!durum.oyuncular.some((p) => p.insan)) { await katil("Ali", 0); await katil("Veli", 1); }
-      await komut("Maçı başlat", "start");
-    } }, "Maçı başlat"));
+  for (const [id, ne] of [["engelUyari", "engeli"], ["depremUyari", "depremi"]]) {
+    $(id).hidden = !gerek;
+    if (!gerek) continue;
+    $(id).replaceChildren(`M1 ${ne} yalnız oyun sürerken ya da duraklatılmışken kabul eder. Şu an: ${ASAMA[a]}.`,
+      a === "countdown" ? "" : el("button", { class: "buyukdugme ana", onclick: async () => {
+        sunum.girdi("Maçı başlat");
+        if (durum.asama === "ended") await komut("Lobiye dön", "reset");
+        if (!durum.oyuncular.some((p) => p.insan)) { await katil("Ali", 0); await katil("Veli", 1); }
+        await komut("Maçı başlat", "start");
+      } }, "Maçı başlat"));
+  }
 }
 
 /* ------------------------------------------------ canlı durum ------------------------------------------------ */
@@ -147,9 +175,13 @@ function tablolar(d) {
   const b = JSON.stringify(d.engeller.map((e) => [e.id, Math.ceil(e.kalan)]));
   if (b !== sonEngel) {
     sonEngel = b;
-    $("engelSatir").replaceChildren(...(d.engeller.length ? d.engeller.map((e) => el("tr", {},
+    const depremYolu = d.engeller.filter((e) => e.source === "quake");
+    const tekil = d.engeller.filter((e) => e.source !== "quake");
+    const ozet = depremYolu.length ? el("tr", {}, el("td", {}, el("b", {}, "Yol çalışması (deprem)")),
+      el("td", { colspan: "3" }, `${depremYolu.length} yol: ${depremYolu.slice(0, 8).map((e) => e.segment).join(", ")}${depremYolu.length > 8 ? "…" : ""} · en geç ${Math.ceil(Math.max(...depremYolu.map((e) => e.kalan)))} s sonra açılır`)) : null;
+    $("engelSatir").replaceChildren(...(ozet ? [ozet] : []), ...(tekil.length ? tekil.map((e) => el("tr", {},
       el("td", {}, el("b", {}, ENGEL_ADI[e.type])), el("td", {}, `yol ${e.segment} · ${e.lane ? `şerit ${e.lane}` : "tüm yol"}`), el("td", {}, `${Math.ceil(e.kalan)} s kaldı`),
-      el("td", {}, el("button", { onclick: () => { sunum.girdi(`${ENGEL_ADI[e.type]} kaldır (yol ${e.segment})`); komut(`${ENGEL_ADI[e.type]} kaldır`, "obstacle_remove", { id: e.id }); } }, "kaldır")))) : [el("tr", {}, el("td", {}, "Yolda engel yok."))]));
+      el("td", {}, el("button", { onclick: () => { sunum.girdi(`${ENGEL_ADI[e.type]} kaldır (yol ${e.segment})`); komut(`${ENGEL_ADI[e.type]} kaldır`, "obstacle_remove", { id: e.id }); } }, "kaldır")))) : ozet ? [] : [el("tr", {}, el("td", {}, "Yolda engel yok."))]));
   }
 }
 dinle("durum", (d) => {
@@ -270,5 +302,6 @@ sunumKur(bilgi, [
   { ad: "Maç akışı", aciklama: "Başlat, duraklat, devam et, bitir, sıfırla.", goster: ["durum", "fMac", "takimlar", "harita"] },
   { ad: "Teslimat, düşme ve bot", aciklama: "Haritada paket ve teslimatı izleyin; oyunculara düşme ve bağlantı olayı verin.", goster: ["durum", "oyuncular", "harita", "puanGrafik"] },
   { ad: "Engeller", aciklama: "Aracı seçip haritada yola tıklayın.", goster: ["durum", "fEngel", "harita"] },
+  { ad: "Deprem", aciklama: "Bölgeyi ve gücü seçin; admin düğmesiyle ya da tahtaya el vurarak depremi başlatın.", goster: ["fDeprem", "harita"] },
   { ad: "Ayarlar", aciklama: "Bir ayar seçin: ne işe yaradığını okuyun, kaydırıcıyla değeri değiştirip etkisini görün, sonra uygulayın.", goster: ["ayar"] },
-], { sonIslem: true, secildi: (ad) => { engelModu = ad === "Engeller"; canvas.classList.toggle("secilir", engelModu); $("engelKart").hidden = !engelModu; imlec = null; ciz(); } });
+], { sonIslem: true, secildi: (ad) => { depremModu = ad === "Deprem"; engelModu = ad === "Engeller"; canvas.classList.toggle("secilir", engelModu); $("engelKart").hidden = !engelModu && !depremModu; imlec = null; ciz(); } });

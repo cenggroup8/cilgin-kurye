@@ -4,6 +4,7 @@ import { Deliveries, candidatePositions } from "../../M1-game-server/src/deliver
 import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/index.js";
 import { ObstacleList } from "../../M1-game-server/src/hazards/obstacles.js";
 import { Penalties } from "../../M1-game-server/src/hazards/penalties.js";
+import { Quakes } from "../../M1-game-server/src/hazards/quakes.js";
 import { Match, TICKS_PER_SECOND } from "../../M1-game-server/src/match/match.js";
 import { FakeRng } from "../../M1-game-server/test/delivery-fakes.js";
 
@@ -89,6 +90,41 @@ export function etkiHesapla(plan: DeliveryCityPlan, simdiOku: Oku, ad: string, d
       return tik / TICKS_PER_SECOND;
     };
     return { tur: "sure", baslik: "Engel yolda kaç saniye kalır?", simdi: kal(simdiOku), yeni: kal(yeniOku), enCok: 180, not: "Gerçek engel listesi, engel kendiliğinden kalkana kadar çalıştırıldı. Yeni değer, sonradan konan engellerde geçerlidir." };
+  }
+  const deprem = (oku: Oku) => new Quakes({
+    params: { get: oku }, clock: { clockRunning: true }, plan, board: { connected: false, vibrate: () => false },
+    players: () => [], obstacles: { closeRoad: () => ({ ok: true, id: 0 }) }, penalties: { onFall: () => false },
+  });
+  if (ad === "quake.strength" || ad === "quake.radius_per_mag_m") {
+    const gucler = [2, 4, 6, 8, 10];
+    return {
+      tur: "cizgi", baslik: "Deprem alanının yarıçapı ne olur?", birim: "m", xAd: "güç", x: gucler.map(String),
+      seriler: ikili((oku) => gucler.map((g) => deprem(oku).radiusOf(g, 4))),
+      not: "Yatay eksen: depremin gücü. Yarıçapı gerçek deprem kodu hesaplar. Bütün şehir seçilirse yarıçap sabittir.",
+    };
+  }
+  if (ad === "quake.duration_s") {
+    const sur = (oku: Oku) => {
+      const q = deprem(oku);
+      q.request(5, 4, "admin");
+      let tik = 0;
+      while (q.active && tik < 100000) { q.tick(); tik++; }
+      return tik / TICKS_PER_SECOND;
+    };
+    return { tur: "sure", baslik: "Deprem kaç saniye sürer?", simdi: sur(simdiOku), yeni: sur(yeniOku), enCok: 20, not: "Gerçek deprem kodu, deprem bitene kadar tik tik çalıştırıldı." };
+  }
+  if (ad === "quake.road_close_s") {
+    const kal = (oku: Oku) => {
+      const l = new ObstacleList({ params: { get: oku }, clock: { clockRunning: true } });
+      new Quakes({
+        params: { get: oku }, clock: { clockRunning: true }, plan, board: { connected: false, vibrate: () => false },
+        players: () => [], obstacles: l, penalties: { onFall: () => false },
+      }).request(10, 4, "admin");
+      let tik = 0;
+      while (l.items.length && tik < 100000) { l.tick(); tik++; }
+      return tik / TICKS_PER_SECOND;
+    };
+    return { tur: "sure", baslik: "Depremin kapattığı yol kaç saniye kapalı kalır?", simdi: kal(simdiOku), yeni: kal(yeniOku), enCok: 180, not: "Gerçek deprem ve engel kodu, yollar açılana kadar çalıştırıldı." };
   }
   if (ad === "game.bots") {
     const insan = Math.max(1, Math.min(8, insanSayisi));

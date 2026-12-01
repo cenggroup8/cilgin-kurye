@@ -8,12 +8,13 @@ export const tanim: Tanim = {
     { key: "g-admin", veri: "Admin komutları", kimden: "başlat, ayar, engel · M2'den" },
     { key: "g-fizik", veri: "Motor konumu ve düşme", kimden: "M3'ten" },
     { key: "g-trafik", veri: "Yolculuk süreleri", kimden: "M3'ten" },
+    { key: "g-tahta", veri: "Tahtadan deprem olayı", kimden: "güç ve bölge · M6'dan, M2 üzerinden" },
   ],
   ciktilar: [
     { key: "o-durum", veri: "Oyun durumu", kimden: "aşama, süre, puan, hedef" },
-    { key: "o-olay", veri: "Oyun olayları", kimden: "teslimat, bot, kazanan" },
+    { key: "o-olay", veri: "Oyun olayları", kimden: "teslimat, deprem, bot, kazanan" },
     { key: "o-cevap", veri: "Komut cevabı", kimden: "admin'e ok ya da hata" },
     { key: "o-param", veri: "Ayar değerleri", kimden: "ilgili modüllere" },
   ],
-  sahte: "Kurallar gerçek M1 kodudur. M2 yerine bu sayfadaki düğmeler, M3 yerine motorları yollarda yürüten basit bir taklit vardır. Oyun döngüsü ve deprem henüz ana dala girmediği için parçaları demo sırayla çağırır; deprem bu demoda yoktur.",
+  sahte: "Kurallar gerçek M1 kodudur. M2 ve M6 yerine bu sayfadaki düğmeler, M3 yerine motorları yollarda yürüten basit bir taklit vardır. Oyun döngüsü bu demoya bağlı değildir; M1 parçalarını demo sırayla çağırır. Tahta bağlı sayılmaz, bu yüzden titreşim olmaz.",
 };

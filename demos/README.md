@@ -44,8 +44,9 @@ kategori değiştirir.
 
 ## Bilinen sınırlar (sorulursa doğrusunu söyle)
 
-- **M1:** oyun döngüsü (M1-1) ve deprem (M1-4) henüz `main`'de değil; gerçek parçaları her tikte
-  demo çağırır. Ayar grafikleri gerçek M1 sınıflarının ayrı bir kopyasıyla çizilir.
+- **M1:** oyun döngüsü (M1-1) bu demoya bağlı değil; gerçek parçaları her tikte demo çağırır.
+  Deprem gerçek M1 koduyla çalışır; tahta bağlı sayılmaz (titreşim yok), el vurma olayını sayfadaki
+  düğme taklit eder. Ayar grafikleri gerçek M1 sınıflarının ayrı bir kopyasıyla çizilir.
 - **M2:** oyunun yerinde `M2-network/test/fakes/fakeM1.ts` var; ağ kötüleştirme yalnız tahta
   bağlantısında.
 - **M3:** canlı şehirde M1 yerine yalnız paket verme ve teslim kuralı var; bot rotası yalnız

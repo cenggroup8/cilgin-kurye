@@ -11,6 +11,7 @@ import { candidatePositions, Deliveries } from "../../M1-game-server/src/deliver
 import type { PlayerView, Point } from "../../M1-game-server/src/delivery/index.js";
 import { ObstacleList } from "../../M1-game-server/src/hazards/obstacles.js";
 import { Penalties } from "../../M1-game-server/src/hazards/penalties.js";
+import { Quakes } from "../../M1-game-server/src/hazards/quakes.js";
 import { Match, TICKS_PER_SECOND } from "../../M1-game-server/src/match/match.js";
 import { FakeRng, fakeTravel } from "../../M1-game-server/test/delivery-fakes.js";
 import { demoBaslat, REPO } from "../ortak/kit.js";
@@ -18,7 +19,7 @@ import { tanim } from "./tanim.js";
 import { etkiHesapla } from "./etki.js";
 
 const plan = JSON.parse(readFileSync(join(REPO, "contracts/city_plan.json"), "utf8"));
-const HENUZ_YOK: Result = { ok: false, error: "m1_4_main_de_yok" };
+const HENUZ_YOK: Result = { ok: false, error: "kodu_henuz_yok" };
 
 // --- gerçek M1 parçaları ---------------------------------------------------
 const params = new ParamRegistry(PARAMS);
@@ -26,7 +27,24 @@ let match = new Match();
 let deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
 let obstacles = new ObstacleList({ params, clock: match });
 let penalties = new Penalties({ params, clock: match });
+let quakes = kurDeprem();
 let admin = kurAdmin();
+/** Gerçek deprem kodu (M1-4). Demoda tahta bağlı değil sayılır: admin depremi doğrudan başlar. */
+function kurDeprem() {
+  return new Quakes({
+    params,
+    clock: match,
+    plan,
+    board: { connected: false, vibrate: () => false },
+    // Dizinin sırası oyuncu numarasıdır; motoru olmayan yer "düşmüş" sayılır, depremden etkilenmez.
+    players: () => Array.from({ length: 8 }, (_, no) => {
+      const m = motorlar.get(no);
+      return m ? { x: m.x, z: m.z, fallen: penalties.remainingTicks(no) > 0 } : { x: 0, z: 0, fallen: true };
+    }),
+    obstacles: { closeRoad: (s, o) => obstacles.closeRoad(s, o) },
+    penalties: { onFall: (no) => penalties.onFall(no) },
+  });
+}
 function kurAdmin() {
   return new AdminHandler({
   params,
@@ -40,6 +58,7 @@ function kurAdmin() {
       obstacles.clear();
       penalties.clear();
       deliveries.reset();
+      quakes.clear();
       for (const p of match.roster) deliveries.removePlayer(p.playerNo);
       motorlar.clear();
       return match.reset();
@@ -50,7 +69,7 @@ function kurAdmin() {
     removeObstacle: (id) => obstacles.removeObstacle(id),
     closeRoad: (s) => obstacles.closeRoad(s),
     obstacleAhead: () => HENUZ_YOK,
-    quake: () => HENUZ_YOK,
+    quake: (mag, zone) => quakes.quake(mag, zone),
   },
   network: { newGameCode: () => olay("kod", "M2'den yeni oyun kodu istendi") },
   sinks: Object.fromEntries((["M2", "M3", "M4", "M6"] as const).map((m) => [m, (ad: string, deger: number) => {
@@ -66,6 +85,7 @@ function sifirdanKur(): void {
   deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
   obstacles = new ObstacleList({ params, clock: match });
   penalties = new Penalties({ params, clock: match });
+  quakes = kurDeprem();
   admin = kurAdmin();
 }
 let topluGonderim = false;
@@ -81,7 +101,7 @@ const insanlar = new Map<string, { no: number; ad: string; bagli: boolean }>();
 const olay = (tip: string, metin: string, sinif = "") => demo?.yayinla("olay", { tip, metin, sinif });
 const SEBEP: Record<string, string> = {
   team_full: "takım dolu", wrong_phase: "bu aşamada yapılamaz", out_of_range: "sınır dışı değer", unknown_road: "böyle bir yol yok",
-  m1_4_main_de_yok: "bu kısım henüz ana dalda yok", not_in_lobby: "oyun lobide değil", bad_args: "eksik ya da yanlış bilgi",
+  kodu_henuz_yok: "bu kısmın kodu henüz yok", quake_active: "zaten süren bir deprem var", not_in_lobby: "oyun lobide değil", bad_args: "eksik ya da yanlış bilgi",
   unknown_param: "böyle bir ayar yok", bad_value: "geçersiz değer", no_players: "oyuncu yok", not_paused: "oyun duraklatılmamış",
   cannot_pause: "şu an duraklatılamaz", not_running: "çalışan bir maç yok", unknown_obstacle: "böyle bir engel yok", unknown_lane: "böyle bir şerit yok", bad_team: "böyle bir takım yok", full: "oyun dolu",
 };
@@ -91,6 +111,19 @@ let tikNo = 0;
 const ASAMA: Record<string, string> = { lobby: "lobi", countdown: "geri sayım", playing: "oyun", paused: "duraklatıldı", ended: "bitti" };
 const ENGEL: Record<string, string> = { puddle: "su birikintisi", road_work: "yol çalışması", accident: "kaza", heavy_traffic: "yoğun trafik" };
 const isim = (no: number) => match.roster.find((p) => p.playerNo === no)?.name ?? `Oyuncu ${no}`;
+const BOLGE = ["kuzeybatı", "kuzey", "kuzeydoğu", "batı", "orta", "doğu", "güneybatı", "güney", "güneydoğu"];
+const KAYNAK = { admin: "admin", hand: "tahtaya el vurma", motors: "tahtanın motorları" };
+
+/** Başlayan depremin sonucunu M1'in kendi kaydından yazar. */
+function depremRaporu(): void {
+  const q = quakes.active;
+  if (!q) return;
+  quakes.takeFalls(); // gerçek döngüde M3'e gider; burada motoru ceza süresi durdurur
+  demo?.say("o-olay", q);
+  const yer = q.zone === -1 ? "bütün şehir" : `${BOLGE[q.zone]} bölgesi`;
+  olay("deprem", `Deprem (${KAYNAK[q.source]}): güç ${q.magnitude}, ${yer}, yarıçap ${Math.round(q.radius)} m`, "hata");
+  olay("depremSonuc", `Düşen: ${q.falls.length ? q.falls.map(isim).join(", ") : "kimse (alanda motor yok)"} · yol çalışması konan yol sayısı: ${q.roads.length}`, "hata");
+}
 
 const yolda = (v: number) => Math.round(v / 100) * 100;
 /** Hedefe yol çizgileri üzerinden gider: önce en yakın yola, sonra doğu-batı, sonra kuzey-güney. */
@@ -149,6 +182,11 @@ function tik(): void {
     demo?.say("o-olay", o);
     olay("engelBitti", `${ENGEL[o.type]} engelinin süresi doldu ve kalktı`);
   }
+  const biten = quakes.tick();
+  if (biten) {
+    demo?.say("o-olay", biten);
+    olay("depremBitti", "Deprem bitti", "iyi");
+  }
   for (const k of penalties.tick()) {
     demo?.say("o-olay", k);
     olay("kaldir", `${isim(k.player)} için ceza bitti: M3'e “motoru kaldır”`, "iyi");
@@ -192,6 +230,9 @@ function durum() {
         paket: d?.hasPackage, hedef: d?.compassTarget, puan: d?.points, bulBekle: d?.findMeWait_s, bulYaniyor: d?.findMeActive,
       };
     }),
+    deprem: quakes.active
+      ? { x: quakes.active.centerX, z: quakes.active.centerZ, r: quakes.active.radius, guc: quakes.active.magnitude, kalan: (quakes.active.endTick - quakes.ticks) / TICKS_PER_SECOND }
+      : null,
     engeller: obstacles.items.map((o) => ({ ...o, kalan: (obstacles.ticksLeft(o.id) ?? 0) / TICKS_PER_SECOND })),
   };
 }
@@ -253,7 +294,20 @@ demo = await demoBaslat({
       demo!.say("o-cevap", out.reply);
       const yazi = String(a.yazi || cmd.name);
       olay(out.reply.ok ? "komutTamam" : "komutRed", `${yazi} ⇒ ${out.reply.ok ? "kabul edildi" : `reddedildi: ${sebep(out.reply.error)}`}`, out.reply.ok ? "iyi" : "hata");
+      if (out.reply.ok && cmd.name === "quake") depremRaporu();
       return { ...out.reply, params: params.list() };
+    },
+    elvur: (a) => {
+      const e = { source: "hand" as const, magnitude: Number(a.mag), zone: Number(a.zone), confidence: 1 };
+      demo!.say("g-tahta", e);
+      if (!match.canMove) {
+        olay("deprem", "Tahta olayı demoda yalnız oyun sürerken işlenir", "hata");
+        return { ok: false };
+      }
+      const ok = quakes.onBoardEvent(e);
+      if (ok) depremRaporu();
+      else olay("deprem", quakes.active ? "Tahta olayı yok sayıldı: zaten süren bir deprem var" : "Tahta olayı reddedildi: tahta yalnız 0–8 arası bölge bildirir", "hata");
+      return { ok };
     },
     etki: (a) => {
       const ad = String(a.ad);

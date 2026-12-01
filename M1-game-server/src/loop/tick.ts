@@ -14,7 +14,8 @@ import type {
 } from "./types.js";
 import type { WorldState } from "../state/world.js";
 import { MATCH_DURATION_TICKS, COUNTDOWN_TICKS } from "../state/world.js";
-import { mergeControls } from "./merge-controls.js";
+import { mergeControls, ControlQueue } from "./merge-controls.js";
+export { ControlQueue } from "./merge-controls.js";
 
 // ── Paket arayüzleri (M1-2, M1-3, M1-4, M1-5 bağlanana kadar stub) ──
 
@@ -113,6 +114,8 @@ export interface TickDeps {
   hazards: HazardsStep;
   m3: M3Proxy;
   hooks: PostTickHook[];
+  /** Per-player FIFO control queue. When set, one control per tick per player (oldest first). */
+  controlQueue?: ControlQueue;
 }
 
 // ── Tick ────────────────────────────────────────────────────────────
@@ -123,8 +126,8 @@ export function runTick(
   rng: SeededRng,
   deps: TickDeps,
 ): void {
-  // Step 1: Take inputs (controls merged)
-  const findMePlayers = mergeControls(world.controls, input.controls, input.findMe);
+  // Step 1: Take inputs (controls merged, one per tick when queued)
+  const findMePlayers = mergeControls(world.controls, input.controls, input.findMe, deps.controlQueue);
 
   // Step 2: Admin commands and board events
   deps.admin.apply(input.adminCommands, input.boardEvents);

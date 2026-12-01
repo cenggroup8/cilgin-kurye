@@ -47,6 +47,7 @@ Node.js 20 or newer.
 npm install
 npm test            # all tests
 npm run demo:match  # M1-2: a scripted match with the real times, printed second by second
+npm run demo:quake  # M1-4: an earthquake in zone 4, who falls, which roads close, second by second
 ```
 
 ## M1-2: match and lobby (`src/match/match.ts`)

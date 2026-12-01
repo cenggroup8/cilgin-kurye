@@ -5,6 +5,7 @@ import { test, type TestContext } from 'node:test';
 import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { AdminConnection, type AdminUpdate } from '../../src/comm/connection.ts';
+import { segmentToWorld } from '../../src/map/city.ts';
 import { PARAMS } from '../../../M1-game-server/src/admin/param-list.ts';
 import { attachFakeServer, METRICS_MS, STATE_MS, type FakeServerOptions } from './fakeServer.ts';
 import { makeRecording } from './recording.ts';
@@ -44,6 +45,31 @@ test('param_set: ok and a param notice for a good value, the M1-5 errors for wro
   const reset = await list;
   assert.ok(reset.t === 'params');
   assert.equal(reset.list.find((p) => p.name === 'physics.grip')?.value, 1);
+});
+
+test('demo page: a command from outside reaches the admin page, and the traffic is reported', { timeout: 5000 }, async (t) => {
+  const traffic: { direction: 'in' | 'out'; message: any }[] = [];
+  const { connection, fake } = await setup(t, { phase: 'playing', onTraffic: (direction, message) => traffic.push({ direction, message }) });
+  const updates: AdminUpdate[] = [];
+  connection.subscribe((e) => updates.push(e));
+  await connected(connection);
+  assert.ok(traffic.some((x) => x.direction === 'in' && x.message.t === 'snapshot_get'), 'the page asked for the snapshot');
+  assert.ok(traffic.some((x) => x.direction === 'out' && x.message.t === 'snapshot'), 'and got it');
+
+  const param = next(connection, (e) => e.t === 'param');
+  assert.deepEqual(fake.command('param_set', { name: 'game.penalty_s', value: 6 }), { ok: true });
+  assert.deepEqual(await param, { t: 'param', name: 'game.penalty_s', value: 6 });
+  assert.deepEqual(fake.command('param_set', { name: 'game.penalty_s', value: 99 }), { ok: false, error: 'out_of_range' });
+  assert.deepEqual(fake.command('start'), { ok: false, error: 'wrong_phase' });
+  assert.equal(fake.param('game.penalty_s')?.value, 6);
+  const replies = traffic.filter((x) => x.direction === 'out' && x.message.t === 'reply');
+  assert.deepEqual(replies.map((x) => x.message.ok), [true, false, false]);
+  assert.ok(replies.every((x) => x.message.id >= 1_000_000_000), 'ids the page does not use');
+
+  // A command from the page shows up as input.
+  assert.deepEqual(await connection.command({ name: 'pause' }), { ok: true });
+  assert.ok(traffic.some((x) => x.direction === 'in' && x.message.t === 'cmd' && x.message.name === 'pause'));
+  assert.equal(fake.phase, 'paused');
 });
 
 test('game commands follow the phase table of M1-5 and the recording plays', { timeout: 5000 }, async (t) => {
@@ -174,6 +200,98 @@ test('the recording is the same for the same seed', () => {
   assert.notDeepEqual(makeRecording(7).events, makeRecording(8).events);
   for (const rider of makeRecording().players) {
     for (const [r, c] of rider.loop) assert.ok(r >= 0 && r <= 5 && c >= 0 && c <= 5, `rider ${rider.id} leaves the city`);
+  }
+});
+
+// The demo riders ride in lanes, heavy traffic slows them, and `obstacle_ahead`
+// lands on the road of the chosen courier (#49).
+
+type Point = { x: number; z: number };
+
+async function play(t: TestContext) {
+  const { connection, fake } = await setup(t, { phase: 'playing' });
+  await connected(connection);
+  const steps = (n: number) => { for (let i = 0; i < n; i++) fake.step(STATE_MS); };
+  const player = (id: number): Point => fake.snapshot().state.players[id];
+  return { connection, fake, steps, player };
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const fromLine = (v: number) => v - 100 * Math.round(v / 100);
+
+/** The way a rider goes now, as a unit step along one axis; undefined while it turns. */
+function heading(a: Point, b: Point): { dx: number; dz: number } | undefined {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  if (Math.abs(dx) > 1e-6 && Math.abs(dz) > 1e-6) return undefined;
+  return { dx: Math.sign(dx), dz: Math.sign(dz) };
+}
+
+test('couriers and cars ride on the right side of the road, in their lanes', { timeout: 5000 }, async (t) => {
+  const { fake, steps } = await play(t);
+  let checked = 0;
+  for (let i = 0; i < 300; i++) {
+    const before = fake.snapshot().state;
+    steps(1);
+    const after = fake.snapshot().state;
+    for (const [list, offset] of [['players', 1.75], ['npcCars', 5.25]] as const) {
+      for (const [n, now] of after[list].entries()) {
+        const way = heading(before[list][n], now);
+        if (!way) continue;
+        // Right of (dx, dz) is (-dz, dx): x to the east, z to the south.
+        const side = way.dx !== 0 ? fromLine(now.z) / way.dx : -fromLine(now.x) / way.dz;
+        assert.ok(Math.abs(side - offset) < 1e-6, `${list} ${n}: ${side} m right of the centre line`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 1000);
+});
+
+/** Metres that courier 0 rides in one second, with or without an obstacle on its road. */
+async function ridden(t: TestContext, lane?: 'own' | 'whole' | 'other') {
+  const game = await play(t);
+  game.steps(20);
+  const a = game.player(0);
+  game.steps(1);
+  const start = game.player(0);
+  const way = heading(a, start)!;
+  if (lane) {
+    // The road under courier 0, from the contracts ID rules.
+    const east = way.dx !== 0;
+    const row = Math.round((east ? start.z : start.x) / 100);
+    const block = Math.floor((east ? start.x : start.z) / 100);
+    const segment = east ? 5 * row + block : 30 + 6 * block + row;
+    const own = way.dx > 0 || way.dz > 0 ? 1 : 3;
+    const number = lane === 'whole' ? 0 : lane === 'own' ? own : 4 - own;
+    await game.connection.command({ name: 'param_set', args: { name: 'obstacles.heavy_traffic.effect', value: 1 } });
+    await game.connection.command({ name: 'obstacle_add', args: { type: 'heavy_traffic', segment, lane: number, pos: 0.5 } });
+  }
+  game.steps(10);
+  return distance(start, game.player(0));
+}
+
+test('heavy traffic slows the courier that rides on that road in that direction', { timeout: 5000 }, async (t) => {
+  const free = await ridden(t);
+  assert.ok(await ridden(t, 'own') < free / 2);
+  assert.ok(await ridden(t, 'whole') < free / 2);
+  assert.equal((await ridden(t, 'other')).toFixed(3), free.toFixed(3));
+});
+
+test('obstacle_ahead puts the obstacle in front of the chosen courier, in its lane', { timeout: 5000 }, async (t) => {
+  for (const id of [0, 3, 6]) {
+    const game = await play(t);
+    game.steps(57);
+    await game.connection.command({ name: 'obstacle_ahead', args: { type: 'puddle', player: id } });
+    const obstacle = game.fake.snapshot().state.obstacles.at(-1)!;
+    assert.ok(obstacle.lane === 1 || obstacle.lane === 3);
+    const at = segmentToWorld(obstacle.segment, obstacle.lane, obstacle.pos);
+    let closest = distance(game.player(id), at);
+    assert.ok(closest > 10 && closest < 60, `starts ${closest} m away`);
+    for (let i = 0; i < 60; i++) {
+      game.steps(1);
+      closest = Math.min(closest, distance(game.player(id), at));
+    }
+    assert.ok(closest < 3, `courier ${id} passes it, closest ${closest} m`);
   }
 });
 

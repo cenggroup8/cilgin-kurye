@@ -92,3 +92,93 @@ export interface StandUpRequest {
 export function secondsToTicks(seconds: number): number {
   return Math.max(0, Math.round(seconds * TICKS_PER_SECOND));
 }
+
+// ---- earthquake (M1-4) ----
+// TAHMİN: the document says "motorcycles near the centre fall and the roads near the
+// centre close" but gives no formula. The radius, the whole-board case and the
+// vibrate command below are guesses and live here, in one place.
+
+/** Side of the city, in metres (`contracts/city_plan.json`, `world.size_m`). */
+export const CITY_SIZE_M = 500;
+
+/** Zone number for "the whole board" in the admin command. */
+export const WHOLE_BOARD = -1;
+
+/** Radius of a whole-board earthquake: a little more than the corner distance (353.6 m). */
+export const WHOLE_CITY_RADIUS_M = 360;
+
+export const MAX_MAGNITUDE = 10;
+
+/** Parameters of the earthquake (M1-5 `quake.*`). */
+export const QUAKE_PARAMS = {
+  strength: "quake.strength",
+  radiusPerMag: "quake.radius_per_mag_m",
+  duration: "quake.duration_s",
+  roadClose: "quake.road_close_s",
+} as const;
+
+/** Where an earthquake came from. The first two are `source` of a board event. */
+export type QuakeSource = "hand" | "motors" | "admin";
+
+/** An earthquake event of the board, as M2 gives it to M1 (`BoardEvent` of M1-1). */
+export interface BoardQuakeEvent {
+  source: "hand" | "motors";
+  /** 0 to 10. */
+  magnitude: number;
+  /** 0 to 8. */
+  zone: number;
+  /** 0 to 1. Not used: M1 takes every event the board sends. */
+  confidence: number;
+}
+
+/** The earthquake that is going on. Coordinates as in `contracts/` (x east, z south). */
+export interface ActiveQuake {
+  readonly source: QuakeSource;
+  readonly magnitude: number;
+  readonly zone: number;
+  readonly centerX: number;
+  readonly centerZ: number;
+  readonly radius: number;
+  /** In quake ticks (ticks of the running game clock), like `ObstacleList.ticks`. */
+  readonly startTick: number;
+  readonly endTick: number;
+  /** Players that fell because of it. */
+  readonly falls: readonly number[];
+  /** Road segments inside the radius, closed with road work. */
+  readonly roads: readonly number[];
+}
+
+/** What the earthquake needs to know about a player (index in the array = player number). */
+export interface QuakePlayer {
+  x: number;
+  z: number;
+  fallen: boolean;
+}
+
+/** The part of the city plan the earthquake reads. */
+export interface QuakeCityPlan {
+  nodes: { id: number; x: number; z: number }[];
+  segments: { id: number; a: number; b: number }[];
+}
+
+/** `V` of `contracts/board_protocol.md`. */
+export interface VibrateCommand {
+  mask: number;
+  duty: number;
+  ms: number;
+  ramp_ms: number;
+}
+
+/** The part of the board link (M2-4 `BoardLink`) that the earthquake needs. */
+export interface BoardPort {
+  readonly connected: boolean;
+  /** False when the board is not connected or refuses the command. */
+  vibrate(cmd: VibrateCommand): boolean;
+}
+
+/** Bits of `mask`: bit 0 zone 0, bit 1 zone 2, bit 2 zone 6, bit 3 zone 8 (`board_protocol.md`). */
+export const MOTOR_BIT_OF_ZONE: Readonly<Record<number, number>> = { 0: 1, 2: 2, 6: 4, 8: 8 };
+export const ALL_MOTORS = 15;
+
+/** TAHMİN: soft start of the motors, in milliseconds. */
+export const VIBRATE_RAMP_MS = 200;

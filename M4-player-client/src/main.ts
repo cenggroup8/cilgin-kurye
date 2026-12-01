@@ -7,26 +7,29 @@ import { readGameState, teamId } from './game-state.ts';
 import { browserStore, NetClient } from './net/index.ts';
 import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
 import { createEndView, type EndView } from './screens/end-view.ts';
-import { bindFullscreen } from './screens/fullscreen.ts';
+import { bindFullscreen, homeScreenHelp } from './screens/fullscreen.ts';
 import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
+import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
 lockPageGestures();
 const storage = browserStore();
 const client = new NetClient({ store: storage });
 const screens = new ScreenManager();
+const replay = document.documentElement.hasAttribute('data-replay');
 const app = document.querySelector<HTMLElement>('#app')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#game-sound')!;
-const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton);
+const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, replay);
 const status = document.querySelector<HTMLElement>('#phone-status')!;
 const actions = document.querySelector<HTMLElement>('#session-actions')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
 const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
 const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
 const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
-const replay = document.documentElement.hasAttribute('data-replay');
+const showReplayOptions = replay ? bindReplayOptions(document.querySelector<HTMLDetailsElement>('#replay-options')!, client) : undefined;
+const installHelp = homeScreenHelp();
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
 let join: JoinView | undefined;
 let lobby: LobbyView | undefined;
@@ -45,7 +48,7 @@ function hello(name: string, code: string) {
 }
 
 function showJoin() {
-  join = createJoinView(app, { initialName: joinValues.name, initialCode: joinValues.code, onSubmit: hello });
+  join = createJoinView(app, { initialName: joinValues.name, initialCode: joinValues.code, onSubmit: hello, installHelp });
   join.setRefusal(screens.joinRefusal);
 }
 showJoin();
@@ -60,6 +63,7 @@ screens.subscribe((screen, previous) => {
   status.hidden = screen === 'game';
   leaveButton.hidden = screen === 'join';
   actions.toggleAttribute('data-playing', screen === 'game');
+  showReplayOptions?.(screen !== 'join');
   closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;

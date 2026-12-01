@@ -56,8 +56,9 @@ Hyper-V, VirtualBox, VPN) and the QR code shows the wrong one, choose it: `npm r
 --lan 192.168.1.20`. If the phone cannot open the page, see that both are on the same Wi-Fi (a school
 network often keeps devices apart: use a phone hotspot) and that Windows lets Node.js through its
 firewall on this network. The page is built again on every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
-results screen to play again. The demo includes
-countdown, score changes, a road obstruction and an earthquake that knocks the riders down.
+results screen to play again. Ride into your team's shop to pick up a package, then stop in the
+yellow delivery ring to score. Open **☰** to keep the obstacles for the whole match or to add
+delay and loss to your own connection. The recording also includes an earthquake.
 The demo server updates each bike from its controls using the same temporary physics as the
 local predictor. Open the same address on another phone
 to join the same match. The demo uses the shared city plan from `contracts/`.

@@ -10,17 +10,17 @@ import { recordedState, recordingTicks, replayFrame, spawnReplayBike, ticksPerSe
 
 test('demo follows countdown, driving, a road closure and results', () => {
   const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, penaltyTicks: 0, pose: spawnReplayBike(1),
-    control: { seq: 12, throttle: 1, brake: 0, steer: 0 } }];
+    control: { seq: 12, throttle: 1, brake: 0, steer: 0 }, hasPackage: false, score: 0 }];
   const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
   assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'ended']));
   assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
   assert.ok(states.some((state) => state.obstacles.length > 0));
-  assert.ok(states.some((state) => state.players[0].delivery.hasPackage));
+  assert.ok(states.every((state) => !state.players[0].delivery.hasPackage));
   assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });
   const ending = states.at(-1);
   assert.ok(ending?.phase === 'ended');
-  assert.deepEqual(ending.winners, [0]);
-  assert.deepEqual(ending.scores[0], { team: 0, score: 15 });
+  assert.deepEqual(ending.winners, [0, 1, 2, 3]);
+  assert.deepEqual(ending.scores[0], { team: 0, score: 0 });
   assert.equal(recordedState(recordingTicks * 2, recordingTicks * 2, players).phase, 'ended');
 });
 

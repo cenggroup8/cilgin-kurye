@@ -13,6 +13,7 @@ export interface JoinViewOptions {
   /** From `initialJoinValues`. */
   initialName: string;
   initialCode: string;
+  installHelp?: string;
   onSubmit: (name: string, code: string) => void;
 }
 
@@ -61,6 +62,11 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const button = el(doc, "button", { type: "submit", class: "primary" }, TEXT.join.button) as HTMLButtonElement;
 
   form.append(brand, title, nameLabel, nameInput, codeLabel, codeInput, message, button);
+  if (options.installHelp) {
+    const tip = el(doc, 'details', { class: 'install-tip' });
+    tip.append(el(doc, 'summary', {}, 'En iyi deneyim için oyunu ana ekrana ekle.'), el(doc, 'p', {}, options.installHelp));
+    form.append(tip);
+  }
   root.append(form);
 
   codeInput.addEventListener("input", () => {

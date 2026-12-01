@@ -36,7 +36,7 @@ The table lists the requirements of the whole system. The last column shows the 
 |---|---|---|---|
 | R1 | Multiplayer game | At most 8 players in 4 teams (at most 2 per team). A game lasts at most 5 minutes. AI bots fill empty places. The team with the most delivery points wins. | M1 M2 M3 M4 |
 | R2 | Delivery cycle | The player takes a package from the store. The server chooses a delivery point by travel time with the current obstacles. The point blinks on the board in the player's colour. The player delivers and returns to the store. The near / far chance is set per player by the admin. | M1 M3 M4 M6 |
-| R3 | Driving and controls | Free driving, lane changes and passing obstacles. No reverse, U turn by steering. Throttle, brake, left and right buttons on the phone. | M3 M4 |
+| R3 | Driving and controls | Free driving, lane changes and passing obstacles. A small reverse to get away from a wall, U turn by steering. Throttle, brake, left and right buttons on the phone. | M3 M4 |
 | R4 | Collisions, falls, traffic | In a fast collision both players fall and wait a short penalty. NPC cars create real traffic. Hitting a car, a building or an obstacle fast makes the player fall. Penalty time and traffic density are admin parameters. | M1 M3 |
 | R5 | No map on the phone | The phone shows only a compass arrow to the delivery point (or back to the store). No distance and no roads. Players must look at the board. “Find me” lights the player's LED white for 1 s. | M1 M4 M6 |
 | R6 | Obstacles | Four types: heavy traffic, road work, accident, water puddle. On the board red always means “this road slows you down” and the pattern shows the type. A water puddle is light blue. Obstacles appear by themselves at random places during the game, never right next to a player, and each one ends after a set time. The admin can also add obstacles and can change the effect, the rate and the duration of each type. | M1 M3 M4 M5 M6 |
@@ -288,7 +288,7 @@ M3 takes part in seven requirements. The last column says what will work when M3
 |---|---|---|---|
 | R1 | Multiplayer game | Bots take the empty places and play like players | A game can start with only one human player |
 | R2 | Delivery cycle | Travel time table from each store, which M1 uses for fair near and far points | No team gets easier delivery points than another |
-| R3 | Driving and controls | Throttle, brake, left and right. No reverse. A U turn by steering in a small circle at low speed | The motorcycle drives, brakes and turns like an arcade game |
+| R3 | Driving and controls | Throttle, brake, left and right. Holding the brake after standing still for 0.5 s gives a small reverse (at most 2.5 m/s). A U turn by steering in a small circle at low speed | The motorcycle drives, brakes and turns like an arcade game |
 | R4 | Collisions, falls, traffic | Collisions with buildings, barriers, NPC cars and motorcycles. A fast hit makes the motorcycle fall. NPC cars make real traffic | Nothing drives through a wall, fast crashes end in a fall, and the city is full of cars that never lock up |
 | R6 | Obstacles | Road work and accidents are solid. An accident has a slow zone. A puddle makes the motorcycle slide. Heavy traffic adds slow cars, and road work closes the road for routes and cars | Each obstacle type feels different when you drive, and cars and bots go around every obstacle |
 | R7 | Earthquake | Less grip inside the earthquake area that M1 sends | Riding in an earthquake is harder |
@@ -341,7 +341,7 @@ The server runs 30 ticks per second, and the physics part runs 2 substeps in eac
 
 **Driving:**
 
-The throttle adds speed up to the top speed, and the brake and air drag take speed away. There is no reverse. The steering changes the direction. At low speed the motorcycle can turn in a small circle, so a U turn is easy. At high speed the turn is wider. The model also gives a lean angle, which M4 uses to tilt the 3D motorcycle in a turn.
+The throttle adds speed up to the top speed, and the brake and air drag take speed away. When the motorcycle has stood still for 0.5 s and the brake is still held, it goes backwards slowly (at most 2.5 m/s), so a rider who hits a wall can get away from it. Throttle or letting go of the brake stops the reverse. The steering changes the direction. At low speed the motorcycle can turn in a small circle, so a U turn is easy. At high speed the turn is wider. The model also gives a lean angle, which M4 uses to tilt the 3D motorcycle in a turn.
 
 **Grip and sliding:**
 

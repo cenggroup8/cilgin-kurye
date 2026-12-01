@@ -3,7 +3,7 @@
 //   npm run demo
 //
 // Steps: connect → state, config, status and delay flow → a hand hit in zone 4 →
-// a vibrate command → 30 % loss both ways → Wi-Fi off and on again.
+// a vibrate command → 30 % loss both ways (measured per direction) → Wi-Fi off and on again.
 // At the end every check is printed with ✓ or ✗; the exit code is 0 only if all pass.
 
 import { BoardEmulator } from "./board/boardEmulator.js";
@@ -60,12 +60,25 @@ await wait(100);
 check(board.motorPower()[0] > 0 && board.motorPower()[1] === 0, `motor gücü (yumuşak başlangıç): ${board.motorPower().map((p) => p.toFixed(2)).join(" / ")}`);
 check(await until(() => server.quakes.length === 2, 2000), `motor sarsıntısı tek bir "motor" olayı verdi (bölge ${server.quakes[1]?.zone})`);
 
-say("\n5) İki yönde %30 paket kaybı (3 s)");
+say("\n5) İki yönde %30 paket kaybı (5 s)");
+// The loss is measured in these 5 s only, for each direction. (The lossPct of the M2 link
+// counts from the start of the connection and only board → server, so after the clean
+// seconds before it shows about half of the set loss.)
+const up0 = server.sensorMessages; // sensor samples (N) come at a fixed rate: 2 s without loss as the base
+await wait(2000);
+const upRate = (server.sensorMessages - up0) / 2;
+const sent0 = server.metrics().statesSent;
+const got0 = board.stats.statesReceived + board.stats.statesDropped;
+const upBefore = server.sensorMessages;
 server.setNet("down", { lossPct: 30 });
 server.setNet("up", { lossPct: 30 });
-const before = board.stats.statesReceived;
-await wait(3000);
-check(board.connected && server.metrics().connected, `bağlantı kopmadı; bu sürede ${board.stats.statesReceived - before} durum geldi, ölçülen kayıp %${server.metrics().lossPct.toFixed(1)}`);
+await wait(5000);
+const sent = server.metrics().statesSent - sent0;
+const got = board.stats.statesReceived + board.stats.statesDropped - got0;
+const downLoss = sent ? (100 * (sent - got)) / sent : 0;
+const upLoss = upRate ? Math.max(0, 100 * (1 - (server.sensorMessages - upBefore) / (5 * upRate))) : 0;
+check(board.connected && server.metrics().connected, `bağlantı kopmadı; bu 5 saniyede ${got} / ${sent} durum geldi`);
+check(Math.abs(downLoss - 30) <= 12 && Math.abs(upLoss - 30) <= 18, `ölçülen kayıp: sunucu → tahta %${downLoss.toFixed(1)}, tahta → sunucu %${upLoss.toFixed(1)} (ayarlanan %30)`);
 board.hit(1, 5);
 check(await until(() => server.quakes.length === 3, 3000), "kayıp varken de deprem olayı (TCP) ulaştı");
 server.setNet("down", { lossPct: 0 });

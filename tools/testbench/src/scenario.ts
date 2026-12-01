@@ -1,6 +1,7 @@
 // Scenario files: scenarios/<module>/<name>.yaml (README "Scenario").
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { BENCH_DIR, REPO_DIR, moduleById } from "./modules.js";
 
@@ -110,7 +111,8 @@ export async function m1Params(): Promise<readonly ParamDef[] | null> {
   if (paramList !== undefined) return paramList;
   const file = join(REPO_DIR, "M1-game-server", "src", "admin", "param-list.ts");
   try {
-    paramList = existsSync(file) ? ((await import(file)) as { PARAMS: readonly ParamDef[] }).PARAMS : null;
+    // A file URL, not the path: import("C:\…") fails on Windows.
+    paramList = existsSync(file) ? ((await import(pathToFileURL(file).href)) as { PARAMS: readonly ParamDef[] }).PARAMS : null;
   } catch {
     paramList = null;
   }

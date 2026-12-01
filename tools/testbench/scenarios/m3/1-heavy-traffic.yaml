@@ -1,0 +1,32 @@
+module: M3
+title: "M3-4 NPC trafiği: yoğun trafik engeli ve araba sayısı"
+seconds: 30
+params:
+  time_scale: 4
+  heavy_road: 33
+  physics.npc_count: 20
+  obstacles.heavy_traffic.effect: 0.5
+edit:
+  - { param: physics.npc_count, label: "NPC araba sayısı" }
+  - { param: obstacles.heavy_traffic.effect, label: "Yoğun trafik etkisi (0–1)", step: 0.125 }
+  - { param: physics.npc_speed_mps, label: "Boş yolda NPC hızı (m/s)" }
+  - { name: time_scale, type: select, label: "Hız (oyun saniyesi / gerçek saniye)", options: [1, 2, 4, 8] }
+inputs:
+  - { param: obstacles.heavy_traffic.effect, label: "Yoğun trafik etkisi (0–1)", step: 0.125 }
+  - { name: heavy_traffic, type: button, label: "Yoğun trafik, yol 33", options: ["on", "off"] }
+script:
+  - { at: 6, input: heavy_traffic, value: "on" }
+  - { at: 20, input: heavy_traffic, value: "off" }
+needs: [M3-physics-traffic/src/traffic/npc/npcTraffic.ts]   # M3-4, PR #65
+pr: "#65"
+expect: ["traffic runs", "car count follows the set count", "heavy traffic adds 8 × effect cars", "heavy traffic road is slower",
+         "cars in a lane never overlap", "no car faster than 1.1 × the free speed"]
+fake: "M1 yerine adaptör: her tick iki duran oyuncu (mağazalarında), engeller ve admin parametre değişiklikleri. M3-3 yol grafiği yerine M3'ün sahte 6 × 6 şehri (36 kavşak, 60 yol). Trafik gerçek zamandan hızlı akar (varsayılan 4×)."
+result: "Araba sayısı ayarlanan sayıda durur. 6. saniyede yol 33'te yoğun trafik başlar: 8 × etki kadar yavaş araba eklenir, o yoldaki hız düşer; 20. saniyede biter ve ek arabalar gider. Aynı şeritte arabalar üst üste binmez."
+sources:
+  - { file: M3-physics-traffic/src/traffic/npc/npcTraffic.ts, role: code, note: "test edilen kod: NPC trafiği (M3-4)" }
+  - { file: M3-physics-traffic/src/traffic/npc/idm.ts, role: code, note: "araba takibi (IDM)" }
+  - { file: M3-physics-traffic/src/traffic/npc/intersections.ts, role: code, note: "kavşak kilitleri" }
+  - { file: M3-physics-traffic/src/traffic/npc/params.ts, role: code, note: "admin parametre adları → trafik parametreleri" }
+  - { file: M3-physics-traffic/test/fakes/fakeRoadGraph.ts, role: fake, note: "sahte 6 × 6 şehir (M3-3 yol grafiği yerine)" }
+  - { file: M1-game-server/src/admin/param-list.ts, role: data, note: "kaydırıcıların sınırları (M1-5 listesi)" }

@@ -23,7 +23,9 @@ Muhib (M3, M6-2, M6-3, LED board view).
 ## Run
 
 Node.js 20 or newer. Once: `npm ci` here and in every module folder an adapter uses
-(for M2: `cd ../../M2-network && npm ci`).
+(for M2: `cd ../../M2-network && npm ci`). The M6 parts `sensor` and `leds` also need a C++
+compiler (`g++`, `c++` or `clang++`; no make). On Windows: `winget install BrechtSanders.WinLibs.POSIX.UCRT`,
+then open a new terminal.
 
 ```
 cd tools/testbench && npm ci
@@ -59,6 +61,9 @@ The adapter sends one record for each thing that happens. There are three kinds 
 
 `t` is in seconds from the start of the scenario, `mod` is the module (`M2`).
 The runner adds both when the adapter leaves them out.
+An event whose name starts with `view.` is data for a module view only (for example the LED
+colours of `view.leds` for the board view): it is saved and replayed, but not drawn on the event
+time line and not printed by the CLI.
 A metric whose name starts with `set_` is a value that was set (for example `set_delay_ms`
 next to the measured `delay_ms`); it is drawn as a grey step line in the same graph.
 
@@ -201,6 +206,19 @@ adapters can run at the same time. Full examples: `adapters/m2/index.ts` (import
 A module with several parts (M6: link, sensor, LEDs) has one adapter that chooses the part
 with `params.part` of the scenario (`adapters/m6/index.ts`); each part is its own file.
 
+**M6 `sensor` (M6-2) and `leds` (M6-3).** `adapters/m6/sensor.cpp` and `leds.cpp` are small
+programs of the bench that are built with the real firmware files (`src/quake`, `src/led`) and,
+for the sensor, the simulated board of the M6-2 tests (`firmware/test/sim_board.h`). `cpp.ts`
+builds them with one compiler call into `adapters/m6/build/` (again only when a file changed),
+gives the page controls to them as lines on the standard input, and writes `quit` at Stop, so the
+program sends its last checks itself. The firmware is not changed.
+
+**M3 (M3-4 NPC traffic).** `adapters/m3/index.ts` imports the traffic code of M3-4 and the fake
+6 × 6 city of M3 (`test/fakes/fakeRoadGraph.ts`) and gives what M1 would give every tick. The
+traffic runs faster than real time (`time_scale`). A script value `"$name"` is the param `name`
+of the run, so a timed step follows a value changed on the page. Until #65 is on main the M3
+scenarios show "#65 ile gelecek".
+
 For a program (C++ test, `make demo`, a demo script) use the ready command adapter:
 
 ```ts
@@ -231,13 +249,15 @@ export default function view(el, { head }) {   // el: an empty card on the page
 
 Colours: use the CSS variables of `web/style.css` (`--s1` … `--s8` for series in this order,
 `--ink`, `--ink-2`, `--grid`, `--surface`); they also work in dark mode.
-Planned views:
 
-| View | Owner | Used by |
-| --- | --- | --- |
-| city map (2D, `contracts/city_plan.json`) | Berk | M1, M3, M5 |
-| LED board (788 LEDs, from the `tools/emulators` board view) | Muhib | M6 |
-| zone heat map (3 × 3 hits) and sensor signal | Muhib | M6-2 |
+| View | Owner | Used by | State |
+| --- | --- | --- | --- |
+| city map (2D, `contracts/city_plan.json`) | Berk | M1, M3, M5 | planned |
+| `board`: LED board, 788 LEDs at their places from the LED map, in the sent colours (`view.led_map`, `view.leds`) | Muhib | M6-3 | done |
+| `zones`: zone heat map (3 × 3 hits, right / next zone / wrong) | Muhib | M6-2 | done |
+
+The sensor signal of M6-2 is a standard line graph (`shake_g` with `threshold_g` and the set room
+noise).
 
 ## Folders
 

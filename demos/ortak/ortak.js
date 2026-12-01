@@ -133,6 +133,12 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
     el("header", {}, el("span", { class: "kodrozet" }, t.kod), el("h1", {}, t.baslik), el("nav", {}, ...sekmeler)),
     kopuk, el("main", {}, tanitim, demo));
 
+  // Başlığın yüksekliği ekran genişliğine göre değişir; yapışkan şerit onun altında durmalı.
+  if (window.ResizeObserver) {
+    const ust = document.querySelector("header");
+    new ResizeObserver(() => document.documentElement.style.setProperty("--ust", `${ust.offsetHeight}px`)).observe(ust);
+  }
+
   // Sunum kumandası: PageDown / PageUp kategori değiştirir.
   window.addEventListener("keydown", (e) => {
     if (sekme === "demo" && e.key === "PageDown") { e.preventDefault(); git(no + 1); }

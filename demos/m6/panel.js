@@ -3,8 +3,8 @@ const bilgi = await bilgiAl();
 $("panel").href = bilgi.ek.panel;
 $("baglan").append(grup("Tahta",
   dugme("Tahtaya ulaşılıyor mu?", "", async () => {
-    const { ok } = await eylem("panelVarMi");
-    sunum.cikti(ok ? "Tahta paneli cevap veriyor" : "Ulaşılamadı: bilgisayar CilginKurye-Tahta ağında mı?", ok ? "iyi" : "hata");
+    const { ok, baskaCihaz } = await eylem("panelVarMi");
+    sunum.cikti(ok ? "Tahta paneli cevap veriyor" : baskaCihaz ? "192.168.4.1 adresinde tahta değil, başka bir cihaz cevap veriyor (ör. modem). Bilgisayarı CilginKurye-Tahta ağına bağlayın." : "Ulaşılamadı: bilgisayar CilginKurye-Tahta ağında mı?", ok ? "iyi" : "hata");
   }),
   dugme("Tahta panelini aç", "192.168.4.1", () => { window.open(bilgi.ek.panel, "esp32"); sunum.cikti("Panel yeni sekmede açıldı"); }, "ana")));
 sunumKur(bilgi, [

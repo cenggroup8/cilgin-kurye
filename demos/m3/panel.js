@@ -42,7 +42,7 @@ function ciz() {
     c.beginPath(); noktalar.forEach(([x, z], i) => c[i ? "lineTo" : "moveTo"](X(x), X(z))); c.stroke(); c.setLineDash([]);
   };
   for (const b of d.botlar) { cizgi(b.iz, RENK[b.takim], 3, [7, 6]); if (b.hedef) { c.strokeStyle = RENK[b.takim]; c.lineWidth = 3; c.strokeRect(X(b.hedef[0]) - 8, X(b.hedef[1]) - 8, 16, 16); } }
-  if (arac === "rota" && rota) cizgi(rota.noktalar, "#fff", 6, []);
+  if (rota) cizgi(rota.noktalar, "#fff", 6, []);
   for (const [x, z, yon, hal] of d.araclar) {
     c.save(); c.translate(X(x), X(z)); c.rotate(-yon);
     c.fillStyle = hal === 2 ? "#ef4444" : hal === 1 ? "#f59e0b" : "#cbd5e1";

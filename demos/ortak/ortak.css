@@ -49,7 +49,7 @@ button.kotu { border-color: #f0b4ae; color: var(--kirmizi); background: #fff6f5;
 .sahne { display: flex; flex-direction: column; gap: 14px; }
 .katbas h2 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
 .katbas p { margin: 0; color: var(--soluk); }
-.sonislem { display: flex; gap: 10px; align-items: stretch; position: sticky; top: 66px; z-index: 4; background: var(--zemin); padding: 6px 0; }
+.sonislem { display: flex; gap: 10px; align-items: stretch; position: sticky; top: var(--ust, 77px); z-index: 4; background: var(--zemin); padding: 6px 0; }
 .sonislem > div { flex: 1; border-radius: 12px; padding: 8px 14px; font-size: 16px; min-width: 0; }
 .sonislem b { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 .sonislem .g { background: #e6efff; } .sonislem .g b { color: var(--mavi); }

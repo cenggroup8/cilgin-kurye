@@ -58,7 +58,18 @@ PowerShell'de: `$env:PING_DELAY_MS=80; npm run demo:broadcast`.
 | Admin bağlantısı kopar, sayfa yeniden bağlanır | Snapshot'ta yeni değer ve son iki dakikanın ölçümleri var |
 | `param_reset` | Başlangıç değerleri geri gelir |
 
-**Sayfada gösterim:** `npm run fake-server`, tarayıcıda `http://localhost:5175`, sonra
+**Demo sayfası (önerilen):** `npm run fake-server`, tarayıcıda `http://localhost:5175/demo`.
+Solda gerçek M5 paneli, sağda "Girdi → Çıktı" paneli:
+- **Senaryolar:** parametre değiştir, sınır dışı değer, bilinmeyen parametre, seçili
+  oyuncuya gecikme ya da kayıp ekle, sıfırla, deprem, önüne kaza, yol kapat, duraklat ve devam,
+  yanlış aşama, admin bağlantısı kopar, tahta bağlantısı kopar ve geri gel. Her düğmenin
+  üstünde beklenen sonuç yazar.
+- **Olaylar:** panel ile sunucu arasındaki her mesaj GİRDİ (demo ya da panel) ve ÇIKTI olarak
+  yazılır. Solda panelde bir şeye tıklamak da burada görünür.
+- **Grafikler:** seçili oyuncunun ping ve kaybı (ör. 75 + 75 ms gecikme ile ping yaklaşık
+  7 ms'den 157 ms'ye çıkar), takım skorları.
+
+**Sadece panel:** `npm run fake-server`, tarayıcıda `http://localhost:5175`, sonra
 "Parametreler". Kayıtlı oyun oynarken bir değer değiştirin ve yanlış bir değer deneyin.
 - Bağlantı kopması: `curl -X POST http://localhost:5175/fake/disconnect`
 - Tahta bağlantısı kopması: `curl -X POST "http://localhost:5175/fake/board?on=0"` (`on=1` geri getirir)

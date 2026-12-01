@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M5 Demo Paneli</title>
+<!--
+  M5-2 demo page: the real admin page (left) next to a panel (right) that gives the fake
+  server an input and shows what came out. Served by `npm run fake-server` at /demo.
+  Every message between the admin page and the fake server is shown here too, so a click
+  in the admin page also shows up as input and output.
+-->
+<style>
+:root {
+  --bg: #0d1420; --panel: #131c2b; --card: #182335; --line: #26344b; --ink: #e6ecf5; --muted: #8e9bb0;
+  --accent: #4c9aff; --in: #f0b429; --out: #4cc38a; --bad: #ff6b6b; --demo: #b48cff;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 460px; height: 100vh; }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: 60vh auto; height: auto; } }
+iframe { width: 100%; height: 100%; border: 0; border-right: 1px solid var(--line); background: #0b111b; }
+aside { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+header { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 17px; margin: 0 0 4px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+.sub { color: var(--muted); font-size: 12px; }
+.status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pill { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
+.pill b { font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 5px; }
+.dot.on { background: var(--out); }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.scenarios button { text-align: left; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 9px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.scenarios button:hover { border-color: var(--accent); }
+.scenarios button b { display: block; font-size: 13px; }
+.scenarios button span { color: var(--muted); font-size: 11.5px; }
+.charts canvas { width: 100%; height: 120px; display: block; background: var(--card); border-radius: 8px; border: 1px solid var(--line); }
+.chart-head { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 4px; font-size: 12px; color: var(--muted); }
+select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; }
+.legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.legend i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; }
+#log { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+#log li { border-left: 3px solid var(--line); padding: 4px 8px; margin-bottom: 4px; background: var(--card); border-radius: 0 6px 6px 0; }
+#log li .tag { font-weight: 700; font-size: 11px; margin-right: 6px; }
+#log li .time { color: var(--muted); font-size: 11px; float: right; font-variant-numeric: tabular-nums; }
+#log li.in { border-left-color: var(--in); } #log li.in .tag { color: var(--in); }
+#log li.demo { border-left-color: var(--demo); } #log li.demo .tag { color: var(--demo); }
+#log li.out { border-left-color: var(--out); } #log li.out .tag { color: var(--out); }
+#log li.bad { border-left-color: var(--bad); } #log li.bad .tag { color: var(--bad); }
+#log li .expect { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; font-size: 11.5px; cursor: pointer; padding: 2px 8px; }
+label.quiet { font-size: 11.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <iframe src="/" title="Çılgın Kurye yönetim paneli"></iframe>
+  <aside>
+    <header>
+      <h1>Girdi → Çıktı</h1>
+      <div class="sub">Solda gerçek M5 paneli, sahte sunucuya (kayıtlı oyun) bağlı. Sağdaki düğmeler sunucuya girdi verir;
+        panelde yaptığın her şey de burada girdi ve çıktı olarak görünür.</div>
+      <div class="status">
+        <span class="pill"><span class="dot" id="feedDot"></span><span id="feedText">bağlanıyor</span></span>
+        <span class="pill">Aşama <b id="phase">-</b></span>
+        <span class="pill">Kalan <b id="left">-</b></span>
+        <span class="pill">Engel <b id="obst">-</b></span>
+        <span class="pill">Düşen <b id="fallen">-</b></span>
+      </div>
+    </header>
+    <div class="scroll">
+      <section>
+        <h2>Senaryolar (girdi)</h2>
+        <div class="scenarios" id="scenarios"></div>
+      </section>
+      <section class="charts">
+        <h2>Grafikler (çıktı)</h2>
+        <div class="chart-head"><span>Ağ ölçümü, son 60 s</span>
+          <label>Oyuncu <select id="player"></select></label></div>
+        <canvas id="netChart" width="860" height="240"></canvas>
+        <div class="legend"><span><i style="background:#4c9aff"></i>ping (ms)</span><span><i style="background:#ff6b6b"></i>kayıp (%) ×10</span></div>
+        <div class="chart-head"><span>Takım skorları</span></div>
+        <canvas id="scoreChart" width="860" height="240"></canvas>
+        <div class="legend"><span><i style="background:#3d8bff"></i>mavi</span><span><i style="background:#34c759"></i>yeşil</span>
+          <span><i style="background:#b46cff"></i>mor</span><span><i style="background:#ffcc00"></i>sarı</span></div>
+      </section>
+      <section>
+        <div class="row"><h2 style="margin:0">Olaylar</h2>
+          <span><label class="quiet"><input type="checkbox" id="showRoutine"> rutin mesajlar</label> <button id="clear">temizle</button></span></div>
+        <ul id="log" style="margin-top:8px"></ul>
+      </section>
+    </div>
+  </aside>
+</div>
+<script>
+'use strict';
+
+// --- scenarios: what goes in, and what the admin page should show ------------------------
+
+const S = (title, sub, expect, run) => ({ title, sub, expect, run });
+const cmd = (name, args) => () => send(name, args);
+const SCENARIOS = [
+  S('Parametre değiştir', 'game.penalty_s = 6', 'Cevap kabul; Parametreler sayfasında ceza süresi 6 olur.',
+    cmd('param_set', { name: 'game.penalty_s', value: 6 })),
+  S('Sınır dışı değer', 'game.penalty_s = 99', 'Reddedilir (out_of_range); değer değişmez.',
+    cmd('param_set', { name: 'game.penalty_s', value: 99 })),
+  S('Bilinmeyen parametre', 'game.no_such = 1', 'Reddedilir (unknown_param).',
+    cmd('param_set', { name: 'game.no_such', value: 1 })),
+  S('Gecikme ekle', 'seçili oyuncu: 75 + 75 ms', 'Seçili oyuncunun ping grafiği ~150 ms üstüne çıkar; Ağ sayfasında da görünür.',
+    async () => { const p = player(); await send('param_set', { name: `net.${p}.up.delay_ms`, value: 75 });
+      await send('param_set', { name: `net.${p}.down.delay_ms`, value: 75 }); }),
+  S('Paket kaybı ekle', 'seçili oyuncu: yukarı %20', 'Seçili oyuncunun kayıp grafiği yükselir.',
+    () => send('param_set', { name: `net.${player()}.up.loss_pct`, value: 20 })),
+  S('Parametreleri sıfırla', 'param_reset', 'Bütün değerler başlangıca döner; grafikler eski hâline iner.',
+    cmd('param_reset')),
+  S('Deprem', 'büyüklük 6, bölge 4', 'Olay günlüğünde deprem; Deprem sayfası ve tahta verisi değişir.',
+    cmd('quake', { mag: 6, zone: 4 })),
+  S('Önüne kaza', 'oyuncu 0, 30 m önü', 'Canlı haritada oyuncu 0’ın önünde kaza engeli belirir.',
+    cmd('obstacle_ahead', { type: 'accident', player: 0 })),
+  S('Yol kapat', 'yol 12', 'Haritada 12 numaralı yolda yol çalışması.',
+    cmd('road_close', { segment: 12 })),
+  S('Duraklat', 'pause', 'Aşama "duraklatıldı" olur, harita durur.', cmd('pause')),
+  S('Devam et', 'resume', 'Oyun kaldığı yerden sürer.', cmd('resume')),
+  S('Yanlış aşama', 'start (oyun sürerken)', 'Reddedilir (wrong_phase): oyun zaten başlamış.', cmd('start')),
+  S('Admin bağlantısı kopar', 'Wi-Fi kopması', 'Panel yeniden bağlanır ve snapshot ile son iki dakikayı geri alır.',
+    async () => { await fetch('/fake/disconnect', { method: 'POST' }); }),
+  S('Tahta bağlantısı', 'kopar / geri gel', 'Paneldeki "Tahta bağlı" göstergesi değişir; olay günlüğüne yazılır.',
+    async () => { board = !board; await fetch(`/fake/board?on=${board ? 1 : 0}`, { method: 'POST' }); }),
+];
+let board = true;
+
+const box = document.getElementById('scenarios');
+SCENARIOS.forEach((s) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b></b><span></span>`;
+  b.querySelector('b').textContent = s.title;
+  b.querySelector('span').textContent = s.sub;
+  b.title = 'Beklenen: ' + s.expect;
+  b.addEventListener('click', async () => {
+    add('demo', 'DEMO', s.title, 'Beklenen: ' + s.expect);
+    try { await s.run(); } catch (e) { add('bad', 'HATA', 'Gönderilemedi: ' + e.message); }
+  });
+  box.appendChild(b);
+});
+
+const playerSel = document.getElementById('player');
+for (let p = 0; p < 8; p++) playerSel.add(new Option(`${p} (Ağ'da ${String(p + 1).padStart(2, '0')})`, String(p), p === 2, p === 2));
+const player = () => Number(playerSel.value);
+playerSel.addEventListener('change', draw);
+
+async function send(name, args) {
+  const r = await fetch('/fake/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, args }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// --- log ---------------------------------------------------------------------------------
+
+const ERRORS = {
+  unknown_param: 'Sunucu bu parametreyi tanımıyor', bad_value: 'geçersiz sayı', out_of_range: 'Sunucu değeri sınır dışı buldu',
+  bad_args: 'Komutun alanları yanlış', wrong_phase: 'Bu aşamada yapılamaz', unknown_command: 'Sunucu bu komutu tanımıyor',
+  unknown_road: 'Böyle bir yol yok', unknown_obstacle: 'Böyle bir engel yok',
+};
+const PHASES = { lobby: 'lobi', countdown: 'geri sayım', playing: 'oyun', paused: 'duraklatıldı', ended: 'bitti' };
+const logEl = document.getElementById('log');
+const routine = document.getElementById('showRoutine');
+document.getElementById('clear').onclick = () => { logEl.innerHTML = ''; };
+
+function add(cls, tag, text, expect) {
+  const li = document.createElement('li');
+  li.className = cls;
+  const t = new Date().toTimeString().slice(0, 8);
+  li.innerHTML = `<span class="time"></span><span class="tag"></span><span class="text"></span>`;
+  li.querySelector('.time').textContent = t;
+  li.querySelector('.tag').textContent = tag;
+  li.querySelector('.text').textContent = text;
+  if (expect) {
+    const e = document.createElement('div');
+    e.className = 'expect';
+    e.textContent = expect;
+    li.appendChild(e);
+  }
+  logEl.prepend(li);
+  while (logEl.children.length > 150) logEl.lastChild.remove();
+}
+
+const argText = (a) => a ? Object.entries(a).map(([k, v]) => `${k}=${v}`).join(', ') : '';
+let lastBoard = '';
+
+function onMessage(direction, m, source) {
+  if (direction === 'in') {
+    const who = source === 'demo' ? 'GİRDİ (demo)' : 'GİRDİ (panel)';
+    if (m.t === 'cmd') return add('in', who, `Komut ${m.name}${m.args ? ' (' + argText(m.args) + ')' : ''}`);
+    if (m.t === 'snapshot_get') return add('in', who, 'Panel bütün durumu istedi (snapshot_get)');
+    if (m.t === 'params_get') return add('in', who, 'Panel parametre listesini istedi');
+    if (m.t === 'log_get') return routine.checked && add('in', who, 'Panel olay günlüğünü istedi');
+    return add('bad', who, `Tanınmayan mesaj: ${JSON.stringify(m)}`);
+  }
+  switch (m.t) {
+    case 'reply':
+      return m.ok ? add('out', 'ÇIKTI', 'Cevap: kabul edildi')
+        : add('bad', 'ÇIKTI', `Cevap: reddedildi, ${m.error} (${ERRORS[m.error] || m.error})`);
+    case 'param': return add('out', 'ÇIKTI', `Yayın: ${m.name} = ${m.value} (bütün admin sayfalarına)`);
+    case 'params': return add('out', 'ÇIKTI', `Parametre listesi gönderildi ${m.list}`);
+    case 'snapshot': return add('out', 'ÇIKTI', 'Snapshot gönderildi: parametreler, son iki dakikanın ölçümleri, olaylar, tahta');
+    case 'event': return add('out', 'OLAY', m.entry && m.entry.message ? m.entry.message : JSON.stringify(m.entry));
+    case 'error': return add('bad', 'ÇIKTI', `Hata mesajı: ${m.reason}${m.ref ? ' (' + m.ref + ')' : ''}`);
+    case 'board': {
+      const b = m.board || {};
+      const text = `Tahta ${b.connected ? 'bağlı' : 'bağlı değil'}${b.quake ? `, deprem büyüklük ${b.quake.mag} bölge ${b.quake.zone}` : ''}`;
+      if (text === lastBoard && !routine.checked) return;
+      lastBoard = text;
+      return add('out', 'ÇIKTI', text);
+    }
+    case 'log': return routine.checked && add('out', 'ÇIKTI', `Olay günlüğü ${m.entries}`);
+    default: return routine.checked && add('out', 'ÇIKTI', `${m.t}`);
+  }
+}
+
+// --- charts ------------------------------------------------------------------------------
+
+const series = new Map(); // name -> [[time, value]]
+const WINDOW_MS = 60000;
+function keep(name, time, value) {
+  if (!series.has(name)) series.set(name, []);
+  const list = series.get(name);
+  list.push([time, value]);
+  while (list.length && list[0][0] < time - WINDOW_MS - 5000) list.shift();
+}
+
+function chart(canvas, lines) {
+  const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  g.clearRect(0, 0, W, H);
+  const now = Date.now(), pad = 34;
+  let max = 10;
+  for (const l of lines) for (const [, v] of l.points) max = Math.max(max, v * l.scale);
+  max = Math.ceil(max / 10) * 10 * 1.1;
+  g.strokeStyle = '#26344b'; g.fillStyle = '#8e9bb0'; g.font = '18px system-ui'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = H - 10 - (H - 20) * i / 4;
+    g.beginPath(); g.moveTo(pad, y); g.lineTo(W, y); g.stroke();
+    g.fillText(String(Math.round(max * i / 4)), 2, y + 6);
+  }
+  for (const l of lines) {
+    g.strokeStyle = l.color; g.lineWidth = 3; g.beginPath();
+    let first = true;
+    for (const [t, v] of l.points) {
+      if (t < now - WINDOW_MS) continue;
+      const x = pad + (W - pad) * (1 - (now - t) / WINDOW_MS), y = H - 10 - (H - 20) * (v * l.scale) / max;
+      if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+}
+
+function draw() {
+  const p = player();
+  chart(document.getElementById('netChart'), [
+    { points: series.get(`net.${p}.ping_ms`) || [], color: '#4c9aff', scale: 1 },
+    { points: series.get(`net.${p}.loss_pct`) || [], color: '#ff6b6b', scale: 10 },
+  ]);
+  chart(document.getElementById('scoreChart'), ['#3d8bff', '#34c759', '#b46cff', '#ffcc00']
+    .map((color, t) => ({ points: series.get(`score.${t}`) || [], color, scale: 1 })));
+}
+setInterval(draw, 500);
+
+// --- the feed from the fake server --------------------------------------------------------
+
+function connect() {
+  const es = new EventSource('/fake/events');
+  const dot = document.getElementById('feedDot'), text = document.getElementById('feedText');
+  es.onopen = () => { dot.classList.add('on'); text.textContent = 'sahte sunucuya bağlı'; };
+  es.onerror = () => { dot.classList.remove('on'); text.textContent = 'sahte sunucu yok (npm run fake-server)'; };
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    if (ev.kind === 'hello') { add('out', 'BAŞLA', `Sahte sunucu: kayıtlı oyun, aşama ${PHASES[ev.phase] || ev.phase}, ${ev.params.length} parametre`); }
+    else if (ev.kind === 'state') {
+      document.getElementById('phase').textContent = PHASES[ev.phase] || ev.phase;
+      document.getElementById('left').textContent = `${Math.floor(ev.timeLeft / 60)}:${String(Math.floor(ev.timeLeft % 60)).padStart(2, '0')}`;
+      document.getElementById('obst').textContent = ev.obstacles;
+      document.getElementById('fallen').textContent = ev.fallen;
+    } else if (ev.kind === 'metrics') {
+      for (const s of ev.samples) keep(s.name, Date.now(), s.value);
+    } else if (ev.kind === 'message') onMessage(ev.direction, ev.message, ev.source);
+    else if (ev.kind === 'demo') add('demo', 'DEMO', ev.text);
+  };
+}
+connect();
+</script>
+</body>
+</html>

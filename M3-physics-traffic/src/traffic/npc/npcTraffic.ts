@@ -48,6 +48,14 @@ const STUCK_PLAYER_RADIUS = 25;
 /** Longest tick that is simulated in one go, s. */
 const MAX_DT = 0.1;
 const TURN_WEIGHTS = { straight: 3, right: 2, left: 1.5, uturn: 1 } as const;
+/**
+ * A hard hit moves the car a little in the direction of the hit (#41): 0.1 m per m/s of the
+ * hit, at most 1.5 m (the motorcycle is much lighter, so the car moves little), spread over
+ * 0.4 s and slowing down, instead of jumping at once.
+ */
+const HIT_PUSH_M_PER_MPS = 0.1;
+const HIT_PUSH_MAX_M = 1.5;
+const HIT_PUSH_TIME = 0.4;
 
 interface Car {
   id: number;
@@ -74,6 +82,8 @@ interface Car {
   /** Countdown for 'stopped' and 'offroad'. */
   timer: number;
   offPose: { x: number; y: number; heading: number } | null;
+  /** The push of a hard hit while it is shown: start place, whole move, time since the hit. */
+  push: { x: number; y: number; dx: number; dy: number; t: number } | null;
   /** Heavy traffic extra car: road it stays on and obstacle it belongs to (-1 = normal car). */
   homeRoad: number;
   extraFor: number;
@@ -282,13 +292,24 @@ export class NpcTraffic {
       if (!car || car.state === 'offroad') continue;
       if (h.impactSpeed >= this.params.offroadImpactSpeed) {
         const pose = this.poseOf(car);
-        const off = this.graph.laneWidth;
-        // Pushed to the right side of the road.
-        pose.x += Math.sin(pose.heading) * off;
-        pose.y -= Math.cos(pose.heading) * off;
-        this.unlock(car);
+        // Direction of the hit, or the right side of the car when M3-2 gives none.
+        let dx = Number(h.pushX);
+        let dy = Number(h.pushY);
+        const len = Math.hypot(dx, dy);
+        if (!Number.isFinite(len) || len < 1e-6) {
+          dx = Math.sin(pose.heading);
+          dy = -Math.cos(pose.heading);
+        } else {
+          dx /= len;
+          dy /= len;
+        }
+        const d = Math.min(HIT_PUSH_MAX_M, HIT_PUSH_M_PER_MPS * h.impactSpeed);
+        // A car inside an intersection keeps its cells until it is removed, so no car drives
+        // through it; on a road it stays in the lane index as a standing car (buildIndex).
+        if (!car.inIntersection) this.unlock(car);
         car.state = 'offroad';
         car.offPose = pose;
+        car.push = { x: pose.x, y: pose.y, dx: dx * d, dy: dy * d, t: 0 };
         car.speed = 0;
         car.timer = this.params.offroadTime;
       } else {
@@ -309,7 +330,12 @@ export class NpcTraffic {
     this.laneIndex.clear();
     this.incoming.clear();
     for (const c of this.cars) {
-      if (c.removed || c.state === 'offroad') continue;
+      if (c.removed) continue;
+      // A car hit hard waits next to its lane until it is removed: the cars behind stop for it.
+      if (c.state === 'offroad') {
+        if (!c.inIntersection) push(this.laneIndex, this.laneKey(c.edge, c.lane), c);
+        continue;
+      }
       if (!c.inIntersection) push(this.laneIndex, this.laneKey(c.edge, c.lane), c);
       if (c.locked) push(this.incoming, this.laneKey(c.nextEdge, c.nextLane), c);
     }
@@ -532,6 +558,15 @@ export class NpcTraffic {
   private updateTimersAndStuck(): void {
     for (const c of this.cars) {
       if (c.state === 'offroad') {
+        const p = c.push;
+        if (p && c.offPose) {
+          p.t += this.dt;
+          const k = Math.min(1, p.t / HIT_PUSH_TIME);
+          const e = 1 - (1 - k) * (1 - k); // fast at first, then slower
+          c.offPose.x = p.x + p.dx * e;
+          c.offPose.y = p.y + p.dy * e;
+          if (k >= 1) c.push = null;
+        }
         c.timer -= this.dt;
         if (c.timer <= 0) this.remove(c);
         continue;
@@ -656,6 +691,7 @@ export class NpcTraffic {
         blockedByObstacle: false,
         timer: 0,
         offPose: null,
+        push: null,
         homeRoad: -1,
         extraFor: -1,
         removed: false,

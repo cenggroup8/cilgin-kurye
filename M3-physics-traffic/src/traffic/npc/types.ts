@@ -70,6 +70,13 @@ export interface CarHit {
   carId: number;
   /** Relative speed of the hit, m/s. */
   impactSpeed: number;
+  /**
+   * Optional: direction in which the car is pushed (from the motorcycle towards the car),
+   * any length, M3 axes (x east, y north). M3-2 has it as the contact normal turned round
+   * (-normalX, -normalY). Without it a hard hit pushes the car to its right side.
+   */
+  pushX?: number;
+  pushY?: number;
 }
 
 export interface TrafficInput {

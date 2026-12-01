@@ -199,6 +199,25 @@ function nodes() {
   return out;
 }
 
+/** Crossings grow from west / north along the data direction. */
+function crossInOrder(s) {
+  const g = crossOf(s).map(i => rawToGeo(s, i));
+  return g.every((v, k) => !k || v > g[k - 1]);
+}
+/** Crossings set by their place on the board, but the strip's data direction is the other way. */
+function crossBackwards(s) {
+  if (!count(s) || !s.cross) return false;
+  const g = s.cross.map(i => rawToGeo(s, i));
+  return g.every((v, k) => !k || v < g[k - 1]);
+}
+const FLIP = { east: 'west', west: 'east', north: 'south', south: 'north' };
+/** Turns every strip whose crossings run backwards; the crossings stay where they are. */
+function fixDirections() {
+  const turned = cfg.strips.filter(crossBackwards);
+  for (const s of turned) s.dir = FLIP[s.dir];
+  return turned.length;
+}
+
 function issues() {
   const list = [];
   for (let c = 0; c < 2; c++) {
@@ -212,8 +231,8 @@ function issues() {
       const cr = crossOf(s);
       if (!s.cross) list.push(`${stripName(s)}: kesişimler ayarlanmadı (eşit aralık varsayıldı).`);
       if (cr.some(i => i < s.first || i > s.last)) list.push(`${stripName(s)}: bir kesişim şeridin dışında.`);
-      for (let k2 = 1; k2 < 6; k2++)
-        if (rawToGeo(s, cr[k2]) <= rawToGeo(s, cr[k2 - 1])) { list.push(`${stripName(s)}: kesişimler sırasız.`); break; }
+      if (crossBackwards(s)) list.push(`${stripName(s)}: kesişimler veri yönünün tersine sıralı, veri yönü büyük ihtimalle ters ("Yönleri kesişimlere göre düzelt").`);
+      else if (!crossInOrder(s)) list.push(`${stripName(s)}: kesişimler sırasız.`);
     });
     const lines = st.map(s => s.line);
     if (new Set(lines).size !== 6) list.push(`Zincir ${name}: iki şerit aynı ${c ? 'sütunda' : 'satırda'}.`);
@@ -808,9 +827,11 @@ function panel3() {
 }
 
 function issueList(list) {
-  return list.length
+  const fix = cfg.strips.some(crossBackwards)
+    ? '<div class="row"><button data-act="fixdir" class="primary">Yönleri kesişimlere göre düzelt</button></div>' : '';
+  return fix + (list.length
     ? `<h3>Eksikler</h3><ul class="issues">${list.map(t => `<li class="${t.includes('varsayıldı') ? 'warn' : 'bad'}">${esc(t)}</li>`).join('')}</ul>`
-    : '<p class="good">Kalibrasyon tam: 12 şerit, 60 yol, 36 kavşak.</p>';
+    : '<p class="good">Kalibrasyon tam: 12 şerit, 60 yol, 36 kavşak.</p>');
 }
 
 function panel4() {
@@ -904,6 +925,8 @@ function act(name, v, e) {
       const next = nextOpenStrip(S.x);
       if (next != null) pickX(next); else log('Bütün şeritlerin kesişimleri girildi. Şimdi 3. adım: dene.');
     }
+  } else if (name === 'fixdir') {
+    log(`${fixDirections()} şeridin veri yönü çevrildi. 3. adımda "Renk geçişi" ile kontrol et.`);
   } else if (name === 'even') { const s = xStrip(); s.cross = evenCross(s); }
   else if (name === 'seg' || name === 'node') {
     const key = (name === 'seg' ? 's:' : 'n:') + v;

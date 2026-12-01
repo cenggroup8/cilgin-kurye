@@ -35,6 +35,7 @@ export class CityScene {
   private readonly sun: THREE.DirectionalLight;
   private readonly size: number;
   private readonly groundAt: (x: number, z: number) => number;
+  private demoDeliveryRing?: THREE.Mesh;
   private readonly fog = new THREE.Fog(SKY, 160, 520);
   cameraMode: CameraMode = "chase";
   topSpeed = 15;
@@ -173,6 +174,22 @@ export class CityScene {
 
   render(): void {
     this.renderer.render(this.scene, this.view.camera);
+  }
+
+  setDemoDeliveryTarget(target: { x: number; z: number } | null): void {
+    if (!target) {
+      if (this.demoDeliveryRing) this.demoDeliveryRing.visible = false;
+      return;
+    }
+    if (!this.demoDeliveryRing) {
+      this.demoDeliveryRing = new THREE.Mesh(
+        new THREE.RingGeometry(3.6, 4, 48).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: '#ffc054' }),
+      );
+      this.scene.add(this.demoDeliveryRing);
+    }
+    this.demoDeliveryRing.visible = true;
+    this.demoDeliveryRing.position.set(target.x, this.groundAt(target.x, target.z) + 0.24, target.z);
   }
 
   private shiftGears(self: ScenePlayer, dt: number): void {

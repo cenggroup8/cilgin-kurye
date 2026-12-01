@@ -17,6 +17,23 @@
   <div id="session-actions">
     <button id="fullscreen" type="button" aria-controls="fullscreen-help" aria-expanded="false" hidden>Tam ekran</button>
     <button id="game-sound" type="button" hidden>Sesi aç</button>
+    <details id="replay-options" hidden>
+      <summary aria-label="Demo seçenekleri">☰</summary>
+      <form>
+        <fieldset disabled>
+          <legend>Demo seçenekleri</legend>
+          <label><input name="keepObstacles" type="checkbox"> Kalıcı engeller</label>
+          <label>Gecikme (ms) <input name="delayMs" type="number" min="0" max="1000" step="any" value="0" required></label>
+          <label>Paket kaybı (%) <input name="lossPercent" type="number" min="0" max="100" step="any" value="0" required></label>
+          <p>Gecikme ve paket kaybı sadece bu oyuncuya uygulanır.</p>
+          <div>
+            <button type="submit">Uygula</button>
+            <button type="button" id="replay-reset-network">Ağı sıfırla</button>
+          </div>
+        </fieldset>
+        <p role="status"></p>
+      </form>
+    </details>
     <button id="leave-game" type="button" hidden>Çıkış</button>
     <p id="fullscreen-help" role="status" hidden></p>
   </div>

@@ -7,6 +7,7 @@ export const DEFAULT_PHYSICS_PARAMS: Readonly<PhysicsParams> = {
   gripPuddle: 0.4,
   gripQuake: 0.5,
   fallSpeed: 6,
+  accidentSpeed: 5,
 };
 
 /** Admin parameter name for each physics parameter (M1 parameter registry). */
@@ -16,6 +17,7 @@ export const PHYSICS_PARAM_KEYS: Readonly<Record<keyof PhysicsParams, string>> =
   gripPuddle: 'physics.grip_puddle',
   gripQuake: 'quake.grip',
   fallSpeed: 'physics.fall_speed_mps',
+  accidentSpeed: 'obstacles.accident.speed_mps',
 };
 
 /**

@@ -28,16 +28,31 @@ export class Controls {
   private sentAt = 0;
 
   private readonly send: (control: Control) => void;
+  private readonly ownClock: boolean;
+  private running = false;
 
-  constructor(send: (control: Control) => void) {
+  /**
+   * With `ownClock: false` the game loop calls `step` once per server tick, so the
+   * prediction moves the bike exactly once per sent control, in step with the frames.
+   */
+  constructor(send: (control: Control) => void, { ownClock = true }: { ownClock?: boolean } = {}) {
     this.send = send;
+    this.ownClock = ownClock;
   }
 
   start(): void {
-    if (this.timer !== undefined) return;
+    if (this.running) return;
+    this.running = true;
     this.stamp = Date.now();
     this.publish();
-    this.timer = setInterval(() => this.tick(), TICK_MS);
+    if (this.ownClock) this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  /** One control for one tick of `dt` seconds (game loop clock). */
+  step(dt: number): void {
+    if (!this.running) return;
+    this.steer = rampSteer(this.steer, this.target().steer, dt);
+    this.publish();
   }
 
   private tick(): void {
@@ -54,6 +69,7 @@ export class Controls {
     this.clear();
     clearInterval(this.timer);
     this.timer = undefined;
+    this.running = false;
   }
 
   set(source: string, action?: ControlAction): void {
@@ -65,7 +81,9 @@ export class Controls {
   clear(): void {
     this.held.clear();
     this.steer = 0;
-    this.publishChange();
+    // Letting go must reach the server even between game loop steps.
+    if (this.running && !this.ownClock) this.publish();
+    else this.publishChange();
   }
 
   /** Can also be called on a prediction tick. Each published input has its own sequence. */
@@ -92,6 +110,10 @@ export class Controls {
   private publishChange(): void {
     if (this.timer === undefined) return;
     this.tick();
+  }
+
+  get active(): boolean {
+    return this.running;
   }
 }
 

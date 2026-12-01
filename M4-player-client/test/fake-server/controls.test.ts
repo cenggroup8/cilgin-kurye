@@ -30,3 +30,21 @@ test('combines touches independently: pedals act at once, steering ramps in and 
   t.mock.timers.tick(500);
   assert.equal(sent.length, stopped);
 });
+
+test('with the game loop clock, one control goes out per step and button changes wait for it', () => {
+  const sent: Control[] = [];
+  const controls = new Controls((control) => sent.push(control), { ownClock: false });
+  controls.start();
+  controls.set('pointer:1', 'throttle');
+  controls.set('pointer:2', 'right');
+  assert.equal(sent.length, 1);
+  controls.step(1 / 30);
+  controls.step(1 / 30);
+  assert.deepEqual(sent.map(({ seq }) => seq), [1, 2, 3]);
+  assert.equal(sent[2]!.throttle, 1);
+  assert.ok(sent[1]!.steer > 0 && sent[2]!.steer > sent[1]!.steer && sent[2]!.steer < 1);
+  controls.stop();
+  controls.step(1 / 30);
+  assert.equal(sent.at(-1)!.throttle, 0);
+  assert.equal(sent.length, 4);
+});

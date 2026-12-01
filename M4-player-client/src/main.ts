@@ -1,6 +1,8 @@
+import './app.css';
 import './screens/screens.css';
 import './game.css';
 import { mountGame } from './game.ts';
+import { lockPageGestures } from './page-gestures.ts';
 import { readGameState, teamId } from './game-state.ts';
 import { browserStore, NetClient } from './net/index.ts';
 import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
@@ -11,6 +13,7 @@ import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
+lockPageGestures();
 const storage = browserStore();
 const client = new NetClient({ store: storage });
 const screens = new ScreenManager();

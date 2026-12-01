@@ -1,7 +1,5 @@
 import type { Control } from '../../src/controls/controls.ts';
-import { defaultBikeState, leanOf } from '../../src/predict/stub-bike.ts';
-import type { BikeState } from '../../src/predict/types.ts';
-import { fromPredictorPose } from '../../src/screens/hud/compass-source.ts';
+import type { BikePose } from '../../src/predict/m3-predictor.ts';
 
 // The recording uses the phone game-state fields from M1-1 (#78).
 export const ticksPerSecond = 30;
@@ -26,13 +24,17 @@ export interface ReplayPlayer {
   team?: number;
   connected: boolean;
   control: Control;
-  pose: BikeState;
+  pose: BikePose;
+  penaltyTicks: number;
   findMeReadyAt: number;
 }
 
-export function spawnReplayBike(id: number): BikeState {
-  return { ...defaultBikeState(), x: 30 + 6 * id, z: 1.75, angle: Math.PI / 2 };
+export function spawnReplayBike(id: number): BikePose {
+  return { x: 30 + 6 * id, z: 1.75, heading: 90, speed: 0, lean: 0, sliding: false, fallen: false };
 }
+
+export const recordedCars = (gameTimeSeconds: number) =>
+  [{ id: 0, x: 50 + gameTimeSeconds * 4, z: 3.5, heading: 90, speed: 4, lane: 1, size: 5 }];
 
 export function replayFrame(replayTick: number) {
   let elapsed = Math.min(replayTick, recordingTicks - 1);
@@ -49,12 +51,11 @@ export function replayFrame(replayTick: number) {
 }
 
 export function recordedState(tick: number, replayTick: number, players: readonly ReplayPlayer[]) {
-  const { state, elapsed, obstacleVersion, fallTicksLeft } = replayFrame(replayTick);
+  const { state, elapsed, obstacleVersion } = replayFrame(replayTick);
   const { ticks } = state;
   const remainingSeconds = state.phase === 'playing'
     ? state.timeLeftSeconds - elapsed / ticksPerSecond : state.timeLeftSeconds;
   const gameTimeSeconds = GAME_SECONDS - remainingSeconds;
-  const fallen = fallTicksLeft > 0;
   const hasPackage = gameTimeSeconds >= 4 && state.phase !== 'ended';
   const obstacles = 'obstacles' in state ? state.obstacles.map((obstacle) => ({
     ...obstacle, source: 'random' as const, endTick: tick + ticks - elapsed,
@@ -64,15 +65,14 @@ export function recordedState(tick: number, replayTick: number, players: readonl
     phase: state.phase,
     gameTimeSeconds,
     remainingSeconds,
-    players: players.flatMap(({ id, name, team, connected, control, pose, findMeReadyAt }) => team === undefined ? [] : [{
+    players: players.flatMap(({ id, name, team, connected, control, pose, penaltyTicks, findMeReadyAt }) => team === undefined ? [] : [{
       index: id, name, team, connected, isBot: false,
-      pose: { x: pose.x, z: pose.z, heading: fromPredictorPose(pose).headingDeg, speed: pose.speed,
-        lean: leanOf(pose.speed, control.steer), sliding: false, fallen },
+      pose: { ...pose },
       control: { player: id, ...control },
       delivery: { hasPackage, targetPoint: hasPackage ? 2 : -1, targetPoints: 10,
         compassTarget: { x: hasPackage ? 150 : 18, z: 7 },
         findMeCooldown: Math.max(0, findMeReadyAt - tick) },
-      penaltySeconds: fallTicksLeft / ticksPerSecond,
+      penaltySeconds: penaltyTicks / ticksPerSecond,
     }]),
     scores: state.scores.map((score, team) => ({ team, score })),
     obstacles,
@@ -81,7 +81,7 @@ export function recordedState(tick: number, replayTick: number, players: readonl
       active: true, centerX: 120, centerZ: 7, radius: 500, magnitude: state.quake.mag,
       startTick: tick - elapsed, endTick: tick + ticks - elapsed,
     } : null,
-    npcCars: [{ id: 0, x: 50 + gameTimeSeconds * 4, z: 3.5, heading: 90, speed: 4, lane: 1, size: 5 }],
+    npcCars: recordedCars(gameTimeSeconds),
     countdownTicksLeft: state.phase === 'countdown' ? ticks - elapsed : undefined,
     winners: 'winners' in state ? state.winners : undefined,
   };

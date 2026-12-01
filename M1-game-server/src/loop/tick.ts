@@ -59,6 +59,45 @@ export const noopMatch: MatchStep = {
   update() {},
 };
 
+/**
+ * Sahte M1-2: admin komutlarıyla faz geçişi + geri sayım ve oyun saati.
+ * Gerçek M1-2 (Match) bağlanana kadar döngü ve testler bunu kullanır.
+ */
+export const simpleMatch: MatchStep = {
+  update(w: WorldState, input: TickInput) {
+    // Admin komutlarıyla faz geçişi
+    for (const cmd of input.adminCommands) {
+      if (cmd.name === "start" && w.phase === "lobby") {
+        w.phase = "countdown";
+        w.countdownTicks = COUNTDOWN_TICKS;
+      } else if (cmd.name === "pause" && w.phase === "playing") {
+        w.phase = "paused";
+      } else if (cmd.name === "resume" && w.phase === "paused") {
+        w.phase = "playing";
+      } else if (cmd.name === "end" && (w.phase === "playing" || w.phase === "paused")) {
+        w.phase = "ended";
+      }
+    }
+
+    // Geri sayım
+    if (w.phase === "countdown") {
+      w.countdownTicks--;
+      if (w.countdownTicks <= 0) {
+        w.phase = "playing";
+        w.gameTimeTicks = 0;
+      }
+    }
+
+    // Oyun saati
+    if (w.phase === "playing") {
+      w.gameTimeTicks++;
+      if (w.gameTimeTicks >= MATCH_DURATION_TICKS) {
+        w.phase = "ended";
+      }
+    }
+  },
+};
+
 export const noopDelivery: DeliveryStep = {
   update() {},
 };
@@ -142,20 +181,9 @@ export function runTick(
     deps.delivery.update(world, findMePlayers, rng);
     deps.hazards.update(world, input, rng);
 
-    // Advance game time
-    world.gameTimeTicks++;
-    if (world.gameTimeTicks >= MATCH_DURATION_TICKS) {
-      world.phase = "ended";
-    }
-  } else if (world.phase === "countdown") {
-    world.countdownTicks--;
-    if (world.countdownTicks <= 0) {
-      world.phase = "playing";
-      world.gameTimeTicks = 0;
-    }
   }
 
-  // Step 7 & 8: hooks (state builder, recorder, metrics)
+  // Step 7: hooks (state builder, recorder, metrics)
   world.tick++;
   for (const hook of deps.hooks) hook.afterTick(world, input);
 }

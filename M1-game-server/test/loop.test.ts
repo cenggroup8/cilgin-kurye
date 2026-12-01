@@ -4,6 +4,7 @@ import {
   runTick,
   noopAdmin,
   noopMatch,
+  simpleMatch,
   noopDelivery,
   noopHazards,
   type M3Proxy,
@@ -69,7 +70,7 @@ describe("runTick", () => {
     world.phase = "countdown";
     world.countdownTicks = 3;
     const rng = new SeededRng(1);
-    const d = deps();
+    const d = deps({ match: simpleMatch });
     runTick(world, emptyTickInput(), rng, d);
     expect(world.countdownTicks).toBe(2);
     runTick(world, emptyTickInput(), rng, d);
@@ -82,7 +83,7 @@ describe("runTick", () => {
     const world = createInitialWorld();
     world.phase = "playing";
     const rng = new SeededRng(1);
-    const d = deps();
+    const d = deps({ match: simpleMatch });
     runTick(world, emptyTickInput(), rng, d);
     expect(world.gameTimeTicks).toBe(1);
     runTick(world, emptyTickInput(), rng, d);
@@ -92,7 +93,7 @@ describe("runTick", () => {
   it("does not advance game time when paused", () => {
     const world = createInitialWorld();
     world.phase = "paused";
-    runTick(world, emptyTickInput(), new SeededRng(1), deps());
+    runTick(world, emptyTickInput(), new SeededRng(1), deps({ match: simpleMatch }));
     expect(world.gameTimeTicks).toBe(0);
   });
 
@@ -100,7 +101,7 @@ describe("runTick", () => {
     const world = createInitialWorld();
     world.phase = "playing";
     world.gameTimeTicks = MATCH_DURATION_TICKS - 1;
-    runTick(world, emptyTickInput(), new SeededRng(1), deps());
+    runTick(world, emptyTickInput(), new SeededRng(1), deps({ match: simpleMatch }));
     expect(world.phase).toBe("ended");
   });
 

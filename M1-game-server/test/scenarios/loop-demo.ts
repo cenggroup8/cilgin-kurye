@@ -8,6 +8,7 @@ import {
   noopAdmin,
   noopDelivery,
   noopHazards,
+  simpleMatch,
   type PostTickHook,
   type TickDeps,
 } from "../../src/loop/tick.js";
@@ -75,25 +76,6 @@ const eventLog: PostTickHook = {
     // Log game time every 30 seconds
     if (world.phase === "playing" && world.gameTimeTicks > 0 && world.gameTimeTicks % (30 * TICK_RATE) === 0) {
       console.log(`[tick ${t}] game time: ${sec}s`);
-    }
-  },
-};
-
-// ── Simple match step ──────────────────────────────────────────────
-
-const simpleMatch = {
-  update(w: WorldState, input: TickInput) {
-    for (const cmd of input.adminCommands) {
-      if (cmd.name === "start" && w.phase === "lobby") {
-        w.phase = "countdown";
-        w.countdownTicks = COUNTDOWN_TICKS;
-      } else if (cmd.name === "pause" && w.phase === "playing") {
-        w.phase = "paused";
-      } else if (cmd.name === "resume" && w.phase === "paused") {
-        w.phase = "playing";
-      } else if (cmd.name === "end" && (w.phase === "playing" || w.phase === "paused")) {
-        w.phase = "ended";
-      }
     }
   },
 };

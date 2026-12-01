@@ -10,7 +10,7 @@ import {
   noopAdmin,
   noopDelivery,
   noopHazards,
-  noopMatch,
+  simpleMatch,
   type M3Proxy,
   type TickDeps,
   type PostTickHook,
@@ -37,7 +37,7 @@ function stubM3(): M3Proxy {
 function makeDeps(hooks: PostTickHook[] = []): TickDeps {
   return {
     admin: noopAdmin,
-    match: noopMatch,
+    match: simpleMatch,
     delivery: noopDelivery,
     hazards: noopHazards,
     m3: stubM3(),
@@ -77,26 +77,7 @@ function runFullGame(seed: number, scenarioEntries: ScenarioEntry[]): {
   const recorder = new GameRecorder(seed);
   const fakeM2 = new FakeM2({ entries: scenarioEntries });
 
-  // A simple match step that handles start command to transition phases
-  const simpleMatch = {
-    update(w: WorldState, input: TickInput) {
-      for (const cmd of input.adminCommands) {
-        if (cmd.name === "start" && w.phase === "lobby") {
-          w.phase = "countdown";
-          w.countdownTicks = COUNTDOWN_TICKS;
-        } else if (cmd.name === "pause" && w.phase === "playing") {
-          w.phase = "paused";
-        } else if (cmd.name === "resume" && w.phase === "paused") {
-          w.phase = "playing";
-        } else if (cmd.name === "end" && (w.phase === "playing" || w.phase === "paused")) {
-          w.phase = "ended";
-        }
-      }
-    },
-  };
-
   const deps = makeDeps([recorder]);
-  deps.match = simpleMatch;
 
   const loop = new GameLoop(world, rng, deps);
 
@@ -144,25 +125,7 @@ describe("5-minute game acceptance", () => {
     const replayWorld = createInitialWorld();
     const replayRng = new SeededRng(header.seed);
 
-    const simpleMatch = {
-      update(w: WorldState, input: TickInput) {
-        for (const cmd of input.adminCommands) {
-          if (cmd.name === "start" && w.phase === "lobby") {
-            w.phase = "countdown";
-            w.countdownTicks = COUNTDOWN_TICKS;
-          } else if (cmd.name === "pause" && w.phase === "playing") {
-            w.phase = "paused";
-          } else if (cmd.name === "resume" && w.phase === "paused") {
-            w.phase = "playing";
-          } else if (cmd.name === "end" && (w.phase === "playing" || w.phase === "paused")) {
-            w.phase = "ended";
-          }
-        }
-      },
-    };
-
     const replayDeps = makeDeps();
-    replayDeps.match = simpleMatch;
     const replayLoop = new GameLoop(replayWorld, replayRng, replayDeps);
 
     // Build a tick→input map from the recording entries

@@ -1,0 +1,3 @@
+# Başlatıcılar her işletim sisteminde kendi satır sonuyla çalışmalı.
+*.bat text eol=crlf
+*.command text eol=lf

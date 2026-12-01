@@ -58,6 +58,8 @@ export interface FakeServerOptions {
   params?: readonly Parameter[];
   /** Clock in milliseconds. Default: `Date.now`. */
   now?: () => number;
+  /** Every message from the admin page (`in`) and to it (`out`), for the demo page. */
+  onTraffic?: (direction: 'in' | 'out', message: unknown) => void;
 }
 
 export interface ReceivedCommand {
@@ -88,6 +90,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const commands: ReceivedCommand[] = [];
   let active: WebSocket | undefined;
+  let nextDemoId = 1_000_000_000;
 
   // Game.
   let phase: Phase = 'lobby';
@@ -202,6 +205,7 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
   }
 
   function send(message: AdminMessage | ContractOnly) {
+    options.onTraffic?.('out', message);
     if (active?.readyState === WebSocket.OPEN) active.send(encode(message));
   }
 
@@ -327,9 +331,12 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     }
   }
 
+  let lastReply: { ok: boolean; error?: string } = { ok: true };
+
   function handle(cmd: ReceivedCommand) {
     commands.push(cmd);
     const reply = (error?: string) => {
+      lastReply = error === undefined ? { ok: true } : { ok: false, error };
       if (error === undefined) {
         // An accepted command is a change mark (the parameter's name for param_set), as in M2-3.
         const param = cmd.name === 'param_set' ? cmd.args?.name : undefined;
@@ -441,8 +448,10 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
       try {
         message = decode(data);
       } catch {
+        options.onTraffic?.('in', { t: '(not MessagePack)', bytes: data.length });
         return send({ t: 'error', reason: 'bad_message' });
       }
+      options.onTraffic?.('in', message);
       // Refused messages get the `error` of contracts/messages.md (#90), as the real server does.
       if (typeof message !== 'object' || message === null || Array.isArray(message)) return send({ t: 'error', reason: 'bad_message' });
       const m = message as { t?: unknown; id?: unknown; name?: unknown; args?: unknown; since?: unknown };
@@ -472,6 +481,14 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
     snapshot,
     param: (name: string) => params.get(name),
     get phase() { return phase; },
+    /**
+     * Runs a command as if the admin page sent it (the demo page, M5-2). The reply also goes
+     * to the admin page; its id is out of the page's range, so the page leaves it alone.
+     */
+    command(name: string, args?: Record<string, unknown>) {
+      handle({ id: nextDemoId++, name, ...(args ? { args } : {}) });
+      return lastReply;
+    },
     /** Closes the admin connection without a close message, like a lost Wi-Fi link. */
     drop: () => active?.terminate(),
     setBoardConnected(connected: boolean) {

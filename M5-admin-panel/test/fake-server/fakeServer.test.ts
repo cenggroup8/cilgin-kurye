@@ -47,6 +47,31 @@ test('param_set: ok and a param notice for a good value, the M1-5 errors for wro
   assert.equal(reset.list.find((p) => p.name === 'physics.grip')?.value, 1);
 });
 
+test('demo page: a command from outside reaches the admin page, and the traffic is reported', { timeout: 5000 }, async (t) => {
+  const traffic: { direction: 'in' | 'out'; message: any }[] = [];
+  const { connection, fake } = await setup(t, { phase: 'playing', onTraffic: (direction, message) => traffic.push({ direction, message }) });
+  const updates: AdminUpdate[] = [];
+  connection.subscribe((e) => updates.push(e));
+  await connected(connection);
+  assert.ok(traffic.some((x) => x.direction === 'in' && x.message.t === 'snapshot_get'), 'the page asked for the snapshot');
+  assert.ok(traffic.some((x) => x.direction === 'out' && x.message.t === 'snapshot'), 'and got it');
+
+  const param = next(connection, (e) => e.t === 'param');
+  assert.deepEqual(fake.command('param_set', { name: 'game.penalty_s', value: 6 }), { ok: true });
+  assert.deepEqual(await param, { t: 'param', name: 'game.penalty_s', value: 6 });
+  assert.deepEqual(fake.command('param_set', { name: 'game.penalty_s', value: 99 }), { ok: false, error: 'out_of_range' });
+  assert.deepEqual(fake.command('start'), { ok: false, error: 'wrong_phase' });
+  assert.equal(fake.param('game.penalty_s')?.value, 6);
+  const replies = traffic.filter((x) => x.direction === 'out' && x.message.t === 'reply');
+  assert.deepEqual(replies.map((x) => x.message.ok), [true, false, false]);
+  assert.ok(replies.every((x) => x.message.id >= 1_000_000_000), 'ids the page does not use');
+
+  // A command from the page shows up as input.
+  assert.deepEqual(await connection.command({ name: 'pause' }), { ok: true });
+  assert.ok(traffic.some((x) => x.direction === 'in' && x.message.t === 'cmd' && x.message.name === 'pause'));
+  assert.equal(fake.phase, 'paused');
+});
+
 test('game commands follow the phase table of M1-5 and the recording plays', { timeout: 5000 }, async (t) => {
   const { connection, fake } = await setup(t);
   await connected(connection);

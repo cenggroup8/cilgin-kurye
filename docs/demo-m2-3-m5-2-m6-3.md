@@ -66,6 +66,11 @@ Solda gerçek M5 paneli, sağda "Girdi → Çıktı" paneli:
   üstünde beklenen sonuç yazar.
 - **Olaylar:** panel ile sunucu arasındaki her mesaj GİRDİ (demo ya da panel) ve ÇIKTI olarak
   yazılır. Solda panelde bir şeye tıklamak da burada görünür.
+- **Son adım ve kırmızı çerçeve:** her senaryodan sonra sağ üstte girdi, sunucunun cevabı ve
+  panelde değişen yer yazılır. Panel o sayfaya geçer ve değişen kutu kırmızı çerçeveyle işaretlenir.
+  Reddedilen bir girdide değişmeden kalan kutu turuncu kesikli çerçeve alır.
+- **Tek sayfa:** demo sayfasını aynı anda yalnız bir tarayıcı sekmesinde açın. İki admin sayfası
+  birbirini düşürür (panelde "Başka yönetici bağlandı").
 - **Grafikler:** seçili oyuncunun ping ve kaybı (ör. 75 + 75 ms gecikme ile ping yaklaşık
   7 ms'den 157 ms'ye çıkar), takım skorları.
 

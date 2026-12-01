@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>m2 demo</title><link rel="stylesheet" href="ortak.css">
+<style>
+.baglan { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
+.qr { width: 240px; flex: none; }
+.cihazlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.cihaz { border: 2px solid var(--cizgi); border-radius: 14px; padding: 12px 14px; }
+.cihaz.kopuk2 { border-color: #f0b4ae; background: #fdf1ef; }
+.cihaz b { font-size: 19px; } .cihaz small { color: var(--soluk); display: block; }
+.tuslar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 10px; }
+.tuslar span { text-align: center; font-size: 13px; font-weight: 700; background: #eceef2; color: #9aa3af; border-radius: 8px; padding: 8px 0; }
+.tuslar span.acik { background: var(--yesil); color: #fff; }
+.bolum { margin: 4px 0 8px; font-size: 15px; }
+.seritbas { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; color: var(--soluk); } .seritbas > b { color: var(--yazi); font-size: 15px; } .seritbas span b { color: var(--yazi); margin-left: 8px; }
+.serit { display: grid; grid-template-columns: repeat(50, 1fr); gap: 2px; margin-top: 10px; min-height: 20px; }
+.serit i { height: 16px; border-radius: 3px; background: #1baf7a; } .serit i.kayip { background: #e34948; }
+.serit:empty::after { content: "Sahte tahta bağlanınca paketler burada tek tek görünür. (Gerçek ESP32 hangi paketin ulaştığını bildirmez.)"; grid-column: 1 / -1; color: var(--soluk); font-size: 14px; }
+.kare { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #1baf7a; margin: 0 5px 0 10px; } .kare.kayip { background: #e34948; }
+</style></head>
+<body>
+<div id="gorunumler" hidden>
+<section class="kart" data-g="qr">
+  <div class="baglan">
+    <div class="qr" id="qr"></div>
+    <div><div class="etiket">Telefonda açılacak adres</div><div id="adres" style="font-size:20px;font-weight:700;word-break:break-all"></div>
+      <div class="etiket" style="margin-top:14px">Oyun kodu</div><div class="dev" id="kod"></div></div>
+  </div>
+</section>
+<section class="kart" data-g="fBaglan" id="fBaglan"></section>
+<section class="kart" data-g="fHata" id="fHata"></section>
+<section class="kart" data-g="fAdmin" id="fAdmin"></section>
+<section class="kart" data-g="fTahta" id="fTahta"></section>
+<section class="kart" data-g="cihazlar"><h3>Bağlı cihazlar (M2'nin gördüğü)</h3><div class="cihazlar" id="cihazlar"></div></section>
+<section class="kart" data-g="ozet"><h3>Durum özeti — telefondaki kodla aynı olmalı</h3><div class="dev" id="ozet">bekleniyor…</div><div id="yayin" style="color:var(--soluk)"></div></section>
+<section class="kart" data-g="admin"><h3>Admin bağlantısı · <span id="adminDurum">ilk komutta bağlanır</span></h3><ul class="olaylar" id="adminAkis"></ul></section>
+<section class="kart" data-g="tahta">
+  <h3>LED tahtası bağlantısı · <span id="tahtaBagli"></span></h3>
+  <div class="sayilar">
+    <div><div class="etiket">Uygulanan ağ</div><div style="font-size:19px;font-weight:700" id="tAg">–</div></div>
+    <div><div class="etiket">Ölçülen gecikme</div><div class="dev" id="tGecikme">–</div></div>
+    <div><div class="etiket">Gönderilen durum</div><div class="dev" id="tGiden">0</div></div>
+    <div><div class="etiket">Tahtaya ulaşan</div><div class="dev" id="tUlasan">–</div></div>
+    <div><div class="etiket">Ölçülen kayıp</div><div class="dev" id="tOran">–</div></div>
+    <div><div class="etiket">Titreşim: yollanan / ulaşan</div><div class="dev" id="tTitresim">0 / 0</div></div>
+  </div>
+</section>
+<div data-g="gTelefon"><h3 class="bolum">Telefon ağı (WebSocket) — son 60 saniye</h3><div class="grafikler" id="gTelefon"></div></div>
+<div data-g="gTahta"><h3 class="bolum">Tahta ağı (UDP durum + TCP komut) — son 60 saniye</h3>
+  <section class="kart seritkart"><div class="seritbas"><b>Son UDP durum paketleri, tek tek</b><span><i class="kare"></i>ulaştı <i class="kare kayip"></i>kayboldu <b id="seritOzet"></b></span></div><div class="serit" id="serit"></div></section>
+  <div class="grafikler" id="gTahta" style="margin-top:14px"></div></div>
+<section class="kart" data-g="akis"><h3>M2'den son geçenler</h3><ul class="olaylar" id="akis"></ul></section>
+</div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- M2 demosunun telefon sayfası: contracts/messages.md'deki mesajların aynısını gönderir. Oyun ekranı (M4) değildir. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>M2 demo telefonu</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 460px; padding: 12px 14px 40px; background: #10151c; color: #e8eef5; }
+  input, button { font: inherit; padding: 11px; border-radius: 9px; border: 1px solid #3b4756; background: #1b232e; color: inherit; }
+  input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  button { touch-action: none; user-select: none; -webkit-user-select: none; }
+  button.ana { background: #1d6fd8; width: 100%; }
+  .izgara { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .surus button { padding: 24px 0; font-size: 20px; }
+  .surus button.basili { background: #17884a; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; border-bottom: 1px solid #2a333f; } td:last-child { text-align: right; font-weight: 700; }
+  h2 { font-size: 13px; text-transform: uppercase; color: #8fa0b3; margin: 18px 0 6px; }
+  #durum { font-weight: 700; margin: 8px 0; }
+  #gunluk { font: 12px ui-monospace, Menlo, monospace; max-height: 150px; overflow: auto; }
+</style>
+<script src="/vendor/msgpack.js"></script>
+</head>
+<body>
+<h1 style="font-size:20px;margin:4px 0 10px">Çılgın Kurye · M2 kumandası</h1>
+<div id="giris">
+  <input id="kod" inputmode="numeric" maxlength="6" placeholder="Oyun kodu">
+  <input id="isim" maxlength="24" placeholder="İsim">
+  <button class="ana" id="baglan">Bağlan</button>
+</div>
+<div id="durum">Bağlı değil</div>
+<div id="oyun" hidden>
+  <h2>Takım seç</h2>
+  <div class="izgara" style="grid-template-columns:repeat(4,1fr)"><button data-takim="0">0</button><button data-takim="1">1</button><button data-takim="2">2</button><button data-takim="3">3</button></div>
+  <h2>Sürüş (basılı tut)</h2>
+  <div class="izgara surus"><button data-tus="sol">SOL</button><button data-tus="sag">SAĞ</button><button data-tus="fren">FREN</button><button data-tus="gaz">GAZ</button></div>
+  <button class="ana" id="bul">Beni bul</button>
+  <h2>Durum özeti</h2>
+  <div id="ozet" style="font-size:30px;font-weight:800">bekleniyor</div>
+  <h2>Sunucudan gelen</h2>
+  <table>
+    <tr><td>Saniyede durum</td><td id="hz">–</td></tr>
+    <tr><td>Son tik numarası</td><td id="tik">–</td></tr>
+    <tr><td>Atlanan durum</td><td id="atlanan">0</td></tr>
+    <tr><td>Durum boyutu</td><td id="boyut">–</td></tr>
+    <tr><td>Gönderdiğim kontrol no</td><td id="giden">0</td></tr>
+    <tr><td>Durumdaki kontrol no (M1 kullandı)</td><td id="donen">–</td></tr>
+  </table>
+  <h2>Hileli mesaj dene</h2>
+  <div class="izgara">
+    <button data-bozuk="aralik">Yanlış değer</button><button data-bozuk="baskasi">Başkasının motoru</button>
+    <button data-bozuk="cop">Bozuk veri</button><button data-bozuk="sel">Mesaj yağmuru</button>
+  </div>
+</div>
+<h2>Son mesajlar</h2><div id="gunluk"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const depo = { al(k) { try { return localStorage.getItem(k); } catch { return null; } }, koy(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let anahtar = depo.al("m2demo.key");
+if (!anahtar) {
+  anahtar = Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+  depo.koy("m2demo.key", anahtar);
+}
+$("kod").value = new URLSearchParams(location.search).get("code") || depo.al("m2demo.kod") || "";
+$("isim").value = depo.al("m2demo.isim") || "";
+let ws = null, oyuncu = -1, seq = 0, sonTik = -1, atlanan = 0, sayac = 0, tekrar = null, bilerek = false;
+const basili = new Set();
+const gunluk = (m, renk) => { const d = document.createElement("div"); d.textContent = new Date().toLocaleTimeString("tr-TR") + "  " + m; if (renk) d.style.color = renk; $("gunluk").prepend(d); };
+const yolla = (m) => { if (ws && ws.readyState === 1) ws.send(MessagePack.encode(m)); };
+function fnv(b) { let h = 0x811c9dc5; for (const x of b) h = Math.imul(h ^ x, 0x01000193) >>> 0; return h.toString(16).padStart(8, "0"); }
+
+function baglan() {
+  clearTimeout(tekrar);
+  const kod = $("kod").value.trim(), isim = $("isim").value.trim() || "telefon";
+  depo.koy("m2demo.kod", kod); depo.koy("m2demo.isim", isim);
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => yolla({ t: "hello", key: anahtar, name: isim, code: kod });
+  ws.onmessage = (e) => {
+    const ham = new Uint8Array(e.data), m = MessagePack.decode(ham);
+    if (m.t === "state") {
+      sayac++;
+      if (sonTik >= 0 && m.seq > sonTik + 1) atlanan += m.seq - sonTik - 1;
+      sonTik = m.seq;
+      if (m.seq % 150 === 0) $("ozet").textContent = `${m.seq}  →  ${fnv(ham)}`;
+      if (m.seq % 6 === 0) {
+        $("tik").textContent = m.seq; $("atlanan").textContent = atlanan; $("boyut").textContent = ham.length + " bayt";
+        $("donen").textContent = m.s.players?.[oyuncu]?.control?.seq ?? "–";
+      }
+    } else if (m.t === "ping") {
+      yolla({ t: "pong", id: m.id, ct: Date.now(), fps: 60, last: sonTik });
+    } else if (m.t === "welcome") {
+      oyuncu = m.player; bilerek = true; depo.koy("m2demo.oto", "1");
+      $("durum").textContent = `Oyuncu ${m.player}` + (m.returning ? " (geri döndü, aynı numara)" : "");
+      $("oyun").hidden = false; $("giris").hidden = true;
+      gunluk("welcome " + JSON.stringify(m), "#7ee2a8");
+    } else if (m.t === "joined") {
+      $("durum").textContent = `Oyuncu ${m.player} · takım ${m.team} (${m.color})`;
+      gunluk("joined " + JSON.stringify(m), "#7ee2a8");
+    } else if (m.t === "error") {
+      gunluk(`red: ${m.reason}${m.ref ? " (" + m.ref + ")" : ""}`, "#ff8f85");
+      if (["bad_code", "full", "bad_hello"].includes(m.reason)) { bilerek = false; depo.koy("m2demo.oto", ""); $("durum").textContent = "Reddedildi: " + m.reason; $("giris").hidden = false; }
+    } else gunluk(JSON.stringify(m));
+  };
+  ws.onclose = (e) => {
+    $("durum").textContent = e.code === 4002 ? "Bu oyuncu başka sayfada açıldı" : `Bağlantı kapandı (${e.code})`;
+    if (e.code !== 4002 && e.code !== 4003 && bilerek) tekrar = setTimeout(baglan, 1000);
+  };
+}
+
+function kontrol() {
+  if (!ws || ws.readyState !== 1 || oyuncu < 0) return;
+  yolla({ t: "control", seq: seq = Math.max(seq + 1, 1), throttle: basili.has("gaz") ? 1 : 0, brake: basili.has("fren") ? 1 : 0, steer: (basili.has("sag") ? 1 : 0) - (basili.has("sol") ? 1 : 0) });
+  $("giden").textContent = seq;
+}
+// Sayfa yenilense de numara geri gitmesin diye zamandan başlar.
+seq = Math.floor(Date.now() / 100) % 1000000000;
+setInterval(kontrol, 100);
+setInterval(() => { $("hz").textContent = sayac; sayac = 0; }, 1000);
+
+for (const b of document.querySelectorAll("[data-tus]")) {
+  const t = b.dataset.tus;
+  b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); basili.add(t); b.classList.add("basili"); kontrol(); };
+  b.onpointerup = b.onpointercancel = () => { basili.delete(t); b.classList.remove("basili"); kontrol(); };
+}
+for (const b of document.querySelectorAll("[data-takim]")) b.onclick = () => yolla({ t: "join", team: Number(b.dataset.takim) });
+$("bul").onclick = () => { yolla({ t: "find_me" }); gunluk("find_me gönderildi"); };
+for (const b of document.querySelectorAll("[data-bozuk]")) b.onclick = () => {
+  const k = b.dataset.bozuk;
+  gunluk("bozuk mesaj gönderildi: " + b.textContent);
+  if (k === "aralik") yolla({ t: "control", seq: ++seq, throttle: 1, brake: 0, steer: 7 });
+  if (k === "baskasi") yolla({ t: "control", seq: ++seq, throttle: 1, brake: 0, steer: 0, player: (oyuncu + 1) % 8 });
+  if (k === "cop" && ws?.readyState === 1) ws.send(new Uint8Array([0xc1, 0xff, 0, 0x13]));
+  if (k === "sel") for (let i = 0; i < 100; i++) yolla({ t: "find_me" });
+};
+$("baglan").onclick = baglan;
+// Sayfa yenilenince aynı anahtarla kendiliğinden döner.
+if (depo.al("m2demo.oto") === "1" && $("kod").value) baglan();
+</script>
+</body>
+</html>

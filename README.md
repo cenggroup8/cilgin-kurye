@@ -26,11 +26,16 @@ M3-physics-traffic/   motorcycle physics, NPC traffic, AI bots
 M4-player-client/     phone web page, 3D city
 M5-admin-panel/       admin web page, live graphs
 M6-led-board/         ESP32 program, LED drawing, wiring and 3D models
+demos/                one demo for each module, for the module demo (demos/README.md)
 tools/                emulators and helper scripts
 docs/                 Modules and Requirements v2.1
 ```
 
 Each module folder has its own README with its inputs, outputs and folder layout. The work packages are in #21 and the open decisions are in #22.
+
+## Module demos
+
+On Windows double-click `demos/Demo.bat`, on macOS `demos/Demo.command` (or run `node demos/demo.mjs`), then type the module number. Needs Node.js 24. See [`demos/README.md`](demos/README.md) (Turkish).
 
 ## Commit rules
 

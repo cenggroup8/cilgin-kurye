@@ -13,8 +13,9 @@ LED_HDR = $(wildcard ../../src/led/*.h) $(wildcard ../../src/sys/*.h)
 M64_SRC = ../../src/led/led_map.cpp ../../src/led/road_graph.cpp ../../src/led/motion_smoother.cpp \
           ../../src/led/board_renderer.cpp ../../src/led/demo_mode.cpp
 
-test: build/test_led build/test_m64
+test: build/test_led build/test_led_uncut build/test_m64
 	./build/test_led
+	./build/test_led_uncut
 	./build/test_m64
 
 test-m64: build/test_m64
@@ -27,6 +28,11 @@ build/test_m64: test_m64.cpp $(M64_SRC) $(LED_HDR) $(wildcard ../../src/link/*.h
 build/test_led: test_led.cpp $(LED_SRC) $(LED_HDR)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -o $@ test_led.cpp $(LED_SRC)
+
+# The same tests on the LED map of the uncut board (led_map_data_uncut.h).
+build/test_led_uncut: test_led.cpp $(LED_SRC) $(LED_HDR)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -DM6_UNCUT_BOARD -o $@ test_led.cpp $(LED_SRC)
 
 map:
 	node ../../../../tools/make_led_map/make-led-map.mjs --check

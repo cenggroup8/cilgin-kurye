@@ -11,7 +11,7 @@ constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kGreen{0, 255, 0};
 constexpr Rgb kWhite{255, 255, 255};
 
-constexpr uint8_t kMaxPieces = 80;
+constexpr uint8_t kMaxPieces = 160;  // 64 on the cut board; the uncut board has its crossings too
 
 struct Pieces {
   Piece list[kMaxPieces];

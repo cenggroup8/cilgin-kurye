@@ -9,6 +9,7 @@ import { bindFullscreen, homeScreenHelp } from './screens/fullscreen.ts';
 import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
+import { bindMenu } from './screens/menu.ts';
 import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
@@ -25,7 +26,17 @@ const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen'
 const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
 const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
 const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
-const showReplayOptions = replay ? bindReplayOptions(document.querySelector<HTMLDetailsElement>('#replay-options')!, client) : undefined;
+const menu = document.querySelector<HTMLDetailsElement>('#game-menu')!;
+const replayForm = menu.querySelector<HTMLFormElement>('#replay-form')!;
+replayForm.hidden = !replay;
+if (replay) bindReplayOptions(menu, client);
+// One ☰ for the whole page: it holds the buttons of the session on the game screen (see `screens/menu.ts`).
+const showMenu = bindMenu({
+  menu, replay, document,
+  inside: menu.querySelector<HTMLElement>('.menu-actions')!,
+  beforeMenu: [fullscreenButton, soundButton],
+  afterMenu: [leaveButton, fullscreenHelp],
+});
 const installHelp = homeScreenHelp();
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
 let join: JoinView | undefined;
@@ -60,7 +71,7 @@ screens.subscribe((screen, previous) => {
   status.hidden = screen === 'game';
   leaveButton.hidden = screen === 'join';
   actions.toggleAttribute('data-playing', screen === 'game');
-  showReplayOptions?.(screen !== 'join');
+  showMenu(screen);
   closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;

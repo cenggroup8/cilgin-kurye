@@ -46,14 +46,18 @@ export function createHudView(root: HTMLElement): HudView {
   const doc = root.ownerDocument;
   const hud = el(doc, "section", { class: "hud" });
   const bar = el(doc, "div", { class: "hud-bar" });
+  const left = el(doc, "div", { class: "hud-left" });
   const time = el(doc, "span", { class: "hud-time", role: "timer", "aria-label": TEXT.hud.timeLabel });
+  // A small box drawn with CSS, shown while the player carries a package.
+  const packageIcon = el(doc, "span", { class: "hud-package", role: "img", "aria-label": TEXT.hud.packageIcon, "data-hidden": "true" });
+  left.append(time, packageIcon);
   const scores = el(doc, "div", { class: "hud-scores" });
   const scoreItems = scoreRows(EMPTY_FRAME.scores, null).map(() => {
     const item = el(doc, "span", { class: "hud-score" });
     scores.append(item);
     return item;
   });
-  bar.append(time, scores);
+  bar.append(left, scores);
 
   const penalty = el(doc, "div", { class: "hud-penalty", role: "status" });
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
@@ -65,6 +69,7 @@ export function createHudView(root: HTMLElement): HudView {
   function show(state: HudViewState): void {
     const { frame } = state;
     setText(time, formatTime(frame.remainingSeconds));
+    setHidden(packageIcon, !frame.hasPackage);
 
     scoreRows(frame.scores, frame.myTeam).forEach((row, index) => {
       const item = scoreItems[index]!;

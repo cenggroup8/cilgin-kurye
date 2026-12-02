@@ -14,7 +14,7 @@ function setup() {
 test("a ready button says Find me and can be pressed", () => {
   const f = setup();
   f.view.update({ cooldownTicks: 0 });
-  assert.equal(f.button.textContent, "Find me");
+  assert.equal(f.button.textContent, "Beni bul");
   assert.equal(f.button.disabled, false);
 });
 
@@ -43,11 +43,11 @@ test("while waiting the button is grey and a press does nothing", () => {
 test("the wait text is the seconds rounded up: 31 ticks are 2 seconds", () => {
   const f = setup();
   f.view.update({ cooldownTicks: 31 });
-  assert.equal(f.button.textContent, "Find me in 2 s");
+  assert.equal(f.button.textContent, "Beni bul 2 sn");
   f.view.update({ cooldownTicks: 30 });
-  assert.equal(f.button.textContent, "Find me in 1 s");
+  assert.equal(f.button.textContent, "Beni bul 1 sn");
   f.view.update({ cooldownTicks: 1 });
-  assert.equal(f.button.textContent, "Find me in 1 s");
+  assert.equal(f.button.textContent, "Beni bul 1 sn");
 });
 
 test("when the wait is over the button is ready again", () => {
@@ -55,7 +55,7 @@ test("when the wait is over the button is ready again", () => {
   f.view.update({ cooldownTicks: 31 });
   f.button.dispatch("click");
   f.view.update({ cooldownTicks: 0 });
-  assert.equal(f.button.textContent, "Find me");
+  assert.equal(f.button.textContent, "Beni bul");
   assert.equal(f.button.disabled, false);
   f.button.dispatch("click");
   assert.equal(f.presses(), 1);
@@ -67,7 +67,7 @@ test("a bad number of ticks means ready, so it never locks the button", () => {
     f.view.update({ cooldownTicks: 99 });
     f.view.update({ cooldownTicks });
     assert.equal(f.button.disabled, false, String(cooldownTicks));
-    assert.equal(f.button.textContent, "Find me", String(cooldownTicks));
+    assert.equal(f.button.textContent, "Beni bul", String(cooldownTicks));
   }
 });
 

@@ -148,15 +148,33 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    6px max(12px, env(safe-area-inset-left));
-  background: rgba(0, 0, 0, 0.45);
+  padding: calc(2px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    2px max(12px, env(safe-area-inset-left));
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .hud-time {
-  font-size: 1.5rem;
+  font-size: 1.1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* The package, drawn with CSS: a small box with a tape. It is a flex item of .hud-left, so
+   it needs no `display` (and [data-hidden="true"] can hide it). */
+.hud-package {
+  width: 17px;
+  height: 13px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, transparent 6px, rgba(255, 255, 255, 0.8) 6px, rgba(255, 255, 255, 0.8) 10px, transparent 10px),
+    linear-gradient(#e7bb72, #c48a3a);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
 .hud-scores {
@@ -165,10 +183,10 @@
 }
 
 .hud-score {
-  padding: 2px 8px;
-  border-left: 6px solid var(--team-color, #666);
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 0.9rem;
+  padding: 1px 6px;
+  border-left: 4px solid var(--team-color, #666);
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 0.75rem;
 }
 
 .hud-score[data-mine="true"] {
@@ -188,7 +206,7 @@
 
 .hud-toast {
   position: absolute;
-  top: 18%;
+  top: 26%;
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 14px;
@@ -203,7 +221,7 @@
   top: 0;
   left: 0;
   right: 0;
-  padding: calc(6px + env(safe-area-inset-top)) 6px 6px;
+  padding: calc(2px + env(safe-area-inset-top)) 6px 2px;
   background: #b00020;
   text-align: center;
 }
@@ -215,33 +233,74 @@
  */
 .hud-compass {
   position: fixed;
-  top: calc(6.5rem + env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  top: calc(1.9rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
   text-align: center;
   color: #fff;
   font-family: system-ui, sans-serif;
   pointer-events: none;
 }
 
-.hud-compass-arrow {
-  width: 44px;
-  height: 44px;
+/* The arrow: a plane tilted back (rotateX), the turning layer (rotateZ, written by compass-view.ts)
+   and three flat layers of one shape at different heights. The shape is cut with clip-path on
+   the three leaf layers only; Safari flattens a clip-path on an element with preserve-3d. */
+.hud-compass-stage {
+  width: 54px;
+  height: 38px;
   margin: 0 auto;
-  background: #fff;
-  -webkit-clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
-  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+  perspective: 150px;
+  -webkit-perspective: 150px;
 }
 
+.hud-compass-tilt {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: rotateX(58deg);
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+.hud-compass-arrow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: auto;
+  width: 36px;
+  height: 36px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.hud-compass-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  -webkit-clip-path: polygon(50% 0, 100% 48%, 70% 48%, 70% 100%, 30% 100%, 30% 48%, 0 48%);
+  clip-path: polygon(50% 0, 100% 48%, 70% 48%, 70% 100%, 30% 100%, 30% 48%, 0 48%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.hud-compass-layer[data-layer="base"] { background: #0b3558; transform: translateZ(0); }
+.hud-compass-layer[data-layer="mid"] { background: #1470b8; transform: translateZ(3px); }
+.hud-compass-layer[data-layer="top"] { background: #62ccff; transform: translateZ(6px); }
+
 .hud-compass-label {
-  padding: 1px 8px;
+  padding: 0 7px;
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.45);
-  font-size: 0.75rem;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.7rem;
 }
 
 .hud-find-me {
   position: fixed;
-  top: calc(3.25rem + env(safe-area-inset-top));
+  top: calc(1.9rem + env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   min-height: 44px;
   padding: 8px 16px;

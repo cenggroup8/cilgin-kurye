@@ -37,6 +37,15 @@ export interface DeliveryStep {
 /** M1-4: penalties, obstacles, earthquake. */
 export interface HazardsStep {
   update(world: WorldState, input: TickInput, rng: SeededRng): void;
+  /**
+   * Optional. Called once in every tick of the running game, before M3 traffic and physics. It gives
+   * the players that M1 drops in an earthquake (`falls`) and the players that stand up (`standUp`)
+   * for the request to M3. Without it, `standUp` are the players whose penalty reaches 0 in this tick
+   * (`world.penaltyTicks`) and `falls` is empty.
+   */
+  beforePhysics?(world: WorldState, input: TickInput, rng: SeededRng): { falls: number[]; standUp: number[] };
+  /** Optional. Called when the game goes back to the lobby: no obstacles, penalties or earthquake. */
+  clear?(world: WorldState): void;
 }
 
 /** M3 proxy: traffic + physics. */
@@ -133,10 +142,17 @@ export function runTick(
   deps.admin.apply(input.adminCommands, input.boardEvents);
 
   // Step 3: Update game phase
+  const phaseBefore = world.phase;
   deps.match.update(world, input, rng);
+  // Back to the lobby by any way (reset, end of a test game): a new game starts clean.
+  if (phaseBefore !== "lobby" && world.phase === "lobby") deps.hazards.clear?.(world);
 
   // Only advance game logic when playing
   if (world.phase === "playing") {
+    // M1-4: earthquake events of the board, falls of the earthquake, players that stand up.
+    // Before the traffic, so M3 sees the obstacle list of this tick.
+    const hazardRequest = deps.hazards.beforePhysics?.(world, input, rng);
+
     // Step 4: M3 traffic (NPC cars, bot controls, travel times)
     const trafficReq: TrafficRequest = {
       tick: world.tick,
@@ -159,16 +175,18 @@ export function runTick(
     }
 
     // Step 5: M3 physics (poses, collisions, falls)
-    const standUp: number[] = [];
-    for (let i = 0; i < world.penaltyTicks.length; i++) {
-      if (world.penaltyTicks[i]! === 1) standUp.push(i); // will reach 0 this tick
+    const standUp: number[] = hazardRequest ? hazardRequest.standUp : [];
+    if (!hazardRequest) {
+      for (let i = 0; i < world.penaltyTicks.length; i++) {
+        if (world.penaltyTicks[i]! === 1) standUp.push(i); // will reach 0 this tick
+      }
     }
     const physReq: PhysicsRequest = {
       controls: world.controls,
       obstacles: world.obstacles,
       quake: world.quake,
       standUp,
-      falls: [], // M1-4 deprem düşmeleri buraya ekler
+      falls: hazardRequest ? hazardRequest.falls : [],
     };
     const physOut = deps.m3.physics(physReq);
     for (let i = 0; i < physOut.poses.length && i < world.poses.length; i++) {

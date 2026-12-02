@@ -182,3 +182,35 @@ export const ALL_MOTORS = 15;
 
 /** TAHMİN: soft start of the motors, in milliseconds. */
 export const VIBRATE_RAMP_MS = 200;
+
+// ---- random obstacles and "obstacle ahead" (M1-4) ----
+// TAHMİN: the document says only that a new obstacle never appears right next to a player or
+// right in front of one, and that the admin can put one in front of a player.
+
+/** A random obstacle is never closer than this (metres) to a player who is riding. */
+export const SAFE_M = 40;
+
+/** "Obstacle ahead": the obstacle goes this far (metres) in front of the player. */
+export const AHEAD_M = 40;
+
+/** "Obstacle ahead": the nearest road segment must be at most this far (metres) from that point. */
+export const AHEAD_ROAD_MAX_M = 15;
+
+/** A random obstacle looks for a free place at most this many times in one tick. */
+export const SPAWN_TRIES = 10;
+
+/** A random obstacle is placed between these parts of the segment, away from the crossings. */
+export const SPAWN_POS_MIN = 0.15;
+export const SPAWN_POS_MAX = 0.85;
+
+/** Name of the parameter for how often an obstacle of this type appears by itself, per minute. */
+export function rateParam(type: ObstacleType): string {
+  return `obstacles.${type}.rate_per_min`;
+}
+
+/** The part of the city plan that the hazards code reads (`contracts/city_plan.json`). */
+export interface HazardPlan {
+  grid?: { lane_width_m?: number };
+  nodes: { id: number; x: number; z: number }[];
+  segments: { id: number; a: number; b: number }[];
+}

@@ -8,7 +8,8 @@
  * The hit speed is the closing speed along the contact normal. A hit above the
  * fall speed makes the motorcycle fall. Every hit of at least CAR_HIT_MIN_MPS on
  * a car that is not off the road goes to the traffic part as a CarHit, once per
- * car and tick, with the largest speed.
+ * car and tick, with the largest speed and the push direction of that hit (pushX,
+ * pushY: from the motorcycle to the car, the contact normal turned round).
  *
  * Two motorcycles: equal circles, equal mass. Each moves half of the depth and
  * loses half of the closing speed (the hit is not elastic). If the closing speed
@@ -60,15 +61,25 @@ function knockDown(ctx: SubstepContext, bike: BikeState, cause: 'npc' | 'bike', 
   ctx.events.push({ kind: 'fall', player: bike.id, cause, impactSpeed });
 }
 
-/** One CarHit per car and tick: keep the largest speed (the list is shared by both substeps). */
-function recordCarHit(carHits: CarHit[], carId: number, impactSpeed: number): void {
+/**
+ * One CarHit per car and tick (the list is shared by both substeps). A second hit on the same car
+ * replaces the first only if it is strictly faster, and then both the speed and the push direction
+ * come from it; a hit that is equal or slower leaves the first record as it is, so the result does
+ * not depend on the order of the hits. The push direction (pushX, pushY) goes from the motorcycle
+ * to the car, in M3 axes (x east, y north).
+ */
+function recordCarHit(carHits: CarHit[], carId: number, impactSpeed: number, pushX: number, pushY: number): void {
   for (const h of carHits) {
     if (h.carId === carId) {
-      h.impactSpeed = Math.max(h.impactSpeed, impactSpeed);
+      if (impactSpeed > h.impactSpeed) {
+        h.impactSpeed = impactSpeed;
+        h.pushX = pushX;
+        h.pushY = pushY;
+      }
       return;
     }
   }
-  carHits.push({ carId, impactSpeed });
+  carHits.push({ carId, impactSpeed, pushX, pushY });
 }
 
 function solveAgainstCars(ctx: SubstepContext, bike: BikeState, cars: NpcCarPose[]): void {
@@ -93,7 +104,8 @@ function solveAgainstCars(ctx: SubstepContext, bike: BikeState, cars: NpcCarPose
     resolved++;
     apply(bike, resolveContactMoving(motion, c, other, 1, 1));
 
-    if (speed >= CAR_HIT_MIN_MPS && car.state !== 'offroad') recordCarHit(ctx.carHits, car.id, speed);
+    // The contact normal points from the car to the motorcycle (circleVsOBB); the car is pushed the other way.
+    if (speed >= CAR_HIT_MIN_MPS && car.state !== 'offroad') recordCarHit(ctx.carHits, car.id, speed, -c.normalX, -c.normalY);
     if (speed <= MIN_IMPACT_MPS) continue;
     recordCollision(ctx, bike.id, 'npc', car.id, speed);
     if (judgeImpact(speed, ctx.world.params.fallSpeed) === 'fall') {

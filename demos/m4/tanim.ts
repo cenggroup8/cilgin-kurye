@@ -15,5 +15,5 @@ export const tanim: Tanim = {
     { veri: "Ping cevabı", kimden: "sunucuya" },
     { veri: "Ekran", kimden: "3D şehir, pusula, puan" },
   ],
-  sahte: "Telefondaki oyun gerçek M4 kodudur. Oyun sunucusu yerine M4'ün kayıtlı bir maçı oynatan sahte sunucusu vardır. Sahte sunucu motorları gerçek M3 fiziğiyle sürer; telefon kendi motorunu aynı kodla tahmin eder.",
+  sahte: "Telefondaki oyun gerçek M4 kodudur. Oyun sunucusu yerine M4'ün kayıtlı bir maçı oynatan sahte sunucusu vardır. Sahte sunucu ve telefonun sürüş tahmini, M4 içindeki aynı fizik modelini kullanır.",
 };

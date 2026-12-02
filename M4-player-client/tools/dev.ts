@@ -60,10 +60,10 @@ async function rebuild(): Promise<void> {
 await rebuild();
 
 const assets = new Map([
-  ["/cilgin-kurye-192.png", { file: join(ROOT, "..", "assets", "branding", "cilgin-kurye-192.png"), type: "image/png" }],
-  ["/cilgin-kurye-512.png", { file: join(ROOT, "..", "assets", "branding", "cilgin-kurye-512.png"), type: "image/png" }],
+  ["/cilgin-kurye-192.png", { file: join(ROOT, "assets", "cilgin-kurye-192.png"), type: "image/png" }],
+  ["/cilgin-kurye-512.png", { file: join(ROOT, "assets", "cilgin-kurye-512.png"), type: "image/png" }],
   ["/manifest.webmanifest", { file: join(ROOT, "manifest.webmanifest"), type: "application/manifest+json" }],
-  ["/city_plan.json", { file: join(ROOT, "..", "contracts", "city_plan.json"), type: "application/json" }],
+  ["/city_plan.json", { file: join(ROOT, "assets", "city_plan.json"), type: "application/json" }],
   ["/models/scooter.glb", { file: join(ROOT, "assets", "models", "scooter.glb"), type: "model/gltf-binary" }],
 ]);
 const server = createServer(async (req, res) => {

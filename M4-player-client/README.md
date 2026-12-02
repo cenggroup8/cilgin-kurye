@@ -4,7 +4,7 @@ M4 is the web page on each player's phone. The player scans a QR code or types t
 
 | Runs on | Technology | Requirements |
 |---|---|---|
-| Player phone, only the web browser, nothing to install. The page comes from M2 | TypeScript web page with Three.js for 3D, low poly models from one Blender file shared with the board buildings, MessagePack messages, the M3 physics code for prediction | R1 R2 R3 R5 R7 R8 R10 R11 |
+| Player phone, only the web browser, nothing to install. The page comes from M2 | TypeScript web page with Three.js for 3D, low poly models from one Blender file shared with the board buildings, MessagePack messages, local bike physics for prediction | R1 R2 R3 R5 R7 R8 R10 R11 |
 
 ## Inputs and outputs
 
@@ -25,9 +25,10 @@ src/
   net/         M4-3  network client
   screens/     M4-1  screens and HUD
   controls/    M4-2  buttons
-  predict/     M4-4  prediction (uses the M3 physics code)
+  predict/     M4-4  prediction and server reconciliation
   scene/       M4-5  3D city and scene
-assets/        M4-5  low poly models
+  physics-model/   bike physics shared by the phone and M4 replay
+assets/        M4-5  low poly models and the standalone city plan
 test/
   fake-server/ M4-2  fake server and recorded game
 ```
@@ -36,7 +37,8 @@ The player page combines the five packages using one connection. Each package ca
 
 ## Run and test
 
-Node.js 22.18 or newer (it runs TypeScript directly).
+Node.js 22.18 or newer. The build, tests, replay and 3D scene demo run from
+the `M4-player-client` folder on its own.
 
 ```
 npm ci
@@ -46,7 +48,8 @@ npm run dev         # phone page on port 5173; the game server is http://localho
 npm run dev -- --replay   # full M4 demo, game code 123456
 npm run dev -- --replay --delay-ms 150 --loss 0.05
 npm run dev -- --fake   # no game server: a small server that follows the contract (game code 123456)
-npm run build       # the page in dist/, for M2 to serve
+npm run dev:scene   # standalone 3D driving scene on port 5174
+npm run build       # page and assets in dist/, for M2 to serve
 ```
 
 `npm run dev` prints the address for a phone on the same Wi-Fi and a QR code of it: scan it with the
@@ -59,9 +62,9 @@ firewall on this network. The page is built again on every load. With `--replay`
 results screen to play again. Ride into your team's shop to pick up a package, then stop in the
 yellow delivery ring to score. Open **☰** to keep the obstacles for the whole match or to add
 delay and loss to your own connection. The recording also includes an earthquake.
-The demo server updates each bike from its controls using the same temporary physics as the
-local predictor. Open the same address on another phone
-to join the same match. The demo uses the shared city plan from `contracts/`.
+The demo server updates each bike using the same physics as the phone predictor.
+Open the same address on another phone to join the match. The demo loads the
+copy of the contract city plan in `assets/city_plan.json`.
 Tap **Tam ekran** to play without browser bars, including in Chrome on Android.
 If fullscreen is unavailable, the button shows instructions for the current browser.
 On iPhone, Safari’s Share → Add to Home Screen → Open as Web App opens the game from

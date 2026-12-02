@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BikePredictor, TICK_S } from '../src/predict/m3-predictor.ts';
-import { DemoPhysics, readCityPlan } from './fake-server/physics.ts';
+import { BikePredictor, TICK_S } from '../src/predict/bike-predictor.ts';
+import cityPlan from '../assets/city_plan.json' with { type: 'json' };
+import { DemoPhysics } from './fake-server/physics.ts';
 
 const start = { x: 30, z: 1.75, heading: 90, speed: 0, lean: 0, sliding: false, fallen: false };
 const calm = { obstacles: [], cars: [], quake: null };
@@ -10,7 +11,7 @@ const gas = (seq: number, steer = 0) => ({ seq, throttle: 1, brake: 0, steer });
 test('the phone predicts the same pose as the demo server', () => {
   const server = new DemoPhysics();
   server.spawn(3, start);
-  const phone = new BikePredictor(readCityPlan());
+  const phone = new BikePredictor(cityPlan);
   phone.reset(3, start, 0);
   for (let seq = 1; seq <= 75; seq++) {
     const control = gas(seq, seq > 40 ? 0.6 : 0);
@@ -28,7 +29,7 @@ test('the phone predicts the same pose as the demo server', () => {
 test('a late server state keeps the drawn pose and replays the newer controls', () => {
   const server = new DemoPhysics();
   server.spawn(0, start);
-  const phone = new BikePredictor(readCityPlan());
+  const phone = new BikePredictor(cityPlan);
   phone.reset(0, start, 0);
   for (let seq = 1; seq <= 30; seq++) {
     phone.track(gas(seq));
@@ -43,7 +44,7 @@ test('a late server state keeps the drawn pose and replays the newer controls', 
 });
 
 test('the drawn pose slides between two ticks', () => {
-  const phone = new BikePredictor(readCityPlan());
+  const phone = new BikePredictor(cityPlan);
   phone.reset(0, { ...start, speed: 10 }, 0);
   phone.track(gas(1));
   const first = phone.pose()!.x;

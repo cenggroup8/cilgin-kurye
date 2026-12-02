@@ -1,6 +1,6 @@
 import type { Control } from '../../src/controls/controls.ts';
-import cityPlan from '../../../contracts/city_plan.json' with { type: 'json' };
-import type { BikePose } from '../../src/predict/m3-predictor.ts';
+import cityPlan from '../../assets/city_plan.json' with { type: 'json' };
+import type { BikePose } from '../../src/predict/bike-predictor.ts';
 
 // The recording uses the phone game-state fields from M1-1 (#78).
 export const ticksPerSecond = 30;

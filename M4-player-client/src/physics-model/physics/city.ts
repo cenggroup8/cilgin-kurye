@@ -3,17 +3,17 @@
  * graph (where obstacles stand) and the ground (puddles, accident slow zones, earthquake grip).
  * The server and the phone build it the same way, so a prediction collides like the server.
  */
-import { BIKE_STAGES } from './bike/index.js';
-import type { BikeTuning } from './bike/tuning.js';
-import { COLLIDE_STAGES, colliderSurface } from './collide/index.js';
-import { EMPTY_STAGES, type PhysicsStages } from './step.js';
-import type { PhysicsParams, QuakeArea } from './types.js';
-import { createWorld, type PhysicsWorld } from './world.js';
-import { fromContractHeading, fromContractPoint } from '../common/coords.js';
-import type { Obstacle } from '../common/types.js';
-import { graphFromCityPlan, type CityPlan as RoadPlan } from '../traffic/graph/cityPlan.js';
-import { fromContractObstacles, type ContractObstacle } from '../traffic/npc/contract.js';
-import type { NpcCarPose } from '../traffic/npc/types.js';
+import { BIKE_STAGES } from './bike/index.ts';
+import type { BikeTuning } from './bike/tuning.ts';
+import { COLLIDE_STAGES, colliderSurface } from './collide/index.ts';
+import { EMPTY_STAGES, type PhysicsStages } from './step.ts';
+import type { PhysicsParams, QuakeArea } from './types.ts';
+import { createWorld, type PhysicsWorld } from './world.ts';
+import { fromContractHeading, fromContractPoint } from '../common/coords.ts';
+import type { Obstacle } from '../common/types.ts';
+import { graphFromCityPlan, type CityPlan as RoadPlan } from '../traffic/graph/cityPlan.ts';
+import { fromContractObstacles, type ContractObstacle } from '../traffic/npc/contract.ts';
+import type { NpcCarPose } from '../traffic/npc/types.ts';
 
 /** The fields of the city plan the physics needs. */
 export interface WorldPlan extends RoadPlan {

@@ -40,6 +40,6 @@ async function ac(): Promise<void> {
       durdur(eski);
     });
   }
-  surec = modulSureci(demo, "M4-player-client", `node --import tsx tools/dev.ts --replay --port ${PORT} --delay-ms ${ag.delayMs} --loss ${ag.loss}`);
+  surec = modulSureci(demo, "M4-player-client", `node tools/dev.ts --replay --port ${PORT} --delay-ms ${ag.delayMs} --loss ${ag.loss}`);
 }
 await ac();

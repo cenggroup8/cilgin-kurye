@@ -7,7 +7,7 @@ import { CarLayer } from "../../src/scene/cars.ts";
 import { buildCity } from "../../src/scene/city.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
 import type { CityPlan, ScenePlayer } from "../../src/scene/types.ts";
-import planJson from "./city_plan.json" with { type: "json" };
+import planJson from "../../assets/city_plan.json" with { type: "json" };
 
 const plan = planJson as unknown as CityPlan;
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);

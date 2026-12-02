@@ -1,23 +1,19 @@
-// The demo server rides every motorcycle with the M3 physics, like M1 will:
+// The replay server shares the bike model with the phone:
 // buildings, the outer wall, obstacles, puddles, the earthquake, reverse,
 // sliding, crashes and a fall penalty after which the rider stands up.
-import { readFileSync } from 'node:fs';
-import { fromContractHeading, fromContractPoint, toContractHeading } from '../../../M3-physics-traffic/src/common/coords.ts';
-import type { Obstacle } from '../../../M3-physics-traffic/src/common/types.ts';
+import cityPlan from '../../assets/city_plan.json' with { type: 'json' };
+import { fromContractHeading, fromContractPoint, toContractHeading } from '../../src/physics-model/common/coords.ts';
+import type { Obstacle } from '../../src/physics-model/common/types.ts';
 import {
   CITY_STAGES, addBike, cityWorld, removeBike, stepPhysics, worldCars, worldObstacles, worldQuake,
-  type ContractQuake, type SeenCar, type WorldPlan,
-} from '../../../M3-physics-traffic/src/physics/index.ts';
-import type { ContractObstacle } from '../../../M3-physics-traffic/src/traffic/npc/contract.ts';
+  type ContractQuake, type SeenCar,
+} from '../../src/physics-model/physics/index.ts';
+import type { ContractObstacle } from '../../src/physics-model/traffic/npc/contract.ts';
 import type { Control } from '../../src/controls/controls.ts';
-import type { BikePose } from '../../src/predict/m3-predictor.ts';
+import type { BikePose } from '../../src/predict/bike-predictor.ts';
 
 export const PENALTY_TICKS = 3 * 30;
 const TICK_S = 1 / 30;
-
-export function readCityPlan(): WorldPlan {
-  return JSON.parse(readFileSync(new URL('../../../contracts/city_plan.json', import.meta.url), 'utf8')) as WorldPlan;
-}
 
 export interface DemoScene {
   obstacles: readonly ContractObstacle[];
@@ -26,7 +22,7 @@ export interface DemoScene {
 }
 
 export class DemoPhysics {
-  readonly world = cityWorld(readCityPlan());
+  readonly world = cityWorld(cityPlan);
   private readonly standAt = new Map<number, number>();
   private obstacleKey = '';
   private obstacles: Obstacle[] = [];

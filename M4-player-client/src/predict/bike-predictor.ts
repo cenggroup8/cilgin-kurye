@@ -1,13 +1,11 @@
-// The own motorcycle with the M3 physics (#69, #80): the same code as the server,
-// so buildings, the outer wall, obstacles, puddles, the earthquake, reverse and
-// sliding are predicted like the server does them. Poses here are in contracts
-// coordinates (x east, z south, heading in degrees clockwise from north).
-import { fromContractHeading, fromContractPoint, toContractHeading } from '../../../M3-physics-traffic/src/common/coords.ts';
+// The phone and the replay server use the same local bike model. Poses use
+// contract coordinates (x east, z south, heading in degrees clockwise from north).
+import { fromContractHeading, fromContractPoint, toContractHeading } from '../physics-model/common/coords.ts';
 import {
   CITY_STAGES, Predictor, setupCityWorld, worldCars, worldObstacles, worldQuake,
   type BikeState, type ContractQuake, type DrawPose, type SeenCar, type WorldPlan,
-} from '../../../M3-physics-traffic/src/physics/index.ts';
-import type { ContractObstacle } from '../../../M3-physics-traffic/src/traffic/npc/contract.ts';
+} from '../physics-model/physics/index.ts';
+import type { ContractObstacle } from '../physics-model/traffic/npc/contract.ts';
 import type { Control } from './types.ts';
 
 export type { WorldPlan };

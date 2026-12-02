@@ -5,7 +5,7 @@ import { ObstacleLayer, placeObstacle } from "../../src/scene/obstacles.ts";
 import { quakeShake } from "../../src/scene/scene.ts";
 import { blendCar, lerpHeading, SnapshotBuffer } from "../../src/scene/snapshots.ts";
 import type { CityPlan, SceneCar } from "../../src/scene/types.ts";
-import planJson from "./city_plan.json" with { type: "json" };
+import planJson from "../../assets/city_plan.json" with { type: "json" };
 
 const plan = planJson as unknown as CityPlan;
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);

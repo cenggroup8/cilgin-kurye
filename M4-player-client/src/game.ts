@@ -1,7 +1,7 @@
 import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
-import { BikePredictor, TICK_S, type WorldPlan } from './predict/m3-predictor.ts';
+import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
 import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
 import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';

@@ -4,46 +4,40 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AdminHandler, type Result } from "../../M1-game-server/src/admin/admin.js";
+import { AdminHandler } from "../../M1-game-server/src/admin/admin.js";
 import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
 import { candidatePositions, Deliveries } from "../../M1-game-server/src/delivery/index.js";
 import type { PlayerView, Point } from "../../M1-game-server/src/delivery/index.js";
-import { ObstacleList } from "../../M1-game-server/src/hazards/obstacles.js";
-import { Penalties } from "../../M1-game-server/src/hazards/penalties.js";
-import { Quakes } from "../../M1-game-server/src/hazards/quakes.js";
+import { createHazards, type Hazards } from "../../M1-game-server/src/hazards/hazards-step.js";
+import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
+import { emptyTickInput } from "../../M1-game-server/src/loop/types.js";
 import { Match, TICKS_PER_SECOND } from "../../M1-game-server/src/match/match.js";
+import { createInitialWorld, defaultPose, MAX_PLAYERS } from "../../M1-game-server/src/state/world.js";
 import { FakeRng, fakeTravel } from "../../M1-game-server/test/delivery-fakes.js";
 import { demoBaslat, REPO } from "../ortak/kit.js";
 import { tanim } from "./tanim.js";
 import { etkiHesapla } from "./etki.js";
 
 const plan = JSON.parse(readFileSync(join(REPO, "contracts/city_plan.json"), "utf8"));
-const HENUZ_YOK: Result = { ok: false, error: "kodu_henuz_yok" };
 
 // --- gerçek M1 parçaları ---------------------------------------------------
 const params = new ParamRegistry(PARAMS);
 let match = new Match();
 let deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
-let obstacles = new ObstacleList({ params, clock: match });
-let penalties = new Penalties({ params, clock: match });
-let quakes = kurDeprem();
+/**
+ * Ceza, engel listesi, deprem, kendiliğinden çıkan engeller ve “oyuncunun önüne koy”: hepsi M1'in
+ * gerçek `createHazards` kodundan gelir, demo bu parçalara ayrıca dokunmaz. Oyun saati `match`'ten
+ * gelir. Motorların yeri her tik `world.poses`'a yazılır. Demoda tahta bağlı değil sayılır:
+ * admin depremi doğrudan başlar.
+ */
+let world = createInitialWorld();
+let rng = new SeededRng(396);
+let hazards = kurTehlike();
+let { obstacles, penalties, quakes } = hazards;
 let admin = kurAdmin();
-/** Gerçek deprem kodu (M1-4). Demoda tahta bağlı değil sayılır: admin depremi doğrudan başlar. */
-function kurDeprem() {
-  return new Quakes({
-    params,
-    clock: match,
-    plan,
-    board: { connected: false, vibrate: () => false },
-    // Dizinin sırası oyuncu numarasıdır; motoru olmayan yer "düşmüş" sayılır, depremden etkilenmez.
-    players: () => Array.from({ length: 8 }, (_, no) => {
-      const m = motorlar.get(no);
-      return m ? { x: m.x, z: m.z, fallen: penalties.remainingTicks(no) > 0 } : { x: 0, z: 0, fallen: true };
-    }),
-    obstacles: { closeRoad: (s, o) => obstacles.closeRoad(s, o) },
-    penalties: { onFall: (no) => penalties.onFall(no) },
-  });
+function kurTehlike(): Hazards {
+  return createHazards({ params, plan, board: { connected: false, vibrate: () => false }, clock: match });
 }
 function kurAdmin() {
   return new AdminHandler({
@@ -55,22 +49,14 @@ function kurAdmin() {
     resume: () => match.resume(),
     end: () => match.end(deliveries.scores()),
     reset: () => {
-      obstacles.clear();
-      penalties.clear();
+      hazards.clear(world);
       deliveries.reset();
-      quakes.clear();
       for (const p of match.roster) deliveries.removePlayer(p.playerNo);
       motorlar.clear();
       return match.reset();
     },
   },
-  hazards: {
-    addObstacle: (o) => obstacles.addObstacle(o),
-    removeObstacle: (id) => obstacles.removeObstacle(id),
-    closeRoad: (s) => obstacles.closeRoad(s),
-    obstacleAhead: () => HENUZ_YOK,
-    quake: (mag, zone) => quakes.quake(mag, zone),
-  },
+  hazards: hazards.control,
   network: { newGameCode: () => olay("kod", "M2'den yeni oyun kodu istendi") },
   sinks: Object.fromEntries((["M2", "M3", "M4", "M6"] as const).map((m) => [m, (ad: string, deger: number) => {
     demo?.say("o-param", { [m]: `${ad}=${deger}` });
@@ -83,15 +69,17 @@ function sifirdanKur(): void {
   params.resetAll();
   match = new Match();
   deliveries = new Deliveries({ plan, params, rng: new FakeRng(396) });
-  obstacles = new ObstacleList({ params, clock: match });
-  penalties = new Penalties({ params, clock: match });
-  quakes = kurDeprem();
+  world = createInitialWorld();
+  rng = new SeededRng(396);
+  hazards = kurTehlike();
+  ({ obstacles, penalties, quakes } = hazards);
   admin = kurAdmin();
 }
 let topluGonderim = false;
 
 // --- sahte M3: yollar boyunca hedefe yürüyen motorlar ------------------------
-interface Motor { x: number; z: number; hiz: number; hedef?: string; yol: Point[]; dustu: boolean }
+/** `yon`: gidiş yönü, derece, kuzeyden saat yönünde (contracts/); “oyuncunun önüne koy” bunu kullanır. */
+interface Motor { x: number; z: number; hiz: number; yon: number; hedef?: string; yol: Point[]; dustu: boolean }
 const motorlar = new Map<number, Motor>();
 const yolculuk = fakeTravel(candidatePositions(plan));
 let hizKati = 1;
@@ -100,8 +88,8 @@ const insanlar = new Map<string, { no: number; ad: string; bagli: boolean }>();
 
 const olay = (tip: string, metin: string, sinif = "") => demo?.yayinla("olay", { tip, metin, sinif });
 const SEBEP: Record<string, string> = {
-  team_full: "takım dolu", wrong_phase: "bu aşamada yapılamaz", out_of_range: "sınır dışı değer", unknown_road: "böyle bir yol yok",
-  kodu_henuz_yok: "bu kısmın kodu henüz yok", quake_active: "zaten süren bir deprem var", not_in_lobby: "oyun lobide değil", bad_args: "eksik ya da yanlış bilgi",
+  team_full: "takım dolu", wrong_phase: "bu aşamada yapılamaz", out_of_range: "sınır dışı değer", unknown_road: "böyle bir yol yok (ya da motorun 40 m önünde yol yok)",
+  unknown_player: "böyle bir oyuncu yok ya da düşmüş, yolda değil", quake_active: "zaten süren bir deprem var", not_in_lobby: "oyun lobide değil", bad_args: "eksik ya da yanlış bilgi",
   unknown_param: "böyle bir ayar yok", bad_value: "geçersiz değer", no_players: "oyuncu yok", not_paused: "oyun duraklatılmamış",
   cannot_pause: "şu an duraklatılamaz", not_running: "çalışan bir maç yok", unknown_obstacle: "böyle bir engel yok", unknown_lane: "böyle bir şerit yok", bad_team: "böyle bir takım yok", full: "oyun dolu",
 };
@@ -145,6 +133,7 @@ function motorYuru(no: number, hedef: Point, dustu: boolean): Motor {
   while (kalan > 0 && m.yol.length) {
     const n = m.yol[0]!;
     const d = Math.hypot(n.x - m.x, n.z - m.z);
+    if (d > 1e-9) m.yon = (Math.atan2(n.x - m.x, -(n.z - m.z)) * 180 / Math.PI + 360) % 360;
     if (d <= kalan) {
       m.x = n.x;
       m.z = n.z;
@@ -158,6 +147,43 @@ function motorYuru(no: number, hedef: Point, dustu: boolean): Motor {
     m.hiz = m.yol.length ? 22 : 0; // vardığında durur: teslimat durunca yapılır
   }
   return m;
+}
+
+/**
+ * Gerçek M1 kodunun bir tiki: ceza süresi, engellerin süresi, depremin süresi ve kendiliğinden çıkan
+ * engeller. Yalnız oyun saati çalışırken çağrılır (duraklatmada hiçbir şey ilerlemez).
+ * Bittiği ya da çıktığı, `createHazards`'ın önceki ve sonraki durumu karşılaştırılarak sayfaya yazılır.
+ */
+function tehlikeTik(): void {
+  world.tick = tikNo;
+  for (let no = 0; no < MAX_PLAYERS; no++) {
+    const m = motorlar.get(no);
+    // Motoru olmayan yer “düşmüş” sayılır: ne depremden etkilenir ne de engeli uzak tutar.
+    world.poses[no] = m ? { ...defaultPose(), x: m.x, z: m.z, heading: m.yon, speed: m.hiz, fallen: m.dustu } : { ...defaultPose(), fallen: true };
+  }
+  const onceki = new Map(obstacles.items.map((o) => [o.id, o]));
+  const oncekiDeprem = quakes.active;
+  const cezali = world.poses.map((_, no) => no).filter((no) => penalties.remainingTicks(no) > 0);
+  hazards.step.update(world, emptyTickInput(), rng);
+  for (const [id, o] of onceki) {
+    if (obstacles.items.some((x) => x.id === id)) continue;
+    demo?.say("o-olay", o);
+    olay("engelBitti", `${ENGEL[o.type]} engelinin süresi doldu ve kalktı`);
+  }
+  for (const o of obstacles.items) {
+    if (onceki.has(o.id) || o.source !== "random") continue;
+    demo?.say("o-olay", o);
+    olay("engelCikti", `${ENGEL[o.type]} kendiliğinden çıktı: yol ${o.segment}, ${o.lane ? `şerit ${o.lane}` : "tüm yol"}, ${Math.round((o.endTick - obstacles.ticks) / TICKS_PER_SECOND)} saniye kalacak`);
+  }
+  if (oncekiDeprem && !quakes.active) {
+    demo?.say("o-olay", oncekiDeprem);
+    olay("depremBitti", "Deprem bitti", "iyi");
+  }
+  for (const no of cezali) {
+    if (penalties.remainingTicks(no) > 0) continue;
+    demo?.say("o-olay", { player: no });
+    olay("kaldir", `${isim(no)} için ceza bitti: M3'e “motoru kaldır”`, "iyi");
+  }
 }
 
 /** Bir oyun tiki: gerçek parçalar M1 planındaki sırayla çağrılır. */
@@ -175,22 +201,10 @@ function tik(): void {
       if (motorlar.has(p.playerNo)) continue;
       deliveries.addPlayer(p.playerNo, p.team);
       const depo = plan.stores[p.team].pickup;
-      motorlar.set(p.playerNo, { x: depo.x + (depo.x < 250 ? 60 : -60) + (p.playerNo % 2) * 12, z: yolda(depo.z), hiz: 0, yol: [], dustu: false });
+      motorlar.set(p.playerNo, { x: depo.x + (depo.x < 250 ? 60 : -60) + (p.playerNo % 2) * 12, z: yolda(depo.z), hiz: 0, yon: 0, yol: [], dustu: false });
     }
   }
-  for (const o of obstacles.tick()) {
-    demo?.say("o-olay", o);
-    olay("engelBitti", `${ENGEL[o.type]} engelinin süresi doldu ve kalktı`);
-  }
-  const biten = quakes.tick();
-  if (biten) {
-    demo?.say("o-olay", biten);
-    olay("depremBitti", "Deprem bitti", "iyi");
-  }
-  for (const k of penalties.tick()) {
-    demo?.say("o-olay", k);
-    olay("kaldir", `${isim(k.player)} için ceza bitti: M3'e “motoru kaldır”`, "iyi");
-  }
+  if (match.clockRunning) tehlikeTik();
   if (!match.canMove) return;
   const gorus: PlayerView[] = match.roster.map((p) => {
     const d = deliveries.player(p.playerNo, match.gameTimeTicks);

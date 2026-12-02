@@ -18,7 +18,7 @@ canvas.sehir.secilir { cursor: crosshair; }
 .ayarliste li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 9px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; font-size: 14.5px; }
 .ayarliste li:hover { background: var(--zemin); } .ayarliste li.secili { border-color: var(--mavi); background: #eef4ff; }
 .ayarliste b { font-variant-numeric: tabular-nums; }
-.nokta { width: 10px; height: 10px; border-radius: 50%; background: var(--yesil); } .nokta.gonderilir { background: var(--mavi); } .nokta.bekliyor { background: #b9c0c9; }
+.nokta { width: 10px; height: 10px; border-radius: 50%; background: var(--yesil); } .nokta.gonderilir { background: var(--mavi); }
 .etiketler { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soluk); margin-top: 8px; } .etiketler .nokta { display: inline-block; margin-right: 5px; }
 .ayardetay h2 { margin: 0; font-size: 22px; } .ayardetay .teknik { font: 13px ui-monospace, Menlo, monospace; color: var(--soluk); }
 .ikialan { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
@@ -60,7 +60,7 @@ canvas.sehir.secilir { cursor: crosshair; }
 </section>
 <section data-g="ayar" class="ayarlar">
   <div class="kart"><div class="secici" id="aGrup"></div><div class="secici" id="aOyuncu" style="margin-top:8px"></div>
-    <div class="etiketler"><span><i class="nokta"></i>M1 kullanır</span><span><i class="nokta gonderilir"></i>başka modüle gider</span><span><i class="nokta bekliyor"></i>kodu bekliyor</span></div>
+    <div class="etiketler"><span><i class="nokta"></i>M1 kullanır</span><span><i class="nokta gonderilir"></i>başka modüle gider</span></div>
     <ul class="ayarliste" id="aListe"></ul></div>
   <div class="kart ayardetay">
     <h2 id="aAd"></h2><div class="teknik" id="aTeknik"></div>

@@ -3,6 +3,9 @@
 import { Deliveries, candidatePositions } from "../../M1-game-server/src/delivery/index.js";
 import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/index.js";
 import { ObstacleList } from "../../M1-game-server/src/hazards/obstacles.js";
+import { Roads } from "../../M1-game-server/src/hazards/roads.js";
+import { Spawner } from "../../M1-game-server/src/hazards/spawner.js";
+import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import { Penalties } from "../../M1-game-server/src/hazards/penalties.js";
 import { Quakes } from "../../M1-game-server/src/hazards/quakes.js";
 import { Match, TICKS_PER_SECOND } from "../../M1-game-server/src/match/match.js";
@@ -90,6 +93,30 @@ export function etkiHesapla(plan: DeliveryCityPlan, simdiOku: Oku, ad: string, d
       return tik / TICKS_PER_SECOND;
     };
     return { tur: "sure", baslik: "Engel yolda kaç saniye kalır?", simdi: kal(simdiOku), yeni: kal(yeniOku), enCok: 180, not: "Gerçek engel listesi, engel kendiliğinden kalkana kadar çalıştırıldı. Yeni değer, sonradan konan engellerde geçerlidir." };
+  }
+  const sikilik = /^obstacles\.(\w+)\.rate_per_min$/.exec(ad);
+  if (sikilik) {
+    // Gerçek rastgele engel kodu, sabit tohumla 10 dakika oyun süresi koşar; her dakikanın sonunda toplam kaç engel çıkmış.
+    const DAKIKA = 10;
+    const say = (oku: Oku) => {
+      const l = new ObstacleList({ params: { get: oku }, clock: { clockRunning: true } });
+      const s = new Spawner({ params: { get: oku }, roads: new Roads(plan), obstacles: l, riders: () => [] });
+      const r = new SeededRng(396);
+      const rng = { next: () => r.nextFloat() };
+      let n = 0;
+      const toplam: number[] = [];
+      for (let t = 1; t <= DAKIKA * 60 * TICKS_PER_SECOND; t++) {
+        n += s.tick(rng).filter((o) => o.type === sikilik[1]).length;
+        l.tick();
+        if (t % (60 * TICKS_PER_SECOND) === 0) toplam.push(n);
+      }
+      return toplam;
+    };
+    return {
+      tur: "cizgi", baslik: "Bu engel 10 dakikada toplam kaç kez çıkar?", birim: "engel", xAd: "oyun dakikası", x: Array.from({ length: DAKIKA }, (_, i) => String(i + 1)),
+      seriler: ikili(say),
+      not: "Gerçek rastgele engel kodu, sabit tohumla 10 oyun dakikası çalıştırıldı (yakınlarında oyuncu yokmuş gibi). Gerçek oyunda oyuncuya yakın yerler elenir, bu yüzden sayı biraz daha düşük olabilir.",
+    };
   }
   const deprem = (oku: Oku) => new Quakes({
     params: { get: oku }, clock: { clockRunning: true }, plan, board: { connected: false, vibrate: () => false },

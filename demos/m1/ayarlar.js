@@ -1,6 +1,5 @@
 // Her ayarın Türkçe adı, ne işe yaradığı ve neyi etkilediği.
 // durum "m1": M1 bu ayarı kullanır. "gonderilir": M1 sınırı kontrol edip sahibine yollar.
-// "bekliyor": ayar M1'in ama onu okuyan kod henüz ana dalda yok.
 export const GRUPLAR = { game: "Oyun", obstacles: "Engeller", players: "Oyuncular", physics: "Fizik", quake: "Deprem", net: "Telefon ağı", board: "LED tahtası" };
 const ENGEL = { heavy_traffic: "Yoğun trafik", road_work: "Yol çalışması", accident: "Kaza", puddle: "Su birikintisi" };
 const MODUL = { M2: "M2 (ağ)", M3: "M3 (fizik ve trafik)", M4: "M4 (telefon oyunu)", M6: "M6 (LED tahtası)" };
@@ -40,7 +39,7 @@ export function acikla(p) {
   else if ((m = /^obstacles\.(\w+)\.(rate_per_min|duration_s)$/.exec(p.name))) {
     const e = ENGEL[m[1]];
     if (m[2] === "duration_s") { ad = `${e}: yolda kalma süresi (s)`; ne = `Konan bir “${e.toLowerCase()}” engeli bu kadar sonra kendiliğinden kalkar.`; etki = "Engelin haritada ve yolda kalma süresi."; }
-    else { ad = `${e}: kendiliğinden çıkma sıklığı (dakikada)`; ne = "Engelin admin koymadan, rastgele kaç kez çıkacağı."; etki = "Oyun sırasında kendiliğinden beliren engeller."; }
+    else { ad = `${e}: kendiliğinden çıkma sıklığı (dakikada)`; ne = "Engelin admin koymadan, rastgele dakikada ortalama kaç kez çıkacağı. Hiçbir oyuncunun 40 metre yakınına ve aynı yerde aynı türün üstüne çıkmaz; duraklatınca çıkmaz."; etki = "Oyun sırasında kendiliğinden beliren engeller."; }
   } else if ((m = /^players\.(\d)\.(far_chance|speed_factor)$/.exec(p.name))) {
     if (m[2] === "far_chance") { ad = `Oyuncu ${m[1]}: uzak adres olasılığı (0–1)`; ne = "Bu oyuncu paket alınca adresin uzak yarıdan seçilme olasılığı."; etki = "Oyuncunun teslimat uzaklığı ve puanı."; }
     else { ad = `Oyuncu ${m[1]}: hız çarpanı`; ne = "Yalnız bu oyuncunun motorunun hızı bu sayıyla çarpılır."; etki = "Oyuncular arasında güç dengesi."; }
@@ -52,6 +51,5 @@ export function acikla(p) {
     if (m[1] !== undefined) not = "Ana daldaki M2 kodu ağ kötüleştirmeyi şu an yalnız tahta bağlantısına uygular.";
   } else [ad, ne, etki] = [p.name, p.label, ""];
   let durum = p.owner === "M1" ? "m1" : "gonderilir";
-  if (p.owner === "M1" && p.name.endsWith("rate_per_min")) { durum = "bekliyor"; not = "Engelleri kendiliğinden çıkaran kod henüz ana dalda yok. Değer saklanır, etkisi gösterilemez."; }
   return { ad, ne, etki, durum, not, modul: MODUL[p.owner] ?? "M1" };
 }

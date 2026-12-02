@@ -169,6 +169,12 @@ function tablolar(d) {
       el("td", {},
         p.oyunda ? ver(`${p.ad}: Düşür`, "dusur", { no: p.no }) : null,
         p.oyunda ? ver(`${p.ad}: Beni bul`, "bul", { no: p.no }) : null,
+        p.oyunda ? el("button", { title: "Seçili engel türünü motorun önündeki yola koyar", onclick: () => {
+          const tur = ENGEL_ADI[arac] ? arac : "puddle"; // “Yolu kapat” ya da “Engel sil” seçiliyken su birikintisi
+          const yazi = `${p.ad}'in önüne ${ENGEL_ADI[tur].toLowerCase()} koy`;
+          sunum.girdi(yazi);
+          komut(yazi, "obstacle_ahead", { player: p.no, type: tur });
+        } }, "Önüne engel koy") : null,
         p.insan ? ver(`${p.ad}: ${p.bagli ? "Bağlantıyı kopar" : "Geri döndür"}`, "kopma", { no: p.no }) : null,
         !p.oyunda && !p.insan ? "–" : null))) : [el("tr", {}, el("td", { colspan: "6" }, "Henüz oyuncu yok."))]));
   }

@@ -62,7 +62,7 @@ describe('motorcycle against an NPC car', () => {
     expect(bike.fallen).toBe(false);
     expect(bike.speed).toBeCloseTo(0, 9);
     expect(bike.x).toBeGreaterThanOrEqual(CAR_HALF_LENGTH + 0.6);
-    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(4, 9) }]);
+    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(4, 9), pushX: expect.closeTo(-1, 6), pushY: expect.closeTo(0, 6) }]);
   });
 
   it('a hit exactly at the fall speed does not make it fall', () => {
@@ -204,7 +204,7 @@ describe('CarHit and events over two substeps and several motorcycles', () => {
   it('one CarHit per car with the largest speed, and one collision event, in both orders', () => {
     for (const [a, b] of [[3, 5], [5, 3]]) {
       const out = twoHits(a, b);
-      expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(5, 9) }]);
+      expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(5, 9), pushX: expect.closeTo(-1, 6), pushY: expect.closeTo(0, 6) }]);
       expect(kinds(out.events)).toEqual(['collision:0:npc:7']);
       expect(impactOf(out.events)).toBeCloseTo(5, 9);
     }
@@ -214,7 +214,7 @@ describe('CarHit and events over two substeps and several motorcycles', () => {
     const out = twoHits(3, 7);
     expect(kinds(out.events)).toEqual(['collision:0:npc:7', 'fall:0:npc']);
     expect(impactOf(out.events, 0)).toBeCloseTo(7, 9);
-    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(7, 9) }]);
+    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(7, 9), pushX: expect.closeTo(-1, 6), pushY: expect.closeTo(0, 6) }]);
   });
 
   it('two motorcycles that hit the same car in one tick give one CarHit with the larger speed', () => {
@@ -224,7 +224,7 @@ describe('CarHit and events over two substeps and several motorcycles', () => {
     const b1 = addBike(world, 1, { x: -CAR_HALF_LENGTH - 0.3, y: 0, heading: 0 });
     b1.speed = 4;
     const out = step(world, [car(7, 0, 0, 0)]);
-    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(4, 9) }]);
+    expect(out.carHits).toEqual([{ carId: 7, impactSpeed: expect.closeTo(4, 9), pushX: expect.closeTo(1, 6), pushY: expect.closeTo(0, 6) }]);
     expect(kinds(out.events)).toEqual(['collision:0:npc:7', 'collision:1:npc:7']);
   });
 });

@@ -17,6 +17,6 @@
     "noEmit": true
   },
   "include": [
-    "src", "tools", "test/net", "test/scene", "test/predict.test.ts", "test/predict-m3.test.ts", "test/fake-server/physics.ts"
+    "src", "tools", "test/net", "test/scene", "test/predict-m3.test.ts", "test/fake-server/physics.ts"
   ]
 }

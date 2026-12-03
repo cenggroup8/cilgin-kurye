@@ -18,12 +18,40 @@ const ROW_LABELS: Readonly<Record<string, string>> = {
 };
 
 const COLUMN_LABELS: Readonly<Record<string, string>> = {
-  rate_per_min: 'Sıklık (/dk)', duration_s: 'Süre (s)', effect: 'Etki (0–1)',
+  rate_per_min: 'Sıklık (/dk)', duration_s: 'Süre (s)', speed_mps: 'Hız sınırı (m/s)', effect: 'Etki (0–1)',
   far_chance: 'Uzak nokta olasılığı', speed_factor: 'Hız çarpanı',
-  'up.delay_ms': '↑ gecikme (ms)', 'up.jitter_ms': '↑ jitter (ms)', 'up.loss_pct': '↑ kayıp (%)',
-  'down.delay_ms': '↓ gecikme (ms)', 'down.jitter_ms': '↓ jitter (ms)', 'down.loss_pct': '↓ kayıp (%)',
+  'up.delay_ms': '↑ Gecikme (ms)', 'up.jitter_ms': '↑ Dalgalanma (ms)', 'up.loss_pct': '↑ Kayıp (%)',
+  'down.delay_ms': '↓ Gecikme (ms)', 'down.jitter_ms': '↓ Dalgalanma (ms)', 'down.loss_pct': '↓ Kayıp (%)',
   fps_limit: 'Kare hızı sınırı',
 };
+
+const FIELD_LABELS: Readonly<Record<string, string>> = {
+  'game.bots': 'Başlangıçta boş yerleri dolduran bot sayısı',
+  'game.penalty_s': 'Düşme sonrası ceza süresi (s)',
+  'game.delivery_base': 'Teslimat başına temel puan',
+  'game.delivery_bonus': 'Tahmini yolculuk süresinin saniye başına ek puanı',
+  'game.delivery_radius_m': 'Teslimat alanı yarıçapı (m)',
+  'physics.top_speed_mps': 'Motosikletin azami hızı (m/s)',
+  'physics.grip': 'Normal yolda tutuş',
+  'physics.grip_puddle': 'Su birikintisinde tutuş',
+  'physics.fall_speed_mps': 'Motosikleti düşüren çarpışma hızı (m/s)',
+  'physics.npc_count': 'Trafikteki araç sayısı',
+  'physics.npc_speed_mps': 'Trafik aracının açık yoldaki hızı (m/s)',
+  'physics.npc_hit_stop_s': 'Çarpışma sonrası trafik aracının durma süresi (s)',
+  'physics.bot_skill': 'Bot becerisi (0 düşük, 1 yüksek)',
+  'quake.strength': 'Deprem şiddeti çarpanı',
+  'quake.radius_per_mag_m': 'Şiddet kademesi başına etki yarıçapı (m)',
+  'quake.duration_s': 'Deprem süresi (s)',
+  'quake.road_close_s': 'Deprem sonrası yolun kapalı kalma süresi (s)',
+  'quake.grip': 'Deprem bölgesinde yol tutuşu',
+  'board.state_hz': 'Tahtaya saniyede gönderilen durum sayısı',
+  'board.brightness': 'LED parlaklığı',
+  'board.max_ma': 'LED akım sınırı (mA)',
+};
+
+export function fieldLabel(name: string, fallback = name): string {
+  return Object.hasOwn(FIELD_LABELS, name) ? FIELD_LABELS[name]! : fallback;
+}
 
 /** Where one parameter goes: a single field, or a cell of a table (row × column). */
 export type Place =

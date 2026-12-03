@@ -446,7 +446,7 @@
     linear-gradient(135deg, var(--ink-3) 50%, transparent 50%) right 8px center / 5px 5px no-repeat, var(--bg);
 }
 .ck-admin .map-density {
-  display: flex; align-items: center; flex: 1 1 11rem; gap: var(--s2); min-height: 2.5rem; padding: 0 8px;
+  display: flex; align-items: center; flex: 1 1 15rem; gap: var(--s2); min-height: 2.5rem; padding: 0 8px;
   border: 1px solid var(--edge-2); border-radius: var(--r-s); font-size: .82rem; color: var(--ink-2);
 }
 .ck-admin .map-density output { min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }

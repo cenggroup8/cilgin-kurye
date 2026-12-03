@@ -1,4 +1,5 @@
 import type { Phase } from '../comm/protocol.ts';
+import { fieldLabel } from '../params/paramModel.ts';
 
 // Words and numbers on the page, in one place.
 
@@ -117,12 +118,11 @@ const MARK_LABELS: Readonly<Record<string, string>> = {
 
 /**
  * Text for a change mark. The match commands keep the labels of the M5-1 top bar
- * (`commandLabel`); other commands get a Turkish name here, and a changed parameter is shown
- * by its name, as the parameter list calls it.
+ * (`commandLabel`); known fields use the same label as the parameter form.
  */
 export function markLabel(name: string, commandLabel: (name: string) => string): string {
   const fromTopbar = commandLabel(name);
   if (fromTopbar !== name) return fromTopbar;
   if (Object.hasOwn(MARK_LABELS, name)) return MARK_LABELS[name]!;
-  return name.includes('.') ? `Parametre ${name}` : name;
+  return name.includes('.') ? fieldLabel(name, `Parametre ${name}`) : name;
 }

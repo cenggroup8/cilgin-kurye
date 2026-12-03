@@ -3,6 +3,7 @@
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
 import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
 import type { CommandResult, Parameter } from '../comm/protocol.ts';
+import { fieldLabel } from '../params/paramModel.ts';
 
 export interface ToolbarCallbacks {
   onToolChange(tool: ToolType): void;
@@ -119,11 +120,10 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   density.className = 'map-density';
   const densityLabel = document.createElement('label');
   densityLabel.htmlFor = 'map-traffic';
-  densityLabel.textContent = 'Trafik';
+  densityLabel.textContent = fieldLabel('physics.npc_count');
   const densityInput = document.createElement('input');
   densityInput.type = 'range';
   densityInput.id = densityLabel.htmlFor;
-  densityInput.title = 'NPC araç sayısı';
   const densityOutput = document.createElement('output');
   densityOutput.htmlFor.add(densityInput.id);
   density.append(densityLabel, densityInput, densityOutput);

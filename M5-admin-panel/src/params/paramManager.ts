@@ -2,7 +2,7 @@ import './params.css';
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
 import {
-  cellKey, checkValue, columnLabel, formatValue, groupLabel, layout, rowLabel, serverError, stepOf,
+  cellKey, checkValue, columnLabel, fieldLabel, formatValue, groupLabel, layout, rowLabel, serverError, stepOf,
   type Section,
 } from './paramModel.ts';
 
@@ -68,7 +68,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement): Para
     input.max = String(param.max);
     input.step = String(stepOf(param));
     input.name = param.name;
-    input.title = `${param.label ?? param.name} (${formatValue(param, param.min)}–${formatValue(param, param.max)})`;
+    input.title = `${label} (${formatValue(param, param.min)}–${formatValue(param, param.max)})`;
     input.setAttribute('aria-label', label);
     input.disabled = !connected;
     const note = document.createElement('small');
@@ -97,8 +97,9 @@ export function bindParams(connection: AdminConnection, root: HTMLElement): Para
     const row = document.createElement('label');
     row.className = 'param-field';
     const text = document.createElement('span');
-    text.textContent = param.label ?? param.name;
-    const field = makeInput(param, param.label ?? param.name);
+    const label = fieldLabel(param.name, param.label);
+    text.textContent = label;
+    const field = makeInput(param, label);
     row.append(text, field.input, field.note);
     return row;
   }

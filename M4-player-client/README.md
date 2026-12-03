@@ -56,8 +56,8 @@ npm run build       # page and assets in dist/, for M2 to serve
 
 **Demo Senaryoları** covers the five M4 parts. The slides run the same scenarios as
 `npm run demo` and print the inputs, function calls and measured outputs in the terminal. Use
-`npm run demo -- prediction` to run one scenario. **Demo** opens the QR code,
-the desktop game, and the network delay and loss controls. Set `DEMO_PORT` and
+`npm run demo -- prediction` to run one scenario. **Demo** opens the QR code
+and the desktop game. Set `DEMO_PORT` and
 `DEMO_GAME_PORT` to run a second copy alongside this one.
 
 `npm run dev` prints the address for a phone on the same Wi-Fi and a QR code of it: scan it with the

@@ -1,6 +1,6 @@
 import { type DemoOptions, type NetClient } from '../net/index.ts';
 
-export function bindReplayOptions(menu: HTMLDetailsElement, client: NetClient) {
+export function bindReplayOptions(menu: HTMLDetailsElement, client: NetClient, showNetwork: boolean) {
   const form = menu.querySelector('form')!;
   const fields = form.querySelector('fieldset')!;
   const status = form.querySelector<HTMLElement>('[role="status"]')!;
@@ -8,6 +8,9 @@ export function bindReplayOptions(menu: HTMLDetailsElement, client: NetClient) {
   const loss = form.querySelector<HTMLInputElement>('[name="lossPercent"]')!;
   const obstacles = form.querySelector<HTMLInputElement>('[name="keepObstacles"]')!;
   const reset = form.querySelector<HTMLButtonElement>('#replay-reset-network')!;
+  form.querySelector<HTMLElement>('.replay-network')!.hidden = !showNetwork;
+  reset.hidden = !showNetwork;
+  delay.disabled = loss.disabled = !showNetwork;
   let applied: DemoOptions | undefined;
 
   function send(options: DemoOptions) {
@@ -16,7 +19,11 @@ export function bindReplayOptions(menu: HTMLDetailsElement, client: NetClient) {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    send({ delayMs: delay.valueAsNumber, lossPercent: loss.valueAsNumber, keepObstacles: obstacles.checked });
+    send({
+      delayMs: showNetwork ? delay.valueAsNumber : 0,
+      lossPercent: showNetwork ? loss.valueAsNumber : 0,
+      keepObstacles: obstacles.checked,
+    });
   });
   reset.addEventListener('click', () => {
     if (applied) send({ delayMs: 0, lossPercent: 0, keepObstacles: applied.keepObstacles });
@@ -35,7 +42,9 @@ export function bindReplayOptions(menu: HTMLDetailsElement, client: NetClient) {
       loss.value = String(applied.lossPercent);
       obstacles.checked = applied.keepObstacles;
       fields.disabled = false;
-      status.textContent = `Etkin · ${applied.delayMs} ms gecikme, %${applied.lossPercent} paket kaybı`;
+      status.textContent = showNetwork
+        ? `Etkin · ${applied.delayMs} ms gecikme, %${applied.lossPercent} paket kaybı`
+        : `Kalıcı engeller ${applied.keepObstacles ? 'açık' : 'kapalı'}.`;
     }
   });
 

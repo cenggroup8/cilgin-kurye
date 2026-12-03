@@ -32,7 +32,7 @@ const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
 const menu = document.querySelector<HTMLDetailsElement>('#game-menu')!;
 const replayForm = menu.querySelector<HTMLFormElement>('#replay-form')!;
 replayForm.hidden = !replay;
-if (replay) bindReplayOptions(menu, client);
+if (replay) bindReplayOptions(menu, client, document.documentElement.dataset.replay !== 'presentation');
 // One ☰ for the whole page: it holds the buttons of the session on the game screen (see `screens/menu.ts`).
 const showMenu = bindMenu({
   menu, replay, document,

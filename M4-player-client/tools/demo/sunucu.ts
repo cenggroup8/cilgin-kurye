@@ -3,7 +3,6 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
-import { json as readJson } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
 import { demoCode } from "../../test/fake-server/fakeServer.ts";
@@ -34,17 +33,10 @@ const files = new Map<string, [string, string]>([
 
 let game: ChildProcess | undefined;
 let closing = false;
-let networkChange = Promise.resolve();
 
-async function restartGame(delayMs: number, loss: number) {
-  if (game && game.exitCode === null && game.signalCode === null) {
-    const stopped = once(game, "exit");
-    game.kill();
-    await stopped;
-  }
-  if (closing) return;
+async function startGame() {
   const child = fork(fileURLToPath(new URL("../dev.ts", import.meta.url)), [
-    "--replay", "--port", String(OYUN_PORT), "--delay-ms", String(delayMs), "--loss", String(loss),
+    "--replay", "--presentation", "--port", String(OYUN_PORT),
   ], { stdio: ["ignore", "inherit", "inherit", "ipc"], execArgv: [] });
   game = child;
   const waiting = new AbortController();
@@ -60,12 +52,6 @@ async function restartGame(delayMs: number, loss: number) {
   }
 }
 
-function applyNetwork(delayMs: number, loss: number) {
-  const change = networkChange.then(() => restartGame(delayMs, loss));
-  networkChange = change.catch(() => {});
-  return change;
-}
-
 const server = createServer(async (req, res) => {
   const [path] = (req.url ?? "/").split("?");
   const host = req.headers.host;
@@ -77,22 +63,8 @@ const server = createServer(async (req, res) => {
       (req.headers.origin && req.headers.origin !== `http://${host}`)) return json({ ok: false }, 403);
 
   try {
-    if (path === "/action/ag" && req.method === "POST") {
-      const args = await readJson(req).catch(() => null);
-      if (!args || typeof args !== "object" || !("delayMs" in args) || !("loss" in args)) {
-        return json({ ok: false }, 400);
-      }
-      const { delayMs, loss } = args;
-      const delay = Math.min(2000, Math.max(0, Number(delayMs) || 0));
-      const packetLoss = Math.min(0.9, Math.max(0, Number(loss) || 0));
-      await applyNetwork(delay, packetLoss);
-      return json({ ok: true, delayMs: delay, loss: packetLoss });
-    }
     if (req.method !== "GET") return json({ ok: false }, 405);
-    if (path === "/info") {
-      await networkChange;
-      return json(bilgi);
-    }
+    if (path === "/info") return json(bilgi);
     const scenario = scenarios.find(({ name }) => path === `/scenarios/${name}`);
     if (scenario) return json(await runScenario(scenario, "Web"));
 
@@ -115,11 +87,11 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 }
 
 try {
-  const listening = once(server, "listening");
-  server.listen(port, "127.0.0.1");
-  await listening;
-  await applyNetwork(0, 0);
+  await startGame();
   if (!closing) {
+    const listening = once(server, "listening");
+    server.listen(port, "127.0.0.1");
+    await listening;
     const address = `http://127.0.0.1:${port}`;
     console.log(`\n${tanim.baslik}\nSunum sayfası: ${address}\nKapatmak için Ctrl+C\n`);
     if (process.env.DEMO_OPEN !== "0") {

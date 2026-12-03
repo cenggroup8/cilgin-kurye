@@ -11,23 +11,7 @@ export const el = (tag, ozellik = {}, ...cocuk) => {
 };
 export const $ = (id) => document.getElementById(id);
 
-export async function eylem(ad, veri = {}) {
-  const r = await fetch(`/action/${ad}`, { method: "POST", body: JSON.stringify(veri) });
-  return r.json();
-}
-
-/** Demo sekmesinin üstündeki "Son işlem" şeridi. */
-export const sunum = { girdi() {}, cikti() {} };
-
 export const bilgiAl = async () => (await fetch("/info")).json();
-
-/** İki satırlı serbest düğme: ne yaptığı ve (küçük) verdiği girdi / beklenen sonuç. */
-export function dugme(ad, alt, tikla, tur = "") {
-  return el("button", { class: `islem ${tur}`, onclick: () => { sunum.girdi(ad); tikla(); } }, el("b", {}, ad), alt ? el("small", {}, alt) : null);
-}
-export function grup(ad, ...icerik) {
-  return el("div", { class: "grup" }, el("h4", {}, ad), el("div", { class: "grupic" }, ...icerik));
-}
 
 /**
  * Demo sekmesi serbesttir: sıra yoktur, her kategorideki her düğme her an kullanılabilir.
@@ -55,15 +39,9 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
   // ---------- Demo: kategoriler ----------
   const liste = el("ul", { class: "kategoriler" });
   const baslikYeri = el("div", {});
-  // Son verilen girdi ve ondan sonra gelen çıktı.
-  const sonGirdi = el("span", {}, "Henüz bir girdi verilmedi.");
-  const sonCikti = el("span", {}, "–");
-  const sonKutu = el("div", { class: "sonislem", role: "status" },
-    el("div", { class: "g" }, el("b", {}, "Verilen girdi"), sonGirdi), el("span", { class: "okk" }, "→"),
-    el("div", { class: "c" }, el("b", {}, "Modülün çıktısı"), sonCikti));
   const demo = el("section", { class: "pano demo" },
     el("aside", {}, liste),
-    el("div", { class: "sahne" }, sonKutu, baslikYeri, gorunumler));
+    el("div", { class: "sahne" }, baslikYeri, gorunumler));
   gorunumler.hidden = false;
 
   const maddeler = kategoriler.map((k, i) => {
@@ -80,24 +58,6 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
     for (const g of gorunumler.children) g.hidden = !k.goster?.includes(g.dataset.g);
     secildi();
   }
-
-  let ciktiAcik = 0;
-  sunum.girdi = (metin) => {
-    sonGirdi.textContent = metin;
-    sonCikti.textContent = "bekleniyor…";
-    sonCikti.className = "";
-    ciktiAcik = Date.now() + 3500;
-    sonKutu.classList.remove("yeni");
-    void sonKutu.offsetWidth;
-    sonKutu.classList.add("yeni");
-  };
-  /** Yalnız bir girdiden hemen sonra gelen ilk cevaplar şeride yazılır. */
-  sunum.cikti = (metin, sinif = "") => {
-    if (Date.now() > ciktiAcik) return;
-    const parca = el("span", { class: `parca ${sinif}` }, metin);
-    if (sonCikti.textContent === "bekleniyor…") sonCikti.replaceChildren(parca);
-    else if (sonCikti.children.length < 3) sonCikti.append(parca);
-  };
 
   // ---------- üst çubuk ----------
   const panolar = { tanitim, senaryolar: senaryolar.element, demo };
@@ -120,12 +80,6 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
   document.body.prepend(
     el("header", {}, el("span", { class: "kodrozet" }, t.kod), el("h1", {}, t.baslik), el("nav", {}, ...sekmeler)),
     el("main", {}, ...Object.values(panolar)));
-
-  // Başlığın yüksekliği ekran genişliğine göre değişir; yapışkan şerit onun altında durmalı.
-  if (window.ResizeObserver) {
-    const ust = document.querySelector("header");
-    new ResizeObserver(() => document.documentElement.style.setProperty("--ust", `${ust.offsetHeight}px`)).observe(ust);
-  }
 
   // Sunum kumandası: PageDown / PageUp kategori değiştirir.
   window.addEventListener("keydown", (e) => {

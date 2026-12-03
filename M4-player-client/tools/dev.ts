@@ -27,6 +27,7 @@ const { values } = parseArgs({ options: {
   server: { type: "string", default: "http://localhost:8080" },
   fake: { type: "boolean", default: false },
   replay: { type: "boolean", default: false },
+  presentation: { type: "boolean", default: false },
   "delay-ms": { type: "string", default: "0" },
   loss: { type: "string", default: "0" },
   lan: { type: "string" },
@@ -34,6 +35,7 @@ const { values } = parseArgs({ options: {
 const port = Number(values.port);
 const delayMs = Number(values["delay-ms"]);
 const loss = Number(values.loss);
+const replayAttribute = values.presentation ? 'data-replay="presentation"' : "data-replay";
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("--port must be 1–65535");
 if (!Number.isFinite(delayMs) || delayMs < 0 || !Number.isFinite(loss) || loss < 0 || loss > 1) {
   throw new RangeError("Use --delay-ms >= 0 and --loss from 0 to 1");
@@ -50,7 +52,7 @@ async function rebuild(): Promise<void> {
   const r = await ctx.rebuild();
   const next = new Map<string, { type: string; body: Uint8Array | string }>();
   const page = await readFile(join(ROOT, "index.html"), "utf8");
-  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", "<html data-replay ") : page });
+  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", `<html ${replayAttribute} `) : page });
   for (const f of r.outputFiles ?? []) {
     const name = "/" + f.path.split(/[\\/]/).pop();
     next.set(name, { type: name.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", body: f.contents });

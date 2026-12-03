@@ -25,7 +25,7 @@ Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapat�
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://127.0.0.1:7003 | Beş girdi–çıktı slaytı, sürüş ve canlı şehir demosu |
-| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş girdi–çıktı slaytı, gerçek telefon oyunu ve kötü ağ denemesi |
+| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş girdi–çıktı slaytı ve gerçek telefon oyunu |
 | 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
@@ -45,7 +45,7 @@ Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#mo
 
 M4 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde ekran ve HUD, kontroller, ağ,
 konum tahmini ve 3B sahne için girdi, fonksiyon akışı ve ölçülen çıktı gösterilir. **Demo** sekmesinde telefondan veya
-bilgisayardan oynanabilir ve ağ koşulları değiştirilebilir. `M4-player-client` klasöründe
+bilgisayardan oynanabilir. `M4-player-client` klasöründe
 `npm run demo:web` aynı sayfayı, `npm run demo` beş terminal senaryosunu çalıştırır.
 
 ## Sunumdan önce

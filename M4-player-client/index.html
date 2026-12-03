@@ -25,9 +25,11 @@
           <fieldset disabled>
             <legend>Demo seçenekleri</legend>
             <label><input name="keepObstacles" type="checkbox"> Kalıcı engeller</label>
-            <label>Gecikme (ms) <input name="delayMs" type="number" min="0" max="1000" step="any" value="0" required></label>
-            <label>Paket kaybı (%) <input name="lossPercent" type="number" min="0" max="100" step="any" value="0" required></label>
-            <p>Gecikme ve paket kaybı sadece bu oyuncuya uygulanır.</p>
+            <div class="replay-network">
+              <label>Gecikme (ms) <input name="delayMs" type="number" min="0" max="1000" step="any" value="0" required></label>
+              <label>Paket kaybı (%) <input name="lossPercent" type="number" min="0" max="100" step="any" value="0" required></label>
+              <p>Gecikme ve paket kaybı sadece bu oyuncuya uygulanır.</p>
+            </div>
             <div>
               <button type="submit">Uygula</button>
               <button type="button" id="replay-reset-network">Ağı sıfırla</button>

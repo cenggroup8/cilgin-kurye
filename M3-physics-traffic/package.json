@@ -9,9 +9,11 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && npm run typecheck:physics",
     "typecheck:physics": "tsc -p tsconfig.physics.json",
-    "demo:npc": "tsx debug/npc-demo.ts",
-    "demo:routes": "tsx debug/routes-demo.ts",
-    "demo:bots": "tsx debug/bots-demo.ts",
+    "demo": "tsx demo/run.ts",
+    "demo:web": "vite --config demo/web/vite.config.ts",
+    "demo:npc": "tsx demo/run.ts npc",
+    "demo:routes": "tsx demo/run.ts routes",
+    "demo:bots": "tsx demo/run.ts bots",
     "debug": "vite debug --port 5173 --strictPort"
   },
   "engines": {

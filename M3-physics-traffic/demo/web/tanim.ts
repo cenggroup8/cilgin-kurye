@@ -1,16 +1,11 @@
-import type { Tanim } from "../ortak/kit.js";
-
-export const SURUS_PORT = 7013;
-export const ekPortlar = { tcp: [SURUS_PORT] };
-
-export const tanim: Tanim = {
-  id: "m3", port: 7003, kod: "M3", baslik: "Fizik, Trafik ve Yapay Zekâ",
+export const tanim = {
+  port: 7003, kod: "M3", baslik: "Fizik, Trafik ve Yapay Zekâ",
   ozet: "Motorların nasıl hareket ettiğini, çarpışma ve düşmeyi, şehirdeki araçları ve botları hesaplar.",
   girdiler: [
     { veri: "Sürüş tuşları", kimden: "gaz, fren, yön · M1'den" },
     { veri: "Oyun verisi", kimden: "engeller, deprem, düşenler · M1'den" },
     { veri: "Fizik ayarları", kimden: "hız, yol tutuşu, araç sayısı · admin" },
-    { veri: "Şehir planı", kimden: "ortak dosya" },
+    { veri: "Şehir planı", kimden: "M3 test verisi" },
   ],
   ciktilar: [
     { veri: "Motor konumları", kimden: "hız, yatış, kayma" },

@@ -10,7 +10,6 @@ import { createToolbar, type ToolbarHandle } from './toolbar.ts';
 import type { HitResult, ToolType } from './types.ts';
 
 const LENS_SIZE = 208;
-const LENS_INSET = 6;
 const LENS_ZOOM = 4;
 const TRAFFIC_PARAM = 'physics.npc_count';
 
@@ -27,6 +26,7 @@ export function initMapManager(
   canvas.className = 'map-canvas';
   const loupe = document.createElement('div');
   loupe.className = 'map-loupe';
+  loupe.style.width = loupe.style.height = `${LENS_SIZE}px`;
   loupe.setAttribute('aria-hidden', 'true');
   loupe.hidden = true;
   const lens = document.createElement('canvas');
@@ -36,8 +36,9 @@ export function initMapManager(
   lensLabel.hidden = true;
   const lensContext = lens.getContext('2d');
   loupe.append(lens, lensLabel);
-  stage.append(canvas, loupe);
+  stage.append(canvas);
   container.append(stage);
+  document.body.append(loupe);
 
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
@@ -85,10 +86,7 @@ export function initMapManager(
 
   function paintLens(): void {
     if (!pointer) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = pointer.x - rect.left;
-    const y = pointer.y - rect.top;
-    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height || !canvas.width || !canvas.height) {
+    if (document.elementFromPoint(pointer.x, pointer.y) !== canvas || !canvas.width || !canvas.height) {
       clearHover();
       return;
     }
@@ -96,17 +94,10 @@ export function initMapManager(
     const hit = hitTest(point.x, point.z);
     hoverHit = hit && toolbar.getActiveTool().kind === 'close_road' ? { ...hit, lane: 0 } : hit;
     stage.classList.toggle('has-road', hoverHit !== null);
+    loupe.classList.toggle('has-road', hoverHit !== null);
     if (!lensContext) return;
 
-    const size = Math.min(LENS_SIZE, Math.floor(Math.min(rect.width, rect.height)) - LENS_INSET * 2);
-    if (size <= 0) {
-      loupe.hidden = true;
-      return;
-    }
-    // Move the frame inwards at the edge while keeping the hovered point at its optical centre.
-    const left = Math.max(LENS_INSET, Math.min(x - size / 2, rect.width - size - LENS_INSET));
-    const top = Math.max(LENS_INSET, Math.min(y - size / 2, rect.height - size - LENS_INSET));
-    const backingSize = Math.round(size * (window.devicePixelRatio || 1));
+    const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
     if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
     renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit);
     if (hoverHit) {
@@ -115,12 +106,12 @@ export function initMapManager(
       if (lensLabel.textContent !== label) lensLabel.textContent = label;
     }
     lensLabel.hidden = hoverHit === null;
-    loupe.style.width = loupe.style.height = `${size}px`;
-    loupe.style.transform = `translate(${left}px, ${top}px)`;
+    loupe.style.transform = `translate(${pointer.x}px, ${pointer.y}px) translate(-50%, -50%)`;
     loupe.hidden = false;
   }
 
   function clearHover(): void {
+    if (hoverHit) renderer.draw(latestState, null);
     hoverHit = null;
     pointer = null;
     loupe.hidden = true;
@@ -129,14 +120,18 @@ export function initMapManager(
     lensFrame = 0;
   }
 
-  // Pointer motion redraws only the lens. The main map keeps its regular update rate.
+  // Refresh the main map on target changes so the old lane never stays highlighted.
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     pointer = { x: e.clientX, y: e.clientY };
     if (lensFrame) return;
     lensFrame = requestAnimationFrame(() => {
       lensFrame = 0;
+      const previous = hoverHit;
       paintLens();
+      if (pointer && (hoverHit?.segment !== previous?.segment || hoverHit?.lane !== previous?.lane)) {
+        renderer.draw(latestState, hoverHit);
+      }
     });
   });
   canvas.addEventListener('pointerleave', clearHover);
@@ -161,6 +156,7 @@ export function initMapManager(
       clearInterval(drawInterval);
       resizeObserver.disconnect();
       clearHover();
+      loupe.remove();
       window.removeEventListener('blur', clearHover);
       unsub();
       container.innerHTML = '';

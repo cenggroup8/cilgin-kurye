@@ -71,7 +71,8 @@ export class MapRenderer {
     target: HitResult | null,
   ): void {
     const { width, height } = ctx.canvas;
-    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = BG_COLOR;
+    ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.setTransform(zoom, 0, 0, zoom, width / 2 - this.wx(point.x) * zoom, height / 2 - this.wz(point.z) * zoom);
     this.drawScene(ctx, state, target);

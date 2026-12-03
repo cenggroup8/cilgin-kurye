@@ -28,6 +28,15 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Harita araçları');
 
+  const tools = document.createElement('div');
+  tools.className = 'map-tools';
+  const settings = document.createElement('div');
+  settings.className = 'map-settings';
+  const playerTools = document.createElement('div');
+  playerTools.className = 'map-player-tools';
+  settings.append(playerTools);
+  bar.append(tools, settings);
+
   const buttons: HTMLButtonElement[] = [];
 
   function setActive(tool: ToolType, selected?: HTMLButtonElement): void {
@@ -39,7 +48,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     callbacks.onToolChange(tool);
   }
 
-  function addButton(label: string, icon: string, color: string, onClick: () => void, showLabel = false): HTMLButtonElement {
+  function addButton(group: HTMLElement, label: string, icon: string, color: string, onClick: () => void): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.title = label;
@@ -50,34 +59,29 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     glyph.setAttribute('aria-hidden', 'true');
     glyph.textContent = icon;
     btn.append(glyph);
-    if (showLabel) btn.append(label);
+    btn.append(label);
     btn.style.setProperty('--tool-color', color);
     btn.addEventListener('click', onClick);
     buttons.push(btn);
-    bar.appendChild(btn);
+    group.appendChild(btn);
     return btn;
   }
 
   // ── Brush buttons (4 obstacle types) ──
   for (const type of OBSTACLE_TYPES) {
     const { label, icon, color } = OBSTACLE_APPEARANCE[type];
-    const btn = addButton(label, icon, color, () => {
+    const btn = addButton(tools, label, icon, color, () => {
       if (activeTool.kind === 'brush' && activeTool.obstacle === type) {
         setActive({ kind: 'none' });
       } else {
         lastBrushType = type;
         setActive({ kind: 'brush', obstacle: type }, btn);
       }
-    }, true);
+    });
   }
 
-  // ── Separator ──
-  const sep1 = document.createElement('span');
-  sep1.className = 'toolbar-sep';
-  bar.appendChild(sep1);
-
   // ── Eraser ──
-  const eraserBtn = addButton('Silgi', '✕', '#e0e0e0', () => {
+  const eraserBtn = addButton(tools, 'Silgi', '✕', '#e0e0e0', () => {
     if (activeTool.kind === 'eraser') {
       setActive({ kind: 'none' });
     } else {
@@ -86,16 +90,16 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   });
 
   // ── Close road ──
-  const closeBtn = addButton('Yolu kapat', '⛔', '#ff7875', () => {
+  const closeBtn = addButton(tools, 'Yolu kapat', '⛔', '#ff7875', () => {
     if (activeTool.kind === 'close_road') {
       setActive({ kind: 'none' });
     } else {
       setActive({ kind: 'close_road' }, closeBtn);
     }
-  }, true);
+  });
 
   // ── Obstacle ahead ──
-  const aheadBtn = addButton('Oyuncunun önüne', '⇥', '#ce93d8', () => {
+  const aheadBtn = addButton(playerTools, 'Oyuncunun önüne', '⇥', '#ce93d8', () => {
     if (activeTool.kind === 'obstacle_ahead') {
       setActive({ kind: 'none' });
     } else {
@@ -106,13 +110,9 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   // ── Player dropdown (for obstacle_ahead) ──
   const playerSelect = document.createElement('select');
   playerSelect.className = 'map-player-select';
-  playerSelect.title = 'Oyuncu seç';
-  bar.appendChild(playerSelect);
-
-  // ── Separator ──
-  const sep2 = document.createElement('span');
-  sep2.className = 'toolbar-sep';
-  bar.appendChild(sep2);
+  playerSelect.setAttribute('aria-label', 'Oyuncu seç');
+  playerTools.appendChild(playerSelect);
+  let playerListKey: string | undefined;
 
   // ── Traffic density slider ──
   const density = document.createElement('div');
@@ -127,7 +127,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   const densityOutput = document.createElement('output');
   densityOutput.htmlFor.add(densityInput.id);
   density.append(densityLabel, densityInput, densityOutput);
-  bar.appendChild(density);
+  settings.appendChild(density);
 
   let densityParam: Parameter | undefined;
   let connected = false;
@@ -202,6 +202,9 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       return v === '' ? null : Number(v);
     },
     setPlayerList(players: readonly { id: number; team: number }[]): void {
+      const key = players.map(({ id, team }) => `${id}:${team}`).join(',');
+      if (key === playerListKey) return;
+      playerListKey = key;
       const prev = playerSelect.value;
       playerSelect.replaceChildren();
       if (players.length === 0) {

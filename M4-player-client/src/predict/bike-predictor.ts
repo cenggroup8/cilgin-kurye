@@ -1,11 +1,12 @@
-// The phone and the replay server use the same local bike model. Poses use
+// The phone and its server use the same movement rules in each mode. Poses use
 // contract coordinates (x east, z south, heading in degrees clockwise from north).
 import { fromContractHeading, fromContractPoint, toContractHeading } from '../physics-model/common/coords.ts';
 import {
   CITY_STAGES, Predictor, setupCityWorld, worldCars, worldObstacles, worldQuake,
-  type BikeState, type ContractQuake, type DrawPose, type SeenCar, type WorldPlan,
+  type BikeState, type ContractQuake, type DrawPose, type PredictorOptions, type SeenCar, type WorldPlan,
 } from '../physics-model/physics/index.ts';
 import type { ContractObstacle } from '../physics-model/traffic/npc/contract.ts';
+import { PRESENTATION_STAGES } from './presentation-drive.ts';
 import type { Control } from './types.ts';
 
 export type { WorldPlan };
@@ -34,9 +35,11 @@ export class BikePredictor {
   private previous: DrawPose | null = null;
   private since = 0;
   private obstacleKey = '';
+  private readonly presentation: boolean;
 
-  constructor(plan: WorldPlan) {
+  constructor(plan: WorldPlan, presentation = false) {
     this.plan = plan;
+    this.presentation = presentation;
   }
 
   get topSpeed(): number {
@@ -50,10 +53,11 @@ export class BikePredictor {
   /** Starts again from the server pose (joining, reconnecting, a new player number). */
   reset(player: number, server: BikePose, lastSeq: number): void {
     const p = fromContractPoint(server.x, server.z);
-    this.predictor = new Predictor(player, { x: p.x, y: p.y, heading: fromContractHeading(server.heading) }, {
+    const options: PredictorOptions = this.presentation ? { stages: PRESENTATION_STAGES } : {
       stages: CITY_STAGES,
       setupWorld: (world) => setupCityWorld(world, this.plan),
-    });
+    };
+    this.predictor = new Predictor(player, { x: p.x, y: p.y, heading: fromContractHeading(server.heading) }, options);
     this.obstacleKey = '';
     this.onServerState(server, lastSeq);
   }
@@ -74,7 +78,7 @@ export class BikePredictor {
   /** Obstacles, NPC cars and the earthquake of the last game state. */
   setScene(scene: PredictScene): void {
     const predictor = this.predictor;
-    if (!predictor) return;
+    if (!predictor || this.presentation) return;
     const key = scene.obstacles.map((o) => `${o.id}:${o.type}:${o.segment}:${o.lane}:${o.pos}`).join('|');
     if (key !== this.obstacleKey) {
       this.obstacleKey = key;

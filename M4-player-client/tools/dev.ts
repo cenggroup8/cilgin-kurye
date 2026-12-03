@@ -104,7 +104,7 @@ const server = createServer(async (req, res) => {
 
 // WebSocket: the upgrade request and then both directions go through unchanged.
 if (values.replay) {
-  attachFakePlayerServer(server, { delayMs, loss });
+  attachFakePlayerServer(server, { delayMs, loss, presentation: values.presentation });
 } else {
   server.on("upgrade", (req, socket, head) => {
     const up = connect(targetPort, target.hostname, () => {

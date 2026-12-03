@@ -1,16 +1,15 @@
-// The replay server shares the bike model with the phone:
-// buildings, the outer wall, obstacles, puddles, the earthquake, reverse,
-// sliding, crashes and a fall penalty after which the rider stands up.
+// The replay server shares the phone's movement rules for each mode.
 import cityPlan from '../../assets/city_plan.json' with { type: 'json' };
 import { fromContractHeading, fromContractPoint, toContractHeading } from '../../src/physics-model/common/coords.ts';
 import type { Obstacle } from '../../src/physics-model/common/types.ts';
 import {
-  CITY_STAGES, addBike, cityWorld, removeBike, stepPhysics, worldCars, worldObstacles, worldQuake,
-  type ContractQuake, type SeenCar,
+  CITY_STAGES, addBike, cityWorld, createWorld, removeBike, stepPhysics, worldCars, worldObstacles, worldQuake,
+  type ContractQuake, type PhysicsWorld, type SeenCar,
 } from '../../src/physics-model/physics/index.ts';
 import type { ContractObstacle } from '../../src/physics-model/traffic/npc/contract.ts';
 import type { Control } from '../../src/controls/controls.ts';
 import type { BikePose } from '../../src/predict/bike-predictor.ts';
+import { movePresentationBike } from '../../src/predict/presentation-drive.ts';
 
 export const PENALTY_TICKS = 3 * 30;
 const TICK_S = 1 / 30;
@@ -21,11 +20,17 @@ export interface DemoScene {
   quake: ContractQuake | null;
 }
 
+type Rider = { id: number; control: Control };
+
 export class DemoPhysics {
-  readonly world = cityWorld(cityPlan);
+  readonly world: PhysicsWorld;
   private readonly standAt = new Map<number, number>();
   private obstacleKey = '';
   private obstacles: Obstacle[] = [];
+
+  constructor(presentation = false) {
+    this.world = presentation ? createWorld() : cityWorld(cityPlan);
+  }
 
   /** Puts the motorcycle of a player at a standing start. */
   spawn(id: number, at: { x: number; z: number; heading: number }): void {
@@ -48,8 +53,15 @@ export class DemoPhysics {
     }
   }
 
+  stepPresentation(riders: readonly Rider[]): void {
+    for (const { id, control } of riders) {
+      const bike = this.world.bikes.get(id);
+      if (bike) movePresentationBike(bike, control, TICK_S, this.world.params.topSpeed);
+    }
+  }
+
   /** One server tick. `quakeFall` drops everyone who is still riding. */
-  step(tick: number, riders: readonly { id: number; control: Control }[], scene: DemoScene, quakeFall: boolean): void {
+  step(tick: number, riders: readonly Rider[], scene: DemoScene, quakeFall: boolean): void {
     const fall = quakeFall ? riders.filter(({ id }) => !this.world.bikes.get(id)?.fallen).map(({ id }) => id) : [];
     for (const id of fall) this.standAt.set(id, tick + PENALTY_TICKS);
     const standUp: number[] = [];

@@ -19,10 +19,12 @@ lockPageGestures();
 const storage = browserStore();
 const client = new NetClient({ store: storage });
 const screens = new ScreenManager();
-const replay = document.documentElement.hasAttribute('data-replay');
+const replayMode = document.documentElement.getAttribute('data-replay');
+const replay = replayMode !== null;
+const presentation = replayMode === 'presentation';
 const app = document.querySelector<HTMLElement>('#app')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#game-sound')!;
-const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, replay);
+const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, { replay, presentation });
 const status = document.querySelector<HTMLElement>('#phone-status')!;
 const actions = document.querySelector<HTMLElement>('#session-actions')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
@@ -32,7 +34,7 @@ const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
 const menu = document.querySelector<HTMLDetailsElement>('#game-menu')!;
 const replayForm = menu.querySelector<HTMLFormElement>('#replay-form')!;
 replayForm.hidden = !replay;
-if (replay) bindReplayOptions(menu, client, document.documentElement.dataset.replay !== 'presentation');
+if (replay) bindReplayOptions(menu, client, !presentation);
 // One ☰ for the whole page: it holds the buttons of the session on the game screen (see `screens/menu.ts`).
 const showMenu = bindMenu({
   menu, replay, document,

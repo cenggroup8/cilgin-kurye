@@ -62,6 +62,7 @@ async function rebuild(): Promise<void> {
 await rebuild();
 
 const assets = new Map([
+  ["/cilgin-kurye.svg", { file: join(ROOT, "assets", "cilgin-kurye.svg"), type: "image/svg+xml" }],
   ["/cilgin-kurye-192.png", { file: join(ROOT, "assets", "cilgin-kurye-192.png"), type: "image/png" }],
   ["/cilgin-kurye-512.png", { file: join(ROOT, "assets", "cilgin-kurye-512.png"), type: "image/png" }],
   ["/manifest.webmanifest", { file: join(ROOT, "manifest.webmanifest"), type: "application/manifest+json" }],

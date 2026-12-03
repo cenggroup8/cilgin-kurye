@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { BikePredictor, TICK_S } from '../src/predict/bike-predictor.ts';
+import cityPlan from '../assets/city_plan.json' with { type: 'json' };
+import { DemoPhysics } from './fake-server/physics.ts';
+
+const start = { x: 30, z: 1.75, heading: 90, speed: 0, lean: 0, sliding: false, fallen: false };
+const calm = { obstacles: [], cars: [], quake: null };
+const gas = (seq: number, steer = 0) => ({ seq, throttle: 1, brake: 0, steer });
+
+test('the phone predicts the same pose as the demo server', () => {
+  const server = new DemoPhysics();
+  server.spawn(3, start);
+  const phone = new BikePredictor(cityPlan);
+  phone.reset(3, start, 0);
+  for (let seq = 1; seq <= 75; seq++) {
+    const control = gas(seq, seq > 40 ? 0.6 : 0);
+    phone.track(control);
+    phone.advance(TICK_S);
+    server.step(seq, [{ id: 3, control }], calm, false);
+  }
+  const a = phone.pose()!;
+  const b = server.pose(3)!;
+  assert.ok(a.x > 40, 'rides east');
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1e-6);
+  assert.ok(Math.abs(a.heading - b.heading) < 1e-6);
+});
+
+test('a late server state keeps the drawn pose and replays the newer controls', () => {
+  const server = new DemoPhysics();
+  server.spawn(0, start);
+  const phone = new BikePredictor(cityPlan);
+  phone.reset(0, start, 0);
+  for (let seq = 1; seq <= 30; seq++) {
+    phone.track(gas(seq));
+    if (seq <= 20) server.step(seq, [{ id: 0, control: gas(seq) }], calm, false);
+  }
+  phone.advance(TICK_S);
+  const before = phone.pose()!;
+  phone.onServerState(server.pose(0)!, 20);
+  const after = phone.pose()!;
+  assert.equal(phone.pending, 10);
+  assert.ok(Math.hypot(after.x - before.x, after.z - before.z) < 1e-6);
+});
+
+test('the drawn pose slides between two ticks', () => {
+  const phone = new BikePredictor(cityPlan);
+  phone.reset(0, { ...start, speed: 10 }, 0);
+  phone.track(gas(1));
+  const first = phone.pose()!.x;
+  phone.advance(TICK_S / 2);
+  const half = phone.pose()!.x;
+  phone.advance(TICK_S / 2);
+  const full = phone.pose()!.x;
+  assert.ok(first < half && half < full);
+});

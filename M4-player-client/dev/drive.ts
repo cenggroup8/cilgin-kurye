@@ -16,17 +16,16 @@ import {
   type ScenePlayer,
   type SceneQuake,
 } from "../src/scene/index.ts";
-import { FakeM1 } from "@m3/test/fakes/fakeM1.ts";
-import { m3City } from "@m3/test/fakes/cityPlan.ts";
-import { fromContractHeading, fromContractPoint, toContractHeading, toContractPoint } from "@m3/src/common/coords.ts";
-import { fromContractObstacles } from "@m3/src/traffic/npc/contract.ts";
+import { toContractHeading, toContractPoint } from "../src/physics-model/common/coords.ts";
+import type { NpcCarPose } from "../src/physics-model/traffic/npc/types.ts";
+import type { WorldPlan } from "../src/predict/bike-predictor.ts";
+import { SceneWorld } from "./scene-world.ts";
 
 const planResponse = await fetch("./city_plan.json");
 if (!planResponse.ok) throw new Error(await planResponse.text());
-const plan = (await planResponse.json()) as CityPlan;
+const plan = (await planResponse.json()) as CityPlan & WorldPlan;
 
 const PLAYER = 0;
-const NORTH = Math.PI / 2;
 const STEER_IN = 2.4;
 const STEER_SWAP = 6;
 const STEER_OUT = 6.5;
@@ -52,11 +51,9 @@ const isHeld = (...keys: string[]) => keys.some((k) => held.has(k));
 const input = { steer: 0, throttle: 0, brake: 0 };
 
 type Pose = { x: number; y: number; heading: number };
-type Car = { id: number; x: number; y: number; heading: number; speed: number; length: number; width: number; state: string };
-let m1: FakeM1;
+let driving: SceneWorld;
 let prevBike: Pose;
-let prevCars = new Map<number, Pose>();
-let cars: Car[] = [];
+let cars: NpcCarPose[] = [];
 let paused = false;
 let showCars = true;
 let obstaclesOn = true;
@@ -79,23 +76,13 @@ function readInput(dt: number): void {
 
 function reset(): void {
   input.steer = input.throttle = input.brake = 0;
-  m1 = new FakeM1({
-    seed: 7,
-    players: [PLAYER],
-    npcCars: 30,
-    control: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer }),
-  }, undefined, m3City(plan as unknown as Parameters<typeof m3City>[0]));
-  const b = m1.physics.bikes.get(PLAYER)!;
-  b.heading = NORTH;
-  const spawn = new URLSearchParams(location.search).get("spawn")?.split(",").map(Number);
-  if (spawn && spawn.length === 3 && spawn.every(Number.isFinite)) {
-    const p = fromContractPoint(spawn[0], spawn[1]);
-    b.x = p.x;
-    b.y = p.y;
-    b.heading = fromContractHeading(spawn[2]);
-  }
-  prevBike = { x: b.x, y: b.y, heading: b.heading };
-  prevCars = new Map();
+  const saved = new URLSearchParams(location.search).get("spawn")?.split(",").map(Number);
+  const spawn = saved?.length === 3 && saved.every(Number.isFinite)
+    ? { x: saved[0], z: saved[1], heading: saved[2] }
+    : { ...plan.stores[0].pickup, heading: 0 };
+  driving = new SceneWorld(plan, PLAYER, spawn);
+  const bike = driving.physics.bikes.get(PLAYER)!;
+  prevBike = { x: bike.x, y: bike.y, heading: bike.heading };
   cars = [];
   standUpAt = null;
   carFeed.clear();
@@ -104,13 +91,9 @@ function reset(): void {
 }
 
 function applyWorld(): void {
-  if (!m1) return;
-  const events = (m1.scenario.events ??= []);
-  events.push({
-    at: m1.tick,
-    obstacles: obstaclesOn ? fromContractObstacles(DEMO_OBSTACLES, m1.city.graph) : [],
-    quake: quakeOn ? { x: QUAKE.x, y: -QUAKE.z, radius: QUAKE.radius, strength: QUAKE.magnitude } : null,
-  });
+  driving.setScene(obstaclesOn ? DEMO_OBSTACLES : [], quakeOn ? {
+    centerX: QUAKE.x, centerZ: QUAKE.z, radius: QUAKE.radius, magnitude: QUAKE.magnitude,
+  } : null);
 }
 reset();
 
@@ -287,19 +270,14 @@ function toggleQuake(): void {
 }
 
 function stepOnce(): void {
-  readInput(m1.dt);
-  const b = m1.physics.bikes.get(PLAYER)!;
-  prevBike = { x: b.x, y: b.y, heading: b.heading };
-  prevCars = new Map(cars.map((c) => [c.id, { x: c.x, y: c.y, heading: c.heading }]));
-  cars = m1.step().cars;
-  const after = m1.physics.bikes.get(PLAYER)!;
-  if (after.fallen && standUpAt === null) {
-    standUpAt = m1.tick + PENALTY_TICKS;
-    (m1.scenario.events ??= []).push({ at: standUpAt, standUp: [PLAYER] });
-  }
-  if (!after.fallen) standUpAt = null;
+  readInput(driving.dt);
+  const bike = driving.physics.bikes.get(PLAYER)!;
+  prevBike = { x: bike.x, y: bike.y, heading: bike.heading };
+  cars = driving.step(input, standUpAt === driving.tick);
+  if (bike.fallen && standUpAt === null) standUpAt = driving.tick + PENALTY_TICKS;
+  if (!bike.fallen) standUpAt = null;
 
-  const serverTime = m1.tick * m1.dt;
+  const serverTime = driving.tick * driving.dt;
   const local = performance.now() / 1000;
   const rivals = cars.slice(0, RIVALS.length);
   rivalFeed.push(
@@ -335,20 +313,20 @@ function frame(now: number): void {
   last = now;
   acc += dt;
   let steps = 0;
-  while (acc >= m1.dt && steps < 5) {
+  while (acc >= driving.dt && steps < 5) {
     if (!paused) stepOnce();
-    acc -= m1.dt;
+    acc -= driving.dt;
     steps++;
   }
   if (steps === 5) acc = 0;
-  const t = paused ? 1 : Math.min(1, acc / m1.dt);
+  const t = paused ? 1 : Math.min(1, acc / driving.dt);
   const drawDt = frameRate.frame(now, dt);
   if (drawDt === null) {
     requestAnimationFrame(frame);
     return;
   }
 
-  const b = m1.physics.bikes.get(PLAYER)!;
+  const b = driving.physics.bikes.get(PLAYER)!;
   const me: ScenePlayer = {
     id: PLAYER,
     team: livery.team,
@@ -363,7 +341,7 @@ function frame(now: number): void {
   const sceneCars: SceneCar[] = showCars ? carFeed.sample(localNow) : [];
   const rivals: ScenePlayer[] = showCars ? rivalFeed.sample(localNow) : [];
 
-  scene.topSpeed = m1.physics.params.topSpeed;
+  scene.topSpeed = driving.physics.params.topSpeed;
   if (paused !== wasPaused) {
     if (paused) {
       cameraBeforePause = scene.cameraMode === "showroom" ? "chase" : scene.cameraMode;

@@ -3,7 +3,7 @@ import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Control } from '../../src/controls/controls.ts';
 import { readDemoOptions, type DemoOptions } from '../../src/net/types.ts';
-import { stepBike } from '../../src/predict/stub-bike.ts';
+import { DemoPhysics } from './physics.ts';
 import { recordedState, replayFrame, spawnReplayBike, ticksPerSecond, updateReplayDelivery, type ReplayPlayer } from './recording.ts';
 
 export const demoCode = '123456';
@@ -20,6 +20,19 @@ interface Player extends ReplayPlayer {
   link?: WebSocket;
   demo: DemoOptions;
   controlAt: number;
+  /** Controls not used yet; one is used per tick, the way the phone predicts them. */
+  queue: Control[];
+  received: number;
+}
+
+/** Keeps a small buffer for network jitter; a longer queue means the phone is too far ahead. */
+const MAX_QUEUED = 4;
+
+function nextControl(player: Player): Control {
+  while (player.queue.length > MAX_QUEUED) player.queue.shift();
+  const next = player.queue.shift();
+  if (next) player.control = next;
+  return player.control;
 }
 
 export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, onControl }: Options = {}) {
@@ -28,20 +41,44 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
   const stateLinks = new Map<WebSocket, { player: Player; publish: (bytes: Uint8Array) => void }>();
   let tick = 0;
   let startedAt: number | undefined;
+  const physics = new DemoPhysics();
+  const place = (player: Player, team: number) => {
+    player.pose = spawnReplayBike(player.id, team);
+    player.penaltyTicks = 0;
+    player.queue = [];
+    physics.spawn(player.id, player.pose);
+  };
   const playback = setInterval(() => {
     if (stateLinks.size === 0) return;
     const replayTick = startedAt === undefined ? 0 : tick - startedAt;
-    const { state, fallTicksLeft } = replayFrame(replayTick);
+    const { state, elapsed } = replayFrame(replayTick);
     const players = [...known.values()];
+    const riders = players.filter((player) => player.team !== undefined);
+    for (const player of riders) if (!physics.has(player.id)) place(player, player.team!);
+    if (state.phase === 'playing') {
+      // One world for everybody: obstacles are kept only when every connected rider asked for it.
+      const linked = riders.filter((player) => player.link);
+      const keep = linked.length > 0 && linked.every((player) => player.demo.keepObstacles);
+      const scene = recordedState(tick, replayTick, [], keep);
+      physics.step(tick, riders.map((player) => {
+        const stalled = !player.link || tick - player.controlAt >= ticksPerSecond;
+        const control = nextControl(player);
+        return { id: player.id, control: stalled ? { ...idleControl, seq: control.seq } : control };
+      }), {
+        obstacles: scene.obstacles,
+        cars: scene.npcCars.map((car) => ({ ...car, length: car.size, width: 2 })),
+        quake: scene.quake && { centerX: scene.quake.centerX, centerZ: scene.quake.centerZ, radius: scene.quake.radius, magnitude: scene.quake.magnitude },
+      }, 'quake' in state && elapsed === 0);
+    } else {
+      physics.hold();
+      for (const player of riders) {
+        player.control = player.queue.at(-1) ?? player.control;
+        player.queue = [];
+      }
+    }
     for (const player of players) {
-      const fallen = fallTicksLeft > 0;
-      const paused = state.phase !== 'playing';
-      const pose = { ...player.pose, fallen, paused };
-      if (fallen || paused) player.control = { ...idleControl, seq: player.control.seq };
-      if (tick - player.controlAt >= ticksPerSecond) player.control = { ...idleControl, seq: player.control.seq };
-      player.pose = player.link && player.team !== undefined && !fallen && !paused
-        ? stepBike(pose, player.control, 1 / ticksPerSecond)
-        : { ...pose, speed: 0 };
+      player.pose = physics.pose(player.id) ?? player.pose;
+      player.penaltyTicks = physics.penaltyTicks(player.id, tick);
       updateReplayDelivery(player);
     }
     const frames = new Map<boolean, Uint8Array>();
@@ -118,13 +155,15 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
         }
         player = previous ?? {
           id: known.size, name: '', control: idleControl, controlAt: tick, pose: spawnReplayBike(known.size),
-          connected: true, findMeReadyAt: 0, hasPackage: false, score: 0,
+          penaltyTicks: 0, queue: [], received: 0, connected: true, findMeReadyAt: 0, hasPackage: false, score: 0,
           demo: { delayMs, lossPercent: loss * 100, keepObstacles: false },
         };
         player.link = link;
         player.connected = true;
         player.name = name.trim().slice(0, 24);
         player.control = idleControl;
+        player.queue = [];
+        player.received = 0;
         known.set(key, player);
         send({ t: 'welcome', player: player.id, returning: previous !== undefined });
         if (player.team !== undefined) sendJoined(player, player.team);
@@ -154,12 +193,12 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
         if (player.team !== undefined && player.team !== team && ['playing', 'countdown'].includes(phase)) {
           return send({ t: 'error', reason: 'bad_join', ref: 'join' });
         }
-        if (player.team !== team) player.pose = spawnReplayBike(player.id, team);
+        if (player.team !== team) place(player, team);
         player.team = team;
         if (startedAt === undefined || phase === 'ended') {
           startedAt = tick;
           for (const session of known.values()) {
-            session.pose = spawnReplayBike(session.id, session.team);
+            if (session.team !== undefined) place(session, session.team);
             session.control = { ...idleControl, seq: session.control.seq };
             session.findMeReadyAt = 0;
             session.hasPackage = false;
@@ -180,10 +219,12 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
             !inRange(throttle, 0, 1) || !inRange(brake, 0, 1) || !inRange(steer, -1, 1)) return;
         const session = player;
         simulate(session.demo, () => {
-          if (session.link !== link || link.readyState !== WebSocket.OPEN || seq <= session.control.seq) return;
-          session.control = { seq, throttle, brake, steer };
+          if (session.link !== link || link.readyState !== WebSocket.OPEN || seq <= session.received) return;
+          const control = { seq, throttle, brake, steer };
+          session.received = seq;
+          session.queue.push(control);
           session.controlAt = tick;
-          onControl?.(session.id, session.control);
+          onControl?.(session.id, control);
         });
       }
     });

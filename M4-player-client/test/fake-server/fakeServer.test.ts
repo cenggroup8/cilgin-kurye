@@ -5,10 +5,11 @@ import { test } from 'node:test';
 import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
-import { recordedState, recordingTicks, spawnReplayBike, ticksPerSecond } from './recording.ts';
+import { DemoPhysics, PENALTY_TICKS } from './physics.ts';
+import { recordedState, recordingTicks, replayFrame, spawnReplayBike, ticksPerSecond } from './recording.ts';
 
 test('demo follows countdown, driving, a road closure and results', () => {
-  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, pose: spawnReplayBike(1),
+  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, penaltyTicks: 0, pose: spawnReplayBike(1),
     control: { seq: 12, throttle: 1, brake: 0, steer: 0 }, hasPackage: false, score: 0 }];
   const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
   assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'ended']));
@@ -23,23 +24,47 @@ test('demo follows countdown, driving, a road closure and results', () => {
   assert.equal(recordedState(recordingTicks * 2, recordingTicks * 2, players).phase, 'ended');
 });
 
-test('quake, fall and driving recovery share the same demo tick boundaries', () => {
-  const players = [{ id: 0, name: 'Kurye', team: 0, connected: true, findMeReadyAt: 0,
-    pose: spawnReplayBike(0), control: { seq: 0, throttle: 0, brake: 0, steer: 0 }, hasPackage: false, score: 0 }];
-  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
+test('the recorded quake lasts two seconds in play', () => {
+  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, []));
   const start = states.findIndex((state) => state.quake?.active);
   assert.ok(start > 0);
   const end = states[start]!.quake!.endTick;
   assert.equal(end - start, 2 * ticksPerSecond);
   assert.equal(states[start - 1]!.phase, 'playing');
   assert.equal(states[end]!.phase, 'playing');
-  for (const state of states) {
-    const affected = state.tick >= start && state.tick < end;
-    const rider = state.players[0]!;
-    assert.equal(Boolean(state.quake?.active), affected);
-    assert.equal(rider.pose.fallen, affected);
-    assert.equal(rider.penaltySeconds, affected ? (end - state.tick) / ticksPerSecond : 0);
-  }
+  assert.equal(replayFrame(start).elapsed, 0);
+});
+
+const gas = (seq: number) => ({ seq, throttle: 1, brake: 0, steer: 0 });
+const calm = { obstacles: [], cars: [], quake: null };
+
+test('demo riders are stopped by buildings and fall when they hit them fast', () => {
+  const physics = new DemoPhysics();
+  physics.spawn(0, { x: 50, z: 1.75, heading: 180 });
+  let tick = 0;
+  for (; tick < 60 && !physics.pose(0)!.fallen; tick++) physics.step(tick, [{ id: 0, control: gas(tick + 1) }], calm, false);
+  const down = physics.pose(0)!;
+  assert.ok(down.fallen, 'falls on the building south of the road');
+  assert.ok(down.z < 12, `stays out of the building (z ${down.z.toFixed(1)})`);
+  assert.equal(physics.penaltyTicks(0, tick), PENALTY_TICKS - 1);
+  for (let i = 0; i < PENALTY_TICKS; i++, tick++) physics.step(tick, [{ id: 0, control: gas(tick + 1) }], calm, false);
+  assert.equal(physics.pose(0)!.fallen, false);
+});
+
+test('demo quake drops every rider for the penalty, reverse works on the brake', () => {
+  const physics = new DemoPhysics();
+  physics.spawn(0, { x: 30, z: 1.75, heading: 90 });
+  physics.spawn(1, { x: 60, z: 1.75, heading: 90 });
+  const riders = (tick: number) => [0, 1].map((id) => ({ id, control: gas(tick + 1) }));
+  const quake = { obstacles: [], cars: [], quake: { centerX: 120, centerZ: 7, radius: 500, magnitude: 6 } };
+  physics.step(0, riders(0), quake, true);
+  assert.ok(physics.pose(0)!.fallen && physics.pose(1)!.fallen);
+  assert.equal(physics.penaltyTicks(1, 0), PENALTY_TICKS);
+  for (let tick = 1; tick <= PENALTY_TICKS; tick++) physics.step(tick, riders(tick), calm, false);
+  assert.equal(physics.pose(0)!.fallen, false);
+  const back = { seq: 0, throttle: 0, brake: 1, steer: 0 };
+  for (let tick = 100; tick < 160; tick++) physics.step(tick, [{ id: 0, control: { ...back, seq: tick } }], calm, false);
+  assert.ok(physics.pose(0)!.speed < -0.5, 'reverses after holding the brake');
 });
 
 test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {

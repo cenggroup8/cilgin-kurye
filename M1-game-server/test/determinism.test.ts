@@ -11,6 +11,7 @@ import {
   noopDelivery,
   noopHazards,
   simpleMatch,
+  ControlQueue,
   type M3Proxy,
   type TickDeps,
   type PostTickHook,
@@ -42,6 +43,7 @@ function makeDeps(hooks: PostTickHook[] = []): TickDeps {
     hazards: noopHazards,
     m3: stubM3(),
     hooks,
+    controlQueue: new ControlQueue(MAX_PLAYERS),
   };
 }
 

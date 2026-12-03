@@ -1,10 +1,10 @@
 // Canvas 2D renderer for the admin live map (M5-3).
 
 import {
-  GRID_LINES, NODES, SEGMENTS, STORES, TEAM_COLORS,
-  SEGMENT_LENGTH, segmentToWorld, WORLD_SIZE,
+  NODES, SEGMENTS, STORES, TEAM_COLORS,
+  SEGMENT_LENGTH, segmentById, segmentToWorld, WORLD_SIZE,
 } from './city.ts';
-import { LANE_WIDTH, LANES_PER_DIR, PITCH, ROAD_HALF } from './grid-constants.ts';
+import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
 import type { AdminState } from '../comm/protocol.ts';
 import type { HitResult } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
@@ -59,9 +59,27 @@ export class MapRenderer {
     };
   }
 
-  draw(state: AdminState | null, activeTool: string | null, hoverHit: HitResult | null): void {
+  draw(state: AdminState | null, target: HitResult | null): void {
+    this.drawScene(this.ctx, state, target);
+  }
+
+  drawMagnified(
+    ctx: CanvasRenderingContext2D,
+    point: { x: number; z: number },
+    zoom: number,
+    state: AdminState | null,
+    target: HitResult | null,
+  ): void {
+    const { width, height } = ctx.canvas;
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.setTransform(zoom, 0, 0, zoom, width / 2 - this.wx(point.x) * zoom, height / 2 - this.wz(point.z) * zoom);
+    this.drawScene(ctx, state, target);
+    ctx.restore();
+  }
+
+  private drawScene(ctx: CanvasRenderingContext2D, state: AdminState | null, target: HitResult | null): void {
     if (this.scale === 0) return;
-    const { ctx } = this;
     const w = this.canvas.width;
     const h = this.canvas.height;
 
@@ -70,36 +88,37 @@ export class MapRenderer {
     ctx.fillRect(0, 0, w, h);
 
     // 2. Roads
-    this.drawRoads();
+    this.drawRoads(ctx);
 
     // 3. Intersections
-    this.drawIntersections();
+    this.drawIntersections(ctx);
 
     // 4. Lane markings
-    this.drawLaneMarkings();
+    this.drawLaneMarkings(ctx);
+    if (target) this.drawHoverHighlight(ctx, target);
 
     // 5. Stores
-    this.drawStores();
+    this.drawStores(ctx);
 
     if (!state) return;
 
     // 6. Delivery points
     for (const dp of state.deliveryPoints) {
-      this.drawDiamond(dp.x, dp.z, 6, '#ff9800');
+      this.drawDiamond(ctx, dp.x, dp.z, 6, '#ff9800');
     }
 
     // 7. NPC cars
     for (const car of state.npcCars) {
-      this.drawRect(car.x, car.z, 3, 2, '#78909c');
+      this.drawRect(ctx, car.x, car.z, 3, 2, '#78909c');
     }
 
     // 8. Players
     for (const p of state.players) {
       const color = TEAM_COLORS[p.team] ?? '#ffffff';
       if (p.fallen) {
-        this.drawX(p.x, p.z, 5, '#f44336');
+        this.drawX(ctx, p.x, p.z, 5, '#f44336');
       }
-      this.drawCircle(p.x, p.z, 4, color);
+      this.drawCircle(ctx, p.x, p.z, 4, color);
       // Player id label
       ctx.fillStyle = '#ffffff';
       ctx.font = `${Math.max(10, this.wLen(3))}px sans-serif`;
@@ -108,22 +127,16 @@ export class MapRenderer {
       ctx.fillText(String(p.id), this.wx(p.x), this.wz(p.z));
     }
 
-    // 9. Hover highlight
-    if (hoverHit && activeTool) {
-      this.drawHoverHighlight(hoverHit);
-    }
-
-    // 10. Obstacle badges stay legible over moving traffic.
+    // 9. Obstacle badges stay legible over moving traffic.
     for (const obs of state.obstacles) {
       const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
-      this.drawObstacle(x, z, obs.type);
+      this.drawObstacle(ctx, x, z, obs.type);
     }
   }
 
   // ── Layer helpers ───────────────────────────────────────────────
 
-  private drawRoads(): void {
-    const { ctx } = this;
+  private drawRoads(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = ROAD_COLOR;
     for (const seg of SEGMENTS) {
       if (seg.dir === 'EW') {
@@ -140,8 +153,7 @@ export class MapRenderer {
     }
   }
 
-  private drawIntersections(): void {
-    const { ctx } = this;
+  private drawIntersections(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = ROAD_COLOR;
     for (const node of NODES) {
       ctx.fillRect(
@@ -151,8 +163,7 @@ export class MapRenderer {
     }
   }
 
-  private drawLaneMarkings(): void {
-    const { ctx } = this;
+  private drawLaneMarkings(ctx: CanvasRenderingContext2D): void {
     const dash = LANE_DASH.map((d) => this.wLen(d));
 
     for (const seg of SEGMENTS) {
@@ -160,21 +171,20 @@ export class MapRenderer {
       ctx.strokeStyle = LANE_CENTER_COLOR;
       ctx.lineWidth = Math.max(1, this.wLen(0.3));
       ctx.setLineDash([]);
-      this.strokeSegmentLine(seg, 0);
+      this.strokeSegmentLine(ctx, seg, 0);
 
       // Edge lane dividers (white, dashed)
       ctx.strokeStyle = LANE_EDGE_COLOR;
       ctx.lineWidth = Math.max(1, this.wLen(0.2));
       ctx.setLineDash(dash);
       for (const offset of [LANE_WIDTH, -LANE_WIDTH]) {
-        this.strokeSegmentLine(seg, offset);
+        this.strokeSegmentLine(ctx, seg, offset);
       }
     }
     ctx.setLineDash([]);
   }
 
-  private strokeSegmentLine(seg: typeof SEGMENTS[number], perpOffset: number): void {
-    const { ctx } = this;
+  private strokeSegmentLine(ctx: CanvasRenderingContext2D, seg: typeof SEGMENTS[number], perpOffset: number): void {
     ctx.beginPath();
     if (seg.dir === 'EW') {
       ctx.moveTo(this.wx(seg.ax), this.wz(seg.az + perpOffset));
@@ -186,16 +196,16 @@ export class MapRenderer {
     ctx.stroke();
   }
 
-  private drawStores(): void {
+  private drawStores(ctx: CanvasRenderingContext2D): void {
     const size = 12;
     for (const store of STORES) {
-      this.drawRect(store.x, store.z, size, size, store.color);
+      this.drawRect(ctx, store.x, store.z, size, size, store.color);
     }
   }
 
-  private drawObstacle(x: number, z: number, type: string): void {
+  private drawObstacle(ctx: CanvasRenderingContext2D, x: number, z: number, type: string): void {
     const { color, icon } = obstacleAppearance(type);
-    const { ctx, dpr } = this;
+    const { dpr } = this;
     const r = 9 * dpr;
     const px = this.wx(x);
     const pz = this.wz(z);
@@ -225,71 +235,35 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  private drawHoverHighlight(hit: HitResult): void {
-    const { ctx } = this;
-    const seg = SEGMENTS.find((s) => s.id === hit.segment);
+  private drawHoverHighlight(ctx: CanvasRenderingContext2D, hit: HitResult): void {
+    const seg = segmentById(hit.segment);
     if (!seg) return;
 
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(2, this.wLen(1));
-    ctx.globalAlpha = 0.5;
-    ctx.setLineDash([]);
+    const half = hit.lane === 0 ? ROAD_HALF : LANE_WIDTH / 2;
+    const { x, z } = segmentToWorld(seg.id, hit.lane, 0);
+    const horizontal = seg.dir === 'EW';
+    const left = this.wx(horizontal ? x : x - half);
+    const top = this.wz(horizontal ? z - half : z);
+    const width = this.wLen(horizontal ? SEGMENT_LENGTH : 2 * half);
+    const height = this.wLen(horizontal ? 2 * half : SEGMENT_LENGTH);
 
-    if (hit.lane === 0) {
-      // Highlight whole segment
-      if (seg.dir === 'EW') {
-        ctx.strokeRect(
-          this.wx(seg.ax), this.wz(seg.az - ROAD_HALF),
-          this.wLen(SEGMENT_LENGTH), this.wLen(ROAD_WIDTH),
-        );
-      } else {
-        ctx.strokeRect(
-          this.wx(seg.ax - ROAD_HALF), this.wz(seg.az),
-          this.wLen(ROAD_WIDTH), this.wLen(SEGMENT_LENGTH),
-        );
-      }
-    } else {
-      // Highlight one lane
-      const { x, z } = segmentToWorld(seg.id, hit.lane, 0.5);
-      if (seg.dir === 'EW') {
-        ctx.strokeRect(
-          this.wx(seg.ax), this.wz(z - LANE_WIDTH / 2),
-          this.wLen(SEGMENT_LENGTH), this.wLen(LANE_WIDTH),
-        );
-      } else {
-        ctx.strokeRect(
-          this.wx(x - LANE_WIDTH / 2), this.wz(seg.az),
-          this.wLen(LANE_WIDTH), this.wLen(SEGMENT_LENGTH),
-        );
-      }
-    }
-
-    // Crosshair at exact click point
-    const cx = this.wx(hit.worldX);
-    const cz = this.wz(hit.worldZ);
-    const cr = this.wLen(2);
-    ctx.beginPath();
-    ctx.moveTo(cx - cr, cz);
-    ctx.lineTo(cx + cr, cz);
-    ctx.moveTo(cx, cz - cr);
-    ctx.lineTo(cx, cz + cr);
-    ctx.stroke();
-
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(116, 221, 197, .32)';
+    ctx.fillRect(left, top, width, height);
+    ctx.strokeStyle = '#9af1dc';
+    ctx.lineWidth = this.dpr;
+    ctx.strokeRect(left, top, width, height);
   }
 
   // ── Primitive helpers ─────────────────────────────────────────
 
-  private drawCircle(x: number, z: number, radius: number, color: string): void {
-    const { ctx } = this;
+  private drawCircle(ctx: CanvasRenderingContext2D, x: number, z: number, radius: number, color: string): void {
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(this.wx(x), this.wz(z), this.wLen(radius), 0, Math.PI * 2);
     ctx.fill();
   }
 
-  private drawDiamond(x: number, z: number, size: number, color: string): void {
-    const { ctx } = this;
+  private drawDiamond(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, color: string): void {
     const r = this.wLen(size / 2);
     const px = this.wx(x);
     const pz = this.wz(z);
@@ -303,14 +277,12 @@ export class MapRenderer {
     ctx.fill();
   }
 
-  private drawRect(x: number, z: number, w: number, h: number, color: string): void {
-    const { ctx } = this;
+  private drawRect(ctx: CanvasRenderingContext2D, x: number, z: number, w: number, h: number, color: string): void {
     ctx.fillStyle = color;
     ctx.fillRect(this.wx(x) - this.wLen(w / 2), this.wz(z) - this.wLen(h / 2), this.wLen(w), this.wLen(h));
   }
 
-  private drawX(x: number, z: number, size: number, color: string): void {
-    const { ctx } = this;
+  private drawX(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, color: string): void {
     const r = this.wLen(size / 2);
     const px = this.wx(x);
     const pz = this.wz(z);

@@ -389,11 +389,25 @@
   background: var(--map-bg);
   border: 1px solid var(--edge-2);
 }
-.ck-admin .map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: crosshair; }
-.ck-admin .map-lens {
-  position: absolute; top: 0; left: 0; pointer-events: none; border-radius: 50%;
-  background: var(--map-bg); outline: 2px solid var(--teal); outline-offset: -2px;
-  box-shadow: 0 4px 18px #000a;
+.ck-admin .map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.ck-admin .map-stage.has-road .map-canvas { cursor: crosshair; }
+.ck-admin .map-loupe {
+  position: absolute; top: 0; left: 0; pointer-events: none; overflow: hidden; border-radius: 50%;
+  background: var(--map-bg); box-shadow: 0 6px 22px #000b;
+}
+.ck-admin .map-lens { display: block; width: 100%; height: 100%; }
+.ck-admin .map-loupe::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--teal), inset 0 0 0 3px #101820;
+}
+.ck-admin .has-road .map-loupe::before {
+  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 10px; height: 10px; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #101820;
+}
+.ck-admin .map-lens-label {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  padding: 3px 8px; border: 1px solid var(--teal); border-radius: 999px;
+  background: #101820; color: var(--ink); white-space: nowrap; font-size: .75rem; font-weight: 700;
 }
 .ck-admin .map-slot { position: relative; }
 .ck-admin .map-card .card-head { justify-content: space-between; }

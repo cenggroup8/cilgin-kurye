@@ -67,10 +67,10 @@ test('demo quake drops every rider for the penalty, reverse works on the brake',
   assert.ok(physics.pose(0)!.speed < -0.5, 'reverses after holding the brake');
 });
 
-test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {
+test('single-player join, ordered controls, playback, ping and reconnection', { timeout: 4000 }, async (t) => {
   const server = createServer();
   const seen: number[] = [];
-  const stop = attachFakePlayerServer(server, { onControl: (_, { seq }) => seen.push(seq) });
+  const stop = attachFakePlayerServer(server, { presentation: true, onControl: (_, { seq }) => seen.push(seq) });
   server.listen(0, '127.0.0.1');
   t.after(() => { stop(); server.close(); });
   await once(server, 'listening');
@@ -99,22 +99,21 @@ test('binary join, ordered controls, state playback and ping', { timeout: 4000 }
   const peer = new WebSocket(socket.url);
   t.after(() => peer.terminate());
   await once(peer, 'open');
+  const peerError = once(peer, 'message');
+  const peerClosed = once(peer, 'close');
   peer.send(encode({ t: 'hello', key: 'peer', name: 'İkinci Kurye', code: demoCode }));
-  peer.send(encode({ t: 'join', team: 3 }));
+  assert.deepEqual(decode((await peerError)[0]), { t: 'error', reason: 'full', ref: 'hello' });
+  assert.equal((await peerClosed)[0], 4003);
+
   for (const seq of [1, 3, 2]) socket.send(encode({ t: 'control', seq, throttle: 1, brake: 0, steer: -1 }));
   socket.send(encode({ t: 'find_me' }));
-  const peerState = await new Promise<Record<string, unknown>>((resolve) => {
-    peer.on('message', (bytes: Buffer) => {
-      const message = decode(bytes) as Record<string, unknown>;
-      if (message.t !== 'state') return;
-      const s = message.s as ReturnType<typeof recordedState>;
-      if (s.players.some(({ team }) => team === 3) && s.players[0]?.control.seq === 3 &&
-          s.players[0].delivery.findMeCooldown > 0) resolve(message);
-    });
+  const state = await waitFor('state', ({ s }) => {
+    const [rider] = (s as ReturnType<typeof recordedState>).players;
+    return rider?.control.seq === 3 && rider.delivery.findMeCooldown > 0;
   });
-  const state = await waitFor('state', ({ seq }) => seq === peerState.seq);
-  assert.deepEqual(state, peerState);
-  assert.equal(state.seq, (state.s as ReturnType<typeof recordedState>).tick);
+  const playback = state.s as ReturnType<typeof recordedState>;
+  assert.equal(state.seq, playback.tick);
+  assert.equal(playback.players.length, 1);
   assert.deepEqual(seen, [1, 3]);
   const ping = await waitFor('ping');
   assert.equal(ping.id, 1);
@@ -147,4 +146,30 @@ test('binary join, ordered controls, state playback and ping', { timeout: 4000 }
   replacement.send(encode({ t: 'control', seq: 1, throttle: 0, brake: 1, steer: 0 }));
   await resumed;
   assert.deepEqual(seen, [1, 3, 1]);
+
+  const disconnected = once(replacement, 'close');
+  replacement.close();
+  await disconnected;
+
+  const next = new WebSocket(socket.url);
+  t.after(() => next.terminate());
+  await once(next, 'open');
+  const freshMatch = new Promise<void>((resolve, reject) => {
+    next.on('message', (bytes: Buffer) => {
+      const message = decode(bytes) as Record<string, unknown>;
+      if (message.t === 'error') reject(new Error(String(message.reason)));
+      if (message.t === 'welcome') {
+        assert.equal(message.returning, false);
+        assert.equal(message.player, 0);
+      }
+      if (message.t === 'state') {
+        const s = message.s as ReturnType<typeof recordedState>;
+        assert.equal(s.phase, 'lobby');
+        assert.deepEqual(s.players, []);
+        resolve();
+      }
+    });
+  });
+  next.send(encode({ t: 'hello', key: 'peer', name: 'İkinci Kurye', code: demoCode }));
+  await freshMatch;
 });

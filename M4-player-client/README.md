@@ -73,8 +73,9 @@ firewall on this network. The page is built again on every load. With `--replay`
 results screen to play again. Ride into your team's shop to pick up a package, then stop in the
 yellow delivery ring to score. Open **☰** to keep the obstacles for the whole match or to add
 delay and loss to your own connection. The recording also includes an earthquake.
-The demo server updates each bike using the same physics as the phone predictor.
-Open the same address on another phone to join the match. The demo loads the
+The demo server uses the same movement rules as the phone predictor and has one
+player slot. The same browser can reconnect to its ride. After the current
+player disconnects, another device can start a fresh match. The demo loads the
 copy of the contract city plan in `assets/city_plan.json`.
 Tap **Tam ekran** to play without browser bars, including in Chrome on Android.
 If fullscreen is unavailable, the button shows instructions for the current browser.

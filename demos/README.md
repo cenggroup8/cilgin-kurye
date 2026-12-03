@@ -30,7 +30,7 @@ başlangıç portundan itibaren 10 ardışık port kullanır. Çakışma varsa
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://127.0.0.1:7003 | Beş A/B senaryosu, sürüş ve canlı şehir demosu |
-| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş A/B senaryosu ve gerçek telefon oyunu |
+| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş A/B senaryosu ve tek oyunculu telefon oyunu |
 | 5 (M5) | http://localhost:5175/demo | Beş A/B senaryosu ve doğrudan yönetim paneli bağlantısı |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 

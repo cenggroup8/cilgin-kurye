@@ -40,10 +40,6 @@ export class DemoPhysics {
     this.standAt.delete(id);
   }
 
-  has(id: number): boolean {
-    return this.world.bikes.has(id);
-  }
-
   /** Nobody moves outside play (lobby, countdown, pause, end). */
   hold(): void {
     for (const bike of this.world.bikes.values()) {

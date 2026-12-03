@@ -56,7 +56,7 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
     maddeler.forEach((li, j) => li.classList.toggle("secili", j === no));
     baslikYeri.replaceChildren(...(k.aciklama ? [el("div", { class: "katbas" }, el("h2", {}, k.ad), el("p", {}, k.aciklama))] : []));
     for (const g of gorunumler.children) g.hidden = !k.goster?.includes(g.dataset.g);
-    secildi();
+    secildi(k.goster);
   }
 
   // ---------- üst çubuk ----------
@@ -72,7 +72,10 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
       button.setAttribute("aria-pressed", String(active));
     });
     if (k === "demo") git(adim ?? no);
-    else history.replaceState(null, "", `#${k}`);
+    else {
+      history.replaceState(null, "", `#${k}`);
+      secildi([]);
+    }
     if (k === "senaryolar") senaryolar.open();
     window.scrollTo(0, 0);
   }

@@ -16,5 +16,5 @@ export const tanim = {
     { veri: "Ping cevabı", kimden: "sunucuya" },
     { veri: "Ekran", kimden: "3D şehir, pusula, puan" },
   ],
-  sahte: "Telefondaki oyun gerçek M4 kodudur. Sahte sunucu kayıtlı bir maçı oynatır. Sunucu ve telefon, gaz, fren ve yöne tepki veren basit bir sürüş kullanır. Binalar, araçlar ve engeller sahnede görünür ve motor içlerinden geçebilir.",
+  sahte: "Telefondaki oyun gerçek M4 kodudur. Sahte sunucu tek oyunculu bir maç oynatır. Sunucu ve telefon, gaz, fren ve yöne tepki veren basit bir sürüş kullanır. Binalar, araçlar ve engeller sahnede görünür ve motor içlerinden geçebilir.",
 };

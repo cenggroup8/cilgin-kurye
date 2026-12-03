@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { githubKaynakHttp } from "./kaynak.ts";
 import { durdur, kabukta, tarayiciAc } from "./surec.mjs";
 
 export const ORTAK = dirname(fileURLToPath(import.meta.url));
@@ -74,6 +75,7 @@ export async function demoBaslat(o: DemoOptions): Promise<Demo> {
 
   const server = createServer(async (req, res) => {
     const yol = new URL(req.url ?? "/", "http://x").pathname;
+    if (await githubKaynakHttp(req, res, yol)) return;
     const json = (v: unknown, durum = 200) => res.writeHead(durum, { "Content-Type": TIPLER[".json"]!, "Cache-Control": "no-store" }).end(JSON.stringify(v ?? { ok: true }));
     if (req.method === "POST") {
       // Başka bir web sayfası bu demoya komut gönderemesin.

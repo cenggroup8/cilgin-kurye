@@ -13,6 +13,14 @@ export const el = (tag, ozellik = {}, ...cocuk) => {
 };
 export const $ = (id) => document.getElementById(id);
 
+export function kaynakEtiketi(ad, href) {
+  return el("span", { class: "kaynak-etiketi" }, el("span", {}, ad),
+    el("a", {
+      class: "kaynak", href, target: "_blank", rel: "noopener noreferrer",
+      "aria-label": `GitHub’da aç — ${ad} (yeni sekme)`,
+    }, "GitHub’da aç", el("span", { "aria-hidden": "true" }, " ↗")));
+}
+
 export async function eylem(ad, veri = {}) {
   const r = await fetch(`/action/${ad}`, { method: "POST", body: JSON.stringify(veri) });
   return r.json();

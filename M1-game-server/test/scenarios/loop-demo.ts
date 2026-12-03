@@ -9,6 +9,7 @@ import {
   noopDelivery,
   noopHazards,
   simpleMatch,
+  ControlQueue,
   type PostTickHook,
   type TickDeps,
 } from "../../src/loop/tick.js";
@@ -17,6 +18,7 @@ import {
   createInitialWorld,
   COUNTDOWN_TICKS,
   MATCH_DURATION_TICKS,
+  MAX_PLAYERS,
   TICK_RATE,
   type WorldState,
 } from "../../src/state/world.js";
@@ -92,6 +94,7 @@ const deps: TickDeps = {
   hazards: noopHazards,
   m3: createFakeM3(),
   hooks: [recorder, eventLog],
+  controlQueue: new ControlQueue(MAX_PLAYERS),
 };
 
 const world = createInitialWorld();

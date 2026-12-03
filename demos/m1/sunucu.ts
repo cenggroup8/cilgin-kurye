@@ -18,6 +18,7 @@ import { FakeRng, fakeTravel } from "../../M1-game-server/test/delivery-fakes.js
 import { demoBaslat, REPO } from "../ortak/kit.js";
 import { tanim } from "./tanim.js";
 import { etkiHesapla } from "./etki.js";
+import { m1Senaryolari } from "./senaryolar.js";
 
 const plan = JSON.parse(readFileSync(join(REPO, "contracts/city_plan.json"), "utf8"));
 
@@ -260,6 +261,9 @@ demo = await demoBaslat({
   tanim,
   ek: () => ({ plan: { nodes: plan.nodes, segments: plan.segments, stores: plan.stores, buildings: plan.buildings }, params: params.list() }),
   eylemler: {
+    // “5 senaryo” sayfası (senaryolar.html): çalışan oyuna dokunmaz.
+    senaryoListe: () => m1Senaryolari.liste(),
+    senaryo: (a) => m1Senaryolari.calistir(plan, String(a.id), a.a as Record<string, unknown>, a.b as Record<string, unknown>),
     katil: (a) => {
       const ad = String(a.ad || `Oyuncu ${insanNo}`).slice(0, 24);
       const var_ = insanlar.get(ad);

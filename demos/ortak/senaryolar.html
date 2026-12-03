@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>5 senaryo</title><link rel="stylesheet" href="ortak.css">
+<style>
+header a { color: var(--mavi); font-weight: 600; text-decoration: none; }
+.duzen { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
+.duzen aside { position: sticky; top: 84px; }
+.sahne h2 { margin: 0; font-size: 24px; }
+#sonuc { display: flex; flex-direction: column; gap: 14px; }
+.sahne .alt { margin: 0; color: var(--soluk); }
+.sahtevri { margin: 0; padding-left: 18px; font-size: 14px; color: var(--soluk); }
+table.fark { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.fark th, .fark td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--cizgi); vertical-align: top; overflow-wrap: anywhere; }
+.fark th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soluk); }
+.fark th:first-child, .fark td:first-child { width: 34%; }
+.fark td:first-child { color: var(--soluk); }
+.fark td { font-size: 17px; font-weight: 600; }
+.fark tr.degisti td { background: #fff4de; }
+.fark tr.degisti td:first-child { box-shadow: inset 4px 0 0 var(--sari); color: var(--yazi); }
+.fark input { width: 130px; padding: 8px 10px; font-size: 18px; font-weight: 700; border: 1px solid #cbd2da; border-radius: 9px; background: #fff; }
+.calistir { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+.soyle { background: #e6efff; border-radius: 12px; padding: 12px 16px; font-size: 17px; }
+.soyle p { margin: 2px 0; }
+.terminaller { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 1100px) { .terminaller { grid-template-columns: 1fr; } .duzen { grid-template-columns: 1fr; } }
+.terminal { background: #10151d; color: #d7dee8; border-radius: 12px; padding: 12px 14px; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; min-width: 0; max-height: 420px; overflow: auto; }
+.terminal b { display: block; color: #8aa0bd; margin-bottom: 6px; }
+.terminal div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal .g { color: #7cb7ff; } .terminal .c { color: #7ee2a0; } .terminal .r { color: #ff9b92; }
+</style></head>
+<body>
+<header><span class="kodrozet" id="kodrozet"></span><h1>5 senaryo: girdiyi değiştir, çıktıyı karşılaştır</h1><a href="/" id="geri">← Demo</a></header>
+<main class="duzen">
+  <aside><ul class="kategoriler" id="liste"></ul></aside>
+  <div class="sahne">
+    <div><h2 id="ad"></h2><p class="alt" id="soru"></p></div>
+    <section class="kart"><h3>Sahte (mock) veri</h3><ul class="sahtevri" id="sahte"></ul></section>
+    <section class="kart"><h3>Girdiler — istediğiniz değeri değiştirin</h3>
+      <table class="fark"><thead><tr><th>Girdi</th><th>Koşu A</th><th>Koşu B</th></tr></thead><tbody id="girdiler"></tbody></table>
+      <div class="calistir"><button class="buyukdugme ana" id="calistir">▶ İki koşuyu çalıştır</button><button class="buyukdugme" id="varsayilan">Başlangıç değerleri</button></div>
+    </section>
+    <div id="sonuc" hidden>
+      <section class="kart"><h3>Çıktılar — sarı satırlar değişenler</h3>
+        <table class="fark"><thead><tr><th>Çıktı</th><th>Koşu A</th><th>Koşu B</th></tr></thead><tbody id="ciktilar"></tbody></table></section>
+      <div class="soyle" id="soyle"></div>
+      <div class="terminaller"><div class="terminal" id="termA"></div><div class="terminal" id="termB"></div></div>
+    </div>
+    <div class="uyari" id="uyari" hidden></div>
+  </div>
+</main>
+<script type="module" src="senaryolar.js"></script>
+</body>
+</html>

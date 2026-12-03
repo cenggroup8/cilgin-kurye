@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { Controls, type Control } from '../../src/controls/controls.ts';
+import type { Scenario } from './scenarios.ts';
+
+export const controls: Scenario = {
+  title: 'Kontroller',
+  run() {
+    const sent: Control[] = [];
+    const controller = new Controls((sample) => sent.push(sample), { ownClock: false });
+    controller.start();
+    controller.set('pedal', 'throttle');
+    controller.set('direction', 'right');
+    for (let i = 0; i < 15; i++) controller.step(1 / 30);
+    const gas = sent.at(-1)!;
+    controller.set('pedal', 'brake');
+    controller.set('direction');
+    for (let i = 0; i < 15; i++) controller.step(1 / 30);
+    const brake = sent.at(-1)!;
+    controller.stop();
+    assert.deepEqual(gas, { seq: 16, throttle: 1, brake: 0, steer: 1 });
+    assert.deepEqual(brake, { seq: 31, throttle: 0, brake: 1, steer: 0 });
+    return [
+      { label: 'Gaz ve sağ dönüş', input: { tuşlar: ['Gaz', 'Sağ'], adım: 15 }, output: gas },
+      { label: 'Fren', input: { tuşlar: ['Fren'], adım: 15 }, output: brake },
+    ];
+  },
+};

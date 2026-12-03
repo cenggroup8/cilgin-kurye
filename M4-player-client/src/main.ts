@@ -12,7 +12,6 @@ import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
 import { bindMenu } from './screens/menu.ts';
-import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
 lockPageGestures();
@@ -30,12 +29,9 @@ const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
 const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
 const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
 const menu = document.querySelector<HTMLDetailsElement>('#game-menu')!;
-const replayForm = menu.querySelector<HTMLFormElement>('#replay-form')!;
-replayForm.hidden = !replay;
-if (replay) bindReplayOptions(menu, client);
 // One ☰ for the whole page: it holds the buttons of the session on the game screen (see `screens/menu.ts`).
 const showMenu = bindMenu({
-  menu, replay, document,
+  menu, document,
   inside: menu.querySelector<HTMLElement>('.menu-actions')!,
   beforeMenu: [fullscreenButton, soundButton],
   afterMenu: [leaveButton, fullscreenHelp],

@@ -59,13 +59,6 @@ body {
 .menu-actions:empty { display: none; }
 /* In the menu the help of full screen is a text under the buttons, not a floating box. */
 .menu-actions #fullscreen-help { position: static; width: auto; margin: 0; padding: .5rem; background: #0f2236; }
-#game-menu fieldset { display: grid; gap: .5rem; padding: .5rem; border: 0; margin: 0; }
-#game-menu legend { font-weight: 700; }
-#game-menu label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-#game-menu label:has(input[type="checkbox"]) { justify-content: start; }
-#game-menu input[type="number"] { width: 5rem; font: inherit; }
-#game-menu p { margin: 0; font-size: .85rem; }
-#game-menu form > p:not(:empty) { padding: .25rem .5rem; }
 #game {
   position: fixed;
   inset: 0;

@@ -12,8 +12,7 @@ in both directions. Join and ping still work. Set `--port` to use another port.
 The fake server uses the MessagePack phone messages in
 [`contracts/messages.md`](../../../contracts/messages.md) over `/ws`.
 It restores the player number and team when the same key reconnects.
-Phones share the riders, scores and match clock. The full M4 replay also lets each
-phone keep its obstacles on screen and set its own network conditions. The `s` field uses the game state
+The server accepts one connected player. The `s` field uses the game state
 from M1-1, including each player's pose, delivery target and last accepted
 control in `players[].control.seq`.
 

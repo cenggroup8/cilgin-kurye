@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M4 Demo · Çılgın Kurye</title>
+  <link rel="stylesheet" href="/demo.css">
+</head>
+<body>
+  <main>
+    <h1>M4 · Telefon oyunu ve 3B şehir</h1>
+    <div class="tabs" role="tablist" aria-label="M4 Demo">
+      <button type="button" id="scenarios-tab" role="tab" aria-controls="scenarios" aria-selected="true">Demo Senaryoları</button>
+      <button type="button" id="ride-tab" role="tab" aria-controls="ride" aria-selected="false" tabindex="-1">Canlı Sürüş</button>
+    </div>
+    <section id="scenarios" role="tabpanel" aria-labelledby="scenarios-tab">
+      <header class="slide-header">
+        <h2 id="scenario-title" aria-live="polite">Senaryolar çalıştırılıyor…</h2>
+        <span id="position"></span>
+      </header>
+      <div id="examples" class="examples"></div>
+      <p id="error" role="alert" hidden></p>
+      <nav aria-label="Senaryo slaytları">
+        <button type="button" id="previous" disabled>← Önceki</button>
+        <button type="button" id="next" disabled>Sonraki →</button>
+      </nav>
+    </section>
+    <section id="ride" role="tabpanel" aria-labelledby="ride-tab" hidden>
+      <div class="connect">
+        <img id="qr" width="200" height="200" alt="Telefon oyununu açan QR kod" hidden>
+        <div>
+          <p id="phone-address"></p>
+          <p>Oyun kodu</p>
+          <strong id="code"></strong>
+          <p><a id="desktop" target="_blank" rel="noopener">Bilgisayarda aç ↗</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/demo.js"></script>
+</body>
+</html>

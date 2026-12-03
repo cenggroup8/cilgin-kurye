@@ -3,7 +3,7 @@
 // cannot break the page (done criterion of #45).
 
 import { decode, encode } from "@msgpack/msgpack";
-import { readDemoOptions, type PhoneMessage, type ServerMessage } from "./types.ts";
+import type { PhoneMessage, ServerMessage } from "./types.ts";
 
 function isMap(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Uint8Array);
@@ -33,10 +33,6 @@ export function checkServerMessage(m: unknown): ServerMessage | undefined {
       return int(m.id, 1) && finite(m.st) ? { t: "ping", id: m.id, st: m.st } : undefined;
     case "net":
       return int(m.fps_limit, 0, 120) ? { t: "net", fps_limit: m.fps_limit } : undefined;
-    case "demo_options": {
-      const options = readDemoOptions(m);
-      return options ? { t: "demo_options", ...options } : undefined;
-    }
     default:
       return undefined;
   }

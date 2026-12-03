@@ -8,7 +8,6 @@ import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { tarayiciAc } from "./ortak/surec.mjs";
 
 const BURASI = dirname(fileURLToPath(import.meta.url));
 const DEPO = dirname(BURASI);
@@ -69,10 +68,13 @@ const secim = (process.argv[2] ?? (await sec())).toLowerCase();
 const demo = DEMOLAR[secim];
 if (!demo) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 
-paketler("demos");
+if (secim !== "m4") paketler("demos");
 for (const k of demo.paket) paketler(k);
 
-if (secim === "m5") {
+if (secim === "m4") {
+  const klasor = join(DEPO, "M4-player-client");
+  bekle(spawn(process.execPath, ["tools/dev.ts", "--demo"], { cwd: klasor, stdio: "inherit" }));
+} else if (secim === "m5") {
   // M5-2'nin kendi demo sayfası: kendi komutuyla derlenir ve sunulur.
   const klasor = join(DEPO, "M5-admin-panel");
   if (await portAcik(M5_PORT)) bitir(`M5 demosu zaten açık (port ${M5_PORT} kullanımda). Önce eski pencereyi kapatın.`);
@@ -83,7 +85,10 @@ if (secim === "m5") {
     if (await portAcik(M5_PORT)) {
       const adres = `http://localhost:${M5_PORT}/demo`;
       console.log(`\nSunum sayfası: ${adres}\nKapatmak için Ctrl+C\n`);
-      if (AC) tarayiciAc(adres);
+      if (AC) {
+        const { tarayiciAc } = await import("./ortak/surec.mjs");
+        tarayiciAc(adres);
+      }
       break;
     }
     await new Promise((ok) => setTimeout(ok, 500));

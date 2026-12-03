@@ -24,7 +24,7 @@ dosyayı yeniden aç.
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://localhost:7003 | Sürüş ve fizik; canlı şehirde trafik, bot ve rota |
-| 4 (M4) | http://localhost:7004 + telefon | Gerçek telefon oyunu ve kötü ağ denemesi |
+| 4 (M4) | http://localhost:7004/demo + telefon | Demo senaryoları ve tek oyunculu canlı sürüş |
 | 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 

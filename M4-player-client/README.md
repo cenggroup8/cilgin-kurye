@@ -45,7 +45,9 @@ npm ci
 npm test
 npm run typecheck
 npm run dev         # phone page on port 5173; the game server is http://localhost:8080 (M2)
-npm run dev -- --replay   # full M4 demo, game code 123456
+npm run demo        # run the five scenario scripts and print their inputs and outputs
+npm run demo:live   # open http://localhost:7004/demo with slides and the single-player ride
+npm run dev -- --replay   # ride only, game code 123456
 npm run dev -- --replay --delay-ms 150 --loss 0.05
 npm run dev -- --fake   # no game server: a small server that follows the contract (game code 123456)
 npm run dev:scene   # standalone 3D driving scene on port 5174
@@ -58,13 +60,13 @@ the join screen fills it in. The Wi-Fi adapter comes first; if the computer has 
 Hyper-V, VirtualBox, VPN) and the QR code shows the wrong one, choose it: `npm run dev -- --replay
 --lan 192.168.1.20`. If the phone cannot open the page, see that both are on the same Wi-Fi (a school
 network often keeps devices apart: use a phone hotspot) and that Windows lets Node.js through its
-firewall on this network. The page is built again on every load. With `--replay`, choose a team to start a demo match. Use **Çıkış** to leave or **Tekrar oyna** on the
-results screen to play again. Ride into your team's shop to pick up a package, then stop in the
-yellow delivery ring to score. Open **☰** to keep the obstacles for the whole match or to add
-delay and loss to your own connection. The recording also includes an earthquake.
-The demo server updates each bike using the same physics as the phone predictor.
-Open the same address on another phone to join the match. The demo loads the
-copy of the contract city plan in `assets/city_plan.json`.
+firewall on this network. The page is built again on every load.
+In **Canlı Sürüş**, scan the QR code or choose **Bilgisayarda aç**. Select a team
+for a three-second countdown and a 45-second ride on the local city plan in
+`assets/city_plan.json`. Controls use the same bike physics as the phone predictor.
+Obstacles and parked cars stay in fixed locations. The package, score and earthquake
+follow a short script. Choose **Tekrar oyna** to start another round with the same team.
+To add a slide and its terminal output, register a scenario in `tools/demo/scenarios.ts`.
 Tap **Tam ekran** to play without browser bars, including in Chrome on Android.
 If fullscreen is unavailable, the button shows instructions for the current browser.
 On iPhone, Safari’s Share → Add to Home Screen → Open as Web App opens the game from

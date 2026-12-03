@@ -35,19 +35,6 @@ export class DemoPhysics {
     this.standAt.delete(id);
   }
 
-  has(id: number): boolean {
-    return this.world.bikes.has(id);
-  }
-
-  /** Nobody moves outside play (lobby, countdown, pause, end). */
-  hold(): void {
-    for (const bike of this.world.bikes.values()) {
-      bike.speed = 0;
-      bike.slip = 0;
-      bike.sliding = false;
-    }
-  }
-
   /** One server tick. `quakeFall` drops everyone who is still riding. */
   step(tick: number, riders: readonly { id: number; control: Control }[], scene: DemoScene, quakeFall: boolean): void {
     const fall = quakeFall ? riders.filter(({ id }) => !this.world.bikes.get(id)?.fallen).map(({ id }) => id) : [];

@@ -176,5 +176,5 @@ sunumKur(bilgi, [
   { ad: "Hatalı mesajlar", aciklama: "M2 her mesajı kontrol eder; hatalı olan oyuna ulaşmaz.", goster: ["fHata", "akis", "gTelefon", "cihazlar"] },
   { ad: "Admin komutları", aciklama: "Gerçek admin bağlantısı (/ws/admin). İstediğiniz komutu, istediğiniz değerle gönderin.", goster: ["fAdmin", "admin", "akis"] },
   { ad: "LED tahtası ve kötü ağ", aciklama: "Durum UDP ile gider ve kaybolabilir; titreşim ve deprem olayı TCP ile gider, kaybolmaz.", goster: ["fTahta", "gTahta", "tahta", "akis"] },
-], { sonIslem: true });
+], { sonIslem: true, senaryolar: true });
 adresYaz(bilgi.ek);

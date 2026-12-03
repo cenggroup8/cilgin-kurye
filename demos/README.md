@@ -33,6 +33,8 @@ M1, M2 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → ç
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
+## M3 ve M4 senaryoları
+
 M3 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde Önceki ve Sonraki düğmeleri,
 ok tuşları veya PageUp / PageDown ile beş slaytı gezebilirsin. Her çalıştırma kullanılan
 fonksiyonları ve girdi–çıktı raporunu başlatıcı terminaline de yazar. **Demo** sekmesinde sürüş
@@ -47,6 +49,16 @@ M4 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde ekran v
 konum tahmini ve 3B sahne için girdi, fonksiyon akışı ve ölçülen çıktı gösterilir. **Demo** sekmesinde telefondan veya
 bilgisayardan oynanabilir. `M4-player-client` klasöründe
 `npm run demo:web` aynı sayfayı, `npm run demo` beş terminal senaryosunu çalıştırır.
+
+## 5 senaryo (M1 ve M2)
+
+M1 ve M2 demolarında **Demo** sekmesinin sol listesinin sonunda **5 senaryo** sekmesi vardır.
+Senaryo üstteki düğmelerden seçilir (kumandada PageDown / PageUp da gezer). Her senaryo iki kez çalışır (koşu A ve B), yalnız girdi farklıdır; değişen çıktılar sarı
+görünür ve altta iki koşunun terminal dökümü durur. Girdiler sayfada değiştirilebilir. Kurallar
+modülün gerçek kodudur, çevresi sahte veridir.
+
+Senaryolar `m1/senaryolar.ts` ve `m2/senaryolar.ts` içinde; ortak motor ve sekme `ortak/senaryo.ts` ve
+`ortak/senaryolar.js`.
 
 ## Sunumdan önce
 

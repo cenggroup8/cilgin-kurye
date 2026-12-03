@@ -3,67 +3,146 @@
 
 import type { AdminConnection } from '../comm/connection.ts';
 import type { AdminCommand, AdminState } from '../comm/protocol.ts';
+import type { QuakeCue } from '../ui/quakePreview.ts';
 import { segmentToWorld } from './city.ts';
 import { hitTest } from './hit-test.ts';
 import { MapRenderer } from './renderer.ts';
 import { createToolbar, type ToolbarHandle } from './toolbar.ts';
 import type { HitResult, ToolType } from './types.ts';
 
+const LENS_SIZE = 208;
+const LENS_ZOOM = 4;
+const TRAFFIC_PARAM = 'physics.npc_count';
+
 export function initMapManager(
   container: HTMLElement,
   connection: AdminConnection,
-): { destroy(): void } {
+): { destroy(): void; showQuake(cue: QuakeCue | null): void } {
   // ── DOM setup ───────────────────────────────────────────────────
   container.innerHTML = '';
 
+  const stage = document.createElement('div');
+  stage.className = 'map-stage';
   const canvas = document.createElement('canvas');
   canvas.className = 'map-canvas';
+  const quakeBadge = document.createElement('span');
+  quakeBadge.className = 'map-quake-badge';
+  quakeBadge.setAttribute('role', 'status');
+  quakeBadge.hidden = true;
+  const loupe = document.createElement('div');
+  loupe.className = 'map-loupe';
+  loupe.style.width = loupe.style.height = `${LENS_SIZE}px`;
+  loupe.setAttribute('aria-hidden', 'true');
+  loupe.hidden = true;
+  const lens = document.createElement('canvas');
+  lens.className = 'map-lens';
+  const lensLabel = document.createElement('span');
+  lensLabel.className = 'map-lens-label';
+  lensLabel.hidden = true;
+  const lensContext = lens.getContext('2d');
+  loupe.append(lens, lensLabel);
+  stage.append(canvas, quakeBadge);
+  container.append(stage);
+  document.body.append(loupe);
 
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
     onToolChange: () => { /* hover will update on next draw */ },
-    onDensityChange: (value) => {
-      connection.command({ name: 'param_set', args: { name: 'physics.npc_count', value } });
-    },
+    onDensityChange: (value) => connection.command({ name: 'param_set', args: { name: TRAFFIC_PARAM, value } }),
   });
 
-  container.appendChild(toolbar.element);
-  container.appendChild(canvas);
+  container.prepend(toolbar.element);
 
   // ── State ───────────────────────────────────────────────────────
   let latestState: AdminState | null = null;
+  let quakeCue: QuakeCue | null = null;
   let hoverHit: HitResult | null = null;
+  let pointer: { x: number; y: number } | null = null;
+  let lensFrame = 0;
 
   // ── Connection subscription ─────────────────────────────────────
   const unsub = connection.subscribe((event) => {
-    if (event.t === 'snapshot') {
+    if (event.t === 'snapshot' || event.t === 'state') {
       latestState = event.state;
       toolbar.setPlayerList(event.state.players);
-    } else if (event.t === 'state') {
-      latestState = event.state;
-      toolbar.setPlayerList(event.state.players);
+    }
+    if (event.t === 'snapshot' || event.t === 'params') {
+      const params = event.t === 'snapshot' ? event.params : event.list;
+      toolbar.setDensityParam(params.find((p) => p.name === TRAFFIC_PARAM));
+    } else if (event.t === 'param' && event.name === TRAFFIC_PARAM) {
+      toolbar.setDensityValue(event.value);
+    } else if (event.t === 'connection') {
+      toolbar.setConnected(event.status === 'connected');
     }
   });
 
   // ── 10 FPS draw loop ───────────────────────────────────────────
-  const drawInterval = setInterval(() => {
-    const tool = toolbar.getActiveTool();
-    renderer.draw(latestState, tool.kind !== 'none' ? tool.kind : null, hoverHit);
-  }, 100);
+  function draw(): void {
+    paintLens();
+    renderer.draw(latestState, hoverHit, quakeCue);
+  }
+  const drawInterval = setInterval(draw, 100);
 
   // ── Resize handling ─────────────────────────────────────────────
-  const resizeObserver = new ResizeObserver(() => renderer.resize());
+  const resizeObserver = new ResizeObserver(() => {
+    renderer.resize();
+    draw();
+  });
   resizeObserver.observe(canvas);
 
-  // ── Mouse events ────────────────────────────────────────────────
-  canvas.addEventListener('mousemove', (e) => {
-    const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
-    hoverHit = hitTest(x, z);
-  });
+  function paintLens(): void {
+    if (!pointer) return;
+    if (document.elementFromPoint(pointer.x, pointer.y) !== canvas || !canvas.width || !canvas.height) {
+      clearHover();
+      return;
+    }
+    const point = renderer.canvasToWorld(pointer.x, pointer.y);
+    const hit = hitTest(point.x, point.z);
+    hoverHit = hit && toolbar.getActiveTool().kind === 'close_road' ? { ...hit, lane: 0 } : hit;
+    stage.classList.toggle('has-road', hoverHit !== null);
+    loupe.classList.toggle('has-road', hoverHit !== null);
+    if (!lensContext) return;
 
-  canvas.addEventListener('mouseleave', () => {
+    const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
+    if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
+    renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit, quakeCue);
+    if (hoverHit) {
+      const part = hoverHit.lane === 0 ? 'Tüm yol' : `Şerit ${hoverHit.lane}`;
+      const label = `Yol ${hoverHit.segment} · ${part}`;
+      if (lensLabel.textContent !== label) lensLabel.textContent = label;
+    }
+    lensLabel.hidden = hoverHit === null;
+    loupe.style.transform = `translate(${pointer.x}px, ${pointer.y}px) translate(-50%, -50%)`;
+    loupe.hidden = false;
+  }
+
+  function clearHover(): void {
+    if (hoverHit) renderer.draw(latestState, null, quakeCue);
     hoverHit = null;
+    pointer = null;
+    loupe.hidden = true;
+    stage.classList.remove('has-road');
+    cancelAnimationFrame(lensFrame);
+    lensFrame = 0;
+  }
+
+  // Refresh the main map on target changes so the old lane never stays highlighted.
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    pointer = { x: e.clientX, y: e.clientY };
+    if (lensFrame) return;
+    lensFrame = requestAnimationFrame(() => {
+      lensFrame = 0;
+      const previous = hoverHit;
+      paintLens();
+      if (pointer && (hoverHit?.segment !== previous?.segment || hoverHit?.lane !== previous?.lane)) {
+        renderer.draw(latestState, hoverHit, quakeCue);
+      }
+    });
   });
+  canvas.addEventListener('pointerleave', clearHover);
+  canvas.addEventListener('pointercancel', clearHover);
+  window.addEventListener('blur', clearHover);
 
   canvas.addEventListener('click', (e) => {
     const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
@@ -79,9 +158,18 @@ export function initMapManager(
 
   // ── Cleanup ─────────────────────────────────────────────────────
   return {
+    showQuake(cue): void {
+      quakeCue = cue;
+      quakeBadge.textContent = cue ? `Deprem · ${cue.label}` : '';
+      quakeBadge.hidden = !cue;
+      draw();
+    },
     destroy(): void {
       clearInterval(drawInterval);
       resizeObserver.disconnect();
+      clearHover();
+      loupe.remove();
+      window.removeEventListener('blur', clearHover);
       unsub();
       container.innerHTML = '';
     },

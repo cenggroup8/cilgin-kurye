@@ -317,7 +317,23 @@
 .ck-admin .quake-body { display: grid; gap: var(--s2); }
 .ck-admin .quake-state { font-size: .88rem; font-weight: 650; }
 .ck-admin .quake-detail { color: var(--ink-2); font-size: .88rem; }
-.ck-admin .quake-go { justify-self: start; margin-top: var(--s1); }
+.ck-admin .quake-actions { display: grid; gap: var(--s2); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--edge); }
+.ck-admin .quake-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.ck-admin .quake-controls .quake-button { min-height: 2.5rem; padding-inline: var(--s3); font-size: .88rem; }
+.ck-admin .quake-zone-field { display: grid; gap: 4px; font-size: .85rem; color: var(--ink-2); }
+.ck-admin .quake-zone-field select { width: 100%; }
+.ck-admin .quake-preview { display: grid; gap: var(--s2); margin-top: var(--s3); }
+.ck-admin .quake-preview[hidden] { display: none; }
+.ck-admin .quake-preview-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: min(12rem, 100%); text-align: center;
+}
+.ck-admin .quake-preview-grid span {
+  padding: 4px; border: 1px solid var(--edge); border-radius: 6px; font: .8rem/1.5 var(--mono); color: var(--ink-3);
+}
+.ck-admin .quake-preview-grid span[data-active] {
+  border-color: var(--coral); background: #ff6b7233; color: var(--ink);
+}
+.ck-admin .quake-state:empty { display: none; }
 
 /* Quick settings: adjustment modules */
 .ck-admin .quicks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
@@ -384,10 +400,35 @@
 
 /* ── Map (M5-3): only the board frame and the toolbar; the canvas draws itself ── */
 .ck-admin #map { display: flex; flex-direction: column; gap: var(--s3); }
-.ck-admin .map-canvas {
-  width: 100%; aspect-ratio: 1; cursor: crosshair; border-radius: var(--r-m);
+.ck-admin .map-stage {
+  position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-m);
   background: var(--map-bg);
   border: 1px solid var(--edge-2);
+}
+.ck-admin .map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.ck-admin .map-quake-badge {
+  position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); pointer-events: none;
+  padding: 3px 9px; border: 1px solid var(--coral); border-radius: 999px;
+  background: var(--bg); color: var(--ink); font-size: .8rem; font-weight: 700;
+}
+.ck-admin .map-stage.has-road .map-canvas { cursor: crosshair; }
+.ck-admin .map-loupe {
+  position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; overflow: hidden; border-radius: 16px;
+  background: var(--map-bg); box-shadow: 0 6px 22px #000b;
+}
+.ck-admin .map-lens { display: block; width: 100%; height: 100%; }
+.ck-admin .map-loupe::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--teal), inset 0 0 0 3px #101820;
+}
+.ck-admin .map-loupe.has-road::before {
+  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 10px; height: 10px; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #101820;
+}
+.ck-admin .map-lens-label {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  padding: 3px 8px; border: 1px solid var(--teal); border-radius: 999px;
+  background: #101820; color: var(--ink); white-space: nowrap; font-size: .75rem; font-weight: 700;
 }
 .ck-admin .map-slot { position: relative; }
 .ck-admin .map-card .card-head { justify-content: space-between; }
@@ -402,16 +443,49 @@
 }
 .ck-admin .map-expand:hover { background: var(--panel); }
 .ck-admin .map-expand svg { width: 22px; height: 22px; }
-.ck-admin .map-large .map-canvas { max-height: 76vh; max-width: 76vh; margin: 8px auto 0; }
+.ck-admin .map-large .map-stage { max-width: 76vh; margin: 8px auto 0; }
 .ck-admin .map-large { --accent: var(--teal); }
-.ck-admin .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: var(--r-m); background: rgba(8, 13, 25, .7); box-shadow: inset 0 0 0 1px var(--edge); }
-.ck-admin .map-toolbar button { min-width: 2.5rem; min-height: 2.5rem; padding: 4px 8px; font-size: 1.05rem; position: relative; }
+.ck-admin .map-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px;
+  border-radius: var(--r-m); background: rgba(8, 13, 25, .7); box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ck-admin :is(.map-tools, .map-settings, .map-player-tools) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%;
+}
+.ck-admin .map-settings { flex: 1 1 auto; gap: 8px; }
+.ck-admin .map-toolbar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 2.5rem; min-height: 2.5rem; padding: 4px 8px; font-size: .82rem; position: relative;
+}
+.ck-admin .map-tool-icon { font: 1rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ck-admin .obstacle-chip { display: inline-flex; align-items: center; gap: 5px; }
 .ck-admin .map-toolbar button.active { border-color: var(--teal); border-bottom-color: #0b6e63; box-shadow: 0 0 0 1px var(--teal) inset, 0 0 14px -2px rgba(32, 217, 194, .6); }
 .ck-admin .map-toolbar button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--tool-color, transparent); opacity: .2; pointer-events: none; }
-.ck-admin .toolbar-sep { width: 1px; height: 1.6rem; background: var(--edge-2); }
-.ck-admin .map-player-select { width: auto; min-height: 2.5rem; padding: 4px 8px; font-size: .85rem; }
-.ck-admin .map-density { display: flex; align-items: center; gap: var(--s2); font-size: .85rem; color: var(--ink-2); }
-.ck-admin .map-density input[type="range"] { width: 7rem; }
+.ck-admin .map-player-select {
+  appearance: none; height: 2.5rem; padding: 4px 1.75rem 4px 8px; font-size: .82rem;
+  background: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%) right 13px center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%) right 8px center / 5px 5px no-repeat, var(--bg);
+}
+.ck-admin .map-density {
+  display: flex; align-items: center; flex: 1 1 15rem; gap: var(--s2); min-height: 2.5rem; padding: 0 8px;
+  border: 1px solid var(--edge-2); border-radius: var(--r-s); font-size: .82rem; color: var(--ink-2);
+}
+.ck-admin .map-density output { min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+.ck-admin .map-density input[type="range"] {
+  flex: 1 1 7rem; width: 7rem; min-width: 0;
+  background: linear-gradient(90deg, var(--coral) 0 var(--fill), var(--edge-2) var(--fill) 100%)
+    center / calc(100% - 20px) 8px no-repeat;
+}
+.ck-admin .map-density input::-webkit-slider-runnable-track { background: none; box-shadow: none; }
+.ck-admin .map-density input::-moz-range-track { background: none; }
+.ck-admin .map-density input::-moz-range-progress { background: none; }
+.ck-admin .map-density input::-webkit-slider-thumb {
+  box-sizing: border-box; border-color: var(--coral); box-shadow: 0 0 0 3px #ff6b7233;
+}
+.ck-admin .map-density input::-moz-range-thumb {
+  box-sizing: border-box; width: 20px; height: 20px; border-color: var(--coral); box-shadow: 0 0 0 3px #ff6b7233;
+}
+.ck-admin .map-density input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
 
 /* ── Earthquake page ────────────────────────────────────────────────────── */
 .ck-admin .quake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: var(--s4); }

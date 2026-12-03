@@ -1,6 +1,6 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
-import { checkValue, formatValue, serverError, stepOf } from '../params/paramModel.ts';
+import { checkValue, fieldLabel, formatValue, serverError, stepOf } from '../params/paramModel.ts';
 
 // Quick controls on the dashboard: three parameters of M1-5 that change the game the most
 // visibly, as sliders. They use the same `param_set` command and the same checks as the
@@ -8,7 +8,7 @@ import { checkValue, formatValue, serverError, stepOf } from '../params/paramMod
 
 export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string }> = [
   { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s' },
-  { name: 'physics.npc_count', label: 'Trafik yoğunluğu', unit: 'araç' },
+  { name: 'physics.npc_count', label: fieldLabel('physics.npc_count'), unit: 'araç' },
   { name: 'board.brightness', label: 'LED parlaklığı', unit: '' },
 ];
 

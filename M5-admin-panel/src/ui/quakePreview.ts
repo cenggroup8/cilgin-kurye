@@ -4,11 +4,16 @@ import { formatNumber } from './format.ts';
 
 export interface QuakeCue {
   zone: number;
+  radiusM: number;
   label: string;
 }
 
 const DISPLAY_MS = 5_000;
 const DIRECTIONS = ['KB', 'K', 'KD', 'B', 'M', 'D', 'GB', 'G', 'GD'];
+
+export function mockQuakeRadius(zone: number): number {
+  return zone === -1 ? 360 : 50;
+}
 
 export function bindQuakePreview(connection: AdminConnection, renderMap: (cue: QuakeCue | null) => void) {
   const preview = document.querySelector<HTMLElement>('#quake-preview')!;
@@ -38,11 +43,12 @@ export function bindQuakePreview(connection: AdminConnection, renderMap: (cue: Q
     const name = names.get(zone);
     if (!name) return;
     clearTimeout(timeout);
-    const label = `${name} · Büyüklük ${formatNumber(mag)}`;
+    const radiusM = mockQuakeRadius(zone);
+    const label = `${name} · Büyüklük ${formatNumber(mag)} · Örnek yarıçap ${radiusM} m`;
     status.textContent = label;
     cells.forEach((cell, index) => cell.toggleAttribute('data-active', zone === -1 || zone === index));
     preview.hidden = false;
-    renderMap({ zone, label });
+    renderMap({ zone, radiusM, label });
     timeout = setTimeout(clear, DISPLAY_MS);
   }
 

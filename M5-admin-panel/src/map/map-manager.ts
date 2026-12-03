@@ -55,7 +55,7 @@ export function initMapManager(
 
   // ── State ───────────────────────────────────────────────────────
   let latestState: AdminState | null = null;
-  let quakeZone: number | undefined;
+  let quakeCue: QuakeCue | null = null;
   let hoverHit: HitResult | null = null;
   let pointer: { x: number; y: number } | null = null;
   let lensFrame = 0;
@@ -79,7 +79,7 @@ export function initMapManager(
   // ── 10 FPS draw loop ───────────────────────────────────────────
   function draw(): void {
     paintLens();
-    renderer.draw(latestState, hoverHit, quakeZone);
+    renderer.draw(latestState, hoverHit, quakeCue);
   }
   const drawInterval = setInterval(draw, 100);
 
@@ -105,7 +105,7 @@ export function initMapManager(
 
     const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
     if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
-    renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit, quakeZone);
+    renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit, quakeCue);
     if (hoverHit) {
       const part = hoverHit.lane === 0 ? 'Tüm yol' : `Şerit ${hoverHit.lane}`;
       const label = `Yol ${hoverHit.segment} · ${part}`;
@@ -117,7 +117,7 @@ export function initMapManager(
   }
 
   function clearHover(): void {
-    if (hoverHit) renderer.draw(latestState, null, quakeZone);
+    if (hoverHit) renderer.draw(latestState, null, quakeCue);
     hoverHit = null;
     pointer = null;
     loupe.hidden = true;
@@ -136,7 +136,7 @@ export function initMapManager(
       const previous = hoverHit;
       paintLens();
       if (pointer && (hoverHit?.segment !== previous?.segment || hoverHit?.lane !== previous?.lane)) {
-        renderer.draw(latestState, hoverHit, quakeZone);
+        renderer.draw(latestState, hoverHit, quakeCue);
       }
     });
   });
@@ -159,7 +159,7 @@ export function initMapManager(
   // ── Cleanup ─────────────────────────────────────────────────────
   return {
     showQuake(cue): void {
-      quakeZone = cue?.zone;
+      quakeCue = cue;
       quakeBadge.textContent = cue ? `Deprem · ${cue.label}` : '';
       quakeBadge.hidden = !cue;
       draw();

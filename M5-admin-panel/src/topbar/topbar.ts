@@ -1,6 +1,7 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
+import { mockQuakeRadius } from '../ui/quakePreview.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
 
@@ -49,8 +50,16 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const quakeButton = quake.querySelector<HTMLButtonElement>('button')!;
   const quickQuake = document.querySelector<HTMLButtonElement>('#quake-quick')!;
   const quickZone = document.querySelector<HTMLSelectElement>('#quake-quick-zone')!;
+  const quickPreset = document.querySelector<HTMLElement>('#quake-quick-preset')!;
+  const detailRadius = document.querySelector<HTMLElement>('#quake-detail-radius')!;
   const detailZone = quake.querySelector<HTMLSelectElement>('select[name="zone"]')!;
   quickZone.replaceChildren(...Array.from(detailZone.options, (option) => option.cloneNode(true)));
+  const radiusText = (select: HTMLSelectElement) => `Örnek yarıçap ${mockQuakeRadius(Number(select.value))} m`;
+  const showQuickPreset = () => { quickPreset.textContent = `Büyüklük 5 · ${radiusText(quickZone)}`; };
+  const showDetailRadius = () => { detailRadius.textContent = radiusText(detailZone); };
+  showQuickPreset();
+  showDetailRadius();
+  detailZone.addEventListener('change', showDetailRadius);
   const quickQuakeFeedback = document.querySelector<HTMLElement>('#quake-quick-feedback')!;
   let currentPhase: Phase | undefined;
   let connected = false;
@@ -140,7 +149,10 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   quickQuake.addEventListener('click', () => {
     if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 5, zone: Number(quickZone.value) } }, quickQuakeFeedback);
   });
-  quickZone.addEventListener('change', () => { quickQuakeFeedback.textContent = ''; });
+  quickZone.addEventListener('change', () => {
+    showQuickPreset();
+    quickQuakeFeedback.textContent = '';
+  });
 
   return connection.subscribe((update) => {
     switch (update.t) {

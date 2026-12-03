@@ -6,18 +6,18 @@ import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { AdminConnection, type AdminUpdate } from '../../src/comm/connection.ts';
 import { segmentToWorld } from '../../src/map/city.ts';
-import { PARAMS } from '../../../M1-game-server/src/admin/param-list.ts';
+import { DEMO_PARAMS } from './demoParams.ts';
 import { attachFakeServer, METRICS_MS, STATE_MS, type FakeServerOptions } from './fakeServer.ts';
 import { makeRecording } from './recording.ts';
 
-test('the snapshot has the full M1-5 parameter list, the state, metrics, board data and the log', { timeout: 5000 }, async (t) => {
+test('the snapshot has the fixed demo parameter list, the state, metrics, board data and the log', { timeout: 5000 }, async (t) => {
   const { connection, fake } = await setup(t, { phase: 'playing' });
   for (let i = 0; i < 20; i++) fake.step(STATE_MS);
   const snapshot = await next(connection, (e) => e.t === 'snapshot', () => connection.start());
   assert.ok(snapshot.t === 'snapshot');
-  assert.equal(snapshot.params.length, PARAMS.length);
+  assert.deepEqual(snapshot.params, DEMO_PARAMS);
   assert.deepEqual(snapshot.params.find((p) => p.name === 'game.bots'),
-    { name: 'game.bots', group: 'game', label: PARAMS[0].label, integer: true, value: 8, min: 0, max: 8 });
+    { name: 'game.bots', group: 'game', label: 'Bots that fill empty places at the start', integer: true, value: 8, min: 0, max: 8 });
   assert.equal(snapshot.state.phase, 'playing');
   assert.equal(snapshot.state.players.length, 8);
   assert.ok(snapshot.metrics.some((m) => m.name === 'net.0.ping_ms'));

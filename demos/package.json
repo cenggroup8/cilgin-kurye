@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Her modülün ayrı sunum demosu",
   "scripts": {
+    "site": "node demo.mjs all",
     "m1": "node demo.mjs m1",
     "m2": "node demo.mjs m2",
     "m3": "node demo.mjs m3",

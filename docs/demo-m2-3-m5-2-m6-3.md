@@ -59,20 +59,9 @@ PowerShell'de: `$env:PING_DELAY_MS=80; npm run demo:broadcast`.
 | `param_reset` | Başlangıç değerleri geri gelir |
 
 **Demo sayfası (önerilen):** `npm run fake-server`, tarayıcıda `http://localhost:5175/demo`.
-Solda gerçek M5 paneli, sağda "Girdi → Çıktı" paneli:
-- **Senaryolar:** parametre değiştir, sınır dışı değer, bilinmeyen parametre, seçili
-  oyuncuya gecikme ya da kayıp ekle, sıfırla, deprem, önüne kaza, yol kapat, duraklat ve devam,
-  yanlış aşama, admin bağlantısı kopar, tahta bağlantısı kopar ve geri gel. Her düğmenin
-  üstünde beklenen sonuç yazar.
-- **Olaylar:** panel ile sunucu arasındaki her mesaj GİRDİ (demo ya da panel) ve ÇIKTI olarak
-  yazılır. Solda panelde bir şeye tıklamak da burada görünür.
-- **Son adım ve kırmızı çerçeve:** her senaryodan sonra sağ üstte girdi, sunucunun cevabı ve
-  panelde değişen yer yazılır. Panel o sayfaya geçer ve değişen kutu kırmızı çerçeveyle işaretlenir.
-  Reddedilen bir girdide değişmeden kalan kutu turuncu kesikli çerçeve alır.
-- **Tek sayfa:** demo sayfasını aynı anda yalnız bir tarayıcı sekmesinde açın. İki admin sayfası
-  birbirini düşürür (panelde "Başka yönetici bağlandı").
-- **Grafikler:** seçili oyuncunun ping ve kaybı (ör. 75 + 75 ms gecikme ile ping yaklaşık
-  7 ms'den 157 ms'ye çıkar), takım skorları.
+Parametre doğrulama, ağ gecikmesi, deprem bölgesi, yol kapatma ve tahta bağlantısı
+için düzenlenebilir A/B koşuları var. **Yönetim paneli** sekmesi haritayı, komutları,
+olayları ve grafikleri tam sayfa açar.
 
 **Sadece panel:** `npm run fake-server`, tarayıcıda `http://localhost:5175`, sonra
 "Parametreler". Kayıtlı oyun oynarken bir değer değiştirin ve yanlış bir değer deneyin.
@@ -80,8 +69,8 @@ Solda gerçek M5 paneli, sağda "Girdi → Çıktı" paneli:
 - Tahta bağlantısı kopması: `curl -X POST "http://localhost:5175/fake/board?on=0"` (`on=1` geri getirir)
 
 **Anlatılacaklar:**
-- Formlar yalnız parametre listesinden kurulur. M1-5'e yeni bir parametre eklenince formda
-  da çıkar.
+- Formlar sunucunun gönderdiği parametre listesinden kurulur. M5 demosunda bu liste
+  `M5-admin-panel/test/fake-server/demoParams.ts` içinde sabittir.
 - Sayfa, M1-5 ile aynı kontrolleri göndermeden önce yapar.
 - Sahte sunucu, aynı seed ile hep aynı kayıtlı oyunu oynatır.
 

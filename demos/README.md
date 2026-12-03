@@ -12,11 +12,16 @@ Gereken: **Node.js 24** (LTS). Linux'ta portları boşaltmak için `lsof` gereki
 | macOS | `Demo.command` dosyasına çift tıkla |
 | Terminal (hepsi) | `node demo.mjs` (ya da doğrudan `node demo.mjs m2`) |
 
-Açılan pencerede modül numarasını (1–6) yaz. Demo tarayıcıda açılır.
+Açılan pencerede **0** seçerek altı demoyu [tek sitede](http://127.0.0.1:7300/)
+aç. Terminalden aynı site için, depo kökünde `node demos/demo.mjs all` çalıştır.
+Üstten modülü seçebilir veya **Modül sitesini aç** bağlantısından ayrı sekmede
+açabilirsin. Tek demo için doğrudan modül numarasını (1–6) seç.
 İlk açılışta eksik paketler kurulur (internet gerekir).
 Açık kalan bir demoyu Ctrl+C ile kapatabilirsin.
 
-Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapatır, ardından demoyu açar.
+Tek demo seçildiğinde başlatıcı o demonun portunu boşaltır. Site modu, seçili
+başlangıç portundan itibaren 10 ardışık port kullanır. Çakışma varsa
+`DEMO_SITE_PORT` ile başka bir başlangıç portu seç.
 
 ## Demolar
 
@@ -26,7 +31,7 @@ Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapat�
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://127.0.0.1:7003 | Beş A/B senaryosu, sürüş ve canlı şehir demosu |
 | 4 (M4) | http://127.0.0.1:7004 + telefon | Beş A/B senaryosu ve gerçek telefon oyunu |
-| 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, beş A/B senaryosu, grafikler |
+| 5 (M5) | http://localhost:5175/demo | Beş A/B senaryosu ve doğrudan yönetim paneli bağlantısı |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
 M1, M2 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
@@ -36,8 +41,8 @@ kategori değiştirir.
 ## 5 A/B senaryosu (M1–M5)
 
 M1 ve M2'de **Demo** sekmesinin sol listesinden **5 senaryo**'yu seç.
-M3 ve M4'te üstteki **Demo Senaryoları** sekmesini aç. M5'te canlı demo
-sayfasının sağ üstündeki **5 A/B senaryosu** bağlantısını kullan.
+M3 ve M4'te üstteki **Demo Senaryoları** sekmesini aç. M5, **A/B senaryoları**
+sekmesinde açılır. **Yönetim paneli** bağlantısı tam sayfa admin panelini açar.
 
 Her senaryoda A ve B girdilerini değiştirebilirsin. **İki koşuyu çalıştır**
 düğmesi sonuçları yan yana gösterir, farklı çıktıları sarıya boyar ve iki
@@ -48,7 +53,7 @@ M3 ve M4'ün ayrıntılı terminal sunumları modül klasöründe `npm run demo`
 Tek bir senaryo için örneğin `npm run demo -- bots` veya
 `npm run demo -- prediction` kullan. M3'ü terminalde Enter ile sunmak için
 başlatıcıya `m3 --step` ver. M3 ve M4'ün **Demo** sekmelerinde sürüş ve canlı
-oyun, M5'in canlı sayfasında admin komutları ve grafikler bulunur.
+oyun, M5’in yönetim panelinde admin komutları ve grafikler bulunur.
 
 ## Sunumdan önce
 

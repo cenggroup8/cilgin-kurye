@@ -183,6 +183,7 @@ function demoApi(): Plugin {
 export default defineConfig({
   root,
   appType: 'mpa',
+  cacheDir: `node_modules/.vite-demo-${PORT}`,
   clearScreen: false,
   plugins: [demoApi()],
   server: {

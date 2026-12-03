@@ -71,10 +71,8 @@ The build writes the admin page to `dist/`.
 | Fake server: plays a recorded game with metrics, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
 | Recorded game (one seed, always the same game) | `test/fake-server/recording.ts` |
 
-The forms are built only from the parameter list. A new parameter in
-`M1-game-server/src/admin/param-list.ts` (M1-5) shows up in the fake server and in the
-forms with no change here. The fake server reads that file, so both use the same names
-and limits.
+The forms use the parameter list received from the server. The M5 demo server
+uses the fixed example names, defaults and limits in `test/fake-server/demoParams.ts`.
 
 One command for every M5 package:
 
@@ -87,13 +85,9 @@ curl -X POST "http://localhost:5175/fake/board?on=0" # board link lost (on=1: ba
 npm run demo:params              # M5-2 in the terminal: each input and its output
 ```
 
-`npm run fake-server` also serves a demo page at `http://localhost:5175/demo`: the admin page
-on the left, and on the right buttons that give the fake server an input (a parameter, a value
-out of range, network delay or loss for a player, an earthquake, an obstacle, pause, a dropped
-link...), a log of every message in and out of the admin link (also the clicks in the admin
-page), and graphs of the ping and loss of a player and of the team scores.
-**5 A/B senaryosu** opens editable comparisons for parameter validation, ping, earthquake zones,
-road closures and board connection. Each run uses its own fake server state.
+`npm run fake-server` serves the A/B demo at `http://localhost:5175/demo`. Each
+comparison runs against fresh fake-server state. Select **Yönetim paneli** to open
+the full admin page with its controls, live map, logs and graphs.
 
 `npm run demo:params` runs the parameter manager against the fake server step by step: a wrong
 value in the form is not sent, a good value comes back to every admin page, the server refuses

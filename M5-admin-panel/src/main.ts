@@ -10,6 +10,7 @@ import { bindDashboard } from './ui/dashboard.ts';
 import { formatTime, markLabel } from './ui/format.ts';
 import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
+import { bindQuakePreview } from './ui/quakePreview.ts';
 import { bindQuickControls } from './ui/quickControls.ts';
 import { startRouter, type Page } from './ui/router.ts';
 import { AdminStore } from './ui/store.ts';
@@ -27,12 +28,18 @@ connection.subscribe((update) => store.apply(update));
 
 const page = (name: Page) => document.querySelector<HTMLElement>(`[data-page="${name}"]`)!;
 
+// One map moves between the dashboard and the map page, keeping its tools and state.
+const map = document.querySelector<HTMLElement>('#map')!;
+const mapManager = initMapManager(map, connection);
+const showQuake = bindQuakePreview(connection, mapManager.showQuake);
+
 bindTopbar(connection, (entry) => store.log(entry), {
   confirmEnd: () => confirmAction({
     title: 'Maç bitirilsin mi?',
     text: 'Süre dolmadan maç biter ve en çok puanı olan takım kazanır. Bu geri alınamaz.',
     confirm: 'Maçı bitir',
   }),
+  onQuakeAccepted: showQuake,
 });
 
 const params = bindParams(connection, document.querySelector<HTMLElement>('#params')!);
@@ -53,9 +60,6 @@ document.querySelector<HTMLButtonElement>('#param-reset')!.addEventListener('cli
   store.log({ time: Date.now(), message: result.ok ? 'Parametreler başlangıç değerlerine döndü' : `Parametreler sıfırlanamadı: ${serverError(result.error)}` });
 });
 
-// One map: it moves between the dashboard and the map page, so it keeps its tools and state.
-const map = document.querySelector<HTMLElement>('#map')!;
-initMapManager(map, connection);
 function placeMap(name: Page) {
   const slot = document.querySelector<HTMLElement>(`[data-map-slot="${name === 'harita' ? 'harita' : 'panel'}"]`)!;
   if (map.parentElement !== slot) slot.append(map);

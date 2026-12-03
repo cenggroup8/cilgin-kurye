@@ -31,6 +31,7 @@ export function commandLabel(name: string): string {
 
 export interface TopbarOptions {
   confirmEnd?: () => boolean | Promise<boolean>;
+  onQuakeAccepted?: (args: { mag: number; zone: number }) => void;
 }
 
 export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) => void, options: TopbarOptions = {}) {
@@ -47,6 +48,9 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const quake = document.querySelector<HTMLFormElement>('#quake')!;
   const quakeButton = quake.querySelector<HTMLButtonElement>('button')!;
   const quickQuake = document.querySelector<HTMLButtonElement>('#quake-quick')!;
+  const quickZone = document.querySelector<HTMLSelectElement>('#quake-quick-zone')!;
+  const detailZone = quake.querySelector<HTMLSelectElement>('select[name="zone"]')!;
+  quickZone.replaceChildren(...Array.from(detailZone.options, (option) => option.cloneNode(true)));
   const quickQuakeFeedback = document.querySelector<HTMLElement>('#quake-quick-feedback')!;
   let currentPhase: Phase | undefined;
   let connected = false;
@@ -84,6 +88,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     }
     const quakeDisabled = busy || !connected || (currentPhase !== 'playing' && currentPhase !== 'paused');
     quakeButton.disabled = quickQuake.disabled = quakeDisabled;
+    quickZone.disabled = busy;
   }
 
   function updateState(state: AdminState) {
@@ -110,6 +115,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     try {
       if (command.name === 'end' && !(await confirmEnd())) return;
       const response = await connection.command(command);
+      if (response.ok && command.name === 'quake') options.onQuakeAccepted?.(command.args);
       const label = commandLabel(command.name);
       const message = response.ok ? `${label} · Kabul edildi` : `${label} · ${serverError(response.error)}`;
       if (feedback) feedback.textContent = response.ok ? 'Deprem başlatıldı.' : serverError(response.error);
@@ -132,8 +138,9 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     });
   });
   quickQuake.addEventListener('click', () => {
-    if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 5, zone: -1 } }, quickQuakeFeedback);
+    if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 5, zone: Number(quickZone.value) } }, quickQuakeFeedback);
   });
+  quickZone.addEventListener('change', () => { quickQuakeFeedback.textContent = ''; });
 
   return connection.subscribe((update) => {
     switch (update.t) {

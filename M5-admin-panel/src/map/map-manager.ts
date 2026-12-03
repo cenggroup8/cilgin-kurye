@@ -3,6 +3,7 @@
 
 import type { AdminConnection } from '../comm/connection.ts';
 import type { AdminCommand, AdminState } from '../comm/protocol.ts';
+import type { QuakeCue } from '../ui/quakePreview.ts';
 import { segmentToWorld } from './city.ts';
 import { hitTest } from './hit-test.ts';
 import { MapRenderer } from './renderer.ts';
@@ -16,7 +17,7 @@ const TRAFFIC_PARAM = 'physics.npc_count';
 export function initMapManager(
   container: HTMLElement,
   connection: AdminConnection,
-): { destroy(): void } {
+): { destroy(): void; showQuake(cue: QuakeCue | null): void } {
   // ── DOM setup ───────────────────────────────────────────────────
   container.innerHTML = '';
 
@@ -24,6 +25,10 @@ export function initMapManager(
   stage.className = 'map-stage';
   const canvas = document.createElement('canvas');
   canvas.className = 'map-canvas';
+  const quakeBadge = document.createElement('span');
+  quakeBadge.className = 'map-quake-badge';
+  quakeBadge.setAttribute('role', 'status');
+  quakeBadge.hidden = true;
   const loupe = document.createElement('div');
   loupe.className = 'map-loupe';
   loupe.style.width = loupe.style.height = `${LENS_SIZE}px`;
@@ -36,7 +41,7 @@ export function initMapManager(
   lensLabel.hidden = true;
   const lensContext = lens.getContext('2d');
   loupe.append(lens, lensLabel);
-  stage.append(canvas);
+  stage.append(canvas, quakeBadge);
   container.append(stage);
   document.body.append(loupe);
 
@@ -50,6 +55,7 @@ export function initMapManager(
 
   // ── State ───────────────────────────────────────────────────────
   let latestState: AdminState | null = null;
+  let quakeZone: number | undefined;
   let hoverHit: HitResult | null = null;
   let pointer: { x: number; y: number } | null = null;
   let lensFrame = 0;
@@ -73,7 +79,7 @@ export function initMapManager(
   // ── 10 FPS draw loop ───────────────────────────────────────────
   function draw(): void {
     paintLens();
-    renderer.draw(latestState, hoverHit);
+    renderer.draw(latestState, hoverHit, quakeZone);
   }
   const drawInterval = setInterval(draw, 100);
 
@@ -99,7 +105,7 @@ export function initMapManager(
 
     const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
     if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
-    renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit);
+    renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit, quakeZone);
     if (hoverHit) {
       const part = hoverHit.lane === 0 ? 'Tüm yol' : `Şerit ${hoverHit.lane}`;
       const label = `Yol ${hoverHit.segment} · ${part}`;
@@ -111,7 +117,7 @@ export function initMapManager(
   }
 
   function clearHover(): void {
-    if (hoverHit) renderer.draw(latestState, null);
+    if (hoverHit) renderer.draw(latestState, null, quakeZone);
     hoverHit = null;
     pointer = null;
     loupe.hidden = true;
@@ -130,7 +136,7 @@ export function initMapManager(
       const previous = hoverHit;
       paintLens();
       if (pointer && (hoverHit?.segment !== previous?.segment || hoverHit?.lane !== previous?.lane)) {
-        renderer.draw(latestState, hoverHit);
+        renderer.draw(latestState, hoverHit, quakeZone);
       }
     });
   });
@@ -152,6 +158,12 @@ export function initMapManager(
 
   // ── Cleanup ─────────────────────────────────────────────────────
   return {
+    showQuake(cue): void {
+      quakeZone = cue?.zone;
+      quakeBadge.textContent = cue ? `Deprem · ${cue.label}` : '';
+      quakeBadge.hidden = !cue;
+      draw();
+    },
     destroy(): void {
       clearInterval(drawInterval);
       resizeObserver.disconnect();

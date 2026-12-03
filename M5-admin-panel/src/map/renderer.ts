@@ -59,8 +59,8 @@ export class MapRenderer {
     };
   }
 
-  draw(state: AdminState | null, target: HitResult | null): void {
-    this.drawScene(this.ctx, state, target);
+  draw(state: AdminState | null, target: HitResult | null, quakeZone: number | undefined): void {
+    this.drawScene(this.ctx, state, target, quakeZone);
   }
 
   drawMagnified(
@@ -69,17 +69,18 @@ export class MapRenderer {
     zoom: number,
     state: AdminState | null,
     target: HitResult | null,
+    quakeZone: number | undefined,
   ): void {
     const { width, height } = ctx.canvas;
     ctx.fillStyle = BG_COLOR;
     ctx.fillRect(0, 0, width, height);
     ctx.save();
     ctx.setTransform(zoom, 0, 0, zoom, width / 2 - this.wx(point.x) * zoom, height / 2 - this.wz(point.z) * zoom);
-    this.drawScene(ctx, state, target);
+    this.drawScene(ctx, state, target, quakeZone);
     ctx.restore();
   }
 
-  private drawScene(ctx: CanvasRenderingContext2D, state: AdminState | null, target: HitResult | null): void {
+  private drawScene(ctx: CanvasRenderingContext2D, state: AdminState | null, target: HitResult | null, quakeZone: number | undefined): void {
     if (this.scale === 0) return;
     const w = this.canvas.width;
     const h = this.canvas.height;
@@ -94,7 +95,8 @@ export class MapRenderer {
     // 3. Intersections
     this.drawIntersections(ctx);
 
-    // 4. Lane markings
+    // 4. Lane markings remain readable above the earthquake region.
+    if (quakeZone !== undefined) this.drawQuakeZone(ctx, quakeZone);
     this.drawLaneMarkings(ctx);
     if (target) this.drawHoverHighlight(ctx, target);
 
@@ -136,6 +138,19 @@ export class MapRenderer {
   }
 
   // ── Layer helpers ───────────────────────────────────────────────
+
+  private drawQuakeZone(ctx: CanvasRenderingContext2D, zone: number): void {
+    const wholeBoard = zone === -1;
+    const width = wholeBoard ? WORLD_SIZE : WORLD_SIZE / 3;
+    const x = wholeBoard ? 0 : (zone % 3) * width;
+    const z = wholeBoard ? 0 : Math.floor(zone / 3) * width;
+    const size = this.wLen(width);
+    ctx.fillStyle = 'rgba(255, 107, 114, .26)';
+    ctx.fillRect(this.wx(x), this.wz(z), size, size);
+    ctx.strokeStyle = '#ff9ba0';
+    ctx.lineWidth = this.dpr * 2;
+    ctx.strokeRect(this.wx(x), this.wz(z), size, size);
+  }
 
   private drawRoads(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = ROAD_COLOR;

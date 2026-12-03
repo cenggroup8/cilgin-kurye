@@ -89,10 +89,10 @@
                 <h2 id="h-quake-alert"><span class="h-icon"><span data-lucide="activity"></span></span>Deprem</h2>
                 <div class="quake-body"></div>
                 <div class="quake-actions">
-                  <p id="quake-quick-preset" class="quake-detail">Büyüklük 5 · Tüm tahta</p>
+                  <p id="quake-quick-preset" class="quake-detail">Büyüklük 5</p>
+                  <label class="quake-zone-field">Deprem bölgesi <select id="quake-quick-zone"></select></label>
                   <div class="quake-controls">
                     <button type="button" id="quake-quick" class="quake-button" aria-describedby="quake-quick-preset" disabled>Deprem başlat</button>
-                    <a class="link" href="#/deprem">Deprem ayarları</a>
                   </div>
                   <p id="quake-quick-feedback" class="quake-detail" role="status"></p>
                 </div>
@@ -195,6 +195,10 @@
                 <button type="submit" class="quake-button" disabled>Deprem başlat</button>
               </form>
               <p class="muted">Yalnızca oyun sürerken ya da duraklatılmışken başlatılabilir.</p>
+              <div class="quake-preview" id="quake-preview" hidden>
+                <p class="quake-detail" role="status"></p>
+                <div class="quake-preview-grid" aria-hidden="true"></div>
+              </div>
             </section>
             <section class="card" aria-labelledby="h-quake-board">
               <h2 id="h-quake-board"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18" /></svg></span>Tahta</h2>

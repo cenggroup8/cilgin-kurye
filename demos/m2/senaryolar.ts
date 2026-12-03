@@ -9,7 +9,7 @@ import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { SessionRegistry } from "../../M2-network/src/session/registry.js";
 import type { Session } from "../../M2-network/src/session/types.js";
 import { FakeM1 } from "../../M2-network/test/fakes/fakeM1.js";
-import { Red, senaryoMotoru, yazici, type Senaryo } from "../ortak/senaryo.js";
+import { githubKaynak, Red, senaryoMotoru, yazici, type Senaryo } from "../ortak/senaryo.js";
 
 /** Sunucunun oyun kodu (sahte, sabit). */
 const KOD = 482913;
@@ -36,6 +36,14 @@ function hat(simdi: () => number = () => 0) {
   return { queue, cevaplar, inbound };
 }
 
+const kaynak = (dosya: string, tanim: string) => githubKaynak(`M2-network/src/${dosya}.ts`, tanim);
+const katilimKaynagi = kaynak("session/registry", "hello(connId:");
+const kontrolKaynagi = kaynak("codec/checker", "private inner(");
+const mesajKaynagi = kaynak("codec/inbound", "onMessage(session, raw)");
+const sinirKaynagi = kaynak("codec/limits", "admit(connId:");
+const yayinKaynagi = kaynak("broadcast/stateBroadcaster", "publish(frozen:");
+const agKaynagi = kaynak("netem/netem", "push(msg:");
+
 const SENARYOLAR: Senaryo<void>[] = [
   {
     id: "katilim",
@@ -44,8 +52,8 @@ const SENARYOLAR: Senaryo<void>[] = [
     soru: "9. telefon ya da yanlış oyun kodu gelirse ne olur?",
     sahte: [`Sunucunun oyun kodu: ${KOD}`, "Sahte telefonlar sırayla “hello” (anahtar, ad, kod) ve “join” (takım) gönderir", "Sonra 0. oyuncunun bağlantısı kopar ve aynı anahtarla geri gelir"],
     alanlar: [
-      { ad: "telefon", etiket: "Katılmayı deneyen telefon sayısı (1–12)", a: 8, b: 9 },
-      { ad: "kod", etiket: "Telefonların yazdığı oyun kodu", a: KOD, b: KOD },
+      { ad: "telefon", etiket: "Katılmayı deneyen telefon sayısı (1–12)", a: 8, b: 9, kaynak: katilimKaynagi },
+      { ad: "kod", etiket: "Telefonların yazdığı oyun kodu", a: KOD, b: KOD, kaynak: kaynak("http/gameCode", "matches(input:") },
     ],
     calistir(_, g) {
       const n = tam(g.telefon!, 1, 12, "telefon sayısı");
@@ -83,11 +91,11 @@ const SENARYOLAR: Senaryo<void>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Kabul edilen telefon", String(kabul)],
-          ["Reddedilen telefon", redler.length ? `${redler.length}: ${neden(redler[0]!)}` : "0"],
-          ["Son telefona cevap", son],
-          ["M1'e giden katılım", String(m1.joins.length)],
-          ["Kopan telefon dönünce", donus],
+          ["Kabul edilen telefon", String(kabul), katilimKaynagi],
+          ["Reddedilen telefon", redler.length ? `${redler.length}: ${neden(redler[0]!)}` : "0", katilimKaynagi],
+          ["Son telefona cevap", son, katilimKaynagi],
+          ["M1'e giden katılım", String(m1.joins.length), kaynak("session/registry", "join(connId:")],
+          ["Kopan telefon dönünce", donus, katilimKaynagi],
         ],
         ozet: `${n} telefon, kod ${kod}: ${kabul} kabul, ${redler.length} ret, M1'e ${m1.joins.length} katılım`,
       };
@@ -100,9 +108,9 @@ const SENARYOLAR: Senaryo<void>[] = [
     soru: "Telefon sınır dışı ya da sahte bir kontrol gönderirse M1'e ne gider?",
     sahte: ["Mesajı gönderen telefon 0. oyuncudur", "Mesaja bilerek fazladan bir alan eklenir: hile = 999", "M1 yerine M2'nin giriş kuyruğuna bakılır"],
     alanlar: [
-      { ad: "steer", etiket: "Direksiyon steer (−1…1)", a: 0.5, b: 5 },
-      { ad: "throttle", etiket: "Gaz throttle (0…1)", a: 1, b: 1 },
-      { ad: "player", etiket: "Mesajda yazan oyuncu numarası", a: 0, b: 0 },
+      { ad: "steer", etiket: "Direksiyon steer (−1…1)", a: 0.5, b: 5, kaynak: kontrolKaynagi },
+      { ad: "throttle", etiket: "Gaz throttle (0…1)", a: 1, b: 1, kaynak: kontrolKaynagi },
+      { ad: "player", etiket: "Mesajda yazan oyuncu numarası", a: 0, b: 0, kaynak: kontrolKaynagi },
     ],
     calistir(_, g) {
       const { gunluk, yaz } = yazici();
@@ -119,10 +127,10 @@ const SENARYOLAR: Senaryo<void>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Telefona cevap", cevap],
-          ["M1'e giden kontrol", giden],
-          ["Fazladan “hile” alanı", k ? "atıldı, M1'e gitmedi" : "mesaj hiç gitmedi"],
-          ["Denetçi sayacı", `${h.inbound.checker.stats.passed} geçti, ${h.inbound.checker.stats.refused} reddedildi`],
+          ["Telefona cevap", cevap, mesajKaynagi],
+          ["M1'e giden kontrol", giden, mesajKaynagi],
+          ["Fazladan “hile” alanı", k ? "atıldı, M1'e gitmedi" : "mesaj hiç gitmedi", kaynak("codec/checker", "function pick(")],
+          ["Denetçi sayacı", `${h.inbound.checker.stats.passed} geçti, ${h.inbound.checker.stats.refused} reddedildi`, kaynak("codec/checker", "check(session:")],
         ],
         ozet: `steer ${g.steer}, gaz ${g.throttle}, oyuncu ${g.player}: ${k ? "M1'e iletildi" : `reddedildi (${c?.reason})`}`,
       };
@@ -134,7 +142,7 @@ const SENARYOLAR: Senaryo<void>[] = [
     parca: "M2-2 bağlantı sınırları",
     soru: "Bir telefon sunucuyu mesaja boğarsa ne olur?",
     sahte: ["Sahte telefon 1 saniye boyunca eşit aralıklarla kontrol gönderir (her biri 60 bayt)", `Sınır: telefon başına saniyede ${LIMITS.player.perSecond} mesaj`, "Saat sahte"],
-    alanlar: [{ ad: "hiz", etiket: "Telefonun gönderdiği mesaj / saniye (1–2000)", a: 30, b: 300 }],
+    alanlar: [{ ad: "hiz", etiket: "Telefonun gönderdiği mesaj / saniye (1–2000)", a: 30, b: 300, kaynak: sinirKaynagi }],
     calistir(_, g) {
       const n = tam(g.hiz!, 1, 2000, "mesaj sayısı");
       const { gunluk, yaz } = yazici();
@@ -164,11 +172,11 @@ const SENARYOLAR: Senaryo<void>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Gelen mesaj", String(n)],
-          ["M1'e ulaşan", String(gecen)],
-          ["Reddedilen", String(n - gecen)],
-          ["Telefona giden uyarı", `${h.cevaplar.length} kez${h.cevaplar.length ? " (too_many)" : ""}`],
-          ["Yavaşlayınca", sonra ? "mesaj yine geçiyor" : "geçmiyor"],
+          ["Gelen mesaj", String(n), githubKaynak("demos/m2/senaryolar.ts", "const n = tam(g.hiz!")],
+          ["M1'e ulaşan", String(gecen), sinirKaynagi],
+          ["Reddedilen", String(n - gecen), sinirKaynagi],
+          ["Telefona giden uyarı", `${h.cevaplar.length} kez${h.cevaplar.length ? " (too_many)" : ""}`, kaynak("codec/inbound", "admit(session, bytes)")],
+          ["Yavaşlayınca", sonra ? "mesaj yine geçiyor" : "geçmiyor", sinirKaynagi],
         ],
         ozet: `${n} mesaj/s: ${gecen} tanesi M1'e gitti, ${n - gecen} tanesi atıldı`,
       };
@@ -180,7 +188,7 @@ const SENARYOLAR: Senaryo<void>[] = [
     parca: "M2-3 yayıncı",
     soru: "Telefon sayısı artınca sunucu ne kadar veri gönderir?",
     sahte: ["Sahte M1: 8 motorlu hareketli durum, 1 saniyede 30 tik", "Sahte hatlar: gönderilen baytları sayar", "1 admin sayfası bağlı"],
-    alanlar: [{ ad: "telefon", etiket: "Bağlı telefon sayısı (0–8)", a: 2, b: 8 }],
+    alanlar: [{ ad: "telefon", etiket: "Bağlı telefon sayısı (0–8)", a: 2, b: 8, kaynak: yayinKaynagi }],
     calistir(_, g) {
       const n = tam(g.telefon!, 0, 8, "telefon sayısı");
       const { gunluk, yaz } = yazici();
@@ -206,11 +214,11 @@ const SENARYOLAR: Senaryo<void>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Bir durumun boyutu", `${s.stateBytes} bayt`],
-          ["Her telefona aynı baytlar", n ? (ayni ? "evet, tik başına tek kodlama" : "hayır") : "–"],
-          ["Telefonlara giden mesaj (1 s)", String(s.phoneSends)],
-          ["Admine giden durum (1 s)", `${s.adminSends} (${s.adminStateBytes} bayt, küçük hali)`],
-          ["Toplam veri (1 s)", kb],
+          ["Bir durumun boyutu", `${s.stateBytes} bayt`, yayinKaynagi],
+          ["Her telefona aynı baytlar", n ? (ayni ? "evet, tik başına tek kodlama" : "hayır") : "–", yayinKaynagi],
+          ["Telefonlara giden mesaj (1 s)", String(s.phoneSends), yayinKaynagi],
+          ["Admine giden durum (1 s)", `${s.adminSends} (${s.adminStateBytes} bayt, küçük hali)`, yayinKaynagi],
+          ["Toplam veri (1 s)", kb, yayinKaynagi],
         ],
         ozet: `${n} telefon: ${s.phoneSends} telefon mesajı, saniyede ${kb}`,
       };
@@ -223,8 +231,8 @@ const SENARYOLAR: Senaryo<void>[] = [
     soru: "Paket kaybı ve gecikme verince ne kaybolur, ne mutlaka ulaşır?",
     sahte: ["10 saniyede 300 tahta durumu (UDP, kaybolabilir)", "3 titreşim komutu (TCP, kaybolamaz)", "Saat sahte, rastgele tohum sabit"],
     alanlar: [
-      { ad: "kayip", etiket: "Paket kaybı % (0–100)", a: 0, b: 30 },
-      { ad: "gecikme", etiket: "Eklenen gecikme ms (0–2000)", a: 80, b: 80 },
+      { ad: "kayip", etiket: "Paket kaybı % (0–100)", a: 0, b: 30, kaynak: agKaynagi },
+      { ad: "gecikme", etiket: "Eklenen gecikme ms (0–2000)", a: 80, b: 80, kaynak: agKaynagi },
     ],
     calistir(_, g) {
       const ayar = { lossPct: arada(g.kayip!, 0, 100, "kayıp"), delayMs: arada(g.gecikme!, 0, 2000, "gecikme"), jitterMs: 0 };
@@ -261,10 +269,10 @@ const SENARYOLAR: Senaryo<void>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Ulaşan tahta durumu (UDP)", `${s.delivered} / ${s.pushed}`],
-          ["Ölçülen durum kaybı", oran],
-          ["Ortalama gecikme", ort],
-          ["Ulaşan titreşim komutu (TCP)", `${titresim} / 3`],
+          ["Ulaşan tahta durumu (UDP)", `${s.delivered} / ${s.pushed}`, agKaynagi],
+          ["Ölçülen durum kaybı", oran, agKaynagi],
+          ["Ortalama gecikme", ort, agKaynagi],
+          ["Ulaşan titreşim komutu (TCP)", `${titresim} / 3`, agKaynagi],
         ],
         ozet: `kayıp %${ayar.lossPct}, gecikme ${ayar.delayMs} ms: ${s.delivered}/300 durum, ${titresim}/3 titreşim komutu`,
       };

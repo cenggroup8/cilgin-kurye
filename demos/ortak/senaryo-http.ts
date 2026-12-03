@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { githubKaynakHttp } from "./kaynak.ts";
 import type { senaryoMotoru } from "./senaryo.ts";
 
 const assets = new Map([
@@ -26,6 +27,7 @@ function nesne(value: unknown): value is Record<string, unknown> {
 
 export function senaryoHttp(motor: ReturnType<typeof senaryoMotoru<void>>) {
   return async (req: IncomingMessage, res: ServerResponse, yol: string): Promise<boolean> => {
+    if (await githubKaynakHttp(req, res, yol)) return true;
     const dosya = yol.slice("/scenario-assets/".length);
     const tip = yol.startsWith("/scenario-assets/") && assets.get(dosya);
     if (tip && req.method === "GET") {

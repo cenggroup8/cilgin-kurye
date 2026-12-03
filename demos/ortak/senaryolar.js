@@ -1,5 +1,5 @@
 // "5 senaryo" sekmesi (bütün demolar için ortak). Hesap yapmaz: girdiyi sunucuya yollar, gerçek modülün sonucunu gösterir.
-import { el, eylem } from "./ortak.js";
+import { el, eylem, kaynakEtiketi } from "./ortak.js";
 
 /** Bölümü `kutu` içine kurar. Dönen `gec(yon)` önceki / sonraki senaryoya geçer; uçtaysa false döner. */
 export function senaryolarKur(kutu) {
@@ -50,7 +50,7 @@ export function senaryolarKur(kutu) {
         type: "number", step: "any", value: String(f[k]), "aria-label": `${f.etiket}, koşu ${k.toUpperCase()}`,
         oninput: farkiBoya, onkeydown: (e) => e.key === "Enter" && calistir(),
       }));
-      return el("tr", {}, el("td", {}, f.etiket), el("td", {}, giris("a")), el("td", {}, giris("b")));
+      return el("tr", {}, el("td", {}, kaynakEtiketi(f.etiket, f.kaynak)), el("td", {}, giris("a")), el("td", {}, giris("b")));
     }));
     farkiBoya();
     uyari.hidden = true;
@@ -75,7 +75,8 @@ export function senaryolarKur(kutu) {
     uyari.hidden = r.ok;
     sonuc.hidden = !r.ok;
     if (!r.ok) return void (uyari.textContent = r.error);
-    ciktilar.replaceChildren(...r.ciktilar.map((c) => el("tr", { class: c.a !== c.b ? "degisti" : "" }, el("td", {}, c.ad), el("td", {}, c.a), el("td", {}, c.b))));
+    ciktilar.replaceChildren(...r.ciktilar.map((c) => el("tr", { class: c.a !== c.b ? "degisti" : "" },
+      el("td", {}, kaynakEtiketi(c.ad, c.kaynak)), el("td", {}, c.a), el("td", {}, c.b))));
     const degisen = r.girdiler.filter((g) => g.a !== g.b).map((g) => `${g.ad}: ${g.a} → ${g.b}`);
     const fark = r.ciktilar.filter((c) => c.a !== c.b).map((c) => c.ad);
     soyle.replaceChildren(

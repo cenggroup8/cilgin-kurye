@@ -3,6 +3,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demoBaslat } from "../ortak/kit.js";
+import { githubKaynak } from "../ortak/kaynak.ts";
 import { tanim } from "./tanim.js";
 
 const PANEL = "http://192.168.4.1/";
@@ -10,7 +11,11 @@ const PANEL = "http://192.168.4.1/";
 const PANEL_BASLIGI = "<title>Çılgın Kurye Tahta</title>";
 await demoBaslat({
   dizin: dirname(fileURLToPath(import.meta.url)),
-  ek: () => ({ panel: PANEL }),
+  ek: () => ({
+    panel: PANEL,
+    kontrolKaynagi: githubKaynak("demos/m6/sunucu.ts", "panelVarMi: async ("),
+    panelKaynagi: githubKaynak("M6-led-board/panel/src/main.cpp", "server.on(\"/\","),
+  }),
   eylemler: {
     panelVarMi: async () => {
       try {

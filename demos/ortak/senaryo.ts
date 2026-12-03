@@ -1,9 +1,11 @@
 // Senaryo motoru: aynı senaryo iki kez çalışır (A ve B), yalnız girdi farklıdır.
 // Modüle ait hiçbir kural burada yoktur; senaryolar modülün kendi klasöründedir (senaryolar.ts).
+import { githubKaynak } from "./kaynak.ts";
+export { githubKaynak } from "./kaynak.ts";
 
 export type Girdi = Record<string, number>;
-export interface Alan { ad: string; etiket: string; a: number; b: number }
-export interface Sonuc { ciktilar: [string, string][]; gunluk: string[]; ozet: string }
+export interface Alan { ad: string; etiket: string; a: number; b: number; kaynak: string }
+export interface Sonuc { ciktilar: [ad: string, deger: string, kaynak: string][]; gunluk: string[]; ozet: string }
 export interface Senaryo<B> {
   id: string;
   ad: string;
@@ -30,7 +32,8 @@ export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
       return await s.calistir(baglam, g);
     } catch (e) {
       if (!(e instanceof Red)) throw e;
-      return { gunluk: [`REDDEDİLDİ  ${e.message}`], ciktilar: [["Sonuç", `reddedildi: ${e.message}`]], ozet: `reddedildi: ${e.message}` };
+      const kaynak = githubKaynak("demos/ortak/senaryo.ts", "const kos = async (");
+      return { gunluk: [`REDDEDİLDİ  ${e.message}`], ciktilar: [["Sonuç", `reddedildi: ${e.message}`, kaynak]], ozet: `reddedildi: ${e.message}` };
     }
   };
   return {
@@ -48,12 +51,12 @@ export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
       const ra = await kos(s, baglam, ga), rb = await kos(s, baglam, gb);
       // Belirlenimcilik: aynı girdiyle ikinci koşu birebir aynı olmalı.
       const tekrar = JSON.stringify(await kos(s, baglam, ga)) === JSON.stringify(ra);
-      const adlar = [...new Set([...ra.ciktilar, ...rb.ciktilar].map(([ad]) => ad))];
+      const kaynaklar = new Map([...ra.ciktilar, ...rb.ciktilar].map(([ad, , kaynak]) => [ad, kaynak]));
       const deger = (r: Sonuc, ad: string) => r.ciktilar.find(([x]) => x === ad)?.[1] ?? "–";
       return {
         ok: true,
-        girdiler: s.alanlar.map((f) => ({ ad: f.etiket, a: String(ga[f.ad]), b: String(gb[f.ad]) })),
-        ciktilar: adlar.map((ad) => ({ ad, a: deger(ra, ad), b: deger(rb, ad) })),
+        girdiler: s.alanlar.map((f) => ({ ad: f.etiket, a: String(ga[f.ad]), b: String(gb[f.ad]), kaynak: f.kaynak })),
+        ciktilar: [...kaynaklar].map(([ad, kaynak]) => ({ ad, a: deger(ra, ad), b: deger(rb, ad), kaynak })),
         gunluk: { a: ra.gunluk, b: rb.gunluk },
         ozet: { a: ra.ozet, b: rb.ozet },
         tekrar,
@@ -72,11 +75,11 @@ export function sayi(deger: number, min: number, max: number, tam = false): numb
 export function olcum(
   girdi: string,
   adimlar: string[],
-  cikti: Record<string, string | number>,
+  cikti: Record<string, [deger: string | number, kaynak: string]>,
   ozet: string,
 ): Sonuc {
   const { gunluk, yaz } = yazici();
-  const ciktilar: Sonuc["ciktilar"] = Object.entries(cikti).map(([ad, deger]) => [ad, String(deger)]);
+  const ciktilar: Sonuc["ciktilar"] = Object.entries(cikti).map(([ad, [deger, kaynak]]) => [ad, String(deger), kaynak]);
   yaz(0, `GİRDİ  ${girdi}`);
   for (const adim of adimlar) yaz(0, adim);
   for (const [ad, deger] of ciktilar) yaz(0, `ÇIKTI  ${ad}: ${deger}`);

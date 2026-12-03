@@ -11,7 +11,7 @@ import { Quakes } from "../../M1-game-server/src/hazards/quakes.js";
 import { Match, TICKS_PER_SECOND as TPS } from "../../M1-game-server/src/match/match.js";
 import { FakeRng } from "../../M1-game-server/test/delivery-fakes.js";
 import { FakeBoard, FakeClock } from "../../M1-game-server/test/hazards-fakes.js";
-import { Red, senaryoMotoru, sn as sure, yazici, type Senaryo } from "../ortak/senaryo.js";
+import { githubKaynak, Red, senaryoMotoru, sn as sure, yazici, type Senaryo } from "../ortak/senaryo.js";
 
 const HATA: Record<string, string> = {
   out_of_range: "sınır dışı değer", bad_value: "geçersiz değer", bad_args: "eksik ya da yanlış bilgi", unknown_param: "böyle bir ayar yok",
@@ -41,6 +41,16 @@ function yolSureleri(plan: DeliveryCityPlan, takim: number) {
   return { team: takim, times_s };
 }
 
+const kaynak = (dosya: string, tanim: string) => githubKaynak(`M1-game-server/src/${dosya}.ts`, tanim);
+const depremKaynagi = kaynak("hazards/quakes", "quake(magnitude:");
+const depremEtkisiKaynagi = kaynak("hazards/quakes", "request(magnitude:");
+const teslimatKaynagi = kaynak("delivery/deliveries", "private choosePoint(");
+const cezaKaynagi = kaynak("hazards/penalties", "onFall(player:");
+const kalkisKaynagi = kaynak("hazards/penalties", "tick(): StandUpRequest");
+const donusKaynagi = kaynak("match/match", "returned(playerKey:");
+const botKaynagi = kaynak("match/match", "private countLostPlayers(");
+const adminAyarKaynagi = kaynak("admin/admin", "private setParam(");
+
 const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
   {
     id: "deprem",
@@ -52,8 +62,8 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       "Sahte tahta: titreşim komutunu alır ve aynı güçte deprem olayı geri bildirir",
     ],
     alanlar: [
-      { ad: "guc", etiket: "Deprem gücü (0–10)", a: 4, b: 7 },
-      { ad: "bolge", etiket: "Bölge (0–8, 4 = orta)", a: 4, b: 4 },
+      { ad: "guc", etiket: "Deprem gücü (0–10)", a: 4, b: 7, kaynak: depremKaynagi },
+      { ad: "bolge", etiket: "Bölge (0–8, 4 = orta)", a: 4, b: 4, kaynak: depremKaynagi },
     ],
     calistir(plan, g) {
       const { gunluk, yaz } = yazici();
@@ -87,11 +97,11 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Tahtaya titreşim gücü", `%${Math.round(komut.duty * 100)}`],
-          ["Deprem merkezi", `(${q.centerX.toFixed(0)}, ${q.centerZ.toFixed(0)})`],
-          ["Etki yarıçapı", `${q.radius.toFixed(0)} m`],
-          ["Düşen oyuncular", `${q.falls.length} kişi: ${liste(q.falls)}`],
-          ["Kapanan yol sayısı", String(q.roads.length)],
+          ["Tahtaya titreşim gücü", `%${Math.round(komut.duty * 100)}`, kaynak("hazards/quakes", "private vibrateFor(")],
+          ["Deprem merkezi", `(${q.centerX.toFixed(0)}, ${q.centerZ.toFixed(0)})`, kaynak("hazards/quakes", "export function zoneCenter(")],
+          ["Etki yarıçapı", `${q.radius.toFixed(0)} m`, kaynak("hazards/quakes", "radiusOf(magnitude:")],
+          ["Düşen oyuncular", `${q.falls.length} kişi: ${liste(q.falls)}`, depremEtkisiKaynagi],
+          ["Kapanan yol sayısı", String(q.roads.length), depremEtkisiKaynagi],
         ],
         ozet: `güç ${g.guc}, bölge ${g.bolge}: yarıçap ${q.radius.toFixed(0)} m, ${q.falls.length} oyuncu düştü, ${q.roads.length} yol kapandı`,
       };
@@ -108,9 +118,9 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       "Rastgele sayı tohumu sabit: A ve B aynı adresi seçer",
     ],
     alanlar: [
-      { ad: "bonus", etiket: "game.delivery_bonus (saniye başına puan)", a: 2, b: 5 },
-      { ad: "taban", etiket: "game.delivery_base (taban puan)", a: 100, b: 100 },
-      { ad: "tohum", etiket: "Rastgele tohum", a: 396, b: 396 },
+      { ad: "bonus", etiket: "game.delivery_bonus (saniye başına puan)", a: 2, b: 5, kaynak: teslimatKaynagi },
+      { ad: "taban", etiket: "game.delivery_base (taban puan)", a: 100, b: 100, kaynak: teslimatKaynagi },
+      { ad: "tohum", etiket: "Rastgele tohum", a: 396, b: 396, kaynak: githubKaynak("M1-game-server/test/delivery-fakes.ts", "constructor(seed:") },
     ],
     calistir(plan, g) {
       const { gunluk, yaz } = yazici();
@@ -136,10 +146,10 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Seçilen adres", `#${al.candidate} (${adres.x.toFixed(0)}, ${adres.z.toFixed(0)})`],
-          ["Beklenen yol süresi", `${yolS.toFixed(1)} s`],
-          ["Teslimat puanı", String(al.points)],
-          ["Takım 0 skoru", String(d.scores()[0])],
+          ["Seçilen adres", `#${al.candidate} (${adres.x.toFixed(0)}, ${adres.z.toFixed(0)})`, teslimatKaynagi],
+          ["Beklenen yol süresi", `${yolS.toFixed(1)} s`, githubKaynak("demos/m1/senaryolar.ts", "function yolSureleri(")],
+          ["Teslimat puanı", String(al.points), teslimatKaynagi],
+          ["Takım 0 skoru", String(d.scores()[0]), kaynak("delivery/deliveries", "update(tick:")],
         ],
         ozet: `bonus ${g.bonus}, taban ${g.taban}: adres #${al.candidate}, takım skoru ${d.scores()[0]}`,
       };
@@ -151,7 +161,7 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
     parca: "M1-4 ceza (paket M1-3'te)",
     soru: "Ceza süresi değişince oyuncu ne zaman kalkar? Paketi kaybolur mu?",
     sahte: ["O0 depodan paket almış, 2. saniyede sahte M3 “düştü” bildiriyor", "Oyun saati sahte: her tik 1/30 saniye"],
-    alanlar: [{ ad: "ceza", etiket: "game.penalty_s (saniye, 0–15)", a: 3, b: 10 }],
+    alanlar: [{ ad: "ceza", etiket: "game.penalty_s (saniye, 0–15)", a: 3, b: 10, kaynak: cezaKaynagi }],
     calistir(plan, g) {
       const { gunluk, yaz } = yazici();
       const params = ayarlar({ "game.penalty_s": g.ceza! });
@@ -178,10 +188,10 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Düşme anı", sn(dusme)],
-          ["Kalkış anı", sn(kalkis)],
-          ["Yerde kalma süresi", sn(kalkis - dusme)],
-          ["Paket", paket ? "kaybolmadı" : "kayboldu"],
+          ["Düşme anı", sn(dusme), githubKaynak("demos/m1/senaryolar.ts", "const dusme =")],
+          ["Kalkış anı", sn(kalkis), kalkisKaynagi],
+          ["Yerde kalma süresi", sn(kalkis - dusme), kalkisKaynagi],
+          ["Paket", paket ? "kaybolmadı" : "kayboldu", kaynak("delivery/deliveries", "player(id:")],
         ],
         ozet: `ceza ${g.ceza} s: oyuncu ${sn(kalkis)} anında kalktı, paket ${paket ? "duruyor" : "kayboldu"}`,
       };
@@ -193,7 +203,7 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
     parca: "M1-2 maç ve lobi",
     soru: "Oyuncu ne kadar sonra dönerse motorunu bot alır?",
     sahte: ["Sahte M2: Ayşe katılır, 3 bot ile maç başlar", "Maçın 10. saniyesinde Ayşe'nin bağlantısı kopar"],
-    alanlar: [{ ad: "donus", etiket: "Ayşe kaç saniye sonra döner (0–120)", a: 15, b: 35 }],
+    alanlar: [{ ad: "donus", etiket: "Ayşe kaç saniye sonra döner (0–120)", a: 15, b: 35, kaynak: donusKaynagi }],
     calistir(_plan, g) {
       if (!(g.donus! >= 0 && g.donus! <= 120)) throw new Red("dönüş süresi 0–120 saniye olmalı");
       const { gunluk, yaz } = yazici();
@@ -224,10 +234,10 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Bot devraldı mı", botAni ? "evet" : "hayır"],
-          ["Botun devralma anı", botAni ? `kopmadan ${sn(botAni - kopma)} sonra` : "–"],
-          ["Dönüşte", bottan ? "motoru bottan geri aldı" : "motoru onu bekliyordu"],
-          ["Son durumda motoru süren", ayse.botControlled ? "bot" : "Ayşe"],
+          ["Bot devraldı mı", botAni ? "evet" : "hayır", botKaynagi],
+          ["Botun devralma anı", botAni ? `kopmadan ${sn(botAni - kopma)} sonra` : "–", botKaynagi],
+          ["Dönüşte", bottan ? "motoru bottan geri aldı" : "motoru onu bekliyordu", donusKaynagi],
+          ["Son durumda motoru süren", ayse.botControlled ? "bot" : "Ayşe", donusKaynagi],
         ],
         ozet: `Ayşe ${g.donus} s sonra döndü: ${botAni ? "arada bot devraldı" : "bot devralmadı"}, motor yine ${ayse.botControlled ? "botta" : "Ayşe'de"}`,
       };
@@ -239,7 +249,7 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
     parca: "M1-5 admin ve ayarlar",
     soru: "Admin sınır içi ve sınır dışı değer gönderirse ne olur?",
     sahte: ["Sahte admin sayfası: param_set komutu (physics.grip, sınır 0.1–1.5, başlangıç 1)", "Sahte M3: kendisine gelen ayarı yazar", "Maç sürüyor (playing)"],
-    alanlar: [{ ad: "tutus", etiket: "physics.grip yeni değeri", a: 0.8, b: 3 }],
+    alanlar: [{ ad: "tutus", etiket: "physics.grip yeni değeri", a: 0.8, b: 3, kaynak: adminAyarKaynagi }],
     calistir(_plan, g) {
       const { gunluk, yaz } = yazici();
       const params = ayarlar();
@@ -263,9 +273,9 @@ const SENARYOLAR: Senaryo<DeliveryCityPlan>[] = [
       return {
         gunluk,
         ciktilar: [
-          ["Admin'e cevap", yazi],
-          ["M3'e giden ayar", giden.join(", ") || "hiçbir şey"],
-          ["Kayıtlı değer (önce → sonra)", `${once} → ${params.get("physics.grip")}`],
+          ["Admin'e cevap", yazi, adminAyarKaynagi],
+          ["M3'e giden ayar", giden.join(", ") || "hiçbir şey", adminAyarKaynagi],
+          ["Kayıtlı değer (önce → sonra)", `${once} → ${params.get("physics.grip")}`, kaynak("admin/params", "set(name:")],
         ],
         ozet: `grip ${g.tutus}: ${yazi}, kayıtlı değer ${params.get("physics.grip")}`,
       };

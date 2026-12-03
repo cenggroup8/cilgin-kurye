@@ -13,6 +13,8 @@ table.fark { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .fark th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--soluk); }
 .fark th:first-child, .fark td:first-child { width: 34%; }
 .fark td:first-child { color: var(--soluk); }
+.kaynak-etiketi { display: flex; flex-wrap: wrap; gap: .15em .65em; align-items: baseline; }
+.kaynak { color: #174a9a; font-size: .85em; font-weight: 600; text-underline-offset: .18em; }
 .fark td { font-size: 17px; font-weight: 600; }
 .fark tr.degisti td { background: #fff4de; }
 .fark tr.degisti td:first-child { box-shadow: inset 4px 0 0 var(--sari); color: var(--yazi); }

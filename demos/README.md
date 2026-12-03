@@ -32,6 +32,16 @@ M1, M2, M3, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modü
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
+## 5 senaryo (M1 ve M2)
+
+M1 ve M2 demolarının sağ altındaki **5 senaryo →** düğmesi (ya da `/senaryolar.html`) ayrı bir sayfa
+açar. Her senaryo iki kez çalışır (koşu A ve B), yalnız girdi farklıdır; değişen çıktılar sarı
+görünür ve altta iki koşunun terminal dökümü durur. Girdiler sayfada değiştirilebilir. Kurallar
+modülün gerçek kodudur, çevresi sahte veridir.
+
+Senaryolar `m1/senaryolar.ts` ve `m2/senaryolar.ts` içinde; ortak motor ve sayfa `ortak/senaryo.ts`,
+`ortak/senaryolar.html`, `ortak/senaryolar.js`.
+
 ## Sunumdan önce
 
 1. Her demoyu internet varken bir kez aç.

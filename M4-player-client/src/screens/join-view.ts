@@ -29,7 +29,7 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
   const brand = el(doc, "header", { class: "join-brand" });
-  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye-192.png", width: "48", height: "48" });
+  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye.svg", width: "60", height: "60" });
   const wordmark = el(doc, "div");
   wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"), el(doc, "small", {}, "Board&Byte Games"));
   brand.append(mark, wordmark);

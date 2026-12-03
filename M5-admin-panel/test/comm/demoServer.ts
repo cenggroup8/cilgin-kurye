@@ -7,6 +7,7 @@ const files = await Promise.all([
   ['/main.js', 'main.js', 'text/javascript; charset=utf-8'],
   ['/main.css', 'main.css', 'text/css; charset=utf-8'],
   ['/cilgin-kurye-192.png', 'cilgin-kurye-192.png', 'image/png'],
+  ['/cilgin-kurye.svg', 'cilgin-kurye.svg', 'image/svg+xml'],
 ].map(async ([path, name, type]) => [
   path, { body: await readFile(new URL(`../../dist/${name}`, import.meta.url)), type },
 ] as const));

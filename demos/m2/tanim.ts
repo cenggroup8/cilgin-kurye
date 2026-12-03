@@ -1,5 +1,9 @@
 import type { Tanim } from "../ortak/kit.js";
 
+export const M2_PORT = Number(process.env.M2_PORT ?? 8080);
+export const TAHTA_PORT = Number(process.env.BOARD_PORT ?? 47100);
+export const ekPortlar = { tcp: [M2_PORT, TAHTA_PORT], udp: [TAHTA_PORT] };
+
 export const tanim: Tanim = {
   id: "m2", port: 7002, kod: "M2", baslik: "Ağ ve Senkronizasyon",
   ozet: "Telefonları, admin panelini ve LED tahtasını oyun sunucusuna bağlar. Gelen her şeyi kontrol eder; oyun kararı vermez.",

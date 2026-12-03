@@ -5,7 +5,7 @@ depodaki gerçek kodunu kullanır; modül klasörlerindeki hiçbir dosya değiş
 
 ## Açmak
 
-Gereken: **Node.js 24** (LTS). Başka bir şey kurmaya gerek yok.
+Gereken: **Node.js 24** (LTS). Linux'ta portları boşaltmak için `lsof` gerekir.
 
 | İşletim sistemi | Ne yapılır |
 |---|---|
@@ -16,6 +16,8 @@ Gereken: **Node.js 24** (LTS). Başka bir şey kurmaya gerek yok.
 Açılan pencerede modül numarasını (1–6) yaz. Tarayıcı kendiliğinden açılır. İlk açılışta eksik
 paketler kurulur (internet gerekir). Kapatmak için pencerede Ctrl+C. İkinci bir demo için
 dosyayı yeniden aç.
+
+Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapatır, ardından demoyu açar.
 
 ## Demolar
 
@@ -39,8 +41,7 @@ kategori değiştirir.
    telefonun hotspot'unu kullan.
 3. Windows güvenlik duvarı ya da macOS "gelen bağlantılar" diye sorarsa izin ver, yoksa telefon
    bağlanamaz.
-4. M2 8080 ve 47100 portlarını kullanır; başka bir oyun sunucusu açık olmasın.
-5. M6: bilgisayarı `CilginKurye-Tahta` ağına bağla (şifre `kurye1234`).
+4. M6: bilgisayarı `CilginKurye-Tahta` ağına bağla (şifre `kurye1234`).
 
 ## Bilinen sınırlar (sorulursa doğrusunu söyle)
 

@@ -310,4 +310,4 @@ sunumKur(bilgi, [
   { ad: "Engeller", aciklama: "Aracı seçip haritada yola tıklayın.", goster: ["durum", "fEngel", "harita"] },
   { ad: "Deprem", aciklama: "Bölgeyi ve gücü seçin; admin düğmesiyle ya da tahtaya el vurarak depremi başlatın.", goster: ["fDeprem", "harita"] },
   { ad: "Ayarlar", aciklama: "Bir ayar seçin: ne işe yaradığını okuyun, kaydırıcıyla değeri değiştirip etkisini görün, sonra uygulayın.", goster: ["ayar"] },
-], { sonIslem: true, secildi: (ad) => { depremModu = ad === "Deprem"; engelModu = ad === "Engeller"; canvas.classList.toggle("secilir", engelModu); $("engelKart").hidden = !engelModu && !depremModu; imlec = null; ciz(); } });
+], { sonIslem: true, senaryolar: true, secildi: (ad) => { depremModu = ad === "Deprem"; engelModu = ad === "Engeller"; canvas.classList.toggle("secilir", engelModu); $("engelKart").hidden = !engelModu && !depremModu; imlec = null; ciz(); } });

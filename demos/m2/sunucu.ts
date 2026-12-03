@@ -34,7 +34,7 @@ const demo = await demoBaslat({
   tanim,
   ek: () => ({ katilim: server?.joinUrl(), kod: server?.gameCode.value, qr, m2Port: M2_PORT, tahtaPort: TAHTA_PORT, gecmis }),
   eylemler: {
-    // “5 senaryo” sayfası (senaryolar.html): çalışan sunucuya dokunmaz.
+    // “5 senaryo” sekmesi (ortak/senaryolar.js): çalışan sunucuya dokunmaz.
     senaryoListe: () => m2Senaryolari.liste(),
     senaryo: (a) => m2Senaryolari.calistir(undefined, String(a.id), a.a as Record<string, unknown>, a.b as Record<string, unknown>),
     yeniKod: async () => {

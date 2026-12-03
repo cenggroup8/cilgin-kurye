@@ -261,7 +261,7 @@ demo = await demoBaslat({
   tanim,
   ek: () => ({ plan: { nodes: plan.nodes, segments: plan.segments, stores: plan.stores, buildings: plan.buildings }, params: params.list() }),
   eylemler: {
-    // “5 senaryo” sayfası (senaryolar.html): çalışan oyuna dokunmaz.
+    // “5 senaryo” sekmesi (ortak/senaryolar.js): çalışan oyuna dokunmaz.
     senaryoListe: () => m1Senaryolari.liste(),
     senaryo: (a) => m1Senaryolari.calistir(plan, String(a.id), a.a as Record<string, unknown>, a.b as Record<string, unknown>),
     katil: (a) => {

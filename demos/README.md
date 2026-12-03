@@ -34,13 +34,13 @@ kategori değiştirir.
 
 ## 5 senaryo (M1 ve M2)
 
-M1 ve M2 demolarının sağ altındaki **5 senaryo →** düğmesi (ya da `/senaryolar.html`) ayrı bir sayfa
-açar. Her senaryo iki kez çalışır (koşu A ve B), yalnız girdi farklıdır; değişen çıktılar sarı
+M1 ve M2 demolarında **Demo** sekmesinin sol listesinin sonunda **5 senaryo** sekmesi vardır.
+Senaryo üstteki düğmelerden seçilir (kumandada PageDown / PageUp da gezer). Her senaryo iki kez çalışır (koşu A ve B), yalnız girdi farklıdır; değişen çıktılar sarı
 görünür ve altta iki koşunun terminal dökümü durur. Girdiler sayfada değiştirilebilir. Kurallar
 modülün gerçek kodudur, çevresi sahte veridir.
 
-Senaryolar `m1/senaryolar.ts` ve `m2/senaryolar.ts` içinde; ortak motor ve sayfa `ortak/senaryo.ts`,
-`ortak/senaryolar.html`, `ortak/senaryolar.js`.
+Senaryolar `m1/senaryolar.ts` ve `m2/senaryolar.ts` içinde; ortak motor ve sekme `ortak/senaryo.ts` ve
+`ortak/senaryolar.js`.
 
 ## Sunumdan önce
 

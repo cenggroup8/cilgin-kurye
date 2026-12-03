@@ -1,4 +1,6 @@
 // Sunum iskeleti: iki sekme (Tanıtım, Demo). Demoda sıra yoktur.
+import { senaryolarKur } from "./senaryolar.js";
+
 export const el = (tag, ozellik = {}, ...cocuk) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(ozellik)) {
@@ -41,6 +43,7 @@ export function akisEkle(kutu, metin, sinif = "", sinir = 6) {
 /**
  * Demo sekmesi serbesttir: sıra yoktur, her kategorideki her düğme her an kullanılabilir.
  * kategoriler: { ad, aciklama, goster: ["görünüm adı"] }
+ * secenek.senaryolar: sol listenin sonuna "5 senaryo" sekmesi eklenir.
  */
 export function sunumKur(bilgi, kategoriler, secenek = {}) {
   const t = bilgi.tanim;
@@ -80,6 +83,14 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
     el("div", { class: "sahne" }, sonKutu, baslikYeri, gorunumler));
   gorunumler.hidden = false;
 
+  let senaryo = null;
+  if (secenek.senaryolar) {
+    const bolum = el("div", { class: "senaryolar", "data-g": "senaryolar" });
+    gorunumler.append(bolum);
+    senaryo = senaryolarKur(bolum);
+    kategoriler = [...kategoriler, { ad: "5 senaryo", aciklama: "Girdiyi değiştirin, iki koşunun çıktısını karşılaştırın. Çalışan demoya dokunmaz.", goster: ["senaryolar"] }];
+  }
+
   const maddeler = kategoriler.map((k, i) => {
     const li = el("li", { onclick: () => git(i) }, k.ad);
     liste.append(li);
@@ -94,6 +105,8 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
     maddeler.forEach((li, j) => li.classList.toggle("secili", j === no));
     baslikYeri.replaceChildren(...(k.aciklama ? [el("div", { class: "katbas" }, el("h2", {}, k.ad), el("p", {}, k.aciklama))] : []));
     for (const g of gorunumler.children) g.hidden = !k.goster?.includes(g.dataset.g);
+    // Senaryolar canlı demodan ayrıdır: "Son işlem" şeridi orada görünmez.
+    sonKutu.hidden = !secenek.sonIslem || k.goster.includes("senaryolar");
     secenek.secildi?.(k.ad);
   }
 
@@ -141,8 +154,12 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
 
   // Sunum kumandası: PageDown / PageUp kategori değiştirir.
   window.addEventListener("keydown", (e) => {
-    if (sekme === "demo" && e.key === "PageDown") { e.preventDefault(); git(no + 1); }
-    if (sekme === "demo" && e.key === "PageUp") { e.preventDefault(); git(no - 1); }
+    if (sekme !== "demo" || (e.key !== "PageDown" && e.key !== "PageUp")) return;
+    e.preventDefault();
+    const yon = e.key === "PageDown" ? 1 : -1;
+    // Senaryo sekmesinde kumanda önce senaryolar arasında gezer.
+    if (kategoriler[no].goster.includes("senaryolar") && senaryo.gec(yon)) return;
+    git(no + yon);
   });
 
   const zaman = {}, sonSayi = {};

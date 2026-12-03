@@ -59,7 +59,8 @@ const portAcik = (port) => new Promise((ok) => {
 
 async function demoPortlariniBosalt(secim) {
   if (secim === "m5") return portlariBosalt([M5_PORT]);
-  const tanimYolu = secim === "m3" ? "../M3-physics-traffic/demo/web/tanim.ts" : `./${secim}/tanim.ts`;
+  const tanimYolu = secim === "m3" ? "../M3-physics-traffic/demo/web/tanim.ts"
+    : secim === "m4" ? "../M4-player-client/tools/demo/tanim.ts" : `./${secim}/tanim.ts`;
   const { tanim, ekPortlar } = await import(tanimYolu);
   const port = Number(process.env.DEMO_PORT ?? tanim.port);
   await portlariBosalt([port, ...(ekPortlar?.tcp ?? [])], ekPortlar?.udp);
@@ -88,7 +89,7 @@ if (secim === "m3") {
   process.exit(sonuc.status ?? 1);
 }
 
-paketler("demos");
+if (secim !== "m4") paketler("demos");
 for (const k of demo.paket) paketler(k);
 
 const m5Klasoru = join(DEPO, "M5-admin-panel");
@@ -97,7 +98,11 @@ if (secim === "m5" && spawnSync("npm run build", { cwd: m5Klasoru, shell: true, 
 }
 await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
 
-if (secim === "m5") {
+if (secim === "m4") {
+  bekle(spawn(process.execPath, ["tools/demo/sunucu.ts"], {
+    cwd: join(DEPO, demo.paket[0]), stdio: "inherit", env: { ...process.env, DEMO_OPEN: AC ? "1" : "0" },
+  }));
+} else if (secim === "m5") {
   // M5-2'nin kendi demo sayfası: kendi komutuyla derlenir ve sunulur.
   const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: m5Klasoru, stdio: "inherit" });
   bekle(sunucu);

@@ -25,11 +25,11 @@ Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapat�
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://127.0.0.1:7003 | Beş girdi–çıktı slaytı, sürüş ve canlı şehir demosu |
-| 4 (M4) | http://localhost:7004 + telefon | Gerçek telefon oyunu ve kötü ağ denemesi |
+| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş girdi–çıktı slaytı, gerçek telefon oyunu ve kötü ağ denemesi |
 | 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
-M1, M2, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
+M1, M2 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
@@ -42,6 +42,11 @@ Modül klasöründe `npm ci` ardından `npm run demo:web` aynı web sayfasını 
 `npm run demo` terminalde beş senaryoyu, `npm run demo -- bots` yalnız bot senaryosunu çalıştırır.
 Terminalde Enter ile adım adım sunmak için başlatıcıya `m3 --step` ver.
 Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#module-demo).
+
+M4, **Demo Senaryoları** sekmesiyle açılır. Slaytlar ekran ve HUD, kontroller, ağ, konum tahmini
+ve 3B sahne için kullanılan girdileri ve ölçülen çıktıları gösterir. **Demo** sekmesinde telefondan veya
+bilgisayardan oynanabilir ve ağ koşulları değiştirilebilir. `M4-player-client` klasöründe
+`npm run demo:web` aynı sayfayı, `npm run demo` beş terminal senaryosunu çalıştırır.
 
 ## Sunumdan önce
 
@@ -72,7 +77,8 @@ Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#mo
 demos/
   demo.mjs, Demo.bat, Demo.command   başlatıcı
   ortak/                             sayfa iskeleti, grafik, harita, küçük sunucu
-  m1/ m2/ m4/ m6/                    demo sunucuları ve sayfaları
+  m1/ m2/ m6/                        demo sunucuları ve sayfaları
 ```
 
-M3 senaryoları ve web sayfası `M3-physics-traffic/demo/` içinde. M5 sayfası `M5-admin-panel/test/fake-server/` içinde.
+M3 senaryoları ve web sayfası `M3-physics-traffic/demo/`, M4'ünkiler
+`M4-player-client/tools/demo/` içinde. M5 sayfası `M5-admin-panel/test/fake-server/` içinde.

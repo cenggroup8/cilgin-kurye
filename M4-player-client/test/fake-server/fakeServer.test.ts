@@ -6,45 +6,33 @@ import { encode, decode } from '@msgpack/msgpack';
 import { WebSocket } from 'ws';
 import { attachFakePlayerServer, demoCode } from './fakeServer.ts';
 import { DemoPhysics, PENALTY_TICKS } from './physics.ts';
-import { recordedState, spawnPose, ticksPerSecond } from './recording.ts';
+import { recordedState, recordingTicks, replayFrame, spawnReplayBike, ticksPerSecond } from './recording.ts';
 
-test('demo has a three-second countdown and a 45-second ride with fixed obstacles and scripted delivery', () => {
-  const player = { name: 'Kurye', team: 2, findMeReadyAt: 0, penaltyTicks: 0, pose: spawnPose,
-    control: { seq: 12, throttle: 1, brake: 0, steer: 0 } };
-  const roundStart = 1;
-  const playStart = roundStart + 3 * ticksPerSecond;
-  const ride = (seconds: number) => recordedState(playStart + ticksPerSecond * seconds, roundStart, player);
-  assert.equal(recordedState(0).phase, 'lobby');
-  assert.equal(recordedState(roundStart, roundStart, player).countdownTicksLeft, 90);
-  assert.equal(recordedState(playStart - 1, roundStart, player).countdownTicksLeft, 1);
-  const playing = ride(0);
-  assert.equal(playing.phase, 'playing');
-  assert.equal(playing.remainingSeconds, 45);
-  assert.deepEqual(playing.players[0].control, { player: 0, seq: 12, throttle: 1, brake: 0, steer: 0 });
-  assert.deepEqual(playing.obstacles.map(({ type }) => type), ['puddle', 'heavy_traffic', 'accident', 'road_work']);
-  assert.deepEqual(ride(44).obstacles, playing.obstacles);
-  assert.deepEqual(ride(44).npcCars, playing.npcCars);
-  assert.ok(playing.npcCars.every((car) => car.speed === 0));
-  assert.equal(playing.players[0].delivery.hasPackage, false);
-  assert.equal(ride(8).players[0].delivery.hasPackage, true);
-  assert.notDeepEqual(ride(8).players[0].delivery.compassTarget, playing.players[0].delivery.compassTarget);
-  assert.equal(ride(22).players[0].delivery.hasPackage, false);
-  const ending = ride(45);
-  assert.equal(ending.phase, 'ended');
-  assert.equal(ending.remainingSeconds, 0);
-  assert.deepEqual(ending.winners, [2]);
-  assert.deepEqual(ending.scores[2], { team: 2, score: 10 });
-  assert.equal(ride(100).phase, 'ended');
+test('demo follows countdown, driving, a road closure and results', () => {
+  const players = [{ id: 1, name: 'Kurye', team: 2, connected: true, findMeReadyAt: 0, penaltyTicks: 0, pose: spawnReplayBike(1),
+    control: { seq: 12, throttle: 1, brake: 0, steer: 0 }, hasPackage: false, score: 0 }];
+  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
+  assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'ended']));
+  assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
+  assert.ok(states.some((state) => state.obstacles.length > 0));
+  assert.ok(states.every((state) => !state.players[0].delivery.hasPackage));
+  assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });
+  const ending = states.at(-1);
+  assert.ok(ending?.phase === 'ended');
+  assert.deepEqual(ending.winners, [0, 1, 2, 3]);
+  assert.deepEqual(ending.scores[0], { team: 0, score: 0 });
+  assert.equal(recordedState(recordingTicks * 2, recordingTicks * 2, players).phase, 'ended');
 });
 
-test('the scripted quake lasts two seconds in play', () => {
-  const playStart = 3 * ticksPerSecond;
-  const start = playStart + 30 * ticksPerSecond;
-  const end = start + 2 * ticksPerSecond;
-  assert.equal(recordedState(start - 1, 0).quake, null);
-  assert.equal(recordedState(start, 0).quake?.startTick, start);
-  assert.equal(recordedState(end - 1, 0).quake?.endTick, end);
-  assert.equal(recordedState(end, 0).quake, null);
+test('the recorded quake lasts two seconds in play', () => {
+  const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, []));
+  const start = states.findIndex((state) => state.quake?.active);
+  assert.ok(start > 0);
+  const end = states[start]!.quake!.endTick;
+  assert.equal(end - start, 2 * ticksPerSecond);
+  assert.equal(states[start - 1]!.phase, 'playing');
+  assert.equal(states[end]!.phase, 'playing');
+  assert.equal(replayFrame(start).elapsed, 0);
 });
 
 const gas = (seq: number) => ({ seq, throttle: 1, brake: 0, steer: 0 });
@@ -79,7 +67,7 @@ test('demo quake drops every rider for the penalty, reverse works on the brake',
   assert.ok(physics.pose(0)!.speed < -0.5, 'reverses after holding the brake');
 });
 
-test('binary join, single-player limit, ordered controls and reconnect', { timeout: 4000 }, async (t) => {
+test('binary join, ordered controls, state playback and ping', { timeout: 4000 }, async (t) => {
   const server = createServer();
   const seen: number[] = [];
   const stop = attachFakePlayerServer(server, { onControl: (_, { seq }) => seen.push(seq) });
@@ -111,18 +99,21 @@ test('binary join, single-player limit, ordered controls and reconnect', { timeo
   const peer = new WebSocket(socket.url);
   t.after(() => peer.terminate());
   await once(peer, 'open');
-  const refusal = once(peer, 'message');
   peer.send(encode({ t: 'hello', key: 'peer', name: 'İkinci Kurye', code: demoCode }));
-  const [refused] = await refusal;
-  assert.deepEqual(decode(refused), { t: 'error', ref: 'hello', reason: 'full' });
-
+  peer.send(encode({ t: 'join', team: 3 }));
   for (const seq of [1, 3, 2]) socket.send(encode({ t: 'control', seq, throttle: 1, brake: 0, steer: -1 }));
   socket.send(encode({ t: 'find_me' }));
-  const state = await waitFor('state', ({ s }) => {
-    const frame = s as ReturnType<typeof recordedState>;
-    return frame.players[0]?.control.seq === 3 && frame.players[0].delivery.findMeCooldown > 0;
+  const peerState = await new Promise<Record<string, unknown>>((resolve) => {
+    peer.on('message', (bytes: Buffer) => {
+      const message = decode(bytes) as Record<string, unknown>;
+      if (message.t !== 'state') return;
+      const s = message.s as ReturnType<typeof recordedState>;
+      if (s.players.some(({ team }) => team === 3) && s.players[0]?.control.seq === 3 &&
+          s.players[0].delivery.findMeCooldown > 0) resolve(message);
+    });
   });
-  assert.equal((state.s as ReturnType<typeof recordedState>).players.length, 1);
+  const state = await waitFor('state', ({ seq }) => seq === peerState.seq);
+  assert.deepEqual(state, peerState);
   assert.equal(state.seq, (state.s as ReturnType<typeof recordedState>).tick);
   assert.deepEqual(seen, [1, 3]);
   const ping = await waitFor('ping');

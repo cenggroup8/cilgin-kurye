@@ -25,8 +25,9 @@ export const network: Scenario = {
       assert.equal(joined.player.team, correct.team);
       assert.equal(joined.player.color, 'purple');
       return [
-        { label: 'Hatalı kod', input: wrong, output: refused },
-        { label: 'Doğru kod ve takım seçimi', input: correct, output: { welcome, joined } },
+        { label: 'Hatalı kod', input: wrong, output: { yanıt: refused.t, neden: refused.reason } },
+        { label: 'Doğru kod ve takım seçimi', input: correct,
+          output: { yanıtlar: [welcome.t, joined.t], takım: joined.player.team, renk: joined.player.color } },
       ];
     } finally {
       client.close();

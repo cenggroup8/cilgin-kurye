@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M4 demo</title><link rel="stylesheet" href="ortak.css"><link rel="stylesheet" href="scenarios.css">
+<style>
+.m4 { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.m4 #qr { width: 210px; flex: none; }
+#oyun { aspect-ratio: 19.5 / 9; max-width: 960px; margin: 0 auto; }
+</style></head>
+<body>
+<div id="gorunumler" hidden>
+<section class="kart" data-g="qr"><div class="m4"><div id="qr"></div><div><div class="etiket">Telefonda açılacak adres</div><div id="adres" style="font-size:19px;font-weight:700;word-break:break-all"></div><div class="etiket" style="margin-top:12px">Oyun kodu</div><div class="dev" id="kod"></div></div></div></section>
+<section class="kart" data-g="ag" id="ag"></section>
+<div data-g="oyun"><div class="dugmeler" style="margin-bottom:8px"><button id="yenile">Oyunu yenile</button><a id="ayri" target="_blank">Ayrı sekmede aç</a><span style="color:var(--soluk)">Telefon yoksa buradan oynanabilir.</span></div><iframe id="oyun" allow="autoplay; fullscreen" title="M4 oyunu"></iframe></div>
+</div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

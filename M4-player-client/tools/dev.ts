@@ -1,8 +1,7 @@
 // Development server for a real phone (M4-3 skeleton, #45).
 //
 //   npm run dev                                   page on port 5173, server at localhost:8080 (M2)
-//   npm run demo:live                            M4 scenario slides and the single-player ride
-//   npm run dev -- --replay                       single-player ride only
+//   npm run dev -- --replay                       full recording from the fake server of M4-2
 //   npm run dev -- --port 5000
 //   npm run dev -- --replay --lan 192.168.1.20      the address in the QR code, when the computer has more than one
 //   npm run dev -- --fake                         no game server needed: a small server that follows
@@ -24,34 +23,26 @@ import { ContractServer } from "../test/net/contract-server.ts";
 import { phoneAddresses, phoneUrl, qrTerminal } from "./phone-address.ts";
 
 const { values } = parseArgs({ options: {
-  port: { type: "string" },
+  port: { type: "string", default: "5173" },
   server: { type: "string", default: "http://localhost:8080" },
   fake: { type: "boolean", default: false },
-  demo: { type: "boolean", default: false },
   replay: { type: "boolean", default: false },
   "delay-ms": { type: "string", default: "0" },
   loss: { type: "string", default: "0" },
   lan: { type: "string" },
 } });
-const port = Number(values.port ?? (values.demo ? 7004 : 5173));
-const replay = values.demo || values.replay;
+const port = Number(values.port);
 const delayMs = Number(values["delay-ms"]);
 const loss = Number(values.loss);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("--port must be 1–65535");
 if (!Number.isFinite(delayMs) || delayMs < 0 || !Number.isFinite(loss) || loss < 0 || loss > 1) {
   throw new RangeError("Use --delay-ms >= 0 and --loss from 0 to 1");
 }
-if (values.fake && replay) throw new Error("Choose either --fake or the single-player ride");
+if (values.fake && values.replay) throw new Error("Choose --fake or --replay");
 // --fake: a small server that speaks the contract, for trying the page on a phone alone.
 const fake = values.fake ? await ContractServer.start() : null;
 const target = new URL(fake ? `http://127.0.0.1:${fake.port}` : values.server!);
 const targetPort = Number(target.port || 80);
-const code = fake?.code ?? (replay ? demoCode : undefined);
-const lan = phoneAddresses(networkInterfaces());
-const chosen = values.lan ?? lan[0]?.address;
-const phone = chosen ? phoneUrl(chosen, port, code) : "";
-const demo = values.demo ? await import("./demo/presentation.ts") : undefined;
-let presentation: ReturnType<NonNullable<typeof demo>["startPresentation"]> | undefined;
 
 const ctx = await context({ ...BUILD_OPTIONS, outdir: "out", write: false, sourcemap: "inline" });
 let files = new Map<string, { type: string; body: Uint8Array | string }>();
@@ -59,7 +50,7 @@ async function rebuild(): Promise<void> {
   const r = await ctx.rebuild();
   const next = new Map<string, { type: string; body: Uint8Array | string }>();
   const page = await readFile(join(ROOT, "index.html"), "utf8");
-  next.set("/", { type: "text/html; charset=utf-8", body: replay ? page.replace("<html ", "<html data-replay ") : page });
+  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", "<html data-replay ") : page });
   for (const f of r.outputFiles ?? []) {
     const name = "/" + f.path.split(/[\\/]/).pop();
     next.set(name, { type: name.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", body: f.contents });
@@ -78,7 +69,6 @@ const assets = new Map([
 const server = createServer(async (req, res) => {
   const path = (req.url ?? "/").split("?")[0]!;
   try {
-    if (await presentation?.(path, res)) return;
     if (path === "/" || path === "/index.html") await rebuild();
   } catch (err) {
     res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" }).end(String(err));
@@ -100,7 +90,7 @@ const server = createServer(async (req, res) => {
     }
     return;
   }
-  if (replay) return void res.writeHead(404).end();
+  if (values.replay) return void res.writeHead(404).end();
   // Anything else comes from the game server.
   const up = request({ host: target.hostname, port: targetPort, path: req.url, method: req.method, headers: req.headers }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
@@ -111,7 +101,7 @@ const server = createServer(async (req, res) => {
 });
 
 // WebSocket: the upgrade request and then both directions go through unchanged.
-if (replay) {
+if (values.replay) {
   attachFakePlayerServer(server, { delayMs, loss });
 } else {
   server.on("upgrade", (req, socket, head) => {
@@ -128,27 +118,22 @@ if (replay) {
   });
 }
 
+if (process.send) process.once("disconnect", () => process.exit());
 server.listen(port, "0.0.0.0", async () => {
-  console.log(`Phone page: http://localhost:${port}  (game server: ${replay ? "M4 replay" : fake ? "the small test server" : target.origin})`);
+  process.send?.("ready");
+  console.log(`Phone page: http://localhost:${port}  (game server: ${values.replay ? "M4 replay" : fake ? "the small test server" : target.origin})`);
   // With a known game code the QR code also fills in the code on the join screen.
+  const code = fake?.code ?? (values.replay ? demoCode : undefined);
   if (code) console.log(`  game code: ${code}`);
-
+  const lan = phoneAddresses(networkInterfaces());
   for (const a of lan) console.log(`  on a phone in the same Wi-Fi: ${phoneUrl(a.address, port, code)}  (${a.name})`);
-  if (demo) {
-    presentation = demo.startPresentation(phone);
-    const url = `http://localhost:${port}/demo`;
-    console.log(`Sunum sayfası: ${url}\nKapatmak için Ctrl+C`);
-    demo.openPresentation(url);
-  }
-  if (!phone) {
+  const chosen = values.lan ?? lan[0]?.address;
+  if (!chosen) {
     console.log("  No network address: connect this computer to the Wi-Fi of the phone (or to its hotspot).");
     return;
   }
-  console.log(`\nScan with the phone camera (${phone}):\n`);
-  console.log(await qrTerminal(phone));
-  if (lan.length > 1 && !values.lan) {
-    const command = demo ? "demo:live" : values.replay ? "dev -- --replay" : values.fake ? "dev -- --fake" : "dev";
-    const separator = command.includes(" -- ") ? " " : " -- ";
-    console.log(`  To choose a different QR address: npm run ${command}${separator}--lan <address>`);
-  }
+  const url = phoneUrl(chosen, port, code);
+  console.log(`\nScan with the phone camera (${url}):\n`);
+  console.log(await qrTerminal(url));
+  if (lan.length > 1 && !values.lan) console.log(`  The QR code shows the first address. For another one: npm run dev -- ${values.replay ? "--replay " : values.fake ? "--fake " : ""}--lan <address>`);
 });

@@ -14,7 +14,7 @@ import { decodeServerMessage, encodePhoneMessage } from "./decode.ts";
 import { SeqOffset, browserStore, playerKey, type KeyValueStore } from "./storage.ts";
 import {
   CLOSE, TEAM_COLORS,
-  type ConnectionState, type Control, type GameStateUpdate, type PhoneMessage, type PlayerInfo, type Refusal, type ServerMessage,
+  type ConnectionState, type Control, type DemoOptions, type GameStateUpdate, type PhoneMessage, type PlayerInfo, type Refusal, type ServerMessage,
 } from "./types.ts";
 
 /** What the client tells the other parts. */
@@ -25,6 +25,7 @@ export type NetEvent =
   | { t: "refused"; reason: Refusal }
   | { t: "state"; update: GameStateUpdate }
   | { t: "net"; fpsLimit: number }
+  | { t: "demo_options"; options: DemoOptions }
   | { t: "error"; reason: string; ref?: string };
 
 export type NetListener = (e: NetEvent) => void;
@@ -178,6 +179,10 @@ export class NetClient {
     this.findMeWaiting = true;
   }
 
+  demoOptions(options?: DemoOptions): boolean {
+    return this.state === 'connected' && this.send({ t: 'demo_options', ...options });
+  }
+
   /** The frame rate the scene (M4-5) measured; it goes into the next pong. */
   setFps(fps: number): void {
     if (Number.isFinite(fps)) this.fps = Math.min(1000, Math.max(0, fps));
@@ -273,6 +278,9 @@ export class NetClient {
       case "net":
         this.limit = m.fps_limit;
         this.emit({ t: "net", fpsLimit: m.fps_limit });
+        return;
+      case "demo_options":
+        this.emit({ t: "demo_options", options: m });
         return;
       case "error":
         if (REFUSALS.includes(m.reason) && this.state !== "connected") this.refusal = m.reason as Refusal;

@@ -1,15 +1,11 @@
-import { runScenarios } from './scenarios.ts';
+import { runScenario, scenarios } from './scenarios.ts';
 
-for (const result of await runScenarios()) {
-  console.log(`\n${result.title}`);
-  if ('error' in result) {
-    console.error(`Hata: ${result.error}`);
-    process.exitCode = 1;
-    continue;
-  }
-  for (const { label, input, output } of result.examples) {
-    console.log(label);
-    console.log('  Girdi ', JSON.stringify(input));
-    console.log('  Çıktı ', JSON.stringify(output));
-  }
+const name = process.argv[2];
+const selected = name ? scenarios.filter((scenario) => scenario.name === name) : scenarios;
+if (!selected.length) {
+  console.error(`Senaryo seçin: ${scenarios.map((scenario) => scenario.name).join(', ')}`);
+  process.exitCode = 1;
+}
+for (const scenario of selected) {
+  if (!(await runScenario(scenario)).ok) process.exitCode = 1;
 }

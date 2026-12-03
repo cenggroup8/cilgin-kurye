@@ -12,7 +12,8 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "demo": "node tools/demo/cli.ts",
-    "demo:live": "node tools/dev.ts --demo"
+    "demo:web": "node tools/demo/sunucu.ts",
+    "demo:live": "npm run demo:web"
   },
   "engines": {
     "node": ">=22.18"

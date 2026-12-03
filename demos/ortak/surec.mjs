@@ -1,8 +1,15 @@
 // Alt süreçleri Windows, macOS ve Linux'ta aynı biçimde başlatır, durdurur ve tarayıcıyı açar.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createConnection } from "node:net";
 import { setTimeout as beklet } from "node:timers/promises";
 
 export const WINDOWS = process.platform === "win32";
+
+export const portAcik = (port) => new Promise((ok) => {
+  const soket = createConnection({ port, host: "127.0.0.1" });
+  soket.once("connect", () => { soket.destroy(); ok(true); });
+  soket.once("error", () => ok(false));
+});
 
 function portKomutu(komut, args) {
   const sonuc = spawnSync(komut, args, { encoding: "utf8", timeout: 5000, windowsHide: true });

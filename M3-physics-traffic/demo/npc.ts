@@ -10,7 +10,7 @@ const SEED = 7;
 const graph = makeGridGraph();
 const SECONDS = 60;
 
-function traffic(carCount: number, obstacles: Obstacle[], effect = 0) {
+export function traffic(carCount: number, obstacles: Obstacle[], effect = 0) {
   const params = { carCount, ...heavyTrafficFromEffect(effect) };
   const npc = new NpcTraffic(graph, { seed: SEED, params });
   let sum = 0;

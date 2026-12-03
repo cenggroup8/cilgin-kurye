@@ -1,14 +1,15 @@
 // Demo başlatıcısı (Windows, macOS, Linux). Çift tıklamak için: Demo.bat ya da Demo.command.
 //   node demo.mjs        menü sorar
 //   node demo.mjs m2     doğrudan M2
+//   node demo.mjs all    altı modül tek sitede
 // DEMO_OPEN=0 verilirse tarayıcı açılmaz.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createConnection } from "node:net";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { portlariBosalt, tarayiciAc } from "./ortak/surec.mjs";
+import { portAcik, portlariBosalt, tarayiciAc, WINDOWS } from "./ortak/surec.mjs";
+import { siteBaslat } from "./site.mjs";
 
 const BURASI = dirname(fileURLToPath(import.meta.url));
 const DEPO = dirname(BURASI);
@@ -34,28 +35,46 @@ if (surum < 24) bitir(`Node.js 24 ya da yenisi gerekiyor (bu bilgisayarda ${proc
 
 async function sec() {
   console.log("\nÇılgın Kurye modül demoları\n");
+  console.log("  0   Tüm demolar");
   Object.values(DEMOLAR).forEach((d) => console.log(`  ${d.ad}`));
   const soru = createInterface({ input: process.stdin, output: process.stdout });
-  const cevap = (await soru.question("\nHangi modül? (1-6): ")).trim().toLowerCase();
+  const cevap = (await soru.question("\nHangi modül? (0-6): ")).trim().toLowerCase();
   soru.close();
+  if (cevap === "0" || cevap === "all") return "all";
   return cevap.startsWith("m") ? cevap : `m${cevap}`;
 }
 
-/** Paketleri yoksa kurar (ilk açılışta internet gerekir). */
+/** Eksik demo paketlerini ilgili modülün klasöründe kurar. */
 function paketler(klasor) {
   const yol = join(DEPO, klasor);
-  if (existsSync(join(yol, "node_modules"))) return;
-  console.log(`\n${klasor} paketleri kuruluyor (yalnız ilk açılışta)...`);
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(join(yol, "package.json"), "utf8"));
+  const paketAdlari = Object.keys({ ...dependencies, ...devDependencies });
+  if (paketAdlari.every((ad) => existsSync(join(yol, "node_modules", ad, "package.json")))) return;
+  console.log(`\n${klasor} için eksik paketler kuruluyor...`);
   const komut = existsSync(join(yol, "package-lock.json")) ? "npm ci" : "npm install";
-  const r = spawnSync(`${komut} --no-audit --no-fund`, { cwd: yol, shell: true, stdio: "inherit" });
+  const r = spawnSync(`${komut} --include=dev --no-audit --no-fund`, { cwd: yol, shell: true, stdio: "inherit" });
   if (r.status !== 0) bitir(`${klasor} paketleri kurulamadı. İnternet bağlantısını kontrol edip yeniden deneyin.`);
 }
 
-const portAcik = (port) => new Promise((ok) => {
-  const s = createConnection({ port, host: "127.0.0.1" });
-  s.once("connect", () => { s.destroy(); ok(true); });
-  s.once("error", () => ok(false));
-});
+const m5Klasoru = join(DEPO, "M5-admin-panel");
+
+function m5Derle() {
+  if (spawnSync("npm run build", { cwd: m5Klasoru, shell: true, stdio: "inherit" }).status !== 0) {
+    bitir("M5 paneli derlenemedi.");
+  }
+}
+
+function demoSureci(secim, env, m5Port = M5_PORT, detached = false) {
+  const tsx = join(BURASI, "node_modules", "tsx", "dist", "cli.mjs");
+  const klasor = DEMOLAR[secim].paket[0];
+  const cwd = (secim === "m3" || secim === "m4" || secim === "m5") ? join(DEPO, klasor) : BURASI;
+  const args = {
+    m3: ["node_modules/vite/bin/vite.js", "--config", "demo/web/vite.config.ts"],
+    m4: ["tools/demo/sunucu.ts"],
+    m5: ["test/fake-server/server.ts", "--port", String(m5Port)],
+  }[secim] ?? [tsx, join(BURASI, secim, "sunucu.ts")];
+  return spawn(process.execPath, args, { cwd, env: { ...process.env, ...env }, detached, stdio: "inherit" });
+}
 
 async function demoPortlariniBosalt(secim) {
   if (secim === "m5") return portlariBosalt([M5_PORT]);
@@ -74,48 +93,41 @@ function bekle(cocuk) {
   cocuk.on("close", (kod) => process.exit(kod ?? 0));
 }
 
-const secim = (process.argv[2] ?? (await sec())).toLowerCase();
-if (!Object.hasOwn(DEMOLAR, secim)) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
-const demo = DEMOLAR[secim];
+const cevap = (process.argv[2] ?? (await sec())).toLowerCase();
+const secim = cevap === "0" ? "all" : cevap;
 
-if (secim === "m3") {
-  const [klasor] = demo.paket;
-  paketler(klasor);
-  const terminal = process.argv[3] === "--step";
-  if (!terminal) await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
-  const komut = terminal ? "npm run demo -- --step" : "npm run demo:web";
-  const sonuc = spawnSync(komut, { cwd: join(DEPO, klasor), shell: true, stdio: "inherit" });
-  if (sonuc.error) bitir(sonuc.error.message);
-  process.exit(sonuc.status ?? 1);
-}
-
-if (secim !== "m4") paketler("demos");
-for (const k of demo.paket) paketler(k);
-
-const m5Klasoru = join(DEPO, "M5-admin-panel");
-if (secim === "m5" && spawnSync("npm run build", { cwd: m5Klasoru, shell: true, stdio: "inherit" }).status !== 0) {
-  bitir("M5 paneli derlenemedi.");
-}
-await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
-
-if (secim === "m4") {
-  bekle(spawn(process.execPath, ["tools/demo/sunucu.ts"], {
-    cwd: join(DEPO, demo.paket[0]), stdio: "inherit", env: { ...process.env, DEMO_OPEN: AC ? "1" : "0" },
-  }));
-} else if (secim === "m5") {
-  // M5-2'nin kendi demo sayfası: kendi komutuyla derlenir ve sunulur.
-  const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: m5Klasoru, stdio: "inherit" });
-  bekle(sunucu);
-  for (let i = 0; i < 60; i++) {
-    if (await portAcik(M5_PORT)) {
-      const adres = `http://localhost:${M5_PORT}/demo`;
-      console.log(`\nSunum sayfası: ${adres}\nKapatmak için Ctrl+C\n`);
-      if (AC) tarayiciAc(adres);
-      break;
-    }
-    await new Promise((ok) => setTimeout(ok, 500));
+if (secim === "all") {
+  paketler("demos");
+  for (const { paket } of Object.values(DEMOLAR)) {
+    for (const klasor of paket) paketler(klasor);
   }
+  m5Derle();
+  await siteBaslat(DEMOLAR, (id, env, port) => demoSureci(id, env, port, !WINDOWS), AC)
+    .catch((hata) => bitir(hata.message));
 } else {
-  const tsx = join(BURASI, "node_modules", "tsx", "dist", "cli.mjs");
-  bekle(spawn(process.execPath, [tsx, join(BURASI, secim, "sunucu.ts")], { cwd: BURASI, stdio: "inherit", env: { ...process.env, DEMO_OPEN: AC ? "1" : "0" } }));
+  if (!Object.hasOwn(DEMOLAR, secim)) bitir(`"${secim}" diye bir demo yok. all veya m1 ... m6 yazın.`);
+  const demo = DEMOLAR[secim];
+  if (secim !== "m3" && secim !== "m4") paketler("demos");
+  for (const k of demo.paket) paketler(k);
+  if (secim === "m5") m5Derle();
+
+  if (secim === "m3" && process.argv[3] === "--step") {
+    const sonuc = spawnSync("npm run demo -- --step", { cwd: join(DEPO, demo.paket[0]), shell: true, stdio: "inherit" });
+    if (sonuc.error) bitir(sonuc.error.message);
+    process.exit(sonuc.status ?? 1);
+  }
+
+  await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
+  bekle(demoSureci(secim, { DEMO_OPEN: AC ? "1" : "0" }));
+  if (secim === "m5") {
+    for (let i = 0; i < 60; i++) {
+      if (await portAcik(M5_PORT)) {
+        const adres = `http://localhost:${M5_PORT}/demo`;
+        console.log(`\nSunum sayfası: ${adres}\nKapatmak için Ctrl+C\n`);
+        if (AC) tarayiciAc(adres);
+        break;
+      }
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+  }
 }

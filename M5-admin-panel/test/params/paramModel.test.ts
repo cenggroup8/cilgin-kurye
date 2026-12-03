@@ -2,11 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Parameter } from '../../src/comm/protocol.ts';
 import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, stepOf } from '../../src/params/paramModel.ts';
-import { m1Params } from '../fake-server/fakeServer.ts';
+import { DEMO_PARAMS as list } from '../fake-server/demoParams.ts';
 
-const list = m1Params();
-
-test('puts every parameter of M1-5 on the page exactly once, in the group order', () => {
+test('puts every demo parameter on the page exactly once, in the group order', () => {
   const sections = layout(list);
   assert.deepEqual(sections.map((s) => s.group), ['game', 'obstacles', 'players', 'physics', 'quake', 'net', 'board']);
   const shown = sections.flatMap((s) => [...s.fields, ...(s.table ? s.table.cells.values() : [])]);

@@ -1,7 +1,9 @@
 import { $, el, eylem, dinle, bilgiAl, akisEkle, sunumKur, sunum } from "./ortak.js";
 import { canliGrafik } from "./grafik.js";
 import { haritaKur, X } from "./harita.js";
-import { scenarioDeck } from "./scenarios.js";
+
+const senaryoModulu = "/scenario-assets/senaryolar.js";
+const { senaryoSunumu } = await import(/* @vite-ignore */ senaryoModulu);
 
 const bilgi = await bilgiAl();
 const { plan } = bilgi.ek;
@@ -150,7 +152,7 @@ sunumKur(bilgi, [
   { ad: "Canlı şehir: trafik, bot, rota", aciklama: "Bir yola tıklayıp kapatın: rota süresi ve botların yolu nasıl değişiyor? Araç ve bot ayarlarını canlı değiştirin.", goster: ["arac", "sehir", "grafik"] },
 ], {
   sonIslem: true,
-  senaryolar: scenarioDeck(bilgi.scenarios),
+  senaryolar: senaryoSunumu(),
   secildi(goster) {
     sehirAcik = goster.includes("sehir");
     if (goster.includes("surus") && !f.hasAttribute("src")) yukle();

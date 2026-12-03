@@ -1,18 +1,16 @@
 import type { Server } from 'node:http';
 import { decode, encode } from '@msgpack/msgpack';
 import { WebSocket, WebSocketServer } from 'ws';
-import { PARAMS } from '../../../M1-game-server/src/admin/param-list.ts';
 import type {
   AdminMessage, AdminState, BoardData, LogEntry, MetricSample, Parameter, Phase, Snapshot,
 } from '../../src/comm/protocol.ts';
+import { DEMO_PARAMS } from './demoParams.ts';
 import { makeRecording, OBSTACLE_TYPES, placeAt, PLAYER_COUNT, random, TEAMS, type RecordedPlayer, type Recording } from './recording.ts';
 
 // Fake server for the admin page (M5-2, #49). It stands in for M2 and plays a recorded game
 // with metrics, the parameter list and board data. It answers every command with "ok" or an
 // error, like M1-5 (#61) and M1-4 (#67) would, and it can drop the connection on purpose.
 //
-// The parameter list is the one of M1-5 (M1-game-server/src/admin/param-list.ts), so a new
-// parameter there shows up here and in the forms with no other change.
 // The metric names and the snapshot, state, metrics and board messages are provisional
 // until the shared admin messages come with M2-2 (#35). They are the ones of M5-1 (#73).
 
@@ -54,7 +52,7 @@ export interface FakeServerOptions {
   autoplay?: boolean;
   /** Start the game again a few seconds after it ends. */
   loop?: boolean;
-  /** The parameter list. Default: the list of M1-5 with its start values. */
+  /** The parameter list. Defaults to the fixed demo catalogue. */
   params?: readonly Parameter[];
   /** Clock in milliseconds. Default: `Date.now`. */
   now?: () => number;
@@ -75,16 +73,11 @@ type ChangeMark = { time: number; name: string };
 
 type Obstacle = AdminState['obstacles'][number];
 
-export function m1Params(): Parameter[] {
-  return PARAMS.map(({ name, group, label, integer, start, min, max }) =>
-    ({ name, group, label, integer: integer ?? false, value: start, min, max }));
-}
-
 export function attachFakeServer(server: Server, options: FakeServerOptions = {}) {
   const path = options.path ?? '/ws/admin';
   const now = options.now ?? Date.now;
   const recording: Recording = makeRecording(options.seed);
-  const startParams = (options.params ?? m1Params()).map((p) => ({ ...p }));
+  const startParams = (options.params ?? DEMO_PARAMS).map((p) => ({ ...p }));
   const params = new Map(startParams.map((p) => [p.name, { ...p }]));
   const noise = random(recording.seed + 1);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });

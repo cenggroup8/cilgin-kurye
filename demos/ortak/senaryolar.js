@@ -3,7 +3,7 @@ import { el, eylem } from "./ortak.js";
 
 /** Bölümü `kutu` içine kurar. Dönen `gec(yon)` önceki / sonraki senaryoya geçer; uçtaysa false döner. */
 export function senaryolarKur(kutu) {
-  let senaryolar = [], secili = 0, kutular = { a: {}, b: {} };
+  let senaryolar = [], secili = 0, kutular = { a: {}, b: {} }, istek = 0;
 
   const secici = el("div", { class: "secici" });
   const ad = el("h2", {}), soru = el("p", { class: "alt" });
@@ -11,7 +11,9 @@ export function senaryolarKur(kutu) {
   const girdiler = el("tbody", {}), ciktilar = el("tbody", {});
   const soyle = el("div", { class: "soyle" });
   const termA = el("div", { class: "terminal" }), termB = el("div", { class: "terminal" });
-  const uyari = el("div", { class: "senaryouyari", hidden: "" });
+  const uyari = el("div", { class: "senaryouyari", role: "status", hidden: "" });
+  const calistirDugmesi = el("button", { class: "buyukdugme ana", disabled: "", onclick: () => calistir() }, "▶ İki koşuyu çalıştır");
+  const sifirlaDugmesi = el("button", { class: "buyukdugme", disabled: "", onclick: () => sec(secili) }, "Başlangıç değerleri");
   const tablo = (ilk, govde) => el("table", { class: "fark" },
     el("thead", {}, el("tr", {}, el("th", {}, ilk), el("th", {}, "Koşu A"), el("th", {}, "Koşu B"))), govde);
   const sonuc = el("div", { class: "sonuc", hidden: "" },
@@ -21,12 +23,13 @@ export function senaryolarKur(kutu) {
   kutu.append(secici, el("div", {}, ad, soru),
     el("section", { class: "kart" }, el("h3", {}, "Sahte (mock) veri"), sahte),
     el("section", { class: "kart" }, el("h3", {}, "Girdiler — istediğiniz değeri değiştirin"), tablo("Girdi", girdiler),
-      el("div", { class: "calistir" },
-        el("button", { class: "buyukdugme ana", onclick: () => calistir() }, "▶ İki koşuyu çalıştır"),
-        el("button", { class: "buyukdugme", onclick: () => sec(secili) }, "Başlangıç değerleri"))),
+      el("div", { class: "calistir" }, calistirDugmesi, sifirlaDugmesi)),
     sonuc, uyari);
 
   function farkiBoya() {
+    istek++;
+    calistirDugmesi.disabled = false;
+    uyari.hidden = true;
     for (const tr of girdiler.children) {
       const [a, b] = tr.querySelectorAll("input");
       tr.classList.toggle("degisti", Number(a.value) !== Number(b.value));
@@ -61,9 +64,14 @@ export function senaryolarKur(kutu) {
 
   async function calistir() {
     const s = senaryolar[secili];
+    if (!s || calistirDugmesi.disabled) return;
+    const sira = ++istek;
+    calistirDugmesi.disabled = true;
+    uyari.hidden = true;
     const oku = (k) => Object.fromEntries(Object.entries(kutular[k]).map(([isim, i]) => [isim, i.value]));
     const r = await eylem("senaryo", { id: s.id, a: oku("a"), b: oku("b") }).catch(() => ({ ok: false, error: "demo kapalı" }));
-    if (senaryolar[secili] !== s) return;
+    if (istek !== sira) return;
+    calistirDugmesi.disabled = false;
     uyari.hidden = r.ok;
     sonuc.hidden = !r.ok;
     if (!r.ok) return void (uyari.textContent = r.error);
@@ -83,7 +91,11 @@ export function senaryolarKur(kutu) {
   eylem("senaryoListe").then((cevap) => {
     senaryolar = cevap.senaryolar;
     secici.replaceChildren(...senaryolar.map((s, i) => el("button", { onclick: () => sec(i) }, s.ad)));
+    sifirlaDugmesi.disabled = false;
     sec(0);
+  }).catch(() => {
+    uyari.hidden = false;
+    uyari.textContent = "Senaryolar yüklenemedi.";
   });
 
   return {
@@ -92,6 +104,22 @@ export function senaryolarKur(kutu) {
       if (i < 0 || i >= senaryolar.length) return false;
       sec(i);
       return true;
+    },
+  };
+}
+
+/** Bağımsız sunum sekmelerinde aynı karşılaştırma ve kumanda davranışı. */
+export function senaryoSunumu() {
+  const element = el("section", { class: "senaryolar", "aria-label": "Demo senaryoları" });
+  let karsilastirma;
+  return {
+    element,
+    open() { karsilastirma ??= senaryolarKur(element); },
+    keydown(event) {
+      if (event.target?.closest?.("input, select, textarea") || event.altKey || event.ctrlKey || event.metaKey) return;
+      const yon = ["ArrowRight", "PageDown"].includes(event.key) ? 1
+        : ["ArrowLeft", "PageUp"].includes(event.key) ? -1 : 0;
+      if (yon && karsilastirma?.gec(yon)) event.preventDefault();
     },
   };
 }

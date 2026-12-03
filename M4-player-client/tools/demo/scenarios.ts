@@ -13,7 +13,7 @@ export interface Example {
 
 export interface Scenario {
   title: string;
-  run(): Example[] | Promise<Example[]>;
+  run(input?: number): Example[] | Promise<Example[]>;
 }
 
 export const scenarios = [

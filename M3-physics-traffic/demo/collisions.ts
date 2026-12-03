@@ -9,7 +9,7 @@ import { CITY_PLAN } from '../test/fakes/cityPlan.js';
 import { physicsInput } from './physics-input.js';
 import { decimal, type Report } from './report.js';
 
-function collision(speed: number) {
+export function collision(speed: number) {
   const world = createWorld();
   const bike = addBike(world, 0, { x: 2.55, y: 0, heading: Math.PI });
   bike.speed = speed;
@@ -51,7 +51,7 @@ function barrier(closed: boolean) {
   return { bike, events };
 }
 
-const describeEvents = (events: PhysicsEvent[]) => events.map((event) => {
+export const describeEvents = (events: PhysicsEvent[]) => events.map((event) => {
   if (event.kind === 'fall') return 'Düşme';
   return event.with === 'barrier' ? 'Bariyere çarpma' : 'Çarpışma';
 }).join(' + ') || 'Yok';

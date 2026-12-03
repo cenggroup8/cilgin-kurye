@@ -42,7 +42,7 @@ function ride(report: Report) {
   return { turnSpeed, brakeSpeed: bike.speed };
 }
 
-function predict(delay: number) {
+export function predict(delay: number) {
   const world = createWorld();
   const server = addBike(world, 0, START);
   const phone = new Predictor(0, START);
@@ -73,7 +73,6 @@ function predict(delay: number) {
   phone.onServerState(state, state.lastSeq);
   const after = Math.abs(phone.bike.x - alignedServerX);
   const drawingJump = Math.abs(phone.drawPose().x - drawX);
-  assert(before > 0.9 && after < 0.001 && phone.pending === 2 * delay && drawingJump < 0.001, 'Gecikmeli durumla uzlaştırma beklenen sonucu vermedi.');
   return {
     delayMs: Math.round(delay * TICK_S * 1000), before, after, replayed: phone.pending, drawingJump,
   };
@@ -85,6 +84,9 @@ export function drive(report: Report) {
 
   report.section('İstemci tahmini', 'Sunucu konumuna 1 m düzeltme uygulanıyor. Tek değişken ağ gecikmesi.');
   const results = [predict(0), predict(4)];
+  assert(results.every(({ before, after, replayed, drawingJump }, i) =>
+    before > 0.9 && after < 0.001 && replayed === i * 8 && drawingJump < 0.001),
+  'Gecikmeli durumla uzlaştırma beklenen sonucu vermedi.');
   report.table(['Gecikme', 'Konum hatası m', 'Tekrarlanan girdi', 'Görsel sıçrama m'], results.map((result) => [
     `${result.delayMs} ms`, `${decimal(result.before)} → ${decimal(result.after)}`,
     String(result.replayed), decimal(result.drawingJump),

@@ -9,7 +9,7 @@ import type { Scenario } from './scenarios.ts';
 
 export const scene: Scenario = {
   title: '3B sahne',
-  run() {
+  run(keep?: number) {
     const obstacles = new ObstacleLayer(cityPlan);
     const cars = new CarLayer();
     const render = (tick: number, keepObstacles: boolean) => {
@@ -25,14 +25,7 @@ export const scene: Scenario = {
       };
     };
     const tick = 31 * ticksPerSecond;
-    const before = render(tick, false);
-    const after = render(tick, true);
-    assert.deepEqual(before.output, { koni: 0, bariyer: 0, kazaAracı: 0, suBirikintisi: 0, trafikAracı: 1 });
-    assert.ok(after.output.koni > 0 && after.output.bariyer > 0);
-    assert.equal(after.output.kazaAracı, 4);
-    assert.equal(after.output.suBirikintisi, 4);
-    assert.equal(after.output.trafikAracı, after.input.trafikAracı);
-    const example = (label: string, keepObstacles: boolean, { input, output }: typeof before) => ({
+    const example = (label: string, keepObstacles: boolean, { input, output }: ReturnType<typeof render>) => ({
       label,
       input: { 'Kayıt zamanı': `${tick / ticksPerSecond} sn`, 'Engelleri koru': keepObstacles ? 'Evet' : 'Hayır',
         'Gelen yol engeli': input.yolEngeli, 'Gelen trafik aracı': input.trafikAracı },
@@ -41,6 +34,17 @@ export const scene: Scenario = {
       output: { 'Koni': output.koni, 'Bariyer': output.bariyer, 'Kaza aracı': output.kazaAracı,
         'Su birikintisi': output.suBirikintisi, 'Çizilen trafik aracı': output.trafikAracı },
     });
+    if (keep !== undefined) {
+      const enabled = keep === 1;
+      return [example(enabled ? 'Engeller açıkken' : 'Engeller olmadan', enabled, render(tick, enabled))];
+    }
+    const before = render(tick, false);
+    const after = render(tick, true);
+    assert.deepEqual(before.output, { koni: 0, bariyer: 0, kazaAracı: 0, suBirikintisi: 0, trafikAracı: 1 });
+    assert.ok(after.output.koni > 0 && after.output.bariyer > 0);
+    assert.equal(after.output.kazaAracı, 4);
+    assert.equal(after.output.suBirikintisi, 4);
+    assert.equal(after.output.trafikAracı, after.input.trafikAracı);
     return [example('Engeller olmadan', false, before), example('Engeller açıkken', true, after)];
   },
 };

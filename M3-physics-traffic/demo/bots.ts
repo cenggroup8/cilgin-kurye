@@ -22,7 +22,7 @@ const EVENTS = [
 
 type Event = BotPhase | 'pickupEvent' | 'deliveryEvent';
 
-function deliver(skill: number, closeRoad = false) {
+export function deliver(skill: number, closeRoad = false) {
   const world = cityWorld(CITY_PLAN);
   const fleet = new BotFleet(CITY_PLAN);
   const bot = fleet.addBot(0, TEAM, { skill, seed: SEED });
@@ -63,9 +63,8 @@ function deliver(skill: number, closeRoad = false) {
       events.set(event === 'pickup' ? 'pickupEvent' : 'deliveryEvent', { at });
     },
   });
-  assert(result.pickups === 1 && result.deliveries === 1, `Beceri ${skill} ile paket teslim edilemedi.`);
   return {
-    seconds: result.seconds, events, closure, changes: fleet.routeChanges(),
+    ...result, events, closure, changes: fleet.routeChanges(),
     distance: Math.hypot(bike.x - target.x, bike.y - target.y), speed: bike.speed,
   };
 }
@@ -74,6 +73,8 @@ export function bots(report: Report) {
   const low = deliver(0);
   const high = deliver(1);
   const detour = deliver(1, true);
+  assert([low, high, detour].every(({ pickups, deliveries }) => pickups === 1 && deliveries === 1),
+    'Paket alınmadı veya teslim edilmedi.');
   report.section('Teslimat zaman çizelgesi', `Takım ${TEAM} · Hedef #${TARGET} · Tohum ${SEED} · Gerçek motosiklet fiziği`);
   report.table(['Olay', 'Beceri 0', 'Beceri 1', 'Beceri 1  Gaz / fren / yön'], EVENTS.map(([key, label]) => {
     const lowEvent = low.events.get(key);

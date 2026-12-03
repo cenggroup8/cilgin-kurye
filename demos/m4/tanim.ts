@@ -1,5 +1,8 @@
 import type { Tanim } from "../ortak/kit.js";
 
+export const OYUN_PORT = 7014;
+export const ekPortlar = { tcp: [OYUN_PORT] };
+
 export const tanim: Tanim = {
   id: "m4", port: 7004, kod: "M4", baslik: "Oyuncu İstemcisi ve 3D Şehir",
   ozet: "Oyuncunun telefonda gördüğü oyun: katılım, takım seçimi, 3D şehir ve sürüş tuşları. Yalnız tuşları gönderir; kararı sunucu verir.",

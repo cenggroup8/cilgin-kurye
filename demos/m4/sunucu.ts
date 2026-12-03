@@ -7,10 +7,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { phoneAddresses, phoneUrl } from "../../M4-player-client/tools/phone-address.js";
 import { demoBaslat, modulSureci, REPO } from "../ortak/kit.js";
-import { tanim } from "./tanim.js";
+import { OYUN_PORT as PORT, tanim } from "./tanim.js";
 import { durdur } from "../ortak/surec.mjs";
 
-const PORT = 7014;
 const KOD = "123456";
 const QR = createRequire(join(REPO, "M4-player-client/package.json"))("qrcode") as { toString(s: string, o: object): Promise<string> };
 const lan = phoneAddresses(networkInterfaces())[0]?.address;

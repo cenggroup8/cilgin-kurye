@@ -8,7 +8,7 @@ import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { tarayiciAc } from "./ortak/surec.mjs";
+import { portlariBosalt, tarayiciAc } from "./ortak/surec.mjs";
 
 const BURASI = dirname(fileURLToPath(import.meta.url));
 const DEPO = dirname(BURASI);
@@ -57,6 +57,13 @@ const portAcik = (port) => new Promise((ok) => {
   s.once("error", () => ok(false));
 });
 
+async function demoPortlariniBosalt(secim) {
+  if (secim === "m5") return portlariBosalt([M5_PORT]);
+  const { tanim, ekPortlar } = await import(`./${secim}/tanim.ts`);
+  const port = Number(process.env.DEMO_PORT ?? tanim.port);
+  await portlariBosalt([port, ...(ekPortlar?.tcp ?? [])], ekPortlar?.udp);
+}
+
 /** Çalışan demoyu bekler. Ctrl+C aynı pencereden demoya da ulaşır; kapanışı o yapar. */
 function bekle(cocuk) {
   process.on("SIGINT", () => {});
@@ -66,18 +73,21 @@ function bekle(cocuk) {
 }
 
 const secim = (process.argv[2] ?? (await sec())).toLowerCase();
+if (!Object.hasOwn(DEMOLAR, secim)) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 const demo = DEMOLAR[secim];
-if (!demo) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 
 paketler("demos");
 for (const k of demo.paket) paketler(k);
 
+const m5Klasoru = join(DEPO, "M5-admin-panel");
+if (secim === "m5" && spawnSync("npm run build", { cwd: m5Klasoru, shell: true, stdio: "inherit" }).status !== 0) {
+  bitir("M5 paneli derlenemedi.");
+}
+await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
+
 if (secim === "m5") {
   // M5-2'nin kendi demo sayfası: kendi komutuyla derlenir ve sunulur.
-  const klasor = join(DEPO, "M5-admin-panel");
-  if (await portAcik(M5_PORT)) bitir(`M5 demosu zaten açık (port ${M5_PORT} kullanımda). Önce eski pencereyi kapatın.`);
-  if (spawnSync("npm run build", { cwd: klasor, shell: true, stdio: "inherit" }).status !== 0) bitir("M5 paneli derlenemedi.");
-  const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: klasor, stdio: "inherit" });
+  const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: m5Klasoru, stdio: "inherit" });
   bekle(sunucu);
   for (let i = 0; i < 60; i++) {
     if (await portAcik(M5_PORT)) {

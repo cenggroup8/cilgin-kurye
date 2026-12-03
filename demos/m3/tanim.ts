@@ -1,5 +1,8 @@
 import type { Tanim } from "../ortak/kit.js";
 
+export const SURUS_PORT = 7013;
+export const ekPortlar = { tcp: [SURUS_PORT] };
+
 export const tanim: Tanim = {
   id: "m3", port: 7003, kod: "M3", baslik: "Fizik, Trafik ve Yapay Zekâ",
   ozet: "Motorların nasıl hareket ettiğini, çarpışma ve düşmeyi, şehirdeki araçları ve botları hesaplar.",

@@ -2,14 +2,13 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demoBaslat, modulSureci } from "../ortak/kit.js";
-import { tanim } from "./tanim.js";
+import { SURUS_PORT as PORT, tanim } from "./tanim.js";
 import { candidatePoints } from "../../M3-physics-traffic/test/traffic/bots/m1Rules.js";
 import { toContractPoint } from "../../M3-physics-traffic/src/common/coords.js";
 import { BASLANGIC, plan, Sehir } from "./sehir.js";
 
 const adayKonumlari = [...candidatePoints(plan)].map(([id, p]) => ({ id, ...toContractPoint(p) }));
 
-const PORT = 7013;
 let sehir: Sehir | undefined;
 const sayi = (v: unknown, lo: number, hi: number, d_: number) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d_);
 const aday = (v: unknown) => Math.trunc(sayi(v, 0, plan.delivery_candidates.length - 1, 0));

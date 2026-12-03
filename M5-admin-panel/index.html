@@ -85,6 +85,18 @@
                 <h2 id="h-match-score"><span class="h-icon"><span data-lucide="package"></span></span>Takım skorları</h2>
                 <div id="match-strip"></div>
               </section>
+              <section class="card" id="quake-alert" aria-labelledby="h-quake-alert">
+                <h2 id="h-quake-alert"><span class="h-icon"><span data-lucide="activity"></span></span>Deprem</h2>
+                <div class="quake-body"></div>
+                <div class="quake-actions">
+                  <p id="quake-quick-preset" class="quake-detail">Büyüklük 5 · Tüm tahta</p>
+                  <div class="quake-controls">
+                    <button type="button" id="quake-quick" class="quake-button" aria-describedby="quake-quick-preset" disabled>Deprem başlat</button>
+                    <a class="link" href="#/deprem">Deprem ayarları</a>
+                  </div>
+                  <p id="quake-quick-feedback" class="quake-detail" role="status"></p>
+                </div>
+              </section>
               <section class="card entity-card" aria-labelledby="h-entity">
                 <h2 id="h-entity"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17h3l2.5-6h5l2 4H20M7.5 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm14 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM13 7h3l2 4" /></svg></span>Kuryeler ve yollar</h2>
                 <div id="entity-status"></div>
@@ -92,10 +104,6 @@
               <section class="card eq-card" aria-labelledby="h-eq">
                 <h2 id="h-eq"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0" /><circle cx="12" cy="20" r="1" /></svg></span>Telefon gecikmesi</h2>
                 <div id="net-eq"></div>
-              </section>
-              <section class="card" id="quake-alert" aria-labelledby="h-quake-alert">
-                <h2 id="h-quake-alert"><span class="h-icon"><span data-lucide="activity"></span></span>Deprem</h2>
-                <div class="quake-body"></div>
               </section>
               <section class="card recent-card" aria-labelledby="h-recent">
                 <div class="card-head">

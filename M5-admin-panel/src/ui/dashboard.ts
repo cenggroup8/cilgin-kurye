@@ -206,13 +206,11 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     eq.replaceChildren(eqIntro, bars, eqScale);
   }
 
-  // ── Earthquake card: built once, so a keyboard focus on its link is never lost ──
+  // ── Earthquake card ──
   const quakeState = el('p', 'quake-state');
   const quakeLast = el('p', 'quake-detail');
   const quakeBoard = el('p', 'quake-detail');
-  const quakeGo = el('a', 'link quake-go', 'Deprem paneline git');
-  quakeGo.href = '#/deprem';
-  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard, quakeGo);
+  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard);
   const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
   function renderQuake() {
@@ -220,8 +218,8 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const canStart = phaseNow === 'playing' || phaseNow === 'paused';
     const b = store.board;
     const last = b?.quake;
-    setText(quakeState, !store.state ? 'Durum bekleniyor'
-      : canStart ? 'Şu an başlatılabilir' : 'Oyun sürerken ya da duraklatılmışken başlatılabilir');
+    setText(quakeState, store.status !== 'connected' ? 'Sunucu bağlantısı bekleniyor.'
+      : canStart ? '' : 'Oyun sürerken ya da duraklatılmışken başlatılabilir.');
     setText(quakeLast, last
       ? `Son deprem: büyüklük ${formatNumber(last.mag)}, ${last.zone < 0 ? 'tüm tahta' : `bölge ${last.zone}`}`
       : 'Bu oturumda deprem olmadı.');

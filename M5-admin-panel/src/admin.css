@@ -317,7 +317,11 @@
 .ck-admin .quake-body { display: grid; gap: var(--s2); }
 .ck-admin .quake-state { font-size: .88rem; font-weight: 650; }
 .ck-admin .quake-detail { color: var(--ink-2); font-size: .88rem; }
-.ck-admin .quake-go { justify-self: start; margin-top: var(--s1); }
+.ck-admin .quake-actions { display: grid; gap: var(--s2); margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--edge); }
+.ck-admin .quake-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.ck-admin .quake-controls .quake-button { min-height: 2.5rem; padding-inline: var(--s3); font-size: .88rem; }
+.ck-admin .quake-controls a { font-size: .82rem; }
+.ck-admin .quake-state:empty { display: none; }
 
 /* Quick settings: adjustment modules */
 .ck-admin .quicks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }

@@ -6,7 +6,7 @@
 // game view uses a copy of the M6 drawing code (src/team); the LED tests are in led_tests.h.
 //
 // Serial 115200: `mod yaris|serbest`, `kurye <1-16>`, `hiz <10-400>`, `parlaklik <5-100>`,
-// `deprem`, `durum`.
+// `deprem`, `durum`, `vurus`, `motor ac|kapa|test`.
 
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
@@ -14,6 +14,8 @@
 #include <WiFi.h>
 
 #include "game_mode.h"
+#include "hit_sensor.h"
+#include "shaker.h"
 #include "panel_page.h"
 #include "team/led/led_map_data_uncut.h"
 
@@ -418,9 +420,8 @@ const Rgb QUAKE_COLOUR{255, 120, 25};
 
 uint16_t quakeFrames = 0;
 
-void startQuake(int zone, int mag, uint32_t now) {
-  // 3 x 3 bolge, 0 = kuzeybati (board_protocol.md): merkez bolgenin ortasi.
-  quake = {true, (zone % 3 + 0.5f) / 3.0f, (zone / 3 + 0.5f) / 3.0f, float(mag), mag * 0.05f, now};  // guc 7: tahtanin ucte biri
+void startQuakeAt(float u, float v, int mag, uint32_t now) {
+  quake = {true, u, v, float(mag), mag * 0.05f, now};  // guc 7: tahtanin ucte biri
   for (int i = 0; i < courierCount; i++) {
     const Spot sp = couriers[i].trail[0];
     const uint16_t led = sp >= 0 ? sp : nodeLeds[-1 - sp][0];
@@ -428,6 +429,11 @@ void startQuake(int zone, int mag, uint32_t now) {
       couriers[i].fallenUntil = now + QUAKE_MS;
   }
   quakeFrames = 0;
+}
+
+void startQuake(int zone, int mag, uint32_t now) {
+  // 3 x 3 bolge, 0 = kuzeybati (board_protocol.md): merkez bolgenin ortasi.
+  startQuakeAt((zone % 3 + 0.5f) / 3.0f, (zone / 3 + 0.5f) / 3.0f, mag, now);
   Serial.printf("deprem: bolge %d, guc %d\n", zone, mag);
 }
 
@@ -521,15 +527,30 @@ void command(String line) {
   const String cmd = sp < 0 ? line : line.substring(0, sp);
   const String arg = sp < 0 ? "" : line.substring(sp + 1);
   const long value = arg.length() ? arg.toInt() : -1;
-  if (cmd == "mod" && (arg == "yaris" || arg == "serbest")) race = arg == "yaris";
+  if (cmd == "mod" && arg == "kapali") off = true;
+  else if (cmd == "mod" && (arg == "yaris" || arg == "serbest")) race = arg == "yaris", off = false;
   else if (cmd == "kurye" && value >= 1 && value <= MAX_COURIERS) courierCount = value;
   else if (cmd == "hiz" && value >= 10 && value <= 400) speedScale = value / 100.0f;
   else if (cmd == "deprem") startQuake(4, 9, millis());
   else if (cmd == "parlaklik" && value >= 5 && value <= 100) brightness = value / 100.0f;
-  else if (cmd != "durum") {
-    Serial.println("komutlar: mod yaris|serbest, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum");
+  else if (cmd == "motor" && (arg == "ac" || arg == "kapa")) shaker::setEnabled(arg == "ac");
+  else if (cmd == "motor" && arg == "test") shaker::test(millis(), 3000);
+  else if (cmd == "vurus") {
+    hits::SensorView sv[hits::kSensors];
+    float hz;
+    hits::sensors(sv, hz);
+    for (const auto& v : sv)
+      Serial.printf("0x%02X %s  a %.2f %.2f %.2f g  jiro %.1f %.1f %.1f dps  %.1f C  esik %.3f g  hata %lu\n",
+                    v.addr, v.ok ? "var" : "YOK", v.ax, v.ay, v.az, v.gx, v.gy, v.gz, v.tempC, v.threshold,
+                    (unsigned long)v.errors);
+    Serial.printf("ornekleme %.0f Hz\n", hz);
     return;
   }
+  else if (cmd != "durum") {
+    Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, motor ac|kapa|test");
+    return;
+  }
+  Serial.printf("motorlar %s | ", shaker::enabled() ? "acik" : "kapali");
   Serial.printf("mod %s, kurye %d, hiz %d, parlaklik %d | mavi %d  yesil %d  mor %d  sari %d\n",
                 race ? "yaris" : "serbest", courierCount, int(speedScale * 100 + 0.5f),
                 int(brightness * 100 + 0.5f), score[0], score[1], score[2], score[3]);
@@ -547,7 +568,7 @@ uint16_t fps = 0, frames = 0;
 uint32_t fpsAt = 0;
 
 void sendStatus() {
-  char out[900];
+  char out[1100];
   char obs[game::kSegments + 1];
   for (int i = 0; i < game::kSegments; i++) obs[i] = '0' + game::obstacles()[i];
   obs[game::kSegments] = 0;
@@ -558,13 +579,15 @@ void sendStatus() {
            "{\"mod\":\"%s\",\"parlaklik\":%d,\"hiz\":%d,\"kurye\":%d,\"fps\":%u,\"ma\":%u,"
            "\"cihaz\":%u,\"sure\":%lu,\"bellek\":%u,\"deprem\":%d,\"puan\":[%d,%d,%d,%d],"
            "\"test\":%d,\"adim\":%d,\"adimSayisi\":%d,\"durdu\":%d,\"zincir\":%d,\"yazi\":\"%s\","
-           "\"oyun\":%d,\"faz\":%d,\"kalan\":%d,\"oyunPuan\":[%d,%d,%d,%d],\"engel\":\"%s\"}",
+           "\"oyun\":%d,\"faz\":%d,\"kalan\":%d,\"oyunPuan\":[%d,%d,%d,%d],\"engel\":\"%s\","
+           "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d}",
            off ? "kapali" : gameOn ? "oyun" : race ? "yaris" : "serbest", int(brightness * 100 + 0.5f),
            int(speedScale * 100 + 0.5f), courierCount, unsigned(fps), unsigned(lastMa),
            unsigned(WiFi.softAPgetStationNum()), (unsigned long)(millis() / 1000), unsigned(ESP.getFreeHeap()), quake.on ? 1 : 0,
            score[0], score[1], score[2], score[3], test, testStep,
            test < 0 ? 0 : TEST_STEPS[test], testPaused ? 1 : 0, int(probeChain), label,
-           gameOn ? 1 : 0, int(game::phase()), game::timeLeft(), gs[0], gs[1], gs[2], gs[3], obs);
+           gameOn ? 1 : 0, int(game::phase()), game::timeLeft(), gs[0], gs[1], gs[2], gs[3], obs,
+           shaker::enabled() ? 1 : 0, shaker::running() ? 1 : 0, int(shaker::power() * 100 + 0.5f));
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", out);
 }
@@ -664,10 +687,78 @@ void handleSetting() {
     }
     race = wanted;
   }
+  if (server.hasArg("motor")) shaker::setEnabled(server.arg("motor").toInt() != 0);
+  if (server.hasArg("motorGuc")) shaker::setPower(server.arg("motorGuc").toInt() / 100.0f);
+  if (server.hasArg("motorTest")) shaker::test(millis(), server.arg("motorTest").toInt() ? 3000 : 0);
   if (server.hasArg("parlaklik")) brightness = constrain(server.arg("parlaklik").toInt(), 5L, 100L) / 100.0f;
   if (server.hasArg("hiz")) speedScale = constrain(server.arg("hiz").toInt(), 10L, 400L) / 100.0f;
   if (server.hasArg("kurye")) courierCount = constrain(server.arg("kurye").toInt(), 1L, long(MAX_COURIERS));
   sendStatus();
+}
+
+// --- vurus sensorleri ------------------------------------------------------------------
+
+bool quakeOnHit = false;  // vurusta LED depremi baslat
+
+void handleHits() {
+  if (server.hasArg("hass")) hits::setSensitivity(server.arg("hass").toFloat());
+  if (server.hasArg("min")) hits::setMinG(server.arg("min").toFloat());
+  if (server.hasArg("takas")) hits::setSwap(server.arg("takas").toInt() != 0);
+  if (server.hasArg("hedef")) hits::setTarget(server.arg("hedef").toInt());
+  if (server.hasArg("sil")) hits::clearTarget(server.arg("sil").toInt());
+  if (server.hasArg("deprem")) quakeOnHit = server.arg("deprem").toInt() != 0;
+
+  hits::SensorView sv[hits::kSensors];
+  float hz;
+  hits::sensors(sv, hz);
+  hits::Hit h[hits::kHistory];
+  const int n = hits::history(h);
+  uint8_t counts[hits::kTargets];
+  hits::targetCounts(counts);
+  const hits::Settings cfg = hits::settings();
+  const uint32_t now = millis();
+
+  static char out[3000];
+  int len = snprintf(out, sizeof(out), "{\"hz\":%.0f,\"hass\":%.1f,\"min\":%.3f,\"takas\":%d,\"deprem\":%d,"
+                     "\"hedef\":%d,\"sus\":%d,\"motor\":%d,\"kal\":[", hz, cfg.sensitivity, cfg.minG, cfg.swap ? 1 : 0,
+                     quakeOnHit ? 1 : 0, hits::target(), hits::muted() ? 1 : 0, shaker::running() ? 1 : 0);
+  for (int t = 0; t < hits::kTargets; t++) len += snprintf(out + len, sizeof(out) - len, "%s%u", t ? "," : "", counts[t]);
+  len += snprintf(out + len, sizeof(out) - len, "],\"s\":[");
+  for (int i = 0; i < hits::kSensors; i++) {
+    const auto& v = sv[i];
+    len += snprintf(out + len, sizeof(out) - len,
+                    "%s{\"ok\":%d,\"adr\":%u,\"id\":%u,\"a\":[%.3f,%.3f,%.3f],\"g\":[%.2f,%.2f,%.2f],"
+                    "\"t\":%.1f,\"sev\":%.4f,\"esik\":%.4f,\"hata\":%lu}",
+                    i ? "," : "", v.ok ? 1 : 0, v.addr, v.whoAmI, v.ax, v.ay, v.az, v.gx, v.gy, v.gz, v.tempC,
+                    v.level, v.threshold, (unsigned long)v.errors);
+  }
+  len += snprintf(out + len, sizeof(out) - len, "],\"v\":[");
+  for (int k = 0; k < n && len < int(sizeof(out)) - 400; k++) {
+    const auto& x = h[k];
+    len += snprintf(out + len, sizeof(out) - len,
+                    "%s{\"id\":%lu,\"once\":%lu,\"guc\":%.1f,\"u\":%.3f,\"v\":%.3f,\"bolge\":%d,"
+                    "\"kal\":%d,\"guven\":%.2f,\"tepe\":[%.3f,%.3f],\"enerji\":[%.4f,%.4f],"
+                    "\"egim\":[[%.3f,%.3f,%.3f],[%.3f,%.3f,%.3f]],\"varis\":[%.0f,%.0f]}",
+                    k ? "," : "", (unsigned long)x.id, (unsigned long)(now - x.ms), x.strength, x.u, x.v, x.zone,
+                    x.calibrated ? 1 : 0, x.confidence, x.peak[0], x.peak[1], x.energy[0], x.energy[1],
+                    x.tilt[0][0], x.tilt[0][1], x.tilt[0][2], x.tilt[1][0], x.tilt[1][1], x.tilt[1][2],
+                    x.onsetMs[0], x.onsetMs[1]);
+  }
+  snprintf(out + len, sizeof(out) - len, "]}");
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", out);
+}
+
+void checkHits(uint32_t now) {
+  hits::Hit h;
+  if (!hits::takeNew(h)) return;
+  Serial.printf("vurus #%lu: guc %.1f, yer %.0f x %.0f cm (bolge %d, %s, guven %.2f), tepe %.2f / %.2f g\n",
+                (unsigned long)h.id, h.strength, h.u * hits::kBoardCm, h.v * hits::kBoardCm, h.zone,
+                h.calibrated ? "kalibrasyon" : "kosegen", h.confidence, h.peak[0], h.peak[1]);
+  if (!quakeOnHit || quake.on || test >= 0) return;
+  const int mag = constrain(int(lroundf(h.strength)), 1, 10);
+  startQuakeAt(h.u, h.v, mag, now);
+  if (gameOn) game::quake(quake.u, quake.v, quake.radius, quake.start, QUAKE_MS);
 }
 
 void startPanel() {
@@ -679,6 +770,7 @@ void startPanel() {
   server.on("/deprem", handleQuake);
   server.on("/test", handleTest);
   server.on("/oyun", handleGame);
+  server.on("/vurus", handleHits);
   server.onNotFound([] { server.send(404, "text/plain", "yok"); });
   server.begin();
   Serial.printf("Wi-Fi agi %s: %s (sifre %s)  panel: http://%s\n", ok ? "acildi" : "ACILAMADI", AP_NAME,
@@ -688,6 +780,7 @@ void startPanel() {
 }  // namespace
 
 void setup() {
+  shaker::begin();  // once: motor pinleri hemen asagi
   Serial.begin(115200);
   for (auto& h : hw) h.begin();
   buildGraph();
@@ -700,6 +793,7 @@ void setup() {
   for (int n = 0; n < NODES; n++) crossings += nodeLedCount[n] > 0;
   Serial.printf("kurye simulasyonu: %d LED, %d yol, %d kavsak. Mod: serbest (sakin).\n", kLedCount,
                 kSegmentCount, crossings);
+  hits::begin();
   startPanel();
 }
 
@@ -709,9 +803,16 @@ void loop() {
   // sonra olmamali, yoksa isaretsiz fark tasar ve olay ilk karede bitmis sayilir.
   server.handleClient();
   const uint32_t now = millis();
+  checkHits(now);
+  hits::service();
   const float dt = min(0.1f, (now - last) / 1000.0f);
   last = now;
   updateQuake(now);
+  // Motorlar: yalniz anahtar aciksa ve deprem surerken. Titresim ve 1 sn sonrasi vurus aranmaz,
+  // yoksa motorlarin salladigi tahta kendi kendine yeni deprem baslatir.
+  const bool shaking = quake.on && test < 0;
+  shaker::update(now, shaking, now - quake.start, QUAKE_MS, quake.mag);
+  if ((shaking && shaker::enabled()) || shaker::running()) hits::mute(now + 1000);
   if (test >= 0) {
     drawTest(now);
   } else if (off) {

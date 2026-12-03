@@ -24,41 +24,31 @@ Başlatıcı, seçtiğin demonun kullanacağı portları tutan işlemleri kapat�
 |---|---|---|
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
-| 3 (M3) | http://127.0.0.1:7003 | Beş girdi–çıktı slaytı, sürüş ve canlı şehir demosu |
-| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş girdi–çıktı slaytı ve gerçek telefon oyunu |
-| 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
+| 3 (M3) | http://127.0.0.1:7003 | Beş A/B senaryosu, sürüş ve canlı şehir demosu |
+| 4 (M4) | http://127.0.0.1:7004 + telefon | Beş A/B senaryosu ve gerçek telefon oyunu |
+| 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, beş A/B senaryosu, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
 M1, M2 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
-## M3 ve M4 senaryoları
+## 5 A/B senaryosu (M1–M5)
 
-M3 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde Önceki ve Sonraki düğmeleri,
-ok tuşları veya PageUp / PageDown ile beş slaytı gezebilirsin. Her çalıştırma kullanılan
-fonksiyonları ve girdi–çıktı raporunu başlatıcı terminaline de yazar. **Demo** sekmesinde sürüş
-ve canlı şehir bulunur.
+M1 ve M2'de **Demo** sekmesinin sol listesinden **5 senaryo**'yu seç.
+M3 ve M4'te üstteki **Demo Senaryoları** sekmesini aç. M5'te canlı demo
+sayfasının sağ üstündeki **5 A/B senaryosu** bağlantısını kullan.
 
-Modül klasöründe `npm ci` ardından `npm run demo:web` aynı web sayfasını açar.
-`npm run demo` terminalde beş senaryoyu, `npm run demo -- bots` yalnız bot senaryosunu çalıştırır.
-Terminalde Enter ile adım adım sunmak için başlatıcıya `m3 --step` ver.
-Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#module-demo).
+Her senaryoda A ve B girdilerini değiştirebilirsin. **İki koşuyu çalıştır**
+düğmesi sonuçları yan yana gösterir, farklı çıktıları sarıya boyar ve iki
+koşunun terminal dökümünü verir. PageUp ve PageDown ile senaryolar arasında
+gezebilirsin. Her koşu kendi test verisiyle başlar.
 
-M4 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde ekran ve HUD, kontroller, ağ,
-konum tahmini ve 3B sahne için girdi, fonksiyon akışı ve ölçülen çıktı gösterilir. **Demo** sekmesinde telefondan veya
-bilgisayardan oynanabilir. `M4-player-client` klasöründe
-`npm run demo:web` aynı sayfayı, `npm run demo` beş terminal senaryosunu çalıştırır.
-
-## 5 senaryo (M1 ve M2)
-
-M1 ve M2 demolarında **Demo** sekmesinin sol listesinin sonunda **5 senaryo** sekmesi vardır.
-Senaryo üstteki düğmelerden seçilir (kumandada PageDown / PageUp da gezer). Her senaryo iki kez çalışır (koşu A ve B), yalnız girdi farklıdır; değişen çıktılar sarı
-görünür ve altta iki koşunun terminal dökümü durur. Girdiler sayfada değiştirilebilir. Kurallar
-modülün gerçek kodudur, çevresi sahte veridir.
-
-Senaryolar `m1/senaryolar.ts` ve `m2/senaryolar.ts` içinde; ortak motor ve sekme `ortak/senaryo.ts` ve
-`ortak/senaryolar.js`.
+M3 ve M4'ün ayrıntılı terminal sunumları modül klasöründe `npm run demo` ile açılır.
+Tek bir senaryo için örneğin `npm run demo -- bots` veya
+`npm run demo -- prediction` kullan. M3'ü terminalde Enter ile sunmak için
+başlatıcıya `m3 --step` ver. M3 ve M4'ün **Demo** sekmelerinde sürüş ve canlı
+oyun, M5'in canlı sayfasında admin komutları ve grafikler bulunur.
 
 ## Sunumdan önce
 

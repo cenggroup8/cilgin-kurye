@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { parseArgs } from 'node:util';
+import { senaryoHttp } from '../../../demos/ortak/senaryo-http.ts';
+import { m5Senaryolari } from './comparisons.ts';
 import { attachFakeServer } from './fakeServer.ts';
 
 // One command for every M5 package: `npm run fake-server` (M5-2, #49).
@@ -73,8 +75,14 @@ async function body(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
 }
 
+const karsilastirma = senaryoHttp(m5Senaryolari);
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
+  try {
+    if (await karsilastirma(req, res, url.pathname)) return;
+  } catch {
+    return res.writeHead(500).end();
+  }
   if (req.method === 'POST' && url.pathname === '/fake/disconnect') {
     emit({ kind: 'demo', text: 'Admin bağlantısı koparıldı' });
     fake.drop();
@@ -102,8 +110,9 @@ const server = createServer(async (req, res) => {
     req.on('close', () => listeners.delete(res));
     return;
   }
-  if (url.pathname === '/demo') {
-    const page = await readFile(new URL('./demo.html', import.meta.url));
+  if (url.pathname === '/demo' || url.pathname === '/demo/senaryolar') {
+    const file = url.pathname === '/demo' ? './demo.html' : './comparisons.html';
+    const page = await readFile(new URL(file, import.meta.url));
     return res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
   }
   const file = files.get(url.pathname);

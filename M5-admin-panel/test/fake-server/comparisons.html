@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M5 · Demo Senaryoları</title>
+  <link rel="stylesheet" href="/scenario-assets/ortak.css">
+</head>
+<body>
+  <header>
+    <span class="kodrozet">M5</span>
+    <h1>Demo Senaryoları</h1>
+    <a href="/demo">Canlı demoya dön</a>
+  </header>
+  <main id="main"></main>
+  <script type="module">
+    import { senaryoSunumu } from '/scenario-assets/senaryolar.js';
+    const scenarios = senaryoSunumu();
+    document.querySelector('#main').append(scenarios.element);
+    scenarios.open();
+    window.addEventListener('keydown', scenarios.keydown);
+  </script>
+</body>
+</html>

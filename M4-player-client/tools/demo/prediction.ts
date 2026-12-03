@@ -6,14 +6,13 @@ import type { Example, Scenario } from './scenarios.ts';
 
 export const prediction: Scenario = {
   title: 'Konum tahmini',
-  run(): Example[] {
+  run(ack = 20): Example[] {
     const pose = { x: 30, z: 1.75, heading: 90, speed: 0, lean: 0, sliding: false, fallen: false };
     const server = new DemoPhysics();
     server.spawn(0, pose);
     const phone = new BikePredictor(cityPlan);
     phone.reset(0, pose, 0);
     const sent = 30;
-    const ack = 20;
     for (let seq = 1; seq <= sent; seq++) {
       const control = { seq, throttle: 1, brake: 0, steer: 0 };
       phone.track(control);
@@ -26,7 +25,7 @@ export const prediction: Scenario = {
     phone.onServerState(confirmed, ack);
     const after = phone.pose()!;
     assert.equal(pending, 30);
-    assert.equal(phone.pending, 10);
+    assert.equal(phone.pending, sent - ack);
     assert.ok(Math.hypot(before.x - after.x, before.z - after.z) < 1e-6);
     const position = ({ x, z }: BikePose) => `x ${x.toFixed(3)} m · z ${z.toFixed(3)} m`;
     return [

@@ -1,5 +1,5 @@
 import { $, bilgiAl, sunumKur } from "./ortak.js";
-import { scenarioDeck } from "./scenarios.js";
+import { senaryoSunumu } from "/scenario-assets/senaryolar.js";
 const bilgi = await bilgiAl();
 const { ek } = bilgi;
 const yukle = () => ($("oyun").src = ek.yerel);
@@ -12,7 +12,7 @@ sunumKur(bilgi, [
   { ad: "Telefondan oyna", aciklama: "Telefon aynı Wi-Fi'da olmalı. Katılma, takım seçme, sürüş, “Beni bul”, yenileyince geri dönme: hepsi serbestçe denenir.", goster: ["qr", "oyun"] },
   { ad: "Bilgisayarda oyna", aciklama: "Aynı oyun ekranı, telefon boyutunda.", goster: ["oyun"] },
 ], {
-  senaryolar: scenarioDeck(bilgi.scenarios),
+  senaryolar: senaryoSunumu(),
   secildi() {
     if (!$("oyun").hasAttribute("src")) yukle();
   },

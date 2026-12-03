@@ -92,6 +92,8 @@ on the left, and on the right buttons that give the fake server an input (a para
 out of range, network delay or loss for a player, an earthquake, an obstacle, pause, a dropped
 link...), a log of every message in and out of the admin link (also the clicks in the admin
 page), and graphs of the ping and loss of a player and of the team scores.
+**5 A/B senaryosu** opens editable comparisons for parameter validation, ping, earthquake zones,
+road closures and board connection. Each run uses its own fake server state.
 
 `npm run demo:params` runs the parameter manager against the fake server step by step: a wrong
 value in the form is not sent, a good value comes back to every admin page, the server refuses

@@ -5,11 +5,14 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
+import { senaryoHttp } from "../../../demos/ortak/senaryo-http.ts";
+import { m4Senaryolari } from "./comparisons.ts";
 import { demoCode } from "../../test/fake-server/fakeServer.ts";
 import { phoneAddresses, phoneUrl } from "../phone-address.ts";
 import { runScenario, scenarios } from "./scenarios.ts";
 import { OYUN_PORT, tanim } from "./tanim.ts";
 
+const karsilastirma = senaryoHttp(m4Senaryolari);
 const port = Number(process.env.DEMO_PORT ?? tanim.port);
 if (![port, OYUN_PORT].every((value) => Number.isInteger(value) && value >= 1 && value <= 65535) || port === OYUN_PORT) {
   throw new RangeError("Demo ve oyun için 1–65535 arasında iki farklı port seçin.");
@@ -26,9 +29,7 @@ const files = new Map<string, [string, string]>([
   ["/", ["sayfa.html", "text/html"]],
   ["/panel.js", ["panel.js", "text/javascript"]],
   ["/ortak.js", ["ortak.js", "text/javascript"]],
-  ["/scenarios.js", ["scenarios.js", "text/javascript"]],
   ["/ortak.css", ["ortak.css", "text/css"]],
-  ["/scenarios.css", ["scenarios.css", "text/css"]],
 ]);
 
 let game: ChildProcess | undefined;
@@ -63,6 +64,7 @@ const server = createServer(async (req, res) => {
       (req.headers.origin && req.headers.origin !== `http://${host}`)) return json({ ok: false }, 403);
 
   try {
+    if (await karsilastirma(req, res, path)) return;
     if (req.method !== "GET") return json({ ok: false }, 405);
     if (path === "/info") return json(bilgi);
     const scenario = scenarios.find(({ name }) => path === `/scenarios/${name}`);

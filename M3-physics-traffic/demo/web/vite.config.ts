@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { senaryoHttp } from '../../../demos/ortak/senaryo-http.js';
+import { m3Senaryolari } from '../comparisons.js';
 import { toContractPoint } from '../../src/common/coords.js';
 import { CITY_PLAN } from '../../test/fakes/cityPlan.js';
 import { candidatePoints } from '../../test/traffic/bots/m1Rules.js';
@@ -9,6 +11,7 @@ import { printScenario } from '../terminal.js';
 import { BASLANGIC, Sehir } from './sehir.js';
 import { tanim } from './tanim.js';
 
+const karsilastirma = senaryoHttp(m3Senaryolari);
 const PORT = Number(process.env.DEMO_PORT ?? tanim.port);
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { nodes, segments, stores, buildings, delivery_candidates: candidates } = CITY_PLAN;
@@ -128,6 +131,13 @@ function demoApi(): Plugin {
           }
         });
       }
+
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0] ?? '/';
+        void karsilastirma(req, res, path).then((handled) => {
+          if (!handled) next();
+        }).catch(next);
+      });
 
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0] ?? '/';

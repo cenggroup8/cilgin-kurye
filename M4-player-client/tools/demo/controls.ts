@@ -4,10 +4,10 @@ import type { Scenario } from './scenarios.ts';
 
 export const controls: Scenario = {
   title: 'Kontroller',
-  run() {
+  run(holdTicks?: number) {
     const sent: Control[] = [];
     const controller = new Controls((sample) => sent.push(sample), { ownClock: false });
-    const ticks = 15;
+    const ticks = holdTicks ?? 15;
     controller.start();
     controller.set('pedal', 'throttle');
     controller.set('direction', 'right');
@@ -18,8 +18,8 @@ export const controls: Scenario = {
     for (let i = 0; i < ticks; i++) controller.step(1 / 30);
     const brake = sent.at(-1)!;
     controller.stop();
-    assert.deepEqual(gas, { seq: 16, throttle: 1, brake: 0, steer: 1 });
-    assert.deepEqual(brake, { seq: 31, throttle: 0, brake: 1, steer: 0 });
+    if (holdTicks === undefined) assert.deepEqual(gas, { seq: 16, throttle: 1, brake: 0, steer: 1 });
+    if (holdTicks === undefined) assert.deepEqual(brake, { seq: 31, throttle: 0, brake: 1, steer: 0 });
     const sample = ({ seq, throttle, steer, brake }: Control) => ({
       'Kontrol numarası (seq)': seq, 'Gaz (throttle)': throttle, 'Fren (brake)': brake, 'Yön (steer)': steer,
     });

@@ -92,9 +92,7 @@ npm run demo -- collisions      # one scenario
 
 The terminal report compares inputs and measured outputs in Turkish with tables, bars, and a final summary. The command returns a nonzero exit code if a check fails. The city, seed and tick schedule are fixed. The demo runs without a server and uses only files inside M3. The bot scenario uses the local M1 pickup and delivery test fixture. The existing `demo:routes`, `demo:npc` and `demo:bots` scripts select their respective scenarios.
 
-From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to open the web demo. **Tanıtım** opens first. Go to **Demo Senaryoları** and use the arrow keys, Page Up / Page Down, or the navigation buttons to move through the slides. **Demo** contains keyboard driving and the interactive city with traffic, bots, obstacles and route queries. The city simulation advances while its view is open.
-
-Each web run also prints its function names, inputs, and measured outputs to the terminal that started the demo. The web and terminal use the same reports. To add a scenario, implement its run function with the report methods in `demo/report.ts` and register it in `demo/scenarios.ts`. Both renderers pick it up from that list.
+From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to open the web demo. **Tanıtım** opens first. **Demo Senaryoları** offers five editable A/B comparisons with measured outputs and logs for both runs (`demo/comparisons.ts`). Select a scenario with its button, the arrow keys, or Page Up / Page Down. **Demo** contains keyboard driving and the interactive city with traffic, bots, obstacles and route queries. The city simulation advances while its view is open.
 
 Use `Demo.command m3 --step` or `Demo.bat m3 --step` to present in the terminal. For standalone keyboard driving during development, use `npm run debug`.
 

@@ -11,7 +11,7 @@ export interface Senaryo<B> {
   soru: string;
   sahte: string[];
   alanlar: Alan[];
-  calistir(baglam: B, g: Girdi): Sonuc;
+  calistir(baglam: B, g: Girdi): Sonuc | Promise<Sonuc>;
 }
 
 /** Girdi modülün kendi kontrolünden geçmezse senaryo burada durur; bu da bir çıktıdır. */
@@ -25,9 +25,9 @@ export function yazici(tikHizi = 30) {
 }
 
 export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
-  const kos = (s: Senaryo<B>, baglam: B, g: Girdi): Sonuc => {
+  const kos = async (s: Senaryo<B>, baglam: B, g: Girdi): Promise<Sonuc> => {
     try {
-      return s.calistir(baglam, g);
+      return await s.calistir(baglam, g);
     } catch (e) {
       if (!(e instanceof Red)) throw e;
       return { gunluk: [`REDDEDİLDİ  ${e.message}`], ciktilar: [["Sonuç", `reddedildi: ${e.message}`]], ozet: `reddedildi: ${e.message}` };
@@ -35,7 +35,7 @@ export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
   };
   return {
     liste: () => ({ senaryolar: senaryolar.map(({ calistir: _, ...s }) => s) }),
-    calistir(baglam: B, id: string, a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined) {
+    async calistir(baglam: B, id: string, a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined) {
       const s = senaryolar.find((x) => x.id === id);
       if (!s) return { ok: false, error: "böyle bir senaryo yok" };
       const oku = (x: Record<string, unknown> | undefined, k: "a" | "b"): Girdi =>
@@ -45,9 +45,9 @@ export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
         }));
       const ga = oku(a, "a"), gb = oku(b, "b");
       if ([...Object.values(ga), ...Object.values(gb)].some((v) => !Number.isFinite(v))) return { ok: false, error: "bütün girdiler sayı olmalı" };
-      const ra = kos(s, baglam, ga), rb = kos(s, baglam, gb);
+      const ra = await kos(s, baglam, ga), rb = await kos(s, baglam, gb);
       // Belirlenimcilik: aynı girdiyle ikinci koşu birebir aynı olmalı.
-      const tekrar = JSON.stringify(kos(s, baglam, ga)) === JSON.stringify(ra);
+      const tekrar = JSON.stringify(await kos(s, baglam, ga)) === JSON.stringify(ra);
       const adlar = [...new Set([...ra.ciktilar, ...rb.ciktilar].map(([ad]) => ad))];
       const deger = (r: Sonuc, ad: string) => r.ciktilar.find(([x]) => x === ad)?.[1] ?? "–";
       return {
@@ -60,4 +60,25 @@ export function senaryoMotoru<B>(senaryolar: Senaryo<B>[]) {
       };
     },
   };
+}
+
+export function sayi(deger: number, min: number, max: number, tam = false): number {
+  if (deger < min || deger > max || (tam && !Number.isInteger(deger))) {
+    throw new Red(`Girdi ${min}–${max} arasında ${tam ? "bir tam sayı " : ""}olmalı.`);
+  }
+  return deger;
+}
+
+export function olcum(
+  girdi: string,
+  adimlar: string[],
+  cikti: Record<string, string | number>,
+  ozet: string,
+): Sonuc {
+  const { gunluk, yaz } = yazici();
+  const ciktilar: Sonuc["ciktilar"] = Object.entries(cikti).map(([ad, deger]) => [ad, String(deger)]);
+  yaz(0, `GİRDİ  ${girdi}`);
+  for (const adim of adimlar) yaz(0, adim);
+  for (const [ad, deger] of ciktilar) yaz(0, `ÇIKTI  ${ad}: ${deger}`);
+  return { ciktilar, gunluk, ozet };
 }

@@ -8,11 +8,11 @@ import type { Example, Scenario } from './scenarios.ts';
 
 export const hud: Scenario = {
   title: 'Ekranlar ve HUD',
-  run(): Example[] {
+  run(ticks?: number): Example[] {
     const screens = new ScreenManager();
     screens.onWelcome();
     const self = { x: 20, z: 20, headingDeg: 90 };
-    const before = { phase: 'countdown', countdownTicksLeft: 90, remainingSeconds: 45, score: 0, target: null };
+    const before = { phase: 'countdown', countdownTicksLeft: ticks ?? 90, remainingSeconds: 45, score: 0, target: null };
     const after = { phase: 'playing', remainingSeconds: 23, score: 10, target: { x: 20, z: 40 } };
     const render = (input: typeof before | typeof after) => {
       const { score, target, ...state } = input;
@@ -29,7 +29,7 @@ export const hud: Scenario = {
     };
     const first = render(before);
     const second = render(after);
-    assert.deepEqual(first, { ekran: 'countdown', sayaç: '3', puan: 0, pusulaDerece: null });
+    if (ticks === undefined) assert.deepEqual(first, { ekran: 'countdown', sayaç: '3', puan: 0, pusulaDerece: null });
     assert.deepEqual(second, { ekran: 'game', sayaç: '0:23', puan: 10, pusulaDerece: 90 });
     const measurement = (result: ReturnType<typeof render>) => ({
       'Açılan ekran': result.ekran, 'Sayaç': result.sayaç, 'Takım puanı': result.puan,

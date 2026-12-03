@@ -1,6 +1,7 @@
 // Toolbar for the admin map tools (M5-3).
 
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
+import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
 
 export interface ToolbarCallbacks {
   onToolChange(tool: ToolType): void;
@@ -14,27 +15,6 @@ export interface ToolbarHandle {
   element: HTMLElement;
 }
 
-const OBSTACLE_LABELS: Record<ObstacleType, string> = {
-  heavy_traffic: 'Yoğun trafik',
-  road_work: 'Yol çalışması',
-  accident: 'Kaza',
-  puddle: 'Su birikintisi',
-};
-
-const OBSTACLE_ICONS: Record<ObstacleType, string> = {
-  heavy_traffic: '▲',
-  road_work: '◆',
-  accident: '●',
-  puddle: '◉',
-};
-
-const OBSTACLE_BTN_COLORS: Record<ObstacleType, string> = {
-  heavy_traffic: '#fdd835',
-  road_work: '#ff9800',
-  accident: '#f44336',
-  puddle: '#42a5f5',
-};
-
 export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   let activeTool: ToolType = { kind: 'none' };
   let lastBrushType: ObstacleType = 'road_work';
@@ -46,17 +26,27 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
 
   const buttons: HTMLButtonElement[] = [];
 
-  function setActive(tool: ToolType): void {
+  function setActive(tool: ToolType, selected?: HTMLButtonElement): void {
     activeTool = tool;
-    for (const btn of buttons) btn.classList.remove('active');
+    for (const btn of buttons) {
+      btn.classList.toggle('active', btn === selected);
+      btn.setAttribute('aria-pressed', String(btn === selected));
+    }
     callbacks.onToolChange(tool);
   }
 
-  function addButton(label: string, icon: string, color: string, onClick: () => void): HTMLButtonElement {
+  function addButton(label: string, icon: string, color: string, onClick: () => void, showLabel = false): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.title = label;
-    btn.textContent = icon;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', 'false');
+    const glyph = document.createElement('span');
+    glyph.className = 'map-tool-icon';
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.textContent = icon;
+    btn.append(glyph);
+    if (showLabel) btn.append(label);
     btn.style.setProperty('--tool-color', color);
     btn.addEventListener('click', onClick);
     buttons.push(btn);
@@ -65,18 +55,16 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   }
 
   // ── Brush buttons (4 obstacle types) ──
-  const brushBtns = new Map<ObstacleType, HTMLButtonElement>();
   for (const type of OBSTACLE_TYPES) {
-    const btn = addButton(OBSTACLE_LABELS[type], OBSTACLE_ICONS[type], OBSTACLE_BTN_COLORS[type], () => {
+    const { label, icon, color } = OBSTACLE_APPEARANCE[type];
+    const btn = addButton(label, icon, color, () => {
       if (activeTool.kind === 'brush' && activeTool.obstacle === type) {
         setActive({ kind: 'none' });
       } else {
-        setActive({ kind: 'brush', obstacle: type });
         lastBrushType = type;
-        btn.classList.add('active');
+        setActive({ kind: 'brush', obstacle: type }, btn);
       }
-    });
-    brushBtns.set(type, btn);
+    }, true);
   }
 
   // ── Separator ──
@@ -89,28 +77,25 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     if (activeTool.kind === 'eraser') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'eraser' });
-      eraserBtn.classList.add('active');
+      setActive({ kind: 'eraser' }, eraserBtn);
     }
   });
 
   // ── Close road ──
-  const closeBtn = addButton('Yolu kapat', '⊘', '#ff9800', () => {
+  const closeBtn = addButton('Yolu kapat', '⛔', '#ff7875', () => {
     if (activeTool.kind === 'close_road') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'close_road' });
-      closeBtn.classList.add('active');
+      setActive({ kind: 'close_road' }, closeBtn);
     }
-  });
+  }, true);
 
   // ── Obstacle ahead ──
   const aheadBtn = addButton('Oyuncunun önüne', '⇥', '#ce93d8', () => {
     if (activeTool.kind === 'obstacle_ahead') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'obstacle_ahead', obstacle: lastBrushType });
-      aheadBtn.classList.add('active');
+      setActive({ kind: 'obstacle_ahead', obstacle: lastBrushType }, aheadBtn);
     }
   });
 

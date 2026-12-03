@@ -15,10 +15,6 @@ export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'] as const;
  */
 export const TEAM_TONES = ['#3498db', '#2ecc71', '#9b59b6', '#f1c40f'] as const;
 
-export const OBSTACLE_LABELS: Readonly<Record<string, string>> = {
-  heavy_traffic: 'Yoğun trafik', road_work: 'Yol çalışması', accident: 'Kaza', puddle: 'Su birikintisi',
-};
-
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 
 export const EVENT_TONE_LABELS: Record<EventTone, string> = {

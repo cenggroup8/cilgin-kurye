@@ -1,5 +1,6 @@
 import { eventItem } from './eventItem.ts';
-import { formatNumber, OBSTACLE_LABELS, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import { areaSparkline } from './sparkline.ts';
 import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
@@ -153,7 +154,14 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const parts: Node[] = [list];
     if (c && c.obstacles.size > 0) {
       const chips = el('p', 'chips');
-      for (const [type, n] of c.obstacles) chips.append(el('span', 'chip', `${OBSTACLE_LABELS[type] ?? type}: ${n}`));
+      for (const [type, n] of c.obstacles) {
+        const { label, icon } = obstacleAppearance(type);
+        const glyph = el('span', 'map-tool-icon', icon);
+        glyph.setAttribute('aria-hidden', 'true');
+        const chip = el('span', 'chip obstacle-chip');
+        chip.append(glyph, `${label}: ${n}`);
+        chips.append(chip);
+      }
       parts.push(chips);
     }
     entity.replaceChildren(...parts);

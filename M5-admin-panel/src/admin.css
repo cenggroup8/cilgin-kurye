@@ -384,10 +384,16 @@
 
 /* ── Map (M5-3): only the board frame and the toolbar; the canvas draws itself ── */
 .ck-admin #map { display: flex; flex-direction: column; gap: var(--s3); }
-.ck-admin .map-canvas {
-  width: 100%; aspect-ratio: 1; cursor: crosshair; border-radius: var(--r-m);
+.ck-admin .map-stage {
+  position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-m);
   background: var(--map-bg);
   border: 1px solid var(--edge-2);
+}
+.ck-admin .map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: crosshair; }
+.ck-admin .map-lens {
+  position: absolute; top: 0; left: 0; pointer-events: none; border-radius: 50%;
+  background: var(--map-bg); outline: 2px solid var(--teal); outline-offset: -2px;
+  box-shadow: 0 4px 18px #000a;
 }
 .ck-admin .map-slot { position: relative; }
 .ck-admin .map-card .card-head { justify-content: space-between; }
@@ -402,10 +408,15 @@
 }
 .ck-admin .map-expand:hover { background: var(--panel); }
 .ck-admin .map-expand svg { width: 22px; height: 22px; }
-.ck-admin .map-large .map-canvas { max-height: 76vh; max-width: 76vh; margin: 8px auto 0; }
+.ck-admin .map-large .map-stage { max-width: 76vh; margin: 8px auto 0; }
 .ck-admin .map-large { --accent: var(--teal); }
 .ck-admin .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: var(--r-m); background: rgba(8, 13, 25, .7); box-shadow: inset 0 0 0 1px var(--edge); }
-.ck-admin .map-toolbar button { min-width: 2.5rem; min-height: 2.5rem; padding: 4px 8px; font-size: 1.05rem; position: relative; }
+.ck-admin .map-toolbar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 2.5rem; min-height: 2.5rem; padding: 4px 8px; font-size: .82rem; position: relative;
+}
+.ck-admin .map-tool-icon { font: 1rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ck-admin .obstacle-chip { display: inline-flex; align-items: center; gap: 5px; }
 .ck-admin .map-toolbar button.active { border-color: var(--teal); border-bottom-color: #0b6e63; box-shadow: 0 0 0 1px var(--teal) inset, 0 0 14px -2px rgba(32, 217, 194, .6); }
 .ck-admin .map-toolbar button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--tool-color, transparent); opacity: .2; pointer-events: none; }
 .ck-admin .toolbar-sep { width: 1px; height: 1.6rem; background: var(--edge-2); }

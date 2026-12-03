@@ -9,6 +9,9 @@ import { MapRenderer } from './renderer.ts';
 import { createToolbar, type ToolbarHandle } from './toolbar.ts';
 import type { HitResult, ToolType } from './types.ts';
 
+const LENS_SIZE = 144;
+const LENS_ZOOM = 2.5;
+
 export function initMapManager(
   container: HTMLElement,
   connection: AdminConnection,
@@ -16,8 +19,18 @@ export function initMapManager(
   // ── DOM setup ───────────────────────────────────────────────────
   container.innerHTML = '';
 
+  const stage = document.createElement('div');
+  stage.className = 'map-stage';
   const canvas = document.createElement('canvas');
   canvas.className = 'map-canvas';
+  const lens = document.createElement('canvas');
+  lens.className = 'map-lens';
+  lens.style.width = lens.style.height = `${LENS_SIZE}px`;
+  lens.setAttribute('aria-hidden', 'true');
+  lens.hidden = true;
+  const lensContext = lens.getContext('2d');
+  stage.append(canvas, lens);
+  container.append(stage);
 
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
@@ -27,12 +40,13 @@ export function initMapManager(
     },
   });
 
-  container.appendChild(toolbar.element);
-  container.appendChild(canvas);
+  container.prepend(toolbar.element);
 
   // ── State ───────────────────────────────────────────────────────
   let latestState: AdminState | null = null;
   let hoverHit: HitResult | null = null;
+  let pointer: { x: number; y: number } | null = null;
+  let lensFrame = 0;
 
   // ── Connection subscription ─────────────────────────────────────
   const unsub = connection.subscribe((event) => {
@@ -46,24 +60,68 @@ export function initMapManager(
   });
 
   // ── 10 FPS draw loop ───────────────────────────────────────────
-  const drawInterval = setInterval(() => {
+  function draw(): void {
     const tool = toolbar.getActiveTool();
     renderer.draw(latestState, tool.kind !== 'none' ? tool.kind : null, hoverHit);
-  }, 100);
+    paintLens();
+  }
+  const drawInterval = setInterval(draw, 100);
 
   // ── Resize handling ─────────────────────────────────────────────
-  const resizeObserver = new ResizeObserver(() => renderer.resize());
+  const resizeObserver = new ResizeObserver(() => {
+    renderer.resize();
+    draw();
+  });
   resizeObserver.observe(canvas);
 
-  // ── Mouse events ────────────────────────────────────────────────
-  canvas.addEventListener('mousemove', (e) => {
-    const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
-    hoverHit = hitTest(x, z);
-  });
+  function paintLens(): void {
+    if (!pointer || !lensContext) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = pointer.x - rect.left;
+    const y = pointer.y - rect.top;
+    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height || !canvas.width || !canvas.height) {
+      clearHover();
+      return;
+    }
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const sampleWidth = LENS_SIZE * scaleX / LENS_ZOOM;
+    const sampleHeight = LENS_SIZE * scaleY / LENS_ZOOM;
+    const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
+    if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
+    lensContext.clearRect(0, 0, backingSize, backingSize);
+    lensContext.drawImage(canvas,
+      x * scaleX - sampleWidth / 2, y * scaleY - sampleHeight / 2, sampleWidth, sampleHeight,
+      0, 0, backingSize, backingSize,
+    );
+    lens.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    lens.hidden = false;
+  }
 
-  canvas.addEventListener('mouseleave', () => {
+  function clearHover(): void {
     hoverHit = null;
+    pointer = null;
+    lens.hidden = true;
+    cancelAnimationFrame(lensFrame);
+    lensFrame = 0;
+  }
+
+  // The lens samples the completed map frame. Pointer motion does not redraw the city.
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    pointer = { x: e.clientX, y: e.clientY };
+    if (lensFrame) return;
+    lensFrame = requestAnimationFrame(() => {
+      lensFrame = 0;
+      if (!pointer) return;
+      const { x, z } = renderer.canvasToWorld(pointer.x, pointer.y);
+      hoverHit = hitTest(x, z);
+      paintLens();
+    });
   });
+  canvas.addEventListener('pointerleave', clearHover);
+  canvas.addEventListener('pointercancel', clearHover);
+  window.addEventListener('blur', clearHover);
 
   canvas.addEventListener('click', (e) => {
     const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
@@ -82,6 +140,8 @@ export function initMapManager(
     destroy(): void {
       clearInterval(drawInterval);
       resizeObserver.disconnect();
+      clearHover();
+      window.removeEventListener('blur', clearHover);
       unsub();
       container.innerHTML = '';
     },

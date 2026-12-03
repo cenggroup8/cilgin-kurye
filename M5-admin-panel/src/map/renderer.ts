@@ -6,7 +6,8 @@ import {
 } from './city.ts';
 import { LANE_WIDTH, LANES_PER_DIR, PITCH, ROAD_HALF } from './grid-constants.ts';
 import type { AdminState } from '../comm/protocol.ts';
-import type { HitResult, ObstacleType } from './types.ts';
+import type { HitResult } from './types.ts';
+import { obstacleAppearance } from './obstacle-appearance.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
 const BG_COLOR = '#2e4a2e';
@@ -15,15 +16,9 @@ const LANE_DASH = [4, 6];                      // in metres — scaled later
 const LANE_CENTER_COLOR = '#cccc44';
 const LANE_EDGE_COLOR = '#cccccc';
 
-const OBSTACLE_COLORS: Record<ObstacleType, string> = {
-  heavy_traffic: '#fdd835',
-  road_work: '#ff9800',
-  accident: '#f44336',
-  puddle: '#42a5f5',
-};
-
 export class MapRenderer {
   private readonly ctx: CanvasRenderingContext2D;
+  private dpr = 1;
   private scale = 1;
   private ox = 0;
   private oz = 0;
@@ -38,6 +33,7 @@ export class MapRenderer {
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
+    this.dpr = dpr;
     this.canvas.width = rect.width * dpr;
     this.canvas.height = rect.height * dpr;
     // Fit the 500 m city into the canvas with some padding.
@@ -55,9 +51,8 @@ export class MapRenderer {
   /** Convert canvas (clientX, clientY relative to canvas) to world (x, z). */
   canvasToWorld(clientX: number, clientY: number): { x: number; z: number } {
     const rect = this.canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const cx = (clientX - rect.left) * dpr;
-    const cy = (clientY - rect.top) * dpr;
+    const cx = (clientX - rect.left) * this.canvas.width / rect.width;
+    const cy = (clientY - rect.top) * this.canvas.height / rect.height;
     return {
       x: (cx - this.ox) / this.scale,
       z: (cy - this.oz) / this.scale,
@@ -93,18 +88,12 @@ export class MapRenderer {
       this.drawDiamond(dp.x, dp.z, 6, '#ff9800');
     }
 
-    // 7. Obstacles
-    for (const obs of state.obstacles) {
-      const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
-      this.drawObstacle(x, z, obs.type as ObstacleType);
-    }
-
-    // 8. NPC cars
+    // 7. NPC cars
     for (const car of state.npcCars) {
       this.drawRect(car.x, car.z, 3, 2, '#78909c');
     }
 
-    // 9. Players
+    // 8. Players
     for (const p of state.players) {
       const color = TEAM_COLORS[p.team] ?? '#ffffff';
       if (p.fallen) {
@@ -119,9 +108,15 @@ export class MapRenderer {
       ctx.fillText(String(p.id), this.wx(p.x), this.wz(p.z));
     }
 
-    // 10. Hover highlight
+    // 9. Hover highlight
     if (hoverHit && activeTool) {
       this.drawHoverHighlight(hoverHit);
+    }
+
+    // 10. Obstacle badges stay legible over moving traffic.
+    for (const obs of state.obstacles) {
+      const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
+      this.drawObstacle(x, z, obs.type);
     }
   }
 
@@ -198,49 +193,36 @@ export class MapRenderer {
     }
   }
 
-  private drawObstacle(x: number, z: number, type: ObstacleType): void {
-    const color = OBSTACLE_COLORS[type] ?? '#ffffff';
-    const { ctx } = this;
-    const r = this.wLen(3);
+  private drawObstacle(x: number, z: number, type: string): void {
+    const { color, icon } = obstacleAppearance(type);
+    const { ctx, dpr } = this;
+    const r = 9 * dpr;
     const px = this.wx(x);
     const pz = this.wz(z);
+    const badgeY = pz - 12 * dpr;
 
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.25 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(px, badgeY + r);
+    ctx.lineTo(px, pz);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(px, pz, 1.5 * dpr, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.85;
-    switch (type) {
-      case 'heavy_traffic':
-        // Triangle
-        ctx.beginPath();
-        ctx.moveTo(px, pz - r);
-        ctx.lineTo(px - r, pz + r);
-        ctx.lineTo(px + r, pz + r);
-        ctx.closePath();
-        ctx.fill();
-        break;
-      case 'road_work':
-        // Diamond
-        ctx.beginPath();
-        ctx.moveTo(px, pz - r);
-        ctx.lineTo(px + r, pz);
-        ctx.lineTo(px, pz + r);
-        ctx.lineTo(px - r, pz);
-        ctx.closePath();
-        ctx.fill();
-        break;
-      case 'accident':
-        // Circle
-        ctx.beginPath();
-        ctx.arc(px, pz, r, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case 'puddle':
-        // Oval
-        ctx.beginPath();
-        ctx.ellipse(px, pz, r * 1.3, r * 0.7, 0, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-    }
-    ctx.globalAlpha = 1;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, badgeY, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#101820';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `${12 * dpr}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, px, badgeY);
+    ctx.restore();
   }
 
   private drawHoverHighlight(hit: HitResult): void {

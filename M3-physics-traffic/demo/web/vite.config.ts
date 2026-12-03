@@ -8,7 +8,7 @@ import { runScenario, scenarios } from '../scenarios.js';
 import { BASLANGIC, Sehir } from './sehir.js';
 import { tanim } from './tanim.js';
 
-const PORT = Number(process.env.DEMO_PORT ?? 7003);
+const PORT = Number(process.env.DEMO_PORT ?? tanim.port);
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const { nodes, segments, stores, buildings, delivery_candidates: candidates } = CITY_PLAN;
 const adaylar = [...candidatePoints(CITY_PLAN)].map(([id, point]) => ({ id, ...toContractPoint(point) }));

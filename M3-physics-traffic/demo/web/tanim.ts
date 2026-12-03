@@ -1,5 +1,5 @@
 export const tanim = {
-  kod: "M3", baslik: "Fizik, Trafik ve Yapay Zekâ",
+  port: 7003, kod: "M3", baslik: "Fizik, Trafik ve Yapay Zekâ",
   ozet: "Motorların nasıl hareket ettiğini, çarpışma ve düşmeyi, şehirdeki araçları ve botları hesaplar.",
   girdiler: [
     { veri: "Sürüş tuşları", kimden: "gaz, fren, yön · M1'den" },

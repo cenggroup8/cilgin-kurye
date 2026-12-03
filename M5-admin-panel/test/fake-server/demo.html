@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>M5 · Demo Senaryoları</title>
+  <title>M5 · Demo Senaryosu</title>
   <link rel="stylesheet" href="/scenario-assets/ortak.css">
   <style>
     header { flex-wrap: wrap; }
+    header nav { flex-wrap: wrap; }
     header nav a { padding: .55rem .85rem; border-radius: .5rem; color: var(--yazi); text-decoration: none; }
     header nav a[aria-current] { background: var(--kart); box-shadow: 0 1px 4px rgb(0 0 0 / .12); font-weight: 650; }
     header nav a:focus-visible { outline: 2px solid var(--mavi); outline-offset: 2px; }
@@ -15,19 +16,63 @@
 <body>
   <header>
     <span class="kodrozet">M5</span>
-    <h1>Demo Senaryoları</h1>
+    <h1>Yönetim paneli demosu</h1>
     <nav aria-label="M5 demo bölümleri">
-      <a href="/demo" aria-current="page">A/B senaryoları</a>
+      <a href="#tanitim">Tanıtım</a>
+      <a href="#senaryolar" aria-current="page">Demo Senaryosu</a>
       <a href="/#/panel" target="_top">Yönetim paneli</a>
     </nav>
   </header>
-  <main id="main"></main>
+  <main>
+    <section id="tanitim" class="tanitim" aria-label="Tanıtım" hidden>
+      <p class="ozet">M5, yöneticinin maçı kontrol ettiği ve canlı haritayı, oyun istatistiklerini ve ağ ölçümlerini izlediği paneldir.</p>
+      <div class="akis">
+        <div class="sutun girdi">
+          <h2>Girdiler</h2>
+          <ul>
+            <li><div><b>Yönetici işlemleri</b><span>Maçı başlatma, parametre değiştirme, yol kapatma ve deprem başlatma</span></div></li>
+            <li><div><b>Sunucu verisi</b><span>Maç durumu, oyuncu konumları, ölçümler, tahta bağlantısı ve komut yanıtları</span></div></li>
+          </ul>
+        </div>
+        <div class="ok" aria-hidden="true">→</div>
+        <div class="modul"><strong>M5</strong><span>Yönetim paneli</span></div>
+        <div class="ok" aria-hidden="true">→</div>
+        <div class="sutun cikti">
+          <h2>Çıktılar</h2>
+          <ul>
+            <li><div><b>Sunucuya giden komutlar</b><span>Maç, parametre, engel ve deprem komutları</span></div></li>
+            <li><div><b>Panelde görünen sonuçlar</b><span>Canlı harita, grafikler, olay kaydı ve komutun sonucu</span></div></li>
+          </ul>
+        </div>
+      </div>
+      <p class="sahte">Demoda maç durumu ve ölçümler M5’in sahte sunucusundan gelir.</p>
+    </section>
+    <div id="senaryolar"></div>
+  </main>
   <script type="module">
     import { senaryoSunumu } from '/scenario-assets/senaryolar.js';
+    const tanitim = document.querySelector('#tanitim');
+    const senaryolar = document.querySelector('#senaryolar');
     const scenarios = senaryoSunumu();
-    document.querySelector('#main').append(scenarios.element);
-    scenarios.open();
-    window.addEventListener('keydown', scenarios.keydown);
+    senaryolar.append(scenarios.element);
+
+    function sayfayiGoster() {
+      const tanitimAcik = location.hash === '#tanitim';
+      tanitim.hidden = !tanitimAcik;
+      senaryolar.hidden = tanitimAcik;
+      for (const link of document.querySelectorAll('nav a[href^="#"]')) {
+        if (link.hash === (tanitimAcik ? '#tanitim' : '#senaryolar')) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      document.title = tanitimAcik ? 'M5 · Tanıtım' : 'M5 · Demo Senaryosu';
+      if (!tanitimAcik) scenarios.open();
+    }
+
+    window.addEventListener('hashchange', sayfayiGoster);
+    window.addEventListener('keydown', (event) => {
+      if (!senaryolar.hidden) scenarios.keydown(event);
+    });
+    sayfayiGoster();
   </script>
 </body>
 </html>

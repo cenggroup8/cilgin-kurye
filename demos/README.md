@@ -31,7 +31,7 @@ başlangıç portundan itibaren 10 ardışık port kullanır. Çakışma varsa
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
 | 3 (M3) | http://127.0.0.1:7003 | Beş A/B senaryosu, sürüş ve canlı şehir demosu |
 | 4 (M4) | http://127.0.0.1:7004 + telefon | Beş A/B senaryosu ve tek oyunculu telefon oyunu |
-| 5 (M5) | http://localhost:5175/demo | Beş A/B senaryosu ve doğrudan yönetim paneli bağlantısı |
+| 5 (M5) | http://localhost:5175/demo | Tanıtım, beş demo senaryosu ve doğrudan yönetim paneli bağlantısı |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
 M1, M2 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
@@ -41,8 +41,9 @@ kategori değiştirir.
 ## 5 A/B senaryosu (M1–M5)
 
 M1 ve M2'de **Demo** sekmesinin sol listesinden **5 senaryo**'yu seç.
-M3 ve M4'te üstteki **Demo Senaryoları** sekmesini aç. M5, **A/B senaryoları**
-sekmesinde açılır. **Yönetim paneli** bağlantısı tam sayfa admin panelini açar.
+M3 ve M4'te üstteki **Demo Senaryoları** sekmesini aç. M5, **Demo Senaryosu**
+sekmesinde açılır. **Tanıtım** sekmesi M5’in girdi ve çıktılarını özetler.
+**Yönetim paneli** bağlantısı tam sayfa admin panelini açar.
 
 Her senaryoda A ve B girdilerini değiştirebilirsin. **İki koşuyu çalıştır**
 düğmesi sonuçları yan yana gösterir, farklı çıktıları sarıya boyar ve iki

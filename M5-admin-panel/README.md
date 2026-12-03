@@ -85,9 +85,10 @@ curl -X POST "http://localhost:5175/fake/board?on=0" # board link lost (on=1: ba
 npm run demo:params              # M5-2 in the terminal: each input and its output
 ```
 
-`npm run fake-server` serves the A/B demo at `http://localhost:5175/demo`. Each
-comparison runs against fresh fake-server state. Select **Yönetim paneli** to open
-the full admin page with its controls, live map, logs and graphs.
+`npm run fake-server` serves **Demo Senaryosu** at `http://localhost:5175/demo`.
+Each comparison runs against fresh fake-server state. **Tanıtım** shows M5’s
+inputs and outputs. **Yönetim paneli** opens the full admin page with its controls,
+live map, logs and graphs.
 
 `npm run demo:params` runs the parameter manager against the fake server step by step: a wrong
 value in the form is not sent, a good value comes back to every admin page, the server refuses

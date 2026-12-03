@@ -9,7 +9,7 @@ import { attachFakeServer } from './fakeServer.ts';
 // It serves the built admin page and the fake server on the same port.
 //   POST /fake/disconnect       drops the admin connection (the page reconnects)
 //   POST /fake/board?on=0|1      board link lost or back
-//   GET  /demo                  A/B comparisons and a link to the full admin panel
+//   GET  /demo                  introduction, demo scenarios and full admin panel link
 const { values } = parseArgs({
   options: {
     port: { type: 'string', default: process.env.M5_DEMO_PORT ?? '5175' },
@@ -57,5 +57,5 @@ const fake = attachFakeServer(server, { seed: Number(values.seed), phase: values
 const port = Number(values.port);
 server.listen(port, '127.0.0.1', () => {
   console.log(`Fake server: http://localhost:${port}`);
-  console.log(`Demo page (A/B scenarios): http://localhost:${port}/demo`);
+  console.log(`Demo sayfası: http://localhost:${port}/demo`);
 });

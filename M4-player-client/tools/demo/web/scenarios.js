@@ -1,30 +1,21 @@
 import { el } from './ortak.js';
 
-function format(value) {
-  if (value === null) return '—';
-  if (Array.isArray(value)) return value.join(', ');
-  if (typeof value === 'object') return Object.entries(value).map(([key, item]) => `${key}: ${format(item)}`).join(' · ');
-  return String(value);
-}
-
-function fields(values) {
-  return el('dl', {}, ...Object.entries(values).map(([key, value]) =>
-    el('div', {}, el('dt', {}, key), el('dd', {}, format(value)))));
+function fields(title, kind, values) {
+  return el('div', { class: `scenario-fields ${kind}` },
+    el('h4', {}, title),
+    el('dl', {}, ...Object.entries(values).map(([key, value]) =>
+      el('div', {}, el('dt', {}, key), el('dd', {}, String(value))))));
 }
 
 function renderExamples(examples) {
-  return examples.map(({ label, input, output }) => {
-    const headings = el('tr', {},
-      el('th', { class: 'scenario-input-group', scope: 'col' }, 'Girdi'),
-      el('th', { class: 'scenario-output-group', scope: 'col' }, 'Ölçülen çıktı'));
-    const values = el('tr', {},
-      el('td', { class: 'scenario-cell-input' }, fields(input)),
-      el('td', { class: 'scenario-cell-output' }, fields(output)));
-    return el('section', { class: 'scenario-measurement' },
+  return examples.map(({ label, steps, input, output }) =>
+    el('section', { class: 'scenario-measurement' },
       el('h3', {}, label),
-      el('div', { class: 'scenario-table' },
-        el('table', {}, el('thead', {}, headings), el('tbody', {}, values))));
-  });
+      el('div', { class: 'scenario-pair' },
+        fields('Girdi', 'input', input), fields('Ölçülen çıktı', 'output', output)),
+      el('div', { class: 'scenario-trace' },
+        el('h4', {}, 'Fonksiyon akışı'),
+        el('ol', {}, ...steps.map((step) => el('li', {}, el('code', {}, step)))))));
 }
 
 export function scenarioDeck(scenarios) {
@@ -39,9 +30,10 @@ export function scenarioDeck(scenarios) {
   const previous = el('button', { type: 'button', onclick: () => move(-1) }, '← Önceki');
   const next = el('button', { type: 'button', class: 'scenario-next', onclick: () => move(1) }, 'Sonraki →');
   const spinner = el('span', { class: 'scenario-spinner', 'aria-hidden': 'true', hidden: '' });
+  const rerunLabel = el('span', {}, 'Yeniden çalıştır');
   const rerun = el('button', {
     type: 'button', class: 'scenario-rerun', onclick: () => void show(index, true),
-  }, spinner, 'Yeniden çalıştır');
+  }, spinner, rerunLabel);
   const buttons = scenarios.map((scenario, position) =>
     el('button', { type: 'button', onclick: () => go(position) },
       el('span', { class: 'scenario-code' }, scenario.code), el('span', {}, scenario.title)));
@@ -69,7 +61,8 @@ export function scenarioDeck(scenarios) {
     previous.disabled = index === 0;
     next.disabled = index === scenarios.length - 1;
     rerun.disabled = true;
-    spinner.hidden = false;
+    spinner.hidden = !repeat;
+    rerunLabel.textContent = repeat ? 'Çalışıyor…' : 'Yeniden çalıştır';
     buttons.forEach((button, i) => {
       if (i === index) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');
@@ -80,7 +73,7 @@ export function scenarioDeck(scenarios) {
     measurements.setAttribute('aria-busy', 'true');
 
     // Let a manual rerun show visible feedback even when the local simulation is fast.
-    const minimumFeedback = repeat ? new Promise((resolve) => setTimeout(resolve, 340)) : Promise.resolve();
+    const minimumFeedback = repeat ? new Promise((resolve) => setTimeout(resolve, 750)) : Promise.resolve();
     try {
       const response = await fetch(`/scenarios/${encodeURIComponent(scenario.name)}`, { signal: request.signal });
       if (!response.ok) throw new Error('Sonuç alınamadı.');
@@ -98,6 +91,7 @@ export function scenarioDeck(scenarios) {
       if (!request.signal.aborted) {
         rerun.disabled = false;
         spinner.hidden = true;
+        rerunLabel.textContent = 'Yeniden çalıştır';
         measurements.removeAttribute('aria-busy');
       }
     }

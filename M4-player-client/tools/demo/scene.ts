@@ -32,9 +32,15 @@ export const scene: Scenario = {
     assert.equal(after.output.kazaAracı, 4);
     assert.equal(after.output.suBirikintisi, 4);
     assert.equal(after.output.trafikAracı, after.input.trafikAracı);
-    return [
-      { label: 'Engeller olmadan', ...before },
-      { label: 'Engeller açıkken', ...after },
-    ];
+    const example = (label: string, keepObstacles: boolean, { input, output }: typeof before) => ({
+      label,
+      input: { 'Kayıt zamanı': `${tick / ticksPerSecond} sn`, 'Engelleri koru': keepObstacles ? 'Evet' : 'Hayır',
+        'Gelen yol engeli': input.yolEngeli, 'Gelen trafik aracı': input.trafikAracı },
+      steps: [`recordedState(${tick}, ${tick}, [], ${keepObstacles})`, 'readGameState(durum, 0, null)',
+        'ObstacleLayer.update(engeller)', 'CarLayer.update(araçlar)'],
+      output: { 'Koni': output.koni, 'Bariyer': output.bariyer, 'Kaza aracı': output.kazaAracı,
+        'Su birikintisi': output.suBirikintisi, 'Çizilen trafik aracı': output.trafikAracı },
+    });
+    return [example('Engeller olmadan', false, before), example('Engeller açıkken', true, after)];
   },
 };

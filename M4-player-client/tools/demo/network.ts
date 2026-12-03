@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { NetClient, type NetEvent } from '../../src/net/client.ts';
 import { memoryStore } from '../../src/net/storage.ts';
 import { ContractServer, waitFor } from '../../test/net/contract-server.ts';
-import type { Scenario } from './scenarios.ts';
+import type { Example, Scenario } from './scenarios.ts';
 
 export const network: Scenario = {
   title: 'Ağ',
-  async run() {
+  async run(): Promise<Example[]> {
     const server = await ContractServer.start();
     const client = new NetClient({ url: server.url, store: memoryStore() });
     const events: NetEvent[] = [];
@@ -25,9 +25,14 @@ export const network: Scenario = {
       assert.equal(joined.player.team, correct.team);
       assert.equal(joined.player.color, 'purple');
       return [
-        { label: 'Hatalı kod', input: wrong, output: { yanıt: refused.t, neden: refused.reason } },
-        { label: 'Doğru kod ve takım seçimi', input: correct,
-          output: { yanıtlar: [welcome.t, joined.t], takım: joined.player.team, renk: joined.player.color } },
+        { label: 'Hatalı kod', input: { 'Oyuncu adı': wrong.name, 'Oyun kodu': wrong.code },
+          steps: [`NetClient.hello("${wrong.name}", "${wrong.code}")`],
+          output: { 'Alınan olay': refused.t, 'Ret nedeni': refused.reason } },
+        { label: 'Doğru kod ve takım seçimi',
+          input: { 'Oyuncu adı': correct.name, 'Oyun kodu': correct.code, 'Seçilen takım': correct.team },
+          steps: [`NetClient.hello("${correct.name}", "${correct.code}") → welcome`, `NetClient.join(${correct.team})`],
+          output: { 'Alınan olaylar': `${welcome.t} → ${joined.t}`, 'Atanan takım': joined.player.team,
+            'Takım rengi': joined.player.color } },
       ];
     } finally {
       client.close();

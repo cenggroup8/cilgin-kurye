@@ -6,8 +6,9 @@ import { scene } from './scene.ts';
 
 export interface Example {
   label: string;
-  input: object;
-  output: object;
+  steps: string[];
+  input: Record<string, string | number>;
+  output: Record<string, string | number>;
 }
 
 export interface Scenario {
@@ -35,13 +36,25 @@ export const scenarios = [
 
 type DemoScenario = (typeof scenarios)[number];
 
+function formatFields(heading: string, fields: Example['input']) {
+  const entries = Object.entries(fields);
+  const width = Math.max(...entries.map(([label]) => label.length));
+  return [`    ${heading}`, ...entries.map(([label, value]) => `      ${label.padEnd(width)}  ${value}`)];
+}
+
 export async function runScenario(scenario: DemoScenario, source?: 'Web') {
   const prefix = `${source ? source + ' · ' : ''}${scenario.code}   ${scenario.title}`;
   const lines = [`\n${prefix}`, '─'.repeat(68), `  Fonksiyonlar  ${scenario.functions.join(' · ')}`];
   try {
     const examples = await scenario.run();
-    for (const { label, input, output } of examples) {
-      lines.push(`\n  ${label}`, `  GİRDİ  ${JSON.stringify(input)}`, `  ÇIKTI  ${JSON.stringify(output)}`);
+    for (const { label, steps, input, output } of examples) {
+      lines.push(
+        `\n  ${label}`,
+        ...formatFields('GİRDİ', input),
+        '    FONKSİYON AKIŞI',
+        ...steps.map((step, i) => `      ${i + 1}. ${step}`),
+        ...formatFields('ÖLÇÜLEN ÇIKTI', output),
+      );
     }
     console.log([...lines, `\n  GEÇTİ  ${scenario.takeaway}`].join('\n'));
     return { ok: true as const, examples, takeaway: scenario.takeaway };

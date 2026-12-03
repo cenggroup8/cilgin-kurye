@@ -43,8 +43,8 @@ Modül klasöründe `npm ci` ardından `npm run demo:web` aynı web sayfasını 
 Terminalde Enter ile adım adım sunmak için başlatıcıya `m3 --step` ver.
 Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#module-demo).
 
-M4, **Demo Senaryoları** sekmesiyle açılır. Slaytlar ekran ve HUD, kontroller, ağ, konum tahmini
-ve 3B sahne için kullanılan girdileri ve ölçülen çıktıları gösterir. **Demo** sekmesinde telefondan veya
+M4 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde ekran ve HUD, kontroller, ağ,
+konum tahmini ve 3B sahne için girdi, fonksiyon akışı ve ölçülen çıktı gösterilir. **Demo** sekmesinde telefondan veya
 bilgisayardan oynanabilir ve ağ koşulları değiştirilebilir. `M4-player-client` klasöründe
 `npm run demo:web` aynı sayfayı, `npm run demo` beş terminal senaryosunu çalıştırır.
 

@@ -100,8 +100,8 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
   };
 
   // ---------- üst çubuk ----------
-  const panolar = { senaryolar: senaryolar.element, tanitim, demo };
-  const ADLAR = { senaryolar: "Demo Senaryoları", tanitim: "Tanıtım", demo: "Demo" };
+  const panolar = { tanitim, senaryolar: senaryolar.element, demo };
+  const ADLAR = { tanitim: "Tanıtım", senaryolar: "Demo Senaryoları", demo: "Demo" };
   const sekmeler = Object.keys(panolar).map((k) => el("button", { onclick: () => sekmeAc(k) }, ADLAR[k]));
   function sekmeAc(k, adim) {
     sekme = k;
@@ -135,5 +135,5 @@ export function sunumKur(bilgi, kategoriler, { senaryolar, secildi }) {
   });
 
   const [, k, n] = location.hash.match(/^#(senaryolar|tanitim|demo)(?:\/(\d+))?$/) ?? [];
-  sekmeAc(k ?? "senaryolar", n ? n - 1 : undefined);
+  sekmeAc(k ?? "tanitim", n ? n - 1 : undefined);
 }

@@ -80,14 +80,20 @@
   min-width: 158px;
   margin-left: auto;
 }
+.scenario-rerun:disabled:has(.scenario-spinner:not([hidden])) {
+  background: #eef7f3;
+  border-color: #bddbd2;
+  color: var(--scenario-accent);
+  opacity: 1;
+}
 .scenario-spinner {
-  flex: 0 0 13px;
-  width: 13px;
-  height: 13px;
-  border: 2px solid #b1c8c5;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #bbd6ce;
   border-top-color: var(--scenario-accent);
   border-radius: 50%;
-  animation: scenario-spin .65s linear infinite;
+  animation: scenario-spin .5s linear infinite;
 }
 @keyframes scenario-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
@@ -95,7 +101,6 @@
 }
 .scenario-measurements {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
   gap: 14px;
   margin-top: 14px;
 }
@@ -106,23 +111,42 @@
   border-radius: 14px;
   background: #fff;
 }
-.scenario-measurement h3 { margin: 0 0 8px; font-size: 1.18rem; }
-.scenario-table { overflow-x: auto; }
-.scenario-table table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .93rem; font-variant-numeric: tabular-nums; }
-.scenario-table th, .scenario-table td { padding: 8px 7px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--scenario-line); }
-.scenario-table .scenario-input-group { color: #235a75; background: #e1eef6; }
-.scenario-table .scenario-output-group { color: #17564d; background: #dcefe7; }
-.scenario-table th { font-size: .77rem; letter-spacing: .035em; }
-.scenario-table td.scenario-cell-input { color: #23465a; background: #f8fbfd; }
-.scenario-table td.scenario-cell-output { font-weight: 560; }
-.scenario-table :is(.scenario-output-group, .scenario-cell-input + .scenario-cell-output) {
-  border-left: 1px solid var(--scenario-line);
+.scenario-measurement h3 { margin: 0 0 10px; font-size: 1.18rem; }
+.scenario-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.scenario-fields { border: 1px solid var(--scenario-line); border-radius: 10px; background: #f8fbfd; }
+.scenario-fields.output { border-color: #cfe4dc; background: #f3faf7; }
+.scenario-fields h4 {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 9px 9px 0 0;
+  background: #e6f1f8;
+  color: #235a75;
+  font-size: .84rem;
 }
-.scenario-table tbody tr:last-child td { border-bottom: 0; }
-.scenario-table dl { display: grid; gap: 6px; margin: 0; overflow-wrap: anywhere; }
-.scenario-table dt { color: #48596b; font-size: .78rem; }
-.scenario-table dd { margin: 0; }
+.scenario-fields.output h4 { background: #dcefe7; color: #17564d; }
+.scenario-fields dl { margin: 0; padding: 3px 12px; font-variant-numeric: tabular-nums; }
+.scenario-fields dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.scenario-fields dl > div + div { border-top: 1px solid var(--scenario-line); }
+.scenario-fields dt { color: #48596b; font-size: .89rem; }
+.scenario-fields dd { margin: 0; font-weight: 630; }
+.scenario-trace { margin-top: 12px; }
+.scenario-trace h4 { margin: 0 0 3px; color: #48596b; font-size: .82rem; }
+.scenario-trace ol { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding-left: 22px; }
+.scenario-trace li { max-width: 100%; padding-left: 2px; color: #48596b; font-size: .8rem; }
+.scenario-trace code { color: var(--scenario-ink); font-size: .78rem; overflow-wrap: anywhere; }
 .scenario-deck button:focus-visible { outline: 2px solid #216b8f; outline-offset: 2px; }
+
+@media (min-width: 1250px) {
+  .scenario-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .scenario-fields dl > div { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
 
 @media (max-width: 760px) {
   .scenario-deck { grid-template-columns: minmax(0, 1fr); }
@@ -136,4 +160,5 @@
   body > header nav button { flex: 1; padding: 8px; font-size: .9rem; }
   main { padding: 12px 12px 28px; }
   .scenario-index { grid-row: 2; }
+  .scenario-fields dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

@@ -1,6 +1,7 @@
-import type { Tanim } from "../ortak/kit.js";
+export const OYUN_PORT = Number(process.env.DEMO_GAME_PORT ?? 7014);
+export const ekPortlar = { tcp: [OYUN_PORT] };
 
-export const tanim: Tanim = {
+export const tanim = {
   id: "m4", port: 7004, kod: "M4", baslik: "Oyuncu İstemcisi ve 3D Şehir",
   ozet: "Oyuncunun telefonda gördüğü oyun: katılım, takım seçimi, 3D şehir ve sürüş tuşları. Yalnız tuşları gönderir; kararı sunucu verir.",
   girdiler: [
@@ -15,5 +16,5 @@ export const tanim: Tanim = {
     { veri: "Ping cevabı", kimden: "sunucuya" },
     { veri: "Ekran", kimden: "3D şehir, pusula, puan" },
   ],
-  sahte: "Telefondaki oyun gerçek M4 kodudur. Oyun sunucusu yerine M4'ün kayıtlı bir maçı oynatan sahte sunucusu vardır. Sahte sunucu ve telefonun sürüş tahmini, M4 içindeki aynı fizik modelini kullanır.",
+  sahte: "Telefondaki oyun gerçek M4 kodudur. Sahte sunucu kayıtlı bir maçı oynatır. Sunucu ve telefon, gaz, fren ve yöne tepki veren basit bir sürüş kullanır. Binalar, araçlar ve engeller sahnede görünür ve motor içlerinden geçebilir.",
 };

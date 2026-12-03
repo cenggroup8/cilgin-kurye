@@ -26,6 +26,28 @@ test('the phone predicts the same pose as the demo server', () => {
   assert.ok(Math.abs(a.heading - b.heading) < 1e-6);
 });
 
+test('the presentation server and phone drive through a building with the same pose', () => {
+  const insideBuildingPath = { ...start, x: 50, heading: 180 };
+  const server = new DemoPhysics(true);
+  server.spawn(0, insideBuildingPath);
+  const phone = new BikePredictor(cityPlan, true);
+  phone.reset(0, insideBuildingPath, 0);
+
+  for (let seq = 1; seq <= 90; seq++) {
+    const control = gas(seq);
+    server.stepPresentation([{ id: 0, control }]);
+    phone.track(control);
+    phone.advance(TICK_S);
+    if (seq === 60) phone.onServerState(server.pose(0)!, seq);
+  }
+
+  const serverPose = server.pose(0)!;
+  assert.ok(serverPose.z > 25, 'passes through the building south of the road');
+  assert.equal(serverPose.fallen, false);
+  assert.equal(server.penaltyTicks(0, 90), 0);
+  assert.ok(Math.hypot(phone.pose()!.x - serverPose.x, phone.pose()!.z - serverPose.z) < 1e-6);
+});
+
 test('a late server state keeps the drawn pose and replays the newer controls', () => {
   const server = new DemoPhysics();
   server.spawn(0, start);

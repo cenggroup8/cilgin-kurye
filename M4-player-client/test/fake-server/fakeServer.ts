@@ -13,6 +13,7 @@ const idleControl: Control = { seq: 0, throttle: 0, brake: 0, steer: 0 };
 interface Options {
   delayMs?: number;
   loss?: number;
+  presentation?: boolean;
   onControl?: (player: number, control: Control) => void;
 }
 
@@ -35,13 +36,13 @@ function nextControl(player: Player): Control {
   return player.control;
 }
 
-export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, onControl }: Options = {}) {
+export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, presentation = false, onControl }: Options = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const known = new Map<string, Player>();
   const stateLinks = new Map<WebSocket, { player: Player; publish: (bytes: Uint8Array) => void }>();
   let tick = 0;
   let startedAt: number | undefined;
-  const physics = new DemoPhysics();
+  const physics = new DemoPhysics(presentation);
   const place = (player: Player, team: number) => {
     player.pose = spawnReplayBike(player.id, team);
     player.penaltyTicks = 0;
@@ -56,19 +57,24 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
     const riders = players.filter((player) => player.team !== undefined);
     for (const player of riders) if (!physics.has(player.id)) place(player, player.team!);
     if (state.phase === 'playing') {
-      // One world for everybody: obstacles are kept only when every connected rider asked for it.
-      const linked = riders.filter((player) => player.link);
-      const keep = linked.length > 0 && linked.every((player) => player.demo.keepObstacles);
-      const scene = recordedState(tick, replayTick, [], keep);
-      physics.step(tick, riders.map((player) => {
+      const inputs = riders.map((player) => {
         const stalled = !player.link || tick - player.controlAt >= ticksPerSecond;
         const control = nextControl(player);
         return { id: player.id, control: stalled ? { ...idleControl, seq: control.seq } : control };
-      }), {
-        obstacles: scene.obstacles,
-        cars: scene.npcCars.map((car) => ({ ...car, length: car.size, width: 2 })),
-        quake: scene.quake && { centerX: scene.quake.centerX, centerZ: scene.quake.centerZ, radius: scene.quake.radius, magnitude: scene.quake.magnitude },
-      }, 'quake' in state && elapsed === 0);
+      });
+      if (presentation) {
+        physics.stepPresentation(inputs);
+      } else {
+        // Obstacles are kept in the shared physics world when all connected riders asked for it.
+        const linked = riders.filter((player) => player.link);
+        const keep = linked.length > 0 && linked.every((player) => player.demo.keepObstacles);
+        const scene = recordedState(tick, replayTick, [], keep);
+        physics.step(tick, inputs, {
+          obstacles: scene.obstacles,
+          cars: scene.npcCars.map((car) => ({ ...car, length: car.size, width: 2 })),
+          quake: scene.quake && { centerX: scene.quake.centerX, centerZ: scene.quake.centerZ, radius: scene.quake.radius, magnitude: scene.quake.magnitude },
+        }, 'quake' in state && elapsed === 0);
+      }
     } else {
       physics.hold();
       for (const player of riders) {
@@ -78,7 +84,7 @@ export function attachFakePlayerServer(http: Server, { delayMs = 0, loss = 0, on
     }
     for (const player of players) {
       player.pose = physics.pose(player.id) ?? player.pose;
-      player.penaltyTicks = physics.penaltyTicks(player.id, tick);
+      if (!presentation) player.penaltyTicks = physics.penaltyTicks(player.id, tick);
       updateReplayDelivery(player);
     }
     const frames = new Map<boolean, Uint8Array>();

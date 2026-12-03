@@ -1,6 +1,7 @@
 import { $, el, eylem, dinle, bilgiAl, akisEkle, sunumKur, sunum } from "./ortak.js";
 import { canliGrafik } from "./grafik.js";
 import { haritaKur, X } from "./harita.js";
+import { scenarioDeck } from "./scenarios.js";
 
 const bilgi = await bilgiAl();
 const { plan } = bilgi.ek;
@@ -15,12 +16,13 @@ const f = $("surus");
 const yukle = () => (f.src = bilgi.ek.adres);
 $("yenile").onclick = yukle;
 $("ayri").href = bilgi.ek.adres;
-setTimeout(yukle, 1500);
+
 
 // ---- canlı şehir ----
 const canvas = $("harita");
 const H = haritaKur(canvas, plan);
 let arac = "rota", takim = 0, imlec = null, durum = null, rota = null, rotaAday = null;
+let sehirAcik = false;
 
 function ciz() {
   if (!durum) return;
@@ -107,7 +109,7 @@ const KAYDIRAC = [
 function kaydiracKur(deger) {
   $("kaydiraclar").replaceChildren(...KAYDIRAC.map(([k, ad, min, max, step]) => {
     const yaz = el("b", {}, String(deger[k]));
-    const giris = el("input", { type: "range", min, max, step, id: `k-${k}` });
+    const giris = el("input", { type: "range", min, max, step, id: `k-${k}`, "aria-label": ad });
     giris.value = deger[k];
     giris.oninput = () => (yaz.textContent = giris.value);
     giris.onchange = async () => {
@@ -125,7 +127,7 @@ const gHiz = canliGrafik(gk, { baslik: "Araçların ortalama hızı", birim: "km
 const gTeslim = canliGrafik(gk, { baslik: "Botların toplam teslimatı", birim: "teslimat", enAz: 4 }, [{ ad: "teslimat", renk: "#008300" }]);
 const gRota = canliGrafik(gk, { baslik: "Bot rota değişimi ve düşme (toplam)", birim: "kez", enAz: 4 }, [{ ad: "rota değişimi", renk: "#2a78d6" }, { ad: "düşme", renk: "#e34948" }]);
 setInterval(() => {
-  if (!durum || durum.durdu) return;
+  if (!sehirAcik || !durum || durum.durdu) return;
   const o = durum.olcum;
   gArac.ekle([o.arac]); gHiz.ekle([o.ortHiz]); gTeslim.ekle([o.teslim]); gRota.ekle([o.rotaDegisimi, o.dusme]);
 }, 1000);
@@ -146,4 +148,12 @@ dinle("sehir", (d) => {
 sunumKur(bilgi, [
   { ad: "Sürüş ve fizik", aciklama: "Motoru kendiniz sürün; zemin, deprem, düşme ve fizik ayarları tuşlarla.", goster: ["tuslar", "surus"] },
   { ad: "Canlı şehir: trafik, bot, rota", aciklama: "Bir yola tıklayıp kapatın: rota süresi ve botların yolu nasıl değişiyor? Araç ve bot ayarlarını canlı değiştirin.", goster: ["arac", "sehir", "grafik"] },
-], { sonIslem: true });
+], {
+  sonIslem: true,
+  senaryolar: scenarioDeck(bilgi.scenarios),
+  secildi(goster) {
+    sehirAcik = goster.includes("sehir");
+    if (goster.includes("surus") && !f.hasAttribute("src")) yukle();
+    if (!goster.includes("surus") && f.hasAttribute("src")) f.removeAttribute("src");
+  },
+});

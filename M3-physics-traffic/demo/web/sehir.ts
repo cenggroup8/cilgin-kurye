@@ -1,21 +1,19 @@
-// Canlı şehir: gerçek M3 kodu (rota, trafik, bot, motor fiziği, çarpışma) ortak şehir planında.
+// Canlı şehir: gerçek M3 kodu (rota, trafik, bot, motor fiziği, çarpışma) M3 test şehri üzerinde.
 // M1 yerine yalnız paket verme ve teslim kuralı var (M3'ün testindeki m1Rules.ts ile aynı).
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fromContractPoint, toContractPoint } from "../../M3-physics-traffic/src/common/coords.js";
-import type { Obstacle } from "../../M3-physics-traffic/src/common/types.js";
-import { colliderSurface } from "../../M3-physics-traffic/src/physics/collide/index.js";
+import { fromContractPoint, toContractPoint } from "../../src/common/coords.js";
+import type { Obstacle } from "../../src/common/types.js";
+import { colliderSurface } from "../../src/physics/collide/index.js";
 import {
   addBike, BIKE_STAGES, COLLIDE_STAGES, createWorld, EMPTY_STAGES, stepPhysics,
-} from "../../M3-physics-traffic/src/physics/index.js";
-import { BotFleet } from "../../M3-physics-traffic/src/traffic/bots/index.js";
-import { graphFromCityPlan } from "../../M3-physics-traffic/src/traffic/graph/cityPlan.js";
-import { fromContractObstacles, heavyTrafficFromEffect, NpcTraffic, type CarHit, type ContractObstacle, type NpcCarPose } from "../../M3-physics-traffic/src/traffic/npc/index.js";
-import { RoutePlanner } from "../../M3-physics-traffic/src/traffic/routes/routePlanner.js";
-import { candidatePoints, DELIVERY_RADIUS_M, STOP_SPEED_MPS } from "../../M3-physics-traffic/test/traffic/bots/m1Rules.js";
-import { REPO } from "../ortak/kit.js";
+} from "../../src/physics/index.js";
+import { BotFleet } from "../../src/traffic/bots/index.js";
+import { graphFromCityPlan } from "../../src/traffic/graph/cityPlan.js";
+import { fromContractObstacles, heavyTrafficFromEffect, NpcTraffic, type CarHit, type ContractObstacle, type NpcCarPose } from "../../src/traffic/npc/index.js";
+import { RoutePlanner } from "../../src/traffic/routes/routePlanner.js";
+import { candidatePoints, DELIVERY_RADIUS_M, STOP_SPEED_MPS } from "../../test/traffic/bots/m1Rules.js";
+import { CITY_PLAN as plan } from "../../test/fakes/cityPlan.js";
 
-export const plan = JSON.parse(readFileSync(join(REPO, "contracts/city_plan.json"), "utf8"));
+
 const DT = 1 / 30;
 const CEZA_TIK = 90;
 const yuvarla = (v: number) => Math.round(v * 10) / 10;
@@ -52,7 +50,7 @@ export class Sehir {
 
   kur(): void {
     this.world = createWorld();
-    this.world.buildings = plan.buildings.map((b: { footprint: number[][] }) => b.footprint.map(([x, z]) => fromContractPoint(x!, z!)));
+    this.world.buildings = plan.buildings.map((b) => b.footprint.map(([x, z]) => fromContractPoint(x!, z!)));
     const s = plan.world.size_m;
     this.world.bounds = { minX: 0, maxX: s, minY: -s, maxY: 0 };
     this.world.graph = this.graph;
@@ -111,9 +109,9 @@ export class Sehir {
     const dugum = plan.stores[takim].node;
     const yol = this.rota.routeToCandidate(dugum, aday);
     const bos = this.bosRota.routeToCandidate(dugum, aday);
-    const c = plan.delivery_candidates.find((x: { id: number }) => x.id === aday);
+    const c = plan.delivery_candidates.find((candidate) => candidate.id === aday);
     const noktalar: number[][] = [];
-    if (yol) {
+    if (yol && c) {
       noktalar.push(nokta(this.graph.nodes[dugum]!));
       yol.edgeIds.forEach((id, i) => {
         const e = this.graph.edges[id]!;

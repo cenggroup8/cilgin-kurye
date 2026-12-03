@@ -10,7 +10,10 @@
     "dev:scene": "vite dev --port 5174 --strictPort",
     "phone:scene": "vite dev --port 5174 --strictPort --host",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "node tools/demo/cli.ts",
+    "demo:web": "node tools/demo/sunucu.ts",
+    "demo:live": "npm run demo:web"
   },
   "engines": {
     "node": ">=22.18"

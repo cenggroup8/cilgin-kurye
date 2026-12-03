@@ -1,5 +1,7 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
+import { serverError } from '../params/paramModel.ts';
+import { mockQuakeRadius } from '../ui/quakePreview.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
 
@@ -30,6 +32,7 @@ export function commandLabel(name: string): string {
 
 export interface TopbarOptions {
   confirmEnd?: () => boolean | Promise<boolean>;
+  onQuakeAccepted?: (args: { mag: number; zone: number }) => void;
 }
 
 export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) => void, options: TopbarOptions = {}) {
@@ -45,6 +48,19 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-command]');
   const quake = document.querySelector<HTMLFormElement>('#quake')!;
   const quakeButton = quake.querySelector<HTMLButtonElement>('button')!;
+  const quickQuake = document.querySelector<HTMLButtonElement>('#quake-quick')!;
+  const quickZone = document.querySelector<HTMLSelectElement>('#quake-quick-zone')!;
+  const quickPreset = document.querySelector<HTMLElement>('#quake-quick-preset')!;
+  const detailRadius = document.querySelector<HTMLElement>('#quake-detail-radius')!;
+  const detailZone = quake.querySelector<HTMLSelectElement>('select[name="zone"]')!;
+  quickZone.replaceChildren(...Array.from(detailZone.options, (option) => option.cloneNode(true)));
+  const radiusText = (select: HTMLSelectElement) => `Örnek yarıçap ${mockQuakeRadius(Number(select.value))} m`;
+  const showQuickPreset = () => { quickPreset.textContent = `Büyüklük 5 · ${radiusText(quickZone)}`; };
+  const showDetailRadius = () => { detailRadius.textContent = radiusText(detailZone); };
+  showQuickPreset();
+  showDetailRadius();
+  detailZone.addEventListener('change', showDetailRadius);
+  const quickQuakeFeedback = document.querySelector<HTMLElement>('#quake-quick-feedback')!;
   let currentPhase: Phase | undefined;
   let connected = false;
   let busy = false;
@@ -79,7 +95,9 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
       if (command === 'pause') button.hidden = currentPhase === 'paused';
       if (command === 'reset') button.hidden = currentPhase !== 'ended';
     }
-    quakeButton.disabled = busy || !connected || (currentPhase !== 'playing' && currentPhase !== 'paused');
+    const quakeDisabled = busy || !connected || (currentPhase !== 'playing' && currentPhase !== 'paused');
+    quakeButton.disabled = quickQuake.disabled = quakeDisabled;
+    quickZone.disabled = busy;
   }
 
   function updateState(state: AdminState) {
@@ -98,15 +116,18 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     boardStatus.textContent = board.connected ? 'Tahta bağlı' : 'Tahta bağlı değil';
   }
 
-  async function send(command: AdminCommand) {
+  async function send(command: AdminCommand, feedback?: HTMLElement) {
     if (!connected || busy) return;
     busy = true;
     updateButtons();
+    if (feedback) feedback.textContent = 'Gönderiliyor…';
     try {
       if (command.name === 'end' && !(await confirmEnd())) return;
       const response = await connection.command(command);
+      if (response.ok && command.name === 'quake') options.onQuakeAccepted?.(command.args);
       const label = commandLabel(command.name);
-      const message = response.ok ? `${label} · Kabul edildi` : `${label} · ${response.error}`;
+      const message = response.ok ? `${label} · Kabul edildi` : `${label} · ${serverError(response.error)}`;
+      if (feedback) feedback.textContent = response.ok ? 'Deprem başlatıldı.' : serverError(response.error);
       log({ time: Date.now(), message });
     } finally {
       busy = false;
@@ -124,6 +145,13 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
       name: 'quake',
       args: { mag: Number(fields.get('mag')), zone: Number(fields.get('zone')) },
     });
+  });
+  quickQuake.addEventListener('click', () => {
+    if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 5, zone: Number(quickZone.value) } }, quickQuakeFeedback);
+  });
+  quickZone.addEventListener('change', () => {
+    showQuickPreset();
+    quickQuakeFeedback.textContent = '';
   });
 
   return connection.subscribe((update) => {

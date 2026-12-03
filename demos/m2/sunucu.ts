@@ -18,14 +18,12 @@ import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import type { ControlInput } from "../../M2-network/src/queue/types.js";
 import { startM2Server, type M2Server } from "../../M2-network/src/server.js";
 import { demoBaslat } from "../ortak/kit.js";
-import { tanim } from "./tanim.js";
+import { M2_PORT, TAHTA_PORT, tanim } from "./tanim.js";
 import { m2Senaryolari } from "./senaryolar.js";
 
 /** Bilgisayardan bozuk mesaj yollayan geçici sahte telefonun anahtarı. */
 const HILECI = "demo-bot-hileci";
 const DIZIN = dirname(fileURLToPath(import.meta.url));
-const M2_PORT = Number(process.env.M2_PORT ?? 8080);
-const TAHTA_PORT = Number(process.env.BOARD_PORT ?? 47100);
 
 let qr = "";
 let server: M2Server;

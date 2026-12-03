@@ -44,6 +44,8 @@ the `M4-player-client` folder on its own.
 npm ci
 npm test
 npm run typecheck
+npm run demo        # five input/output scenarios in the terminal
+npm run demo:web    # scenario slides and the M4 demo panel on port 7004
 npm run dev         # phone page on port 5173; the game server is http://localhost:8080 (M2)
 npm run dev -- --replay   # full M4 demo, game code 123456
 npm run dev -- --replay --delay-ms 150 --loss 0.05
@@ -51,6 +53,15 @@ npm run dev -- --fake   # no game server: a small server that follows the contra
 npm run dev:scene   # standalone 3D driving scene on port 5174
 npm run build       # page and assets in dist/, for M2 to serve
 ```
+
+**Demo Senaryoları** covers the five M4 parts. The slides run the same scenarios as
+`npm run demo` and print the inputs, function calls and measured outputs in the terminal. Use
+`npm run demo -- prediction` to run one scenario. **Demo** opens the QR code
+and the desktop game. In this presentation, the client and server share a simple
+gas, brake and steering model. The motorcycle can drive through buildings, walls,
+cars and obstacles. The standalone `--replay` command runs the full bike physics.
+Set `DEMO_PORT` and
+`DEMO_GAME_PORT` to run a second copy alongside this one.
 
 `npm run dev` prints the address for a phone on the same Wi-Fi and a QR code of it: scan it with the
 phone camera. With `--replay` or `--fake` the QR code also carries the game code (`?code=123456`), so

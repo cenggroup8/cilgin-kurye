@@ -9,4 +9,6 @@ if errorlevel 1 (
   exit /b 1
 )
 node demo.mjs %*
+set "demo_exit=%errorlevel%"
 pause
+exit /b %demo_exit%

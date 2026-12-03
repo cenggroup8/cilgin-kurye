@@ -8,7 +8,7 @@ import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { tarayiciAc } from "./ortak/surec.mjs";
+import { portlariBosalt, tarayiciAc } from "./ortak/surec.mjs";
 
 const BURASI = dirname(fileURLToPath(import.meta.url));
 const DEPO = dirname(BURASI);
@@ -57,6 +57,15 @@ const portAcik = (port) => new Promise((ok) => {
   s.once("error", () => ok(false));
 });
 
+async function demoPortlariniBosalt(secim) {
+  if (secim === "m5") return portlariBosalt([M5_PORT]);
+  const tanimYolu = secim === "m3" ? "../M3-physics-traffic/demo/web/tanim.ts"
+    : secim === "m4" ? "../M4-player-client/tools/demo/tanim.ts" : `./${secim}/tanim.ts`;
+  const { tanim, ekPortlar } = await import(tanimYolu);
+  const port = Number(process.env.DEMO_PORT ?? tanim.port);
+  await portlariBosalt([port, ...(ekPortlar?.tcp ?? [])], ekPortlar?.udp);
+}
+
 /** Çalışan demoyu bekler. Ctrl+C aynı pencereden demoya da ulaşır; kapanışı o yapar. */
 function bekle(cocuk) {
   process.on("SIGINT", () => {});
@@ -66,18 +75,36 @@ function bekle(cocuk) {
 }
 
 const secim = (process.argv[2] ?? (await sec())).toLowerCase();
+if (!Object.hasOwn(DEMOLAR, secim)) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 const demo = DEMOLAR[secim];
-if (!demo) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 
-paketler("demos");
+if (secim === "m3") {
+  const [klasor] = demo.paket;
+  paketler(klasor);
+  const terminal = process.argv[3] === "--step";
+  if (!terminal) await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
+  const komut = terminal ? "npm run demo -- --step" : "npm run demo:web";
+  const sonuc = spawnSync(komut, { cwd: join(DEPO, klasor), shell: true, stdio: "inherit" });
+  if (sonuc.error) bitir(sonuc.error.message);
+  process.exit(sonuc.status ?? 1);
+}
+
+if (secim !== "m4") paketler("demos");
 for (const k of demo.paket) paketler(k);
 
-if (secim === "m5") {
+const m5Klasoru = join(DEPO, "M5-admin-panel");
+if (secim === "m5" && spawnSync("npm run build", { cwd: m5Klasoru, shell: true, stdio: "inherit" }).status !== 0) {
+  bitir("M5 paneli derlenemedi.");
+}
+await demoPortlariniBosalt(secim).catch((hata) => bitir(hata.message));
+
+if (secim === "m4") {
+  bekle(spawn(process.execPath, ["tools/demo/sunucu.ts"], {
+    cwd: join(DEPO, demo.paket[0]), stdio: "inherit", env: { ...process.env, DEMO_OPEN: AC ? "1" : "0" },
+  }));
+} else if (secim === "m5") {
   // M5-2'nin kendi demo sayfası: kendi komutuyla derlenir ve sunulur.
-  const klasor = join(DEPO, "M5-admin-panel");
-  if (await portAcik(M5_PORT)) bitir(`M5 demosu zaten açık (port ${M5_PORT} kullanımda). Önce eski pencereyi kapatın.`);
-  if (spawnSync("npm run build", { cwd: klasor, shell: true, stdio: "inherit" }).status !== 0) bitir("M5 paneli derlenemedi.");
-  const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: klasor, stdio: "inherit" });
+  const sunucu = spawn(process.execPath, ["test/fake-server/server.ts", "--port", String(M5_PORT)], { cwd: m5Klasoru, stdio: "inherit" });
   bekle(sunucu);
   for (let i = 0; i < 60; i++) {
     if (await portAcik(M5_PORT)) {

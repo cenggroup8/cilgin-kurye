@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Parameter } from '../../src/comm/protocol.ts';
-import { cellKey, checkValue, layout, placeOf, rowLabel, serverError, stepOf } from '../../src/params/paramModel.ts';
+import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, stepOf } from '../../src/params/paramModel.ts';
 import { m1Params } from '../fake-server/fakeServer.ts';
 
 const list = m1Params();
@@ -19,6 +19,18 @@ test('obstacles: one row per type with frequency and duration', () => {
   assert.deepEqual(table.rows, ['heavy_traffic', 'road_work', 'accident', 'puddle']);
   assert.deepEqual(table.columns.slice(0, 2), ['rate_per_min', 'duration_s']);
   assert.equal(table.cells.get(cellKey('puddle', 'duration_s'))?.name, 'obstacles.puddle.duration_s');
+});
+
+test('the current catalogue has Turkish field and table labels', () => {
+  for (const section of layout(list)) {
+    for (const param of section.fields) {
+      assert.notEqual(fieldLabel(param.name, param.label), param.label, param.name);
+      assert.notEqual(fieldLabel(param.name), param.name);
+    }
+    for (const row of section.table?.rows ?? []) assert.notEqual(rowLabel(section.group, row), row);
+    for (const column of section.table?.columns ?? []) assert.notEqual(columnLabel(column), column);
+  }
+  assert.equal(fieldLabel('physics.wind', 'Rüzgâr'), 'Rüzgâr');
 });
 
 test('network: one row per player and one for the board, with delay, jitter, loss and the frame rate limit', () => {

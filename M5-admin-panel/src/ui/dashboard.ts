@@ -1,5 +1,6 @@
 import { eventItem } from './eventItem.ts';
-import { formatNumber, OBSTACLE_LABELS, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import { areaSparkline } from './sparkline.ts';
 import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
@@ -153,7 +154,14 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const parts: Node[] = [list];
     if (c && c.obstacles.size > 0) {
       const chips = el('p', 'chips');
-      for (const [type, n] of c.obstacles) chips.append(el('span', 'chip', `${OBSTACLE_LABELS[type] ?? type}: ${n}`));
+      for (const [type, n] of c.obstacles) {
+        const { label, icon } = obstacleAppearance(type);
+        const glyph = el('span', 'map-tool-icon', icon);
+        glyph.setAttribute('aria-hidden', 'true');
+        const chip = el('span', 'chip obstacle-chip');
+        chip.append(glyph, `${label}: ${n}`);
+        chips.append(chip);
+      }
       parts.push(chips);
     }
     entity.replaceChildren(...parts);
@@ -198,13 +206,11 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     eq.replaceChildren(eqIntro, bars, eqScale);
   }
 
-  // ── Earthquake card: built once, so a keyboard focus on its link is never lost ──
+  // ── Earthquake card ──
   const quakeState = el('p', 'quake-state');
   const quakeLast = el('p', 'quake-detail');
   const quakeBoard = el('p', 'quake-detail');
-  const quakeGo = el('a', 'link quake-go', 'Deprem paneline git');
-  quakeGo.href = '#/deprem';
-  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard, quakeGo);
+  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard);
   const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
   function renderQuake() {
@@ -212,8 +218,8 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const canStart = phaseNow === 'playing' || phaseNow === 'paused';
     const b = store.board;
     const last = b?.quake;
-    setText(quakeState, !store.state ? 'Durum bekleniyor'
-      : canStart ? 'Şu an başlatılabilir' : 'Oyun sürerken ya da duraklatılmışken başlatılabilir');
+    setText(quakeState, store.status !== 'connected' ? 'Sunucu bağlantısı bekleniyor.'
+      : canStart ? '' : 'Oyun sürerken ya da duraklatılmışken başlatılabilir.');
     setText(quakeLast, last
       ? `Son deprem: büyüklük ${formatNumber(last.mag)}, ${last.zone < 0 ? 'tüm tahta' : `bölge ${last.zone}`}`
       : 'Bu oturumda deprem olmadı.');

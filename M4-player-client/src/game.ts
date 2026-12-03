@@ -7,7 +7,9 @@ import { createGameView } from './screens/hud/game-view.ts';
 import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
-export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, replay: boolean) {
+export function mountGame(
+  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { replay, presentation }: { replay: boolean; presentation: boolean },
+) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
@@ -93,7 +95,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
       const response = await fetch('./city_plan.json');
       if (!response.ok) throw new Error('City plan could not be loaded');
       const plan: CityPlan & WorldPlan = await response.json();
-      predictor = new BikePredictor(plan);
+      predictor = new BikePredictor(plan, presentation);
       ready = false;
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);

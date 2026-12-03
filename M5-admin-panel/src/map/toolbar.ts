@@ -1,39 +1,24 @@
 // Toolbar for the admin map tools (M5-3).
 
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
+import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
+import type { CommandResult, Parameter } from '../comm/protocol.ts';
+import { fieldLabel } from '../params/paramModel.ts';
 
 export interface ToolbarCallbacks {
   onToolChange(tool: ToolType): void;
-  onDensityChange(value: number): void;
+  onDensityChange(value: number): Promise<CommandResult>;
 }
 
 export interface ToolbarHandle {
   setPlayerList(players: readonly { id: number; team: number }[]): void;
+  setDensityParam(param: Parameter | undefined): void;
+  setDensityValue(value: number): void;
+  setConnected(connected: boolean): void;
   getSelectedPlayer(): number | null;
   getActiveTool(): ToolType;
   element: HTMLElement;
 }
-
-const OBSTACLE_LABELS: Record<ObstacleType, string> = {
-  heavy_traffic: 'Yoğun trafik',
-  road_work: 'Yol çalışması',
-  accident: 'Kaza',
-  puddle: 'Su birikintisi',
-};
-
-const OBSTACLE_ICONS: Record<ObstacleType, string> = {
-  heavy_traffic: '▲',
-  road_work: '◆',
-  accident: '●',
-  puddle: '◉',
-};
-
-const OBSTACLE_BTN_COLORS: Record<ObstacleType, string> = {
-  heavy_traffic: '#fdd835',
-  road_work: '#ff9800',
-  accident: '#f44336',
-  puddle: '#42a5f5',
-};
 
 export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   let activeTool: ToolType = { kind: 'none' };
@@ -44,105 +29,171 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Harita araçları');
 
+  const tools = document.createElement('div');
+  tools.className = 'map-tools';
+  const settings = document.createElement('div');
+  settings.className = 'map-settings';
+  const playerTools = document.createElement('div');
+  playerTools.className = 'map-player-tools';
+  settings.append(playerTools);
+  bar.append(tools, settings);
+
   const buttons: HTMLButtonElement[] = [];
 
-  function setActive(tool: ToolType): void {
+  function setActive(tool: ToolType, selected?: HTMLButtonElement): void {
     activeTool = tool;
-    for (const btn of buttons) btn.classList.remove('active');
+    for (const btn of buttons) {
+      btn.classList.toggle('active', btn === selected);
+      btn.setAttribute('aria-pressed', String(btn === selected));
+    }
     callbacks.onToolChange(tool);
   }
 
-  function addButton(label: string, icon: string, color: string, onClick: () => void): HTMLButtonElement {
+  function addButton(group: HTMLElement, label: string, icon: string, color: string, onClick: () => void): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.title = label;
-    btn.textContent = icon;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', 'false');
+    const glyph = document.createElement('span');
+    glyph.className = 'map-tool-icon';
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.textContent = icon;
+    btn.append(glyph);
+    btn.append(label);
     btn.style.setProperty('--tool-color', color);
     btn.addEventListener('click', onClick);
     buttons.push(btn);
-    bar.appendChild(btn);
+    group.appendChild(btn);
     return btn;
   }
 
   // ── Brush buttons (4 obstacle types) ──
-  const brushBtns = new Map<ObstacleType, HTMLButtonElement>();
   for (const type of OBSTACLE_TYPES) {
-    const btn = addButton(OBSTACLE_LABELS[type], OBSTACLE_ICONS[type], OBSTACLE_BTN_COLORS[type], () => {
+    const { label, icon, color } = OBSTACLE_APPEARANCE[type];
+    const btn = addButton(tools, label, icon, color, () => {
       if (activeTool.kind === 'brush' && activeTool.obstacle === type) {
         setActive({ kind: 'none' });
       } else {
-        setActive({ kind: 'brush', obstacle: type });
         lastBrushType = type;
-        btn.classList.add('active');
+        setActive({ kind: 'brush', obstacle: type }, btn);
       }
     });
-    brushBtns.set(type, btn);
   }
 
-  // ── Separator ──
-  const sep1 = document.createElement('span');
-  sep1.className = 'toolbar-sep';
-  bar.appendChild(sep1);
-
   // ── Eraser ──
-  const eraserBtn = addButton('Silgi', '✕', '#e0e0e0', () => {
+  const eraserBtn = addButton(tools, 'Silgi', '✕', '#e0e0e0', () => {
     if (activeTool.kind === 'eraser') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'eraser' });
-      eraserBtn.classList.add('active');
+      setActive({ kind: 'eraser' }, eraserBtn);
     }
   });
 
   // ── Close road ──
-  const closeBtn = addButton('Yolu kapat', '⊘', '#ff9800', () => {
+  const closeBtn = addButton(tools, 'Yolu kapat', '⛔', '#ff7875', () => {
     if (activeTool.kind === 'close_road') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'close_road' });
-      closeBtn.classList.add('active');
+      setActive({ kind: 'close_road' }, closeBtn);
     }
   });
 
   // ── Obstacle ahead ──
-  const aheadBtn = addButton('Oyuncunun önüne', '⇥', '#ce93d8', () => {
+  const aheadBtn = addButton(playerTools, 'Oyuncunun önüne', '⇥', '#ce93d8', () => {
     if (activeTool.kind === 'obstacle_ahead') {
       setActive({ kind: 'none' });
     } else {
-      setActive({ kind: 'obstacle_ahead', obstacle: lastBrushType });
-      aheadBtn.classList.add('active');
+      setActive({ kind: 'obstacle_ahead', obstacle: lastBrushType }, aheadBtn);
     }
   });
 
   // ── Player dropdown (for obstacle_ahead) ──
   const playerSelect = document.createElement('select');
   playerSelect.className = 'map-player-select';
-  playerSelect.title = 'Oyuncu seç';
-  bar.appendChild(playerSelect);
-
-  // ── Separator ──
-  const sep2 = document.createElement('span');
-  sep2.className = 'toolbar-sep';
-  bar.appendChild(sep2);
+  playerSelect.setAttribute('aria-label', 'Oyuncu seç');
+  playerTools.appendChild(playerSelect);
+  let playerListKey: string | undefined;
 
   // ── Traffic density slider ──
+  const density = document.createElement('div');
+  density.className = 'map-density';
   const densityLabel = document.createElement('label');
-  densityLabel.className = 'map-density';
-  densityLabel.textContent = 'Trafik: ';
+  densityLabel.htmlFor = 'map-traffic';
+  densityLabel.textContent = fieldLabel('physics.npc_count');
   const densityInput = document.createElement('input');
   densityInput.type = 'range';
-  densityInput.min = '0';
-  densityInput.max = '60';
-  densityInput.value = '20';
-  densityInput.title = 'NPC araç sayısı';
-  densityInput.addEventListener('change', () => {
-    callbacks.onDensityChange(Number(densityInput.value));
+  densityInput.id = densityLabel.htmlFor;
+  const densityOutput = document.createElement('output');
+  densityOutput.htmlFor.add(densityInput.id);
+  density.append(densityLabel, densityInput, densityOutput);
+  settings.appendChild(density);
+
+  let densityParam: Parameter | undefined;
+  let connected = false;
+  let editing = false;
+  let sending = false;
+  let densityRequest = 0;
+
+  function showDensity(): void {
+    const { valueAsNumber: value } = densityInput;
+    const fill = densityParam ? (value - densityParam.min) / (densityParam.max - densityParam.min || 1) : 0;
+    densityInput.style.setProperty('--fill', `${fill * 100}%`);
+    densityOutput.value = densityParam ? String(value) : '—';
+  }
+
+  function syncDensity(): void {
+    densityInput.disabled = !densityParam || !connected;
+    if (densityParam && !editing && !sending) densityInput.value = String(densityParam.value);
+    showDensity();
+  }
+
+  densityInput.addEventListener('input', () => {
+    editing = true;
+    showDensity();
   });
-  densityLabel.appendChild(densityInput);
-  bar.appendChild(densityLabel);
+  densityInput.addEventListener('blur', () => {
+    editing = false;
+    syncDensity();
+  });
+  densityInput.addEventListener('change', async () => {
+    editing = false;
+    const param = densityParam;
+    const value = densityInput.valueAsNumber;
+    if (!param || (!sending && value === param.value)) {
+      syncDensity();
+      return;
+    }
+    const request = ++densityRequest;
+    sending = true;
+    const result = await callbacks.onDensityChange(value);
+    if (request !== densityRequest) return;
+    if (result.ok && densityParam === param) densityParam = { ...param, value };
+    sending = false;
+    syncDensity();
+  });
+  syncDensity();
 
   return {
     element: bar,
+    setConnected(value) {
+      connected = value;
+      if (!connected) editing = false;
+      syncDensity();
+    },
+    setDensityParam(param) {
+      densityParam = param;
+      if (param) {
+        densityInput.min = String(param.min);
+        densityInput.max = String(param.max);
+      }
+      syncDensity();
+    },
+    setDensityValue(value) {
+      if (!densityParam) return;
+      densityParam = { ...densityParam, value };
+      syncDensity();
+    },
     getActiveTool(): ToolType {
       return activeTool;
     },
@@ -151,6 +202,9 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       return v === '' ? null : Number(v);
     },
     setPlayerList(players: readonly { id: number; team: number }[]): void {
+      const key = players.map(({ id, team }) => `${id}:${team}`).join(',');
+      if (key === playerListKey) return;
+      playerListKey = key;
       const prev = playerSelect.value;
       playerSelect.replaceChildren();
       if (players.length === 0) {

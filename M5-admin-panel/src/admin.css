@@ -392,7 +392,7 @@
 .ck-admin .map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .ck-admin .map-stage.has-road .map-canvas { cursor: crosshair; }
 .ck-admin .map-loupe {
-  position: absolute; top: 0; left: 0; pointer-events: none; overflow: hidden; border-radius: 50%;
+  position: absolute; top: 0; left: 0; pointer-events: none; overflow: hidden; border-radius: 16px;
   background: var(--map-bg); box-shadow: 0 6px 22px #000b;
 }
 .ck-admin .map-lens { display: block; width: 100%; height: 100%; }
@@ -436,7 +436,22 @@
 .ck-admin .toolbar-sep { width: 1px; height: 1.6rem; background: var(--edge-2); }
 .ck-admin .map-player-select { width: auto; min-height: 2.5rem; padding: 4px 8px; font-size: .85rem; }
 .ck-admin .map-density { display: flex; align-items: center; gap: var(--s2); font-size: .85rem; color: var(--ink-2); }
-.ck-admin .map-density input[type="range"] { width: 7rem; }
+.ck-admin .map-density output { min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+.ck-admin .map-density input[type="range"] {
+  width: 7rem;
+  background: linear-gradient(90deg, var(--coral) 0 var(--fill), var(--edge-2) var(--fill) 100%)
+    center / calc(100% - 20px) 8px no-repeat;
+}
+.ck-admin .map-density input::-webkit-slider-runnable-track { background: none; box-shadow: none; }
+.ck-admin .map-density input::-moz-range-track { background: none; }
+.ck-admin .map-density input::-moz-range-progress { background: none; }
+.ck-admin .map-density input::-webkit-slider-thumb {
+  box-sizing: border-box; border-color: var(--coral); box-shadow: 0 0 0 3px #ff6b7233;
+}
+.ck-admin .map-density input::-moz-range-thumb {
+  box-sizing: border-box; width: 20px; height: 20px; border-color: var(--coral); box-shadow: 0 0 0 3px #ff6b7233;
+}
+.ck-admin .map-density input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
 
 /* ── Earthquake page ────────────────────────────────────────────────────── */
 .ck-admin .quake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: var(--s4); }

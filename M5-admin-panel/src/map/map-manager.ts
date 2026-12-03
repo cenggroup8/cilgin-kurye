@@ -9,8 +9,10 @@ import { MapRenderer } from './renderer.ts';
 import { createToolbar, type ToolbarHandle } from './toolbar.ts';
 import type { HitResult, ToolType } from './types.ts';
 
-const LENS_SIZE = 176;
+const LENS_SIZE = 208;
+const LENS_INSET = 6;
 const LENS_ZOOM = 4;
+const TRAFFIC_PARAM = 'physics.npc_count';
 
 export function initMapManager(
   container: HTMLElement,
@@ -25,7 +27,6 @@ export function initMapManager(
   canvas.className = 'map-canvas';
   const loupe = document.createElement('div');
   loupe.className = 'map-loupe';
-  loupe.style.width = loupe.style.height = `${LENS_SIZE}px`;
   loupe.setAttribute('aria-hidden', 'true');
   loupe.hidden = true;
   const lens = document.createElement('canvas');
@@ -41,9 +42,7 @@ export function initMapManager(
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
     onToolChange: () => { /* hover will update on next draw */ },
-    onDensityChange: (value) => {
-      connection.command({ name: 'param_set', args: { name: 'physics.npc_count', value } });
-    },
+    onDensityChange: (value) => connection.command({ name: 'param_set', args: { name: TRAFFIC_PARAM, value } }),
   });
 
   container.prepend(toolbar.element);
@@ -56,12 +55,17 @@ export function initMapManager(
 
   // ── Connection subscription ─────────────────────────────────────
   const unsub = connection.subscribe((event) => {
-    if (event.t === 'snapshot') {
+    if (event.t === 'snapshot' || event.t === 'state') {
       latestState = event.state;
       toolbar.setPlayerList(event.state.players);
-    } else if (event.t === 'state') {
-      latestState = event.state;
-      toolbar.setPlayerList(event.state.players);
+    }
+    if (event.t === 'snapshot' || event.t === 'params') {
+      const params = event.t === 'snapshot' ? event.params : event.list;
+      toolbar.setDensityParam(params.find((p) => p.name === TRAFFIC_PARAM));
+    } else if (event.t === 'param' && event.name === TRAFFIC_PARAM) {
+      toolbar.setDensityValue(event.value);
+    } else if (event.t === 'connection') {
+      toolbar.setConnected(event.status === 'connected');
     }
   });
 
@@ -94,7 +98,15 @@ export function initMapManager(
     stage.classList.toggle('has-road', hoverHit !== null);
     if (!lensContext) return;
 
-    const backingSize = Math.round(LENS_SIZE * (window.devicePixelRatio || 1));
+    const size = Math.min(LENS_SIZE, Math.floor(Math.min(rect.width, rect.height)) - LENS_INSET * 2);
+    if (size <= 0) {
+      loupe.hidden = true;
+      return;
+    }
+    // Move the frame inwards at the edge while keeping the hovered point at its optical centre.
+    const left = Math.max(LENS_INSET, Math.min(x - size / 2, rect.width - size - LENS_INSET));
+    const top = Math.max(LENS_INSET, Math.min(y - size / 2, rect.height - size - LENS_INSET));
+    const backingSize = Math.round(size * (window.devicePixelRatio || 1));
     if (lens.width !== backingSize || lens.height !== backingSize) lens.width = lens.height = backingSize;
     renderer.drawMagnified(lensContext, point, LENS_ZOOM, latestState, hoverHit);
     if (hoverHit) {
@@ -103,7 +115,8 @@ export function initMapManager(
       if (lensLabel.textContent !== label) lensLabel.textContent = label;
     }
     lensLabel.hidden = hoverHit === null;
-    loupe.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    loupe.style.width = loupe.style.height = `${size}px`;
+    loupe.style.transform = `translate(${left}px, ${top}px)`;
     loupe.hidden = false;
   }
 

@@ -2,14 +2,18 @@
 
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
 import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
+import type { CommandResult, Parameter } from '../comm/protocol.ts';
 
 export interface ToolbarCallbacks {
   onToolChange(tool: ToolType): void;
-  onDensityChange(value: number): void;
+  onDensityChange(value: number): Promise<CommandResult>;
 }
 
 export interface ToolbarHandle {
   setPlayerList(players: readonly { id: number; team: number }[]): void;
+  setDensityParam(param: Parameter | undefined): void;
+  setDensityValue(value: number): void;
+  setConnected(connected: boolean): void;
   getSelectedPlayer(): number | null;
   getActiveTool(): ToolType;
   element: HTMLElement;
@@ -111,23 +115,85 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   bar.appendChild(sep2);
 
   // ── Traffic density slider ──
+  const density = document.createElement('div');
+  density.className = 'map-density';
   const densityLabel = document.createElement('label');
-  densityLabel.className = 'map-density';
-  densityLabel.textContent = 'Trafik: ';
+  densityLabel.htmlFor = 'map-traffic';
+  densityLabel.textContent = 'Trafik';
   const densityInput = document.createElement('input');
   densityInput.type = 'range';
-  densityInput.min = '0';
-  densityInput.max = '60';
-  densityInput.value = '20';
+  densityInput.id = densityLabel.htmlFor;
   densityInput.title = 'NPC araç sayısı';
-  densityInput.addEventListener('change', () => {
-    callbacks.onDensityChange(Number(densityInput.value));
+  const densityOutput = document.createElement('output');
+  densityOutput.htmlFor.add(densityInput.id);
+  density.append(densityLabel, densityInput, densityOutput);
+  bar.appendChild(density);
+
+  let densityParam: Parameter | undefined;
+  let connected = false;
+  let editing = false;
+  let sending = false;
+  let densityRequest = 0;
+
+  function showDensity(): void {
+    const { valueAsNumber: value } = densityInput;
+    const fill = densityParam ? (value - densityParam.min) / (densityParam.max - densityParam.min || 1) : 0;
+    densityInput.style.setProperty('--fill', `${fill * 100}%`);
+    densityOutput.value = densityParam ? String(value) : '—';
+  }
+
+  function syncDensity(): void {
+    densityInput.disabled = !densityParam || !connected;
+    if (densityParam && !editing && !sending) densityInput.value = String(densityParam.value);
+    showDensity();
+  }
+
+  densityInput.addEventListener('input', () => {
+    editing = true;
+    showDensity();
   });
-  densityLabel.appendChild(densityInput);
-  bar.appendChild(densityLabel);
+  densityInput.addEventListener('blur', () => {
+    editing = false;
+    syncDensity();
+  });
+  densityInput.addEventListener('change', async () => {
+    editing = false;
+    const param = densityParam;
+    const value = densityInput.valueAsNumber;
+    if (!param || (!sending && value === param.value)) {
+      syncDensity();
+      return;
+    }
+    const request = ++densityRequest;
+    sending = true;
+    const result = await callbacks.onDensityChange(value);
+    if (request !== densityRequest) return;
+    if (result.ok && densityParam === param) densityParam = { ...param, value };
+    sending = false;
+    syncDensity();
+  });
+  syncDensity();
 
   return {
     element: bar,
+    setConnected(value) {
+      connected = value;
+      if (!connected) editing = false;
+      syncDensity();
+    },
+    setDensityParam(param) {
+      densityParam = param;
+      if (param) {
+        densityInput.min = String(param.min);
+        densityInput.max = String(param.max);
+      }
+      syncDensity();
+    },
+    setDensityValue(value) {
+      if (!densityParam) return;
+      densityParam = { ...densityParam, value };
+      syncDensity();
+    },
     getActiveTool(): ToolType {
       return activeTool;
     },

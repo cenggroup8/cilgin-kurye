@@ -8,7 +8,6 @@ import { createConnection } from "node:net";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { tarayiciAc } from "./ortak/surec.mjs";
 
 const BURASI = dirname(fileURLToPath(import.meta.url));
 const DEPO = dirname(BURASI);
@@ -69,6 +68,14 @@ const secim = (process.argv[2] ?? (await sec())).toLowerCase();
 const demo = DEMOLAR[secim];
 if (!demo) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 
+if (secim === "m3") {
+  const [klasor] = demo.paket;
+  paketler(klasor);
+  const sonuc = spawnSync("npm run demo", { cwd: join(DEPO, klasor), shell: true, stdio: "inherit" });
+  if (sonuc.error) bitir(sonuc.error.message);
+  process.exit(sonuc.status ?? 1);
+}
+
 paketler("demos");
 for (const k of demo.paket) paketler(k);
 
@@ -83,7 +90,10 @@ if (secim === "m5") {
     if (await portAcik(M5_PORT)) {
       const adres = `http://localhost:${M5_PORT}/demo`;
       console.log(`\nSunum sayfası: ${adres}\nKapatmak için Ctrl+C\n`);
-      if (AC) tarayiciAc(adres);
+      if (AC) {
+        const { tarayiciAc } = await import("./ortak/surec.mjs");
+        tarayiciAc(adres);
+      }
       break;
     }
     await new Promise((ok) => setTimeout(ok, 500));

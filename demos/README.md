@@ -1,7 +1,6 @@
 # Modül demoları
 
-4 Aralık modül demosu için her modülün ayrı demosu. Her demo tek başına çalışır ve modülün
-depodaki gerçek kodunu kullanır; modül klasörlerindeki hiçbir dosya değiştirilmez.
+4 Aralık modül demosu için her modülün ayrı demosu. Demolar ilgili modülün depodaki gerçek kodunu kullanır.
 
 ## Açmak
 
@@ -13,9 +12,9 @@ Gereken: **Node.js 24** (LTS). Başka bir şey kurmaya gerek yok.
 | macOS | `Demo.command` dosyasına çift tıkla |
 | Terminal (hepsi) | `node demo.mjs` (ya da doğrudan `node demo.mjs m2`) |
 
-Açılan pencerede modül numarasını (1–6) yaz. Tarayıcı kendiliğinden açılır. İlk açılışta eksik
-paketler kurulur (internet gerekir). Kapatmak için pencerede Ctrl+C. İkinci bir demo için
-dosyayı yeniden aç.
+Açılan pencerede modül numarasını (1–6) yaz. M3 sonuçları terminale yazar ve tamamlanınca biter.
+Diğer demolar tarayıcıda açılır. İlk açılışta eksik paketler kurulur (internet gerekir).
+Açık kalan bir demoyu Ctrl+C ile kapatabilirsin.
 
 ## Demolar
 
@@ -23,14 +22,18 @@ dosyayı yeniden aç.
 |---|---|---|
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
-| 3 (M3) | http://localhost:7003 | Sürüş ve fizik; canlı şehirde trafik, bot ve rota |
+| 3 (M3) | Terminal | Sürüş ve tahmin, çarpışma ve zemin, rota, NPC trafiği, bot teslimatı |
 | 4 (M4) | http://localhost:7004 + telefon | Gerçek telefon oyunu ve kötü ağ denemesi |
 | 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
 
-M1, M2, M3, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
+M1, M2, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül → çıktı) ve **Demo**
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
+
+M3 için doğrudan `node demo.mjs m3` kullanılabilir. Modül klasöründe `npm ci` ardından
+`npm run demo` aynı beş senaryoyu çalıştırır. Tek senaryo için örneğin `npm run demo -- bots`.
+Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#terminal-demo).
 
 ## Sunumdan önce
 
@@ -51,9 +54,8 @@ kategori değiştirir.
   eder. Ayar grafikleri gerçek M1 sınıflarının ayrı bir kopyasıyla çizilir.
 - **M2:** oyunun yerinde `M2-network/test/fakes/fakeM1.ts` var; ağ kötüleştirme yalnız tahta
   bağlantısında.
-- **M3:** canlı şehirde M1 yerine yalnız paket verme ve teslim kuralı var; bot rotası yalnız
-  engeller değişince yeniden hesaplanır (yol hızları her tikte verilince botlar teslimat
-  yapamıyordu).
+- **M3:** şehir planı modülün test verisidir. Bot senaryosu mevcut paket verme ve teslimat
+  test düzeneğini kullanır.
 - **M4, M5:** oyun sunucusu yerine modülün kendi sahte sunucusu.
 - **M6:** ESP32 paneli firmware'in kopya çizim kodunu kullanır; motor ve sensör bağlı değil.
 
@@ -63,7 +65,7 @@ kategori değiştirir.
 demos/
   demo.mjs, Demo.bat, Demo.command   başlatıcı
   ortak/                             sayfa iskeleti, grafik, harita, küçük sunucu
-  m1/ m2/ m3/ m4/ m6/                her demonun sunucusu ve sayfası
+  m1/ m2/ m4/ m6/                    demo sunucuları ve sayfaları
 ```
 
-M5'in klasörü yok: sayfası `M5-admin-panel/test/fake-server/` içinde.
+M3 senaryoları `M3-physics-traffic/demo/` içinde. M5 sayfası `M5-admin-panel/test/fake-server/` içinde.

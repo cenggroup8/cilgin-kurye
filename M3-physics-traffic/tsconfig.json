@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "debug"]
+  "include": ["src", "test", "debug", "demo"]
 }

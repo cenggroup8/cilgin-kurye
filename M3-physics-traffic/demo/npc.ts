@@ -3,7 +3,7 @@ import type { Obstacle } from '../src/common/types.js';
 import { heavyTrafficFromEffect, NpcTraffic, roadSpeeds, type NpcCarPose } from '../src/traffic/npc/index.js';
 import { makeGridGraph } from '../test/fakes/fakeRoadGraph.js';
 import { player, run } from '../test/traffic/npc/helpers.js';
-import { bar, decimal, section, table } from './report.js';
+import { bar, decimal, type Report } from './report.js';
 
 const ROAD = 33;
 const SEED = 7;
@@ -50,14 +50,14 @@ function following(stoppedMotorcycle: boolean) {
   return { id: nearest.id, distance, speed: nearest.speed };
 }
 
-export function npc() {
-  section(`Yol #${ROAD} üzerinde akış`, `${SECONDS} simülasyon saniyesi · Tohum ${SEED} · 10. saniyeden sonra 1 Hz ölçüm`);
+export function npc(report: Report) {
+  report.section(`Yol #${ROAD} üzerinde akış`, `${SECONDS} simülasyon saniyesi · Tohum ${SEED} · 10. saniyeden sonra 1 Hz ölçüm`);
   const low = traffic(20, []);
   const normal = traffic(30, []);
   const jam = traffic(30, [{ id: 1, type: 'heavyTraffic', roadId: ROAD }], 0.75);
   const closed = traffic(30, [{ id: 2, type: 'roadWork', roadId: ROAD }]);
   const maxMeanSpeed = Math.max(low.mean ?? 0, normal.mean ?? 0, jam.mean ?? 0);
-  table(['Yol girdisi', 'NPC hedefi', 'Şehirde', 'Yolda maks.', 'Ort. m/s', 'Hız'], [
+  report.table(['Yol girdisi', 'NPC hedefi', 'Şehirde', 'Yolda maks.', 'Ort. m/s', 'Hız'], [
     { label: 'Açık', target: 20, ...low },
     { label: 'Açık', target: 30, ...normal },
     { label: 'Yoğunluk 0,75', target: 30, ...jam },
@@ -70,10 +70,10 @@ export function npc() {
     normal.mean !== null && jam.mean < normal.mean && closed.peakCarsOnRoad === 0,
     'Araç sayısı, yoğunluk veya yol kapatma beklenen trafik çıktısını vermedi.');
 
-  section('Aynı şeritte takip', 'Ölçüm noktası X=75, Y=−1,75 m · Tohum 4 · 120 NPC');
+  report.section('Aynı şeritte takip', 'Ölçüm noktası X=75, Y=−1,75 m · Tohum 4 · 120 NPC');
   const free = following(false);
   const stopped = following(true);
-  table(['Şerit girdisi', 'En yakın NPC', 'Mesafe m', 'O andaki hız m/s'], [
+  report.table(['Şerit girdisi', 'En yakın NPC', 'Mesafe m', 'O andaki hız m/s'], [
     ['Motosiklet yok', String(free.id), decimal(free.distance), decimal(free.speed)],
     ['Duran motosiklet', String(stopped.id), decimal(stopped.distance), decimal(stopped.speed)],
   ]);

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M3 demo</title><link rel="stylesheet" href="/demo/web/ortak.css"><link rel="stylesheet" href="/demo/web/scenarios.css">
+<style>
+#surus { height: 66vh; min-height: 480px; }
+.tuslar3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tuslar3 > div { background: var(--zemin); border-radius: 12px; padding: 10px 14px; }
+.tuslar3 h4 { margin: 0 0 6px; } .tuslar3 p { margin: 4px 0; font-size: 14.5px; }
+kbd { display: inline-block; min-width: 26px; text-align: center; background: #fff; border: 1px solid #c5ccd5; border-bottom-width: 3px; border-radius: 6px; padding: 0 6px; font: 600 13px ui-monospace, Menlo, monospace; margin-right: 3px; }
+.sehirli { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .sehirli { grid-template-columns: 1fr; } }
+canvas.sehir { cursor: crosshair; }
+.aracbar .satir { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.kaydirac { display: grid; grid-template-columns: 150px 1fr 56px; gap: 10px; align-items: center; margin: 6px 0; font-size: 14.5px; }
+.kaydirac b { text-align: right; font-variant-numeric: tabular-nums; }
+.aciklamasatir { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--soluk); margin-top: 8px; }
+.aciklamasatir i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
+#rotaSonuc { font-size: 17px; } #rotaSonuc b { font-size: 24px; }
+</style></head>
+<body>
+<div id="gorunumler" hidden>
+<section class="kart" data-g="tuslar"><div class="tuslar3">
+  <div><h4>Sürüş</h4><p><kbd>↑</kbd><kbd>W</kbd> gaz</p><p><kbd>↓</kbd><kbd>S</kbd> fren</p><p><kbd>←</kbd><kbd>→</kbd> yön</p></div>
+  <div><h4>Olaylar</h4><p><kbd>Q</kbd> deprem aç / kapat</p><p><kbd>F</kbd> motoru düşür</p><p>Mavi su birikintisi: kaygan zemin</p></div>
+  <div><h4>Fizik ayarları</h4><p><kbd>1</kbd><kbd>2</kbd> en yüksek hız</p><p><kbd>3</kbd><kbd>4</kbd> yol tutuşu</p><p><kbd>5</kbd><kbd>6</kbd> oyuncu hız çarpanı</p></div>
+  <div><h4>Görünüm</h4><p><kbd>N</kbd> araçlar aç / kapat</p><p><kbd>C</kbd> kamera · <kbd>+</kbd><kbd>−</kbd> yakınlık</p><p><kbd>P</kbd> duraklat · <kbd>R</kbd> baştan</p></div>
+</div></section>
+<div data-g="surus"><div class="dugmeler" style="margin-bottom:8px"><button id="yenile">Sürüşü baştan başlat</button><a id="ayri" target="_blank">Tam ekran aç</a><span style="color:var(--soluk)">Tuşlar için önce resmin üstüne bir kez tıklayın.</span></div><iframe id="surus" title="M3 sürüş sayfası"></iframe></div>
+<section class="kart aracbar" data-g="arac">
+  <div class="satir"><div><div class="etiket">Haritaya tıklayınca ne olsun?</div><div class="secici" id="araclar"></div></div><div id="takimKutu"><div class="etiket">Rota hangi depodan?</div><div class="secici" id="takimlar"></div></div></div>
+  <div class="dugmeler" style="margin-top:10px"><button id="durdur">Duraklat</button><button id="temizle">Bütün engelleri kaldır</button><button id="bastan" class="kotu">Şehri baştan kur</button></div>
+</section>
+<div class="sehirli" data-g="sehir">
+  <section class="kart"><h3>Canlı şehir</h3><canvas id="harita" class="sehir" width="900" height="900"></canvas>
+    <div class="aciklamasatir"><span><i style="background:#cbd5e1"></i>araç</span><span><i style="background:#f59e0b"></i>bekleyen araç</span><span><i style="background:#ef4444"></i>çarpılmış araç / engel</span><span><i style="background:#2a78d6;border-radius:50%"></i>bot (takım rengi) ve kesik çizgi: botun rotası</span><span><i style="background:#fff;border:2px solid #1f262f"></i>seçilen rota (kalın beyaz çizgi)</span></div></section>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <section class="kart" id="rotaKart"><h3>Rota sonucu</h3><div id="rotaSonuc">Araç olarak “Rota göster” seçiliyken haritadaki küçük teslimat noktalarından birine tıklayın.</div></section>
+    <section class="kart"><h3>Trafik ve botlar — canlı ayar</h3><div id="kaydiraclar"></div></section>
+    <section class="kart"><h3>Botlar</h3><table class="tablo"><thead><tr><th>Bot</th><th>Ne yapıyor</th><th>Hız</th><th>Teslim</th></tr></thead><tbody id="botSatir"></tbody></table></section>
+    <section class="kart"><h3>Ne oluyor?</h3><ul class="olaylar" id="olaylar"></ul></section>
+  </div>
+</div>
+<div class="grafikler" data-g="grafik" id="grafikler"></div>
+</div>
+<script type="module" src="/demo/web/panel.js"></script>
+</body>
+</html>

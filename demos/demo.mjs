@@ -71,7 +71,7 @@ if (!demo) bitir(`"${secim}" diye bir demo yok. m1 ... m6 yazın.`);
 if (secim === "m3") {
   const [klasor] = demo.paket;
   paketler(klasor);
-  const komut = process.argv[3] === "--step" ? "npm run demo -- --step" : "npm run demo";
+  const komut = process.argv[3] === "--step" ? "npm run demo -- --step" : "npm run demo:web";
   const sonuc = spawnSync(komut, { cwd: join(DEPO, klasor), shell: true, stdio: "inherit" });
   if (sonuc.error) bitir(sonuc.error.message);
   process.exit(sonuc.status ?? 1);

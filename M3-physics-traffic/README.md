@@ -38,7 +38,7 @@ src/
 test/
   fakes/         M3-1  fake M1
 debug/           M3-1  test page with keyboard driving
-demo/            five terminal scenarios using the real M3 code
+demo/            five scenarios with terminal and web reports
 ```
 
 Shared by all M3 packages:
@@ -70,12 +70,13 @@ npm test            # all tests
 npm run typecheck
 ```
 
-## Terminal demo
+## Module demo
 
 Use Node.js 24 or newer and run these commands from the M3 directory.
 
 ```sh
 npm ci
+npm run demo:web                # open the web demo on 127.0.0.1:7003
 npm run demo                    # all five scenarios
 npm run demo -- --step          # press Enter between scenarios in the terminal
 npm run demo -- collisions      # one scenario
@@ -91,7 +92,11 @@ npm run demo -- collisions      # one scenario
 
 The terminal report compares inputs and measured outputs in Turkish with tables, bars, and a final summary. The command returns a nonzero exit code if a check fails. The city, seed and tick schedule are fixed. The demo runs without a server and uses only files inside M3. The bot scenario uses the local M1 pickup and delivery test fixture. The existing `demo:routes`, `demo:npc` and `demo:bots` scripts select their respective scenarios.
 
-From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to run the same suite. Use `Demo.command m3 --step` or `Demo.bat m3 --step` from the terminal to pause between scenarios. For keyboard driving during development, use `npm run debug`.
+From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to open the web demo. **Demo Senaryoları** opens first. Use the arrow keys, Page Up / Page Down, or the navigation buttons to move through the slides. **Tanıtım** describes the module. **Demo** contains keyboard driving and the interactive city with traffic, bots, obstacles and route queries. The city simulation advances while its view is open.
+
+The web and terminal use the same reports. To add a scenario, implement its run function with the report methods in `demo/report.ts` and register it in `demo/scenarios.ts`. Both renderers pick it up from that list.
+
+Use `Demo.command m3 --step` or `Demo.bat m3 --step` to present in the terminal. For standalone keyboard driving during development, use `npm run debug`.
 
 ## NPC traffic (M3-4)
 

@@ -4,12 +4,12 @@ import {
   type BikeControl, type BikeState,
 } from '../src/physics/index.js';
 import { physicsInput, TICK_S } from './physics-input.js';
-import { decimal, section, table } from './report.js';
+import { decimal, type Report } from './report.js';
 
 const START = { x: 0, y: 0, heading: 0 };
 const STAGES = { ...EMPTY_STAGES, ...BIKE_STAGES };
 
-function ride() {
+function ride(report: Report) {
   const world = createWorld();
   const bike = addBike(world, 0, START);
   let tick = 0;
@@ -37,7 +37,7 @@ function ride() {
       turned = heading < -1;
     }
   }
-  table(['Komut', 'Gaz / yön / fren', 'Tik', 'Hız m/s', 'Yön °', 'X / Y m'], rows);
+  report.table(['Komut', 'Gaz / yön / fren', 'Tik', 'Hız m/s', 'Yön °', 'X / Y m'], rows);
   assert(accelerationSpeed > 5 && turned && bike.speed < turnSpeed / 2, 'Gaz, dönüş veya fren beklenen etkiyi göstermedi.');
   return { turnSpeed, brakeSpeed: bike.speed };
 }
@@ -79,13 +79,13 @@ function predict(delay: number) {
   };
 }
 
-export function drive() {
-  section('Gaz, dönüş ve fren', 'Aynı motosikletin başlangıç hızı 0 m/s. Komutlar sırayla uygulanıyor.');
-  const { turnSpeed, brakeSpeed } = ride();
+export function drive(report: Report) {
+  report.section('Gaz, dönüş ve fren', 'Aynı motosikletin başlangıç hızı 0 m/s. Komutlar sırayla uygulanıyor.');
+  const { turnSpeed, brakeSpeed } = ride(report);
 
-  section('İstemci tahmini', 'Sunucu konumuna 1 m düzeltme uygulanıyor. Tek değişken ağ gecikmesi.');
+  report.section('İstemci tahmini', 'Sunucu konumuna 1 m düzeltme uygulanıyor. Tek değişken ağ gecikmesi.');
   const results = [predict(0), predict(4)];
-  table(['Gecikme', 'Konum hatası m', 'Tekrarlanan girdi', 'Görsel sıçrama m'], results.map((result) => [
+  report.table(['Gecikme', 'Konum hatası m', 'Tekrarlanan girdi', 'Görsel sıçrama m'], results.map((result) => [
     `${result.delayMs} ms`, `${decimal(result.before)} → ${decimal(result.after)}`,
     String(result.replayed), decimal(result.drawingJump),
   ]));

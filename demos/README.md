@@ -12,8 +12,8 @@ Gereken: **Node.js 24** (LTS). Başka bir şey kurmaya gerek yok.
 | macOS | `Demo.command` dosyasına çift tıkla |
 | Terminal (hepsi) | `node demo.mjs` (ya da doğrudan `node demo.mjs m2`) |
 
-Açılan pencerede modül numarasını (1–6) yaz. M3 sonuçları terminale yazar ve tamamlanınca biter.
-Diğer demolar tarayıcıda açılır. İlk açılışta eksik paketler kurulur (internet gerekir).
+Açılan pencerede modül numarasını (1–6) yaz. Demo tarayıcıda açılır.
+İlk açılışta eksik paketler kurulur (internet gerekir).
 Açık kalan bir demoyu Ctrl+C ile kapatabilirsin.
 
 ## Demolar
@@ -22,7 +22,7 @@ Açık kalan bir demoyu Ctrl+C ile kapatabilirsin.
 |---|---|---|
 | 1 (M1) | http://localhost:7001 | Lobi, maç akışı, teslimat ve ceza, haritadan engel koyma, ayarlar ve etki grafikleri |
 | 2 (M2) | http://localhost:7002 + telefonlar | Gerçek ağda telefon bağlama, hatalı mesajlar, admin komutları, LED tahtası, canlı ağ grafikleri |
-| 3 (M3) | Terminal | Sürüş ve tahmin, çarpışma ve zemin, rota, NPC trafiği, bot teslimatı |
+| 3 (M3) | http://127.0.0.1:7003 | Beş girdi–çıktı slaytı, sürüş ve canlı şehir demosu |
 | 4 (M4) | http://localhost:7004 + telefon | Gerçek telefon oyunu ve kötü ağ denemesi |
 | 5 (M5) | http://localhost:5175/demo | M5-2 demo sayfası: gerçek admin paneli, senaryolar, grafikler |
 | 6 (M6) | http://localhost:7006 + http://192.168.4.1 | ESP32 paneli (`M6-led-board/panel`) ve fiziksel tahta |
@@ -31,11 +31,14 @@ M1, M2, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül �
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
-M3 için doğrudan `node demo.mjs m3` kullanılabilir. Sunumda senaryolar arasında Enter ile
-ilerlemek için `./Demo.command m3 --step` veya `Demo.bat m3 --step` çalıştır.
-Modül klasöründe `npm ci` ardından
-`npm run demo` aynı beş senaryoyu çalıştırır. Tek senaryo için örneğin `npm run demo -- bots`.
-Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#terminal-demo).
+M3 önce **Demo Senaryoları** sekmesini açar. Önceki ve Sonraki düğmeleri, ok tuşları veya
+PageUp / PageDown ile beş slaytı gezebilirsin. **Tanıtım** ve **Demo** sekmelerinden modül
+anlatımına, sürüşe ve canlı şehre geçebilirsin.
+
+Modül klasöründe `npm ci` ardından `npm run demo:web` aynı web sayfasını açar.
+`npm run demo` terminalde beş senaryoyu, `npm run demo -- bots` yalnız bot senaryosunu çalıştırır.
+Terminalde Enter ile adım adım sunmak için başlatıcıya `m3 --step` ver.
+Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#module-demo).
 
 ## Sunumdan önce
 
@@ -70,4 +73,4 @@ demos/
   m1/ m2/ m4/ m6/                    demo sunucuları ve sayfaları
 ```
 
-M3 senaryoları `M3-physics-traffic/demo/` içinde. M5 sayfası `M5-admin-panel/test/fake-server/` içinde.
+M3 senaryoları ve web sayfası `M3-physics-traffic/demo/` içinde. M5 sayfası `M5-admin-panel/test/fake-server/` içinde.

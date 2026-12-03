@@ -6,7 +6,7 @@ import { BotFleet, type BotControl, type BotPhase } from '../src/traffic/bots/in
 import { CITY_PLAN } from '../test/fakes/cityPlan.js';
 import { candidatePoints, DELIVERY_RADIUS_M, runWithM1, STOP_SPEED_MPS } from '../test/traffic/bots/m1Rules.js';
 import { physicsInput, TICK_S } from './physics-input.js';
-import { bar, decimal, seconds, section, table } from './report.js';
+import { bar, decimal, seconds, type Report } from './report.js';
 
 const TEAM = 0;
 const TARGET = 17;
@@ -70,12 +70,12 @@ function deliver(skill: number, closeRoad = false) {
   };
 }
 
-export function bots() {
+export function bots(report: Report) {
   const low = deliver(0);
   const high = deliver(1);
   const detour = deliver(1, true);
-  section('Teslimat zaman çizelgesi', `Takım ${TEAM} · Hedef #${TARGET} · Tohum ${SEED} · Gerçek motosiklet fiziği`);
-  table(['Olay', 'Beceri 0', 'Beceri 1', 'Beceri 1  Gaz / fren / yön'], EVENTS.map(([key, label]) => {
+  report.section('Teslimat zaman çizelgesi', `Takım ${TEAM} · Hedef #${TARGET} · Tohum ${SEED} · Gerçek motosiklet fiziği`);
+  report.table(['Olay', 'Beceri 0', 'Beceri 1', 'Beceri 1  Gaz / fren / yön'], EVENTS.map(([key, label]) => {
     const lowEvent = low.events.get(key);
     const highEvent = high.events.get(key);
     const control = highEvent?.control;
@@ -84,9 +84,9 @@ export function bots() {
       control ? [control.throttle, control.brake, control.steer].map((value) => decimal(value)).join(' / ') : '—',
     ];
   }));
-  section('Teslim anındaki ölçümler', `Paket kuralı · Hedefe en çok ${DELIVERY_RADIUS_M} m · Hız ${decimal(STOP_SPEED_MPS, 1)} m/s altında`);
+  report.section('Teslim anındaki ölçümler', `Paket kuralı · Hedefe en çok ${DELIVERY_RADIUS_M} m · Hız ${decimal(STOP_SPEED_MPS, 1)} m/s altında`);
   const longest = Math.max(low.seconds, high.seconds, detour.seconds);
-  table(['Girdi', 'Süre sn', 'Mesafe m', 'Hız m/s', 'Süre'], [
+  report.table(['Girdi', 'Süre sn', 'Mesafe m', 'Hız m/s', 'Süre'], [
     { label: 'Beceri 0', ...low },
     { label: 'Beceri 1', ...high },
     { label: 'Beceri 1 + kapanma', ...detour },
@@ -98,11 +98,11 @@ export function bots() {
   assert(high.seconds < low.seconds, 'Beceri 1 aynı teslimatı daha kısa sürede tamamlamadı.');
   assert(closure?.after && closure.before.includes(CLOSED_ROAD) && !closure.after.includes(CLOSED_ROAD) && detour.changes > 0,
     'Bot kapanan yolu rotasından çıkaramadı.');
-  section('Teslimat sırasında yol kapatma', `Beceri 1 · ${seconds(closure.at)} anında yol #${CLOSED_ROAD} kapatılıyor`);
-  table(['Durum', 'Botun planladığı yollar'], [
+  report.section('Teslimat sırasında yol kapatma', `Beceri 1 · ${seconds(closure.at)} anında yol #${CLOSED_ROAD} kapatılıyor`);
+  report.table(['Durum', 'Botun planladığı yollar'], [
     ['Kapanmadan önce', closure.before.join(' → ')],
     ['Sonraki tik', closure.after.join(' → ')],
   ]);
-  console.log(`  Yeniden planlama sayacı ${detour.changes} · Teslimat ${seconds(detour.seconds)}`);
+  report.note(`Yeniden planlama sayacı ${detour.changes} · Teslimat ${seconds(detour.seconds)}`);
   return `Beceri 0 → 1 · Süre ${decimal(low.seconds)} → ${seconds(high.seconds)} · Yol kapalıyken teslimat tamam`;
 }

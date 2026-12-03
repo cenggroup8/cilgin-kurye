@@ -7,7 +7,7 @@ import {
 import type { NpcCarPose } from '../src/traffic/npc/index.js';
 import { CITY_PLAN } from '../test/fakes/cityPlan.js';
 import { physicsInput } from './physics-input.js';
-import { decimal, section, table } from './report.js';
+import { decimal, type Report } from './report.js';
 
 function collision(speed: number) {
   const world = createWorld();
@@ -56,11 +56,11 @@ const describeEvents = (events: PhysicsEvent[]) => events.map((event) => {
   return event.with === 'barrier' ? 'Bariyere çarpma' : 'Çarpışma';
 }).join(' + ') || 'Yok';
 
-export function collisions() {
+export function collisions(report: Report) {
   const slow = collision(4);
   const fast = collision(8);
-  section('Darbe hızı ve düşme eşiği', `Duran NPC #7 · Düşme eşiği ${slow.fallSpeed} m/s`);
-  table(['Giriş m/s', 'Fizik olayları', 'Son hız m/s', 'CarHit m/s'], [slow, fast].map((result) => [
+  report.section('Darbe hızı ve düşme eşiği', `Duran NPC #7 · Düşme eşiği ${slow.fallSpeed} m/s`);
+  report.table(['Giriş m/s', 'Fizik olayları', 'Son hız m/s', 'CarHit m/s'], [slow, fast].map((result) => [
     String(result.speed), describeEvents(result.events), decimal(result.finalSpeed),
     result.hit ? decimal(result.hit.impactSpeed) : 'Yok',
   ]));
@@ -69,8 +69,8 @@ export function collisions() {
 
   const open = barrier(false);
   const closed = barrier(true);
-  section('Fiziksel yol kapatma', 'Yol #0 · Aynı başlangıç konumu ve 8 m/s giriş hızı');
-  table(['Yol girdisi', 'Fizik olayları', 'Son X m', 'Son hız m/s'], [
+  report.section('Fiziksel yol kapatma', 'Yol #0 · Aynı başlangıç konumu ve 8 m/s giriş hızı');
+  report.table(['Yol girdisi', 'Fizik olayları', 'Son X m', 'Son hız m/s'], [
     ['Açık', describeEvents(open.events), decimal(open.bike.x), decimal(open.bike.speed)],
     ['Yol çalışması', describeEvents(closed.events), decimal(closed.bike.x), decimal(closed.bike.speed)],
   ]);
@@ -81,8 +81,8 @@ export function collisions() {
   const dry = surface([], null, 1);
   const wet = surface([{ id: 1, type: 'puddle', roadId: 0, lane: 0 }], null, 1);
   const shake = surface([], { x: 50, y: -1.75, radius: 30, strength: 5 }, 1);
-  section('Tutuş ve kayma', 'Tüm zeminlerde 10 m/s giriş hızı, tam gaz ve tam sağ dönüş.');
-  table(['Zemin girdisi', 'Yol tutuşu', 'En yüksek yanal hız m/s'], [
+  report.section('Tutuş ve kayma', 'Tüm zeminlerde 10 m/s giriş hızı, tam gaz ve tam sağ dönüş.');
+  report.table(['Zemin girdisi', 'Yol tutuşu', 'En yüksek yanal hız m/s'], [
     ['Kuru', decimal(dry.grip), decimal(dry.maxSlip)],
     ['Su birikintisi', decimal(wet.grip), decimal(wet.maxSlip)],
     ['Deprem bölgesi', decimal(shake.grip), decimal(shake.maxSlip)],
@@ -91,8 +91,8 @@ export function collisions() {
 
   const clear = surface([], null, 0, -5.25);
   const accident = surface([{ id: 2, type: 'accident', roadId: 0, lane: 0 }], null, 0, -5.25);
-  section('Kazanın komşu şeride etkisi', 'Düz sürüş · 10 m/s giriş hızı ve tam gaz');
-  table(['Yol girdisi', 'Bölge sınırı m/s', 'Son hız m/s'], [
+  report.section('Kazanın komşu şeride etkisi', 'Düz sürüş · 10 m/s giriş hızı ve tam gaz');
+  report.table(['Yol girdisi', 'Bölge sınırı m/s', 'Son hız m/s'], [
     ['Kaza yok', 'Yok', decimal(clear.speed)],
     ['Yan şeritte kaza', String(accident.speedCap ?? 'Yok'), decimal(accident.speed)],
   ]);

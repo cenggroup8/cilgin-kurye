@@ -1,18 +1,6 @@
 import { createInterface } from 'node:readline/promises';
-import { bots } from './bots.js';
-import { collisions } from './collisions.js';
-import { drive } from './drive.js';
-import { npc } from './npc.js';
-import { failure, success, title } from './report.js';
-import { routes } from './routes.js';
-
-const scenarios = [
-  { name: 'drive', code: 'M3-1', title: 'Sürüş ve istemci tahmini', run: drive },
-  { name: 'collisions', code: 'M3-2', title: 'Çarpışma ve yol koşulları', run: collisions },
-  { name: 'routes', code: 'M3-3', title: 'Rota ve varış süresi', run: routes },
-  { name: 'npc', code: 'M3-4', title: 'NPC trafiği', run: npc },
-  { name: 'bots', code: 'M3-5', title: 'Kurye botu ve teslimat', run: bots },
-];
+import { runScenario, scenarios } from './scenarios.js';
+import { failure, printReport, success, title } from './terminal.js';
 
 const args = process.argv.slice(2);
 const step = args[0] === '--step';
@@ -36,13 +24,13 @@ if (extra.length > 0 || selected.length === 0) {
     for (const [index, scenario] of selected.entries()) {
       console.log(`\n${title(`${scenario.code}   ${scenario.title}`)}`);
       console.log('─'.repeat(68));
-      try {
-        const takeaway = scenario.run();
-        console.log(`\n  ${success('GEÇTİ')}  ${takeaway}`);
-        results.push({ code: scenario.code, takeaway });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        console.error(`\n  ${failure('BAŞARISIZ')}  ${message}`);
+      const result = runScenario(scenario);
+      printReport(result.blocks);
+      if (result.ok) {
+        console.log(`\n  ${success('GEÇTİ')}  ${result.takeaway}`);
+        results.push({ code: scenario.code, takeaway: result.takeaway });
+      } else {
+        console.error(`\n  ${failure('BAŞARISIZ')}  ${result.message}`);
         results.push({ code: scenario.code });
       }
       if (lines && index + 1 < selected.length) {

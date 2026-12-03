@@ -77,6 +77,7 @@ Use Node.js 24 or newer and run these commands from the M3 directory.
 ```sh
 npm ci
 npm run demo                    # all five scenarios
+npm run demo -- --step          # press Enter between scenarios in the terminal
 npm run demo -- collisions      # one scenario
 ```
 
@@ -84,13 +85,13 @@ npm run demo -- collisions      # one scenario
 |---|---|
 | `drive` | Throttle, steering and brake change speed, heading and position. An authoritative position correction at 0 and 133 ms one-way delay shows the position error and replayed controls. |
 | `collisions` | A 4 vs 8 m/s impact shows collision and fall events. Roadwork adds a physical barrier, wet ground and quake increase lateral slip, and an accident limits speed. |
-| `routes` | A road closure changes the road sequence and increases ETA. A destination on that road becomes unreachable in the travel-time table. |
+| `routes` | Example road-speed inputs change the route and ETA. Closing and reopening the road shows how reachability updates in the travel-time table. |
 | `npc` | More requested cars, heavy traffic, a road closure and a standing motorcycle change counts, speeds and following distance. |
-| `bots` | Skill 0 vs 1 runs the same order and seed. The bot's controls drive the real city physics through pickup and delivery. |
+| `bots` | A timeline compares the same order at skill 0 and 1. A third run closes a road after pickup and records the new route and completed delivery. |
 
-The scripts print the inputs and measured outputs in Turkish, and return a nonzero exit code if a check fails. The city, seed and tick schedule are fixed. The demo runs without a server and uses only files inside M3. The bot scenario uses the local M1 pickup and delivery test fixture. The existing `demo:routes`, `demo:npc` and `demo:bots` scripts select their respective scenarios.
+The terminal report compares inputs and measured outputs in Turkish with tables, bars, and a final summary. The command returns a nonzero exit code if a check fails. The city, seed and tick schedule are fixed. The demo runs without a server and uses only files inside M3. The bot scenario uses the local M1 pickup and delivery test fixture. The existing `demo:routes`, `demo:npc` and `demo:bots` scripts select their respective scenarios.
 
-From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to run the same suite. For keyboard driving during development, use `npm run debug`.
+From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to run the same suite. Use `Demo.command m3 --step` or `Demo.bat m3 --step` from the terminal to pause between scenarios. For keyboard driving during development, use `npm run debug`.
 
 ## NPC traffic (M3-4)
 

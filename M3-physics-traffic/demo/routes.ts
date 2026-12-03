@@ -1,33 +1,53 @@
 import assert from 'node:assert/strict';
 import { RoutePlanner, type Route } from '../src/traffic/routes/routePlanner.js';
 import { CITY_PLAN } from '../test/fakes/cityPlan.js';
+import { bar, decimal, section, table } from './report.js';
 
 export function routes() {
   const planner = new RoutePlanner(CITY_PLAN);
   const { team, node } = CITY_PLAN.stores[0];
   const destination = 1;
-  const closedRoad = 0;
+  const road = 0;
   const roadIds = (route: Route) => route.edgeIds.map((edge) => planner.graph.edges[edge].roadId);
-  const describe = (route: Route | null) =>
-    route ? `yollar ${roadIds(route).join(' → ')}, tahmini süre=${route.seconds.toFixed(2)} s` : 'rota yok';
 
-  console.log(`  Girdi  takım=${team}, mağaza düğümü=${node}, hedef=${destination}, yollar açık`);
+  section('Aynı hedef, farklı yol koşulları', `Takım ${team} · Mağaza düğümü ${node} · Hedef #${destination}`);
+  console.log('  Örnek yol hızı ölçümleri planlayıcıya girdi olarak veriliyor.');
   const open = planner.routeToCandidate(node, destination);
-  console.log(`  Çıktı  ${describe(open)}`);
+  planner.update([], new Map([[road, 8]]));
+  const moderate = planner.routeToCandidate(node, destination);
+  planner.update([], new Map([[road, 3]]));
+  const slow = planner.routeToCandidate(node, destination);
+  planner.update([{ id: 1, type: 'roadWork', roadId: road }]);
+  const closed = planner.routeToCandidate(node, destination);
+  assert(open && moderate && slow && closed, 'Teslimat hedefine rota bulunamadı.');
+  const comparisons: [string, Route][] = [
+    ['Serbest', open],
+    ['Ölçülen hız 8 m/s', moderate],
+    ['Ölçülen hız 3 m/s', slow],
+    ['Yol çalışması', closed],
+  ];
+  table(['Yol #0 girdisi', 'Seçilen yollar', 'ETA sn', 'Süre'], comparisons.map(([input, route]) => [
+    input, roadIds(route).join(' → '), decimal(route.seconds), bar(route.seconds, closed.seconds),
+  ]));
+  assert(roadIds(open).includes(road) && roadIds(moderate).includes(road) &&
+    !roadIds(slow).includes(road) && !roadIds(closed).includes(road) &&
+    moderate.seconds > open.seconds && slow.seconds > moderate.seconds && closed.seconds > open.seconds,
+    'Yol yavaşladığında veya kapandığında beklenen rota ve süre hesaplanmadı.');
 
-  console.log(`  Girdi  aynı hedef, yol #${closedRoad} kapalı`);
-  const changed = planner.update([{ id: 1, type: 'roadWork', roadId: closedRoad }]);
-  const detour = planner.routeToCandidate(node, destination);
-  console.log(`  Çıktı  ${describe(detour)}`);
-  assert(changed && open && detour && roadIds(open).includes(closedRoad) &&
-    !roadIds(detour).includes(closedRoad) && detour.seconds > open.seconds, 'Kapanan yol rotadan çıkarılmadı veya süre artmadı.');
-
-  const blockedDestination = 0;
-  console.log(`  Girdi  yol #${closedRoad} kapalı, o yolun üzerindeki hedef=${blockedDestination}`);
-  const blocked = planner.routeToCandidate(node, blockedDestination);
-  const table = planner.travelTimes();
-  const row = table.find((entry) => entry.team === team);
-  console.log(`  Çıktı  ${describe(blocked)} · ETA tablosu ${table.length} takım × ${Object.keys(row?.times_s ?? {}).length} hedef, bu hücre=${row?.times_s[blockedDestination]}`);
-  assert(blocked === null && row?.times_s[blockedDestination] === null && row.times_s[destination] === detour.seconds,
-    'ETA tablosu hesaplanan rotalarla uyuşmuyor.');
+  section('ETA tablosu', 'Hedef #0 kapanan yolun üzerinde. Yol açılınca iki ETA da güncelleniyor.');
+  const blocked = planner.travelTimes();
+  planner.update([]);
+  const reopened = planner.travelTimes();
+  const closedRow = blocked.find((entry) => entry.team === team);
+  const openRow = reopened.find((entry) => entry.team === team);
+  assert(closedRow && openRow, 'Takım ETA tablosunda yok.');
+  const eta = (value: number | null) => value === null ? 'Erişilemiyor' : decimal(value);
+  table(['Girdi', 'Hedef #0', 'Hedef #1'], [
+    ['Yol kapalı', eta(closedRow.times_s[0]), eta(closedRow.times_s[destination])],
+    ['Yol yeniden açık', eta(openRow.times_s[0]), eta(openRow.times_s[destination])],
+  ]);
+  console.log(`  Tablo boyutu  ${blocked.length} takım × ${Object.keys(closedRow.times_s).length} hedef`);
+  assert(closedRow.times_s[0] === null && openRow.times_s[0] !== null && closedRow.times_s[destination] === closed.seconds &&
+    openRow.times_s[destination] === open.seconds, 'ETA tablosu yol kapanması ve açılmasıyla güncellenmedi.');
+  return `Yol kapalıyken ETA ${decimal(open.seconds)} → ${decimal(closed.seconds)} sn`;
 }

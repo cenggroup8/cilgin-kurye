@@ -31,7 +31,9 @@ M1, M2, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül �
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
-M3 için doğrudan `node demo.mjs m3` kullanılabilir. Modül klasöründe `npm ci` ardından
+M3 için doğrudan `node demo.mjs m3` kullanılabilir. Sunumda senaryolar arasında Enter ile
+ilerlemek için `./Demo.command m3 --step` veya `Demo.bat m3 --step` çalıştır.
+Modül klasöründe `npm ci` ardından
 `npm run demo` aynı beş senaryoyu çalıştırır. Tek senaryo için örneğin `npm run demo -- bots`.
 Senaryoların listesi [M3 README dosyasında](../M3-physics-traffic/README.md#terminal-demo).
 

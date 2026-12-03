@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import plan from '../../../contracts/city_plan.json' with { type: 'json' };
 import { OUTER_WALL_MARGIN_M } from '../../src/physics/collide/constants.js';
-import { CITY_STAGES, addBike, cityWorld, stepPhysics, worldCars, worldObstacles, worldQuake, type WorldPlan } from '../../src/physics/index.js';
-
-const city = plan as unknown as WorldPlan;
+import { CITY_STAGES, addBike, cityWorld, stepPhysics, worldCars, worldObstacles, worldQuake } from '../../src/physics/index.js';
+import { CITY_PLAN as city } from '../fakes/cityPlan.js';
 
 describe('city world', () => {
-  it('takes buildings, the outer wall and the road graph from contracts/city_plan.json', () => {
+  it('takes buildings, the outer wall and the road graph from the city plan', () => {
     const world = cityWorld(city);
     expect(world.buildings).toHaveLength(city.buildings.length);
     expect(world.bounds).toEqual({ minX: 0, maxX: 500, minY: -500, maxY: 0 });

@@ -166,6 +166,6 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
 - Metric: `bot.routeChanges`, `fleet.routeChanges()`.
 
 `npm run demo:bots [city_plan.json]` runs it with a fake M1 and no server. `test/traffic/bots/m1Rules.ts`
-follows M1's pickup and delivery rules; its tests use `contracts/city_plan.json`: every team
+follows M1's pickup and delivery rules; its tests use `test/fakes/city_plan.json`: every team
 picks up and delivers, and the bot stops within 4 m at all 60 delivery points. Tests use a small
 kinematic motorcycle (`test/traffic/bots/helpers.ts`) until M3-1 is merged.

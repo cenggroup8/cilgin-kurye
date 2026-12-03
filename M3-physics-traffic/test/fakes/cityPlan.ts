@@ -1,9 +1,8 @@
 /**
  * The shared city plan, read the way M3 needs it.
  *
- * city_plan.json here is a copy of contracts/city_plan.json (version 0.2.0,
- * PR #62, commit 704997e). When contracts/ is on main, import it from there and
- * delete the copy.
+ * The M3 tests and demos use a local copy of contracts/city_plan.json
+ * (version 0.2.0, PR #62, commit 704997e) so they can run from this module alone.
  */
 import { fromContractHeading, fromContractPoint } from '../../src/common/coords.js';
 import type { Vec2 } from '../../src/common/types.js';

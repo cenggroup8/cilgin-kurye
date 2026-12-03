@@ -33,9 +33,10 @@ M1, M2, M4 ve M6 sayfalarında iki sekme var: **Tanıtım** (girdi → modül �
 (kategoriler; sıra yok, her girdi serbestçe verilir). Sunum kumandasındaki PageDown / PageUp
 kategori değiştirir.
 
-M3 önce **Demo Senaryoları** sekmesini açar. Önceki ve Sonraki düğmeleri, ok tuşları veya
-PageUp / PageDown ile beş slaytı gezebilirsin. **Tanıtım** ve **Demo** sekmelerinden modül
-anlatımına, sürüşe ve canlı şehre geçebilirsin.
+M3 önce **Tanıtım** sekmesini açar. **Demo Senaryoları** sekmesinde Önceki ve Sonraki düğmeleri,
+ok tuşları veya PageUp / PageDown ile beş slaytı gezebilirsin. Her çalıştırma kullanılan
+fonksiyonları ve girdi–çıktı raporunu başlatıcı terminaline de yazar. **Demo** sekmesinde sürüş
+ve canlı şehir bulunur.
 
 Modül klasöründe `npm ci` ardından `npm run demo:web` aynı web sayfasını açar.
 `npm run demo` terminalde beş senaryoyu, `npm run demo -- bots` yalnız bot senaryosunu çalıştırır.

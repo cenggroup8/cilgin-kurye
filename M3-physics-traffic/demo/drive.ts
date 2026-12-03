@@ -37,7 +37,7 @@ function ride(report: Report) {
       turned = heading < -1;
     }
   }
-  report.table(['Komut', 'Gaz / yön / fren', 'Tik', 'Hız m/s', 'Yön °', 'X / Y m'], rows);
+  report.table(['Komut', 'Gaz / yön / fren', 'Tik', 'Hız m/s', 'Yön °', 'X / Y m'], rows, 3);
   assert(accelerationSpeed > 5 && turned && bike.speed < turnSpeed / 2, 'Gaz, dönüş veya fren beklenen etkiyi göstermedi.');
   return { turnSpeed, brakeSpeed: bike.speed };
 }

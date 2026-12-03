@@ -83,7 +83,7 @@ export function bots(report: Report) {
       label, lowEvent ? seconds(lowEvent.at) : '—', highEvent ? seconds(highEvent.at) : '—',
       control ? [control.throttle, control.brake, control.steer].map((value) => decimal(value)).join(' / ') : '—',
     ];
-  }));
+  }), 0);
   report.section('Teslim anındaki ölçümler', `Paket kuralı · Hedefe en çok ${DELIVERY_RADIUS_M} m · Hız ${decimal(STOP_SPEED_MPS, 1)} m/s altında`);
   const longest = Math.max(low.seconds, high.seconds, detour.seconds);
   report.table(['Girdi', 'Süre sn', 'Mesafe m', 'Hız m/s', 'Süre'], [

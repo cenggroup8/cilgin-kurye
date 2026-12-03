@@ -65,7 +65,7 @@ export function npc(report: Report) {
   ].map(({ label, target, count, peakCarsOnRoad, mean }) => [
     label, String(target), String(count), String(peakCarsOnRoad),
     mean === null ? '—' : decimal(mean), mean === null ? '' : bar(mean, maxMeanSpeed),
-  ]));
+  ]), 2);
   assert(low.count === 20 && normal.count === 30 && jam.count > normal.count && jam.mean !== null &&
     normal.mean !== null && jam.mean < normal.mean && closed.peakCarsOnRoad === 0,
     'Araç sayısı, yoğunluk veya yol kapatma beklenen trafik çıktısını vermedi.');

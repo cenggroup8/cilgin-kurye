@@ -5,6 +5,7 @@ import { toContractPoint } from '../../src/common/coords.js';
 import { CITY_PLAN } from '../../test/fakes/cityPlan.js';
 import { candidatePoints } from '../../test/traffic/bots/m1Rules.js';
 import { runScenario, scenarios } from '../scenarios.js';
+import { printScenario } from '../terminal.js';
 import { BASLANGIC, Sehir } from './sehir.js';
 import { tanim } from './tanim.js';
 
@@ -15,7 +16,7 @@ const adaylar = [...candidatePoints(CITY_PLAN)].map(([id, point]) => ({ id, ...t
 const info = {
   tanim,
   ek: { adres: '/debug/', plan: { nodes, segments, stores, buildings, adaylar } },
-  scenarios: scenarios.map(({ name, code, title }) => ({ name, code, title })),
+  scenarios: scenarios.map(({ name, code, title, functions }) => ({ name, code, title, functions })),
 };
 const obstacleTypes = ['road_work', 'heavy_traffic', 'accident', 'puddle'] as const;
 const number = (value: unknown, min: number, max: number, fallback: number) =>
@@ -153,7 +154,10 @@ function demoApi(): Plugin {
         if (path === '/events') return subscribe(res);
         if (scenarioRequest) {
           const scenario = scenarios.find(({ name }) => name === path.slice('/scenarios/'.length));
-          return scenario ? json(200, runScenario(scenario)) : json(404, { ok: false });
+          if (!scenario) return json(404, { ok: false });
+          const result = runScenario(scenario);
+          printScenario(scenario, result, 'Web');
+          return json(200, result);
         }
 
         void readAction(req).then((args) => {

@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 import { runScenario, scenarios } from './scenarios.js';
-import { failure, printReport, success, title } from './terminal.js';
+import { failure, printScenario, title } from './terminal.js';
 
 const args = process.argv.slice(2);
 const step = args[0] === '--step';
@@ -22,17 +22,9 @@ if (extra.length > 0 || selected.length === 0) {
 
   try {
     for (const [index, scenario] of selected.entries()) {
-      console.log(`\n${title(`${scenario.code}   ${scenario.title}`)}`);
-      console.log('─'.repeat(68));
       const result = runScenario(scenario);
-      printReport(result.blocks);
-      if (result.ok) {
-        console.log(`\n  ${success('GEÇTİ')}  ${result.takeaway}`);
-        results.push({ code: scenario.code, takeaway: result.takeaway });
-      } else {
-        console.error(`\n  ${failure('BAŞARISIZ')}  ${result.message}`);
-        results.push({ code: scenario.code });
-      }
+      printScenario(scenario, result);
+      results.push({ code: scenario.code, takeaway: result.ok ? result.takeaway : undefined });
       if (lines && index + 1 < selected.length) {
         process.stdout.write(`\n  Enter → ${selected[index + 1].title} `);
         if ((await lines.next()).done) lines = undefined;

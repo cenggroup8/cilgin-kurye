@@ -2,7 +2,7 @@ export type Cell = string | { value: number; maximum: number };
 
 export type ReportBlock =
   | { kind: 'section'; label: string; inputs: string }
-  | { kind: 'table'; headers: string[]; rows: Cell[][] }
+  | { kind: 'table'; headers: string[]; rows: Cell[][]; inputColumns: number }
   | { kind: 'note'; text: string };
 
 export function createReport() {
@@ -12,8 +12,8 @@ export function createReport() {
     section(label: string, inputs: string) {
       blocks.push({ kind: 'section', label, inputs });
     },
-    table(headers: string[], rows: Cell[][]) {
-      blocks.push({ kind: 'table', headers, rows });
+    table(headers: string[], rows: Cell[][], inputColumns = 1) {
+      blocks.push({ kind: 'table', headers, rows, inputColumns });
     },
     note(text: string) {
       blocks.push({ kind: 'note', text });

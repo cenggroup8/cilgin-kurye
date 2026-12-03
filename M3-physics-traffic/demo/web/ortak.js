@@ -38,7 +38,7 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
   const t = bilgi.tanim;
   document.title = `${t.kod} · ${t.baslik}`;
   const gorunumler = $("gorunumler");
-  let no = 0, sekme = "senaryolar", events;
+  let no = 0, sekme = "tanitim", events;
 
   // ---------- Tanıtım ----------
   const madde = (s) => el("li", {}, el("div", {}, el("b", {}, s.veri), el("span", {}, s.kimden)));
@@ -51,7 +51,7 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
       el("div", { class: "ok" }, "→"),
       el("div", { class: "sutun cikti" }, el("h2", {}, "Çıktılar"), el("ul", {}, ...t.ciktilar.map(madde)))),
     el("p", { class: "sahte" }, el("b", {}, "Bu demoda: "), t.sahte),
-    el("button", { class: "buyukdugme ana", onclick: () => sekmeAc("demo") }, "Demoya geç →"));
+    el("button", { class: "buyukdugme ana", onclick: () => sekmeAc("senaryolar") }, "Demo senaryolarına geç →"));
 
   // ---------- Demo: kategoriler ----------
   const liste = el("ul", { class: "kategoriler" });
@@ -104,7 +104,7 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
   };
 
   // ---------- üst çubuk ----------
-  const panolar = { senaryolar: secenek.senaryolar.element, tanitim, demo };
+  const panolar = { tanitim, senaryolar: secenek.senaryolar.element, demo };
   const ADLAR = { senaryolar: "Demo Senaryoları", tanitim: "Tanıtım", demo: "Demo" };
   const sekmeler = Object.keys(panolar).map((k) => el("button", { onclick: () => sekmeAc(k) }, ADLAR[k]));
   function sekmeAc(k, adim) {
@@ -161,5 +161,5 @@ export function sunumKur(bilgi, kategoriler, secenek = {}) {
   }
 
   const [, k, n] = location.hash.match(/^#(senaryolar|tanitim|demo)(?:\/(\d+))?$/) ?? [];
-  sekmeAc(k ?? "senaryolar", n ? n - 1 : undefined);
+  sekmeAc(k ?? "tanitim", n ? n - 1 : undefined);
 }

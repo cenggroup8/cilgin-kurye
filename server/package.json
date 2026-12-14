@@ -1,0 +1,22 @@
+{
+  "name": "cilgin-kurye-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Çılgın Kurye game server: M1 and M2 together in one process",
+  "scripts": {
+    "setup": "npm ci && npm --prefix ../M1-game-server ci && npm --prefix ../M2-network ci",
+    "start": "tsx src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

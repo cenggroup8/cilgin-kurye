@@ -74,6 +74,9 @@ Seri port: `wifi <ad> <şifre>` (yalnız ad: şifresiz ağ), `sunucu ac`, `sunuc
 
 Sunucu tarafı: `server/` (`npm start`, `BOARD_PORT` varsayılan 47100).
 
+**Tahta yoksa:** `sim/` aynı kodu bilgisayarda çalıştırıp tahtayı tarayıcıda gösterir
+(sanal tahta, `sim/README.md`).
+
 ## Titreşim motorları
 
 İki motor tek çıkışta: GPIO25 (PWM, 1 kHz). Motorlar pine doğrudan değil, bir transistör ya da

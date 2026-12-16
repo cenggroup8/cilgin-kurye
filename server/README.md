@@ -59,4 +59,12 @@ bulunca paneldeki tahta bilgisi "bağlı" olur ve gecikme, kayıp ve sismik graf
 
 ```bash
 npm test
+npm run smoke        # uçtan uca: sunucu + 2 telefon + admin + tahta emülatörü, ~7 sn
+npm run smoke -- -v  # tahtaya giden durumları da yazar
 ```
+
+`smoke` gerçek sunucuyu tek süreçte açar; telefonlar ve admin gerçek WebSocket, tahta M6-5'in
+emülatörü (`tools/emulators`) gerçek TCP/UDP ile bağlanır. Katılma, lobi, başlat, engel, tahtaya
+vuruş, admin depremi, duraklatma, kopup dönme, parlaklık, bitiş ve sıfırlama adım adım denenir;
+her adım ✓ ya da ✗ yazar, biri başarısız olursa çıkış kodu 1'dir. Donanım gerekmez. Bir PR
+birleşince ya da birleştirmeden önce çalıştırın.

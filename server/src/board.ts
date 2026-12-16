@@ -86,9 +86,10 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
     },
   };
 
+  // M1-5 pushes every value at each start; the board gets a new config only on a change.
   const paramSink: ParamSink = (name, value) => {
-    if (name === "board.brightness") config.bright = value;
-    else if (name === "board.max_ma") config.max_ma = value;
+    if (name === "board.brightness" && value !== config.bright) config.bright = value;
+    else if (name === "board.max_ma" && value !== config.max_ma) config.max_ma = value;
     else return;
     link.setConfig(config);
   };

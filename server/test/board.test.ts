@@ -31,6 +31,22 @@ it("the board gets the config and the board state of the real match", async ({ o
   expect(server.board!.link.metrics().connected).toBe(true);
 });
 
+it("in the lobby the board shows only the players who joined, not the empty places", async ({ onTestFinished }) => {
+  const { server, emu } = await setup(onTestFinished);
+  type S = { ph: number; p: number[][] };
+  await waitFor(() => (emu.states.length > 0 ? true : undefined));
+  expect((emu.states.at(-1)!.d as S).p).toEqual([]);
+  const phone = await TestLink.open(server.m2.port);
+  onTestFinished(() => phone.close());
+  await phone.hello("key-a", server.m2.gameCode.value, "Ali");
+  phone.send({ t: "join", team: 2 });
+  await phone.next("joined");
+  await waitFor(() => ((emu.states.at(-1)!.d as S).p.length > 0 ? true : undefined));
+  const s = emu.states.at(-1)!.d as S;
+  expect(s.ph).toBe(0);
+  expect(s.p.map((p) => p.slice(0, 4))).toEqual([[0, 2, 0, 1]]); // player 0, team 2, light, in game
+});
+
 it("a hit on the board starts the earthquake in M1 and reaches the admin and the phones", async ({ onTestFinished }) => {
   const { server, emu, panel, command } = await setup(onTestFinished);
   expect(await command("start")).toMatchObject({ ok: true });

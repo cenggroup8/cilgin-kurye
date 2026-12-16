@@ -117,7 +117,8 @@ export function buildBoardState(world: Readonly<WorldState>): BoardState {
   const timeLeft_s = Math.max(0, (MATCH_DURATION_TICKS - world.gameTimeTicks) / TICK_RATE);
 
   const players: BoardPlayer[] = world.players
-    .filter((pl) => pl.connected || pl.isBot)
+    // An empty place is a bot without a name (createInitialWorld, syncWorld): not on the board.
+    .filter((pl) => pl.name !== "" && (pl.connected || pl.isBot))
     .map((pl) => ({
       no: pl.index,
       team: pl.team,

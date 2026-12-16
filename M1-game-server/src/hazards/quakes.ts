@@ -119,15 +119,21 @@ export class Quakes {
   /** Step 2 of the tick: an event of the board. False when it was ignored. */
   onBoardEvent(e: BoardQuakeEvent): boolean {
     if (e.source !== "hand" && e.source !== "motors") return false;
-    const ok = this.request(e.magnitude, e.zone, e.source).ok;
+    // The motors answer the admin button: its strength and zone count (the board cannot name
+    // the whole board, and it measures the shaking only roughly).
+    const w = e.source === "motors" ? this.waiting : null;
+    const ok = (w ? this.request(w.magnitude, w.zone, "motors", true) : this.request(e.magnitude, e.zone, e.source)).ok;
     if (ok) this.waiting = null; // the board answered (or a hand was faster): no second earthquake
     return ok;
   }
 
-  /** The one way in. Ignored while an earthquake goes on. */
-  request(magnitude: number, zone: number, source: QuakeSource): Result {
+  /**
+   * The one way in. Ignored while an earthquake goes on. `fromButton`: the strength and zone
+   * come from the admin button (also when the motors answer it), so the whole board is allowed.
+   */
+  request(magnitude: number, zone: number, source: QuakeSource, fromButton = source === "admin"): Result {
     // A board event never names the whole board; only the admin button does.
-    const bad = check(magnitude, zone, source === "admin" ? WHOLE_BOARD : 0);
+    const bad = check(magnitude, zone, fromButton ? WHOLE_BOARD : 0);
     if (bad) return bad;
     if (this.current) return { ok: false, error: "quake_active" };
 

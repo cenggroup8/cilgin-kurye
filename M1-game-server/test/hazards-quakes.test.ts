@@ -271,8 +271,22 @@ it("with a board, the admin button sends the vibrate command and starts nothing 
   expect(board.sent).toStrictEqual([{ mask: 15, duty: 0.7, ms: 5000, ramp_ms: 200 }]);
   expect(quakes.active).toBeNull();
   // the motors shake the board, the board reports it, and that event starts the earthquake
+  // with the strength and zone of the button
   expect(quakes.onBoardEvent(hit(6, 4, "motors"))).toBe(true);
-  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 6, radius: 60 });
+  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 7, zone: 4, radius: 70 });
+});
+
+it("a whole-board admin earthquake stays whole-board when the motors answer from the middle", () => {
+  const { quakes } = setup();
+  quakes.quake(5, -1);
+  expect(quakes.onBoardEvent(hit(5, 4, "motors"))).toBe(true);
+  expect(quakes.active).toMatchObject({ source: "motors", zone: -1, radius: 360 });
+});
+
+it("a motor event without a waiting admin button uses its own strength and zone", () => {
+  const { quakes } = setup();
+  expect(quakes.onBoardEvent(hit(6, 2, "motors"))).toBe(true);
+  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 6, zone: 2 });
 });
 
 it("the vibrate command uses the motor of a corner zone, and all four motors elsewhere", () => {

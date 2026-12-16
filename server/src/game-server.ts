@@ -8,7 +8,10 @@
 // own fakes for its own tests and demos; here only the parts that are not written yet are
 // stand-ins: M3 (I3, I4), delivery (I6) and the board (I10).
 
+import { readFileSync } from "node:fs";
 import { createAdmin } from "./admin.js";
+import { startBoard, type Board } from "./board.js";
+import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { GameLoop } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
@@ -25,7 +28,7 @@ import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from ".
 import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
-import { startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
+import { DEFAULT_PATHS, startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
 
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
@@ -41,6 +44,13 @@ export interface GameServerOptions {
   m3?: M3Proxy;
   /** Start the 30 Hz loop. Turn off in tests to call `tick()` by hand. Default true. */
   run?: boolean;
+  /**
+   * Port of the LED board link (I10): `BOARD_PORT` (47100) for the real board, 0 for a free
+   * one (tests), null for no board link. Default null.
+   */
+  boardPort?: number | null;
+  /** Address the board link listens on. Default all addresses. */
+  boardHost?: string;
 }
 
 export interface GameServer {
@@ -49,6 +59,10 @@ export interface GameServer {
   readonly match: Match;
   readonly queue: InputQueue;
   readonly hub: BroadcastHub;
+  /** M1-5 admin handler and M1-4 hazards of this server. */
+  readonly admin: ReturnType<typeof createAdmin>;
+  /** The LED board link, or null when it is off. */
+  readonly board: Board | null;
   /** One tick by hand: takes the queue, runs M1, answers joins, sends the state. */
   tick(): void;
   close(): Promise<void>;
@@ -97,7 +111,14 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
 
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  const admin = createAdmin(server, h, queue, match, world);
+  const board = opts.boardPort == null ? null : await startBoard(h, queue, match, {
+    port: opts.boardPort,
+    host: opts.boardHost,
+    plan: cityPlanVersion(opts.paths?.cityPlanFile ?? DEFAULT_PATHS.cityPlanFile),
+    brightness: paramStart("board.brightness"),
+    maxMa: paramStart("board.max_ma"),
+  });
+  const admin = createAdmin(server, h, queue, match, world, board);
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);
@@ -114,7 +135,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     delivery: noopDelivery,
     hazards: admin.hazards.step,
     m3: opts.m3 ?? standStillM3,
-    hooks: [answerJoins, admin.feed, publish],
+    hooks: board ? [answerJoins, admin.feed, publish, board.hook] : [answerJoins, admin.feed, publish],
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
   const takeInput = (): TickInput => queue.take();
@@ -127,11 +148,30 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     match,
     queue,
     hub: h,
+    admin,
+    board,
     tick: () => loop.runSync(1),
     async close() {
       loop.stop();
+      await board?.close();
       h.close();
       await server.close();
     },
   };
+}
+
+function paramStart(name: string): number {
+  const p = PARAMS.find((row) => row.name === name);
+  if (!p) throw new Error(`no parameter ${name}`);
+  return p.start;
+}
+
+/** `version` of the city plan; "" when the file has none (the board then does not compare). */
+function cityPlanVersion(file: string): string {
+  try {
+    const v = (JSON.parse(readFileSync(file, "utf8")) as { version?: unknown }).version;
+    return typeof v === "string" ? v : "";
+  } catch {
+    return "";
+  }
 }

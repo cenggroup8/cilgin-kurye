@@ -1,0 +1,107 @@
+// The LED board in the game server (I10, #165).
+//
+//   board ──Q (hit / motors)──► M2-4 BoardLink ──► M2-2 input queue ──► M1-4 earthquake
+//   board ◄──V (vibrate)──────────────────────────── M1-4 admin earthquake (BoardPort)
+//   board ◄──S (board state, 10–30/s)─────────────── M1 buildBoardState after each tick
+//   board ◄──C (config)────────────────────────────── admin parameters of M6
+//   admin ◄── M2-3 board data (link, delay, loss, seismic graph, earthquake)
+//
+// The board finds the server itself (contracts/board_protocol.md section 7): a Hello
+// broadcast on the board port, or its backup address. Without a board the game runs
+// as before; M1 starts the admin earthquake directly (K11).
+
+import type { ParamSink } from "../../M1-game-server/src/admin/admin.js";
+import type { BoardPort } from "../../M1-game-server/src/hazards/index.js";
+import type { PostTickHook } from "../../M1-game-server/src/loop/tick.js";
+import type { Match } from "../../M1-game-server/src/match/match.js";
+import { buildBoardState } from "../../M1-game-server/src/state/state-builder.js";
+import { toBoardEvent } from "../../M2-network/src/board/boardEvent.js";
+import { BoardFeed, type BoardSink } from "../../M2-network/src/board/boardFeed.js";
+import { BoardLink } from "../../M2-network/src/board/boardLink.js";
+import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
+
+/** Port of the board link (TCP and UDP), the same as the board program's. */
+export const BOARD_PORT = 47100;
+
+/**
+ * Light and dark colour of each team, place = 2 × team + tone (board_protocol.md, `C`).
+ * Blue, green, purple, yellow as on the phones.
+ */
+export const BOARD_TONES: readonly (readonly [number, number, number])[] = [
+  [80, 160, 255], [0, 60, 220],
+  [90, 255, 90], [0, 150, 40],
+  [200, 110, 255], [110, 0, 200],
+  [255, 230, 80], [210, 140, 0],
+];
+
+export interface BoardOptions {
+  /** 0 picks a free port (tests). */
+  port: number;
+  host?: string;
+  /** Version of the city plan (city_plan.json `version`); the board compares it with its own. */
+  plan: string;
+  /** Start values of `board.brightness` and `board.max_ma`. */
+  brightness: number;
+  maxMa: number;
+}
+
+export interface Board {
+  readonly link: BoardLink;
+  /** The port the link listens on (TCP and UDP). */
+  readonly listenPort: number;
+  /** For `createHazards`: the admin earthquake asks the board to shake. */
+  readonly port: BoardPort;
+  /** After each tick: the board state from M1's world. */
+  readonly hook: PostTickHook;
+  /** M1-5 sink for the parameters with owner M6 (`board.brightness`, `board.max_ma`). */
+  readonly sink: ParamSink;
+  close(): Promise<void>;
+}
+
+export async function startBoard(sink: BoardSink, queue: InputQueue, match: Match, opts: BoardOptions): Promise<Board> {
+  const feed = new BoardFeed(sink);
+  const link = new BoardLink({
+    port: opts.port,
+    host: opts.host,
+    // A hit or the motors: one earthquake event for M1, in the next tick.
+    events: feed.events({ quake: (e) => queue.boardEvent(toBoardEvent(e)) }),
+  });
+  const listenPort = await link.start();
+  feed.start(link);
+
+  const config = { plan: opts.plan, bright: opts.brightness, max_ma: opts.maxMa, tones: BOARD_TONES.map((t) => [...t]) };
+  link.setConfig(config);
+
+  const port: BoardPort = {
+    get connected() {
+      return link.metrics().connected;
+    },
+    vibrate: (cmd) => link.vibrate(cmd),
+  };
+
+  const hook: PostTickHook = {
+    afterTick(w) {
+      const state = buildBoardState(w);
+      link.setWorldState({ ...state, winners: w.phase === "ended" ? match.winners : undefined });
+    },
+  };
+
+  const paramSink: ParamSink = (name, value) => {
+    if (name === "board.brightness") config.bright = value;
+    else if (name === "board.max_ma") config.max_ma = value;
+    else return;
+    link.setConfig(config);
+  };
+
+  return {
+    link,
+    listenPort,
+    port,
+    hook,
+    sink: paramSink,
+    async close() {
+      feed.stop();
+      await link.close();
+    },
+  };
+}

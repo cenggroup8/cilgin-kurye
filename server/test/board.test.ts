@@ -1,0 +1,80 @@
+// I10 (#165): the LED board in the game server, with M2-4's board emulator on real sockets.
+import { expect, it } from "vitest";
+import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
+import { BoardEmu } from "../../M2-network/test/fakes/boardEmu.js";
+import { startGameServer } from "../src/game-server.js";
+
+async function setup(onTestFinished: (fn: () => void | Promise<void>) => void) {
+  const server = await startGameServer({ port: 0, boardPort: 0, boardHost: "127.0.0.1", seed: 1, match: { countdownTicks: 1 } });
+  onTestFinished(() => server.close());
+  const emu = new BoardEmu({ host: "127.0.0.1", port: server.board!.listenPort });
+  onTestFinished(() => emu.close());
+  await emu.start();
+  await waitFor(() => (emu.connected && emu.configs.length > 0 && server.board!.port.connected ? true : undefined));
+
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  let id = 0;
+  const command = async (name: string, args = {}) => {
+    panel.send({ t: "cmd", id: ++id, name, args });
+    return waitFor(() => panel.messages.find((m) => m.t === "reply" && m.id === id));
+  };
+  return { server, emu, panel, command };
+}
+
+it("the board gets the config and the board state of the real match", async ({ onTestFinished }) => {
+  const { server, emu } = await setup(onTestFinished);
+  expect(emu.configs[0]!.d).toMatchObject({ plan: "0.3.0", bright: 0.5, max_ma: 8000 });
+  expect((emu.configs[0]!.d as { tones: unknown[] }).tones).toHaveLength(8);
+  await waitFor(() => (emu.states.length > 0 ? true : undefined));
+  expect(emu.states.at(-1)!.d).toMatchObject({ ph: 0 }); // lobby
+  expect(server.board!.link.metrics().connected).toBe(true);
+});
+
+it("a hit on the board starts the earthquake in M1 and reaches the admin and the phones", async ({ onTestFinished }) => {
+  const { server, emu, panel, command } = await setup(onTestFinished);
+  expect(await command("start")).toMatchObject({ ok: true });
+  await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+
+  emu.hit(6, 2);
+  await waitFor(() => (server.world.quake ? true : undefined));
+  expect(server.world.quake).toMatchObject({ magnitude: 6 });
+  expect(server.admin.hazards.quakes.active).toMatchObject({ source: "hand", zone: 2 });
+  const board = await waitFor(() => panel.messages.find((m) => m.t === "board" && m.board?.quake));
+  expect(board.board.quake).toMatchObject({ mag: 6, zone: 2 });
+  // The board state now carries the earthquake (`eq` not empty).
+  await waitFor(() => ((emu.states.at(-1)!.d as { eq: unknown[] }).eq.length > 0 ? true : undefined));
+});
+
+it("the admin earthquake makes the board shake; with no board event M1 starts it after the wait (K11)", async ({ onTestFinished }) => {
+  const { server, emu, command } = await setup(onTestFinished);
+  await command("start");
+  await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+
+  expect(await command("quake", { mag: 5, zone: 8 })).toMatchObject({ ok: true });
+  await waitFor(() => (emu.vibrates.length === 1 ? true : undefined));
+  expect(emu.vibrates[0]!.d).toMatchObject({ mask: 8, duty: 0.5, ms: 5000 });
+  expect(server.admin.hazards.quakes.active).toBeNull(); // waits for the board
+  // The emulator sends no motor event: after 1.5 s of game time the quake starts anyway.
+  await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000);
+  expect(server.admin.hazards.quakes.active).toMatchObject({ source: "admin", zone: 8, magnitude: 5 });
+});
+
+it("the admin's brightness goes to the board as a new config", async ({ onTestFinished }) => {
+  const { emu, command } = await setup(onTestFinished);
+  expect(await command("param_set", { name: "board.brightness", value: 0.8 })).toMatchObject({ ok: true });
+  await waitFor(() => (emu.configs.length === 2 ? true : undefined));
+  const d = emu.configs[1]!.d as { bright: number; max_ma: number };
+  expect(d.bright).toBeCloseTo(0.8, 5); // floats travel as float32
+  expect(d.max_ma).toBe(8000);
+});
+
+it("without a board link there is no board and the M6 parameters are refused", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1 });
+  onTestFinished(() => server.close());
+  expect(server.board).toBeNull();
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  panel.send({ t: "cmd", id: 1, name: "param_set", args: { name: "board.brightness", value: 0.8 } });
+  expect(await panel.next("reply")).toMatchObject({ ok: false, error: "owner_not_connected" });
+});

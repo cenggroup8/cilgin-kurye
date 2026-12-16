@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { AdminHandler } from "../../M1-game-server/src/admin/admin.js";
 import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
-import { createHazards, type ActiveQuake, type HazardPlan } from "../../M1-game-server/src/hazards/index.js";
+import { createHazards, type ActiveQuake, type BoardPort, type HazardPlan } from "../../M1-game-server/src/hazards/index.js";
 import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick.js";
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl } from "../../M1-game-server/src/match/match-step.js";
+import type { ParamSink } from "../../M1-game-server/src/admin/admin.js";
 import { MetricsCollector } from "../../M1-game-server/src/state/metrics.js";
 import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
@@ -14,19 +15,34 @@ import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
 
 const plan: HazardPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
-export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQueue, match: Match, world: WorldState) {
+/** The LED board for M1-4 and M1-5 (I10); without it the admin earthquake starts at once. */
+export interface AdminBoard {
+  port: BoardPort;
+  sink: ParamSink;
+}
+
+const NO_BOARD: AdminBoard = { port: { connected: false, vibrate: () => false }, sink: () => {} };
+
+export function createAdmin(
+  server: M2Server,
+  hub: BroadcastHub,
+  queue: InputQueue,
+  match: Match,
+  world: WorldState,
+  board: AdminBoard | null = null,
+) {
   const params = new ParamRegistry(PARAMS);
   const hazards = createHazards({
     params, plan,
-    // Until I10 connects BoardLink, M1 starts the quake directly.
-    board: { connected: false, vibrate: () => false },
+    // The board shakes first and its event starts the quake; no event in time, M1 starts it (K11).
+    board: (board ?? NO_BOARD).port,
   });
   const handler = new AdminHandler({
     params,
     match: matchControl(match, world),
     hazards: hazards.control,
     network: server,
-    sinks: { M4: hub.netParam },
+    sinks: board ? { M4: hub.netParam, M6: board.sink } : { M4: hub.netParam },
   });
   hub.params(params.list().map(row => ({ ...row })));
 

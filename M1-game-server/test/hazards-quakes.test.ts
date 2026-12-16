@@ -3,6 +3,7 @@ import type { HazardControl } from "../src/admin/admin.js";
 import type { ActiveQuake, BoardQuakeEvent } from "../src/hazards/estimates.js";
 import { ObstacleList } from "../src/hazards/obstacles.js";
 import { Penalties } from "../src/hazards/penalties.js";
+import { BOARD_WAIT_S } from "../src/hazards/estimates.js";
 import { Quakes, zoneCenter } from "../src/hazards/quakes.js";
 import { PLAN } from "./delivery-fakes.js";
 import { FakeBoard, FakeClock, FakeParams, TPS, farPlayers } from "./hazards-fakes.js";
@@ -350,4 +351,47 @@ it("the same events give the same earthquake every time", () => {
     return { q: quakes.active, falls: quakes.takeFalls(), o: obstacles.items, v: obstacles.version };
   };
   expect(once()).toStrictEqual(once());
+});
+
+// ---- K11: the board took the command but sends no event ----
+
+it("when the board sends no event in BOARD_WAIT_S, the admin button's earthquake starts anyway", () => {
+  const { quakes, obstacles, players } = setup();
+  players[1] = { x: 260, z: 250, fallen: false };
+  expect(quakes.quake(7, 4)).toStrictEqual({ ok: true });
+  const wait = Math.round(BOARD_WAIT_S * TPS);
+  run(quakes, obstacles, wait - 1);
+  expect(quakes.active).toBeNull();
+  run(quakes, obstacles, 1);
+  expect(quakes.active).toMatchObject({ source: "admin", magnitude: 7, zone: 4, radius: 70 });
+  expect(quakes.takeFalls()).toStrictEqual([1]);
+});
+
+it("a board event in time starts the earthquake once; no second one after the wait", () => {
+  const { quakes, obstacles } = setup();
+  quakes.quake(7, 4);
+  run(quakes, obstacles, 5);
+  expect(quakes.onBoardEvent(hit(7, 4, "motors"))).toBe(true);
+  const started = quakes.active;
+  run(quakes, obstacles, Math.round(BOARD_WAIT_S * TPS) + 5);
+  expect(quakes.active).toBe(started);
+});
+
+it("while the board is asked to shake, a second admin button is refused", () => {
+  const { quakes, board } = setup();
+  quakes.quake(7, 4);
+  expect(quakes.quake(5, 2)).toStrictEqual({ ok: false, error: "quake_active" });
+  expect(board.sent).toHaveLength(1);
+});
+
+it("the wait counts only while the game clock runs, and clear() forgets it", () => {
+  const { quakes, obstacles, clock } = setup();
+  quakes.quake(7, 4);
+  clock.clockRunning = false;
+  run(quakes, obstacles, 200);
+  expect(quakes.active).toBeNull();
+  quakes.clear();
+  clock.clockRunning = true;
+  run(quakes, obstacles, 200);
+  expect(quakes.active).toBeNull();
 });

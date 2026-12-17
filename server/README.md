@@ -29,7 +29,7 @@ Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, v
 | M1-3 teslimat | yok | I6 #161 |
 | M1-4 engeller ve deprem, M1-5 admin komutları | gerçek | |
 | Fiziksel tahta | Bağlı değil. M1 panelden gelen depremi doğrudan başlatır. | I10 #165 |
-| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. Ağ ölçümleri I7’de eklenecek. | I7 #162 |
+| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. M2-3 her telefonun ping, jitter ve kare hızını saniyede iki kez gönderir. | |
 
 Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demoları onlarla çalışmaya devam ediyor.
 

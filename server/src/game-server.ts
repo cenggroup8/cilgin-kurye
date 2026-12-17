@@ -22,7 +22,7 @@ import { Match, type MatchConfig } from "../../M1-game-server/src/match/match.js
 import { RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
 import { buildGameState } from "../../M1-game-server/src/state/state-builder.js";
 import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
-import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
+import { attachBroadcast, netSamples, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
@@ -92,7 +92,13 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     admit: inbound.admit,
   });
   const server = m2;
-  hub = attachBroadcast({ server, gameCode: () => server.gameCode.value });
+  hub = attachBroadcast({
+    server,
+    gameCode: () => server.gameCode.value,
+    // Twice per second, after each ping round: ping, jitter and frame rate of every phone
+    // to the panel (I7, #162). M1 does not use them, so they go straight to the admin feed.
+    toM1: (measures) => hub?.metrics(netSamples(measures, Date.now())),
+  });
   const h = hub;
 
   const world = createInitialWorld();

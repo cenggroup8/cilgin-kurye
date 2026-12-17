@@ -26,7 +26,7 @@ Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, v
 | M2 oturum, kontroller, girdi kuyruğu, yayın | gerçek | |
 | M1 döngü, M1-2 maç ve lobi | gerçek | |
 | M3 fizik ve trafik | `standStillM3`: motorlar durur, NPC yok | I3 #158, I4 #159 |
-| M1-3 teslimat | yok | I6 #161 |
+| M1-3 teslimat: paket, teslim noktası, pusula, "Find me", takım puanları, panelde teslimat süresi ve mesafesi | gerçek | I3 #158: M3'ün seyahat süresi tablosu (o gelene kadar mesafeden tahmin, 8 m/s) |
 | M1-4 engeller ve deprem, M1-5 admin komutları | gerçek | |
 | Fiziksel tahta | Bağlı değil. M1 panelden gelen depremi doğrudan başlatır. | I10 #165 |
 | Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. Ağ ölçümleri I7’de eklenecek. | I7 #162 |

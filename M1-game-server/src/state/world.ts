@@ -73,7 +73,7 @@ export function defaultControl(player: number): MergedControl {
 }
 
 export function defaultDelivery(): DeliveryState {
-  return { hasPackage: false, targetPoint: -1, targetPoints: 0, compassTarget: { x: 0, z: 0 }, findMeCooldown: 0 };
+  return { hasPackage: false, targetPoint: -1, targetPoints: 0, compassTarget: { x: 0, z: 0 }, findMeCooldown: 0, findMeFlash: false };
 }
 
 export function createInitialWorld(): WorldState {

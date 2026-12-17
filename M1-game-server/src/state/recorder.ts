@@ -41,6 +41,31 @@ export class GameRecorder implements PostTickHook {
   }
 }
 
+/**
+ * The same recording, written line by line as the game runs (the server writes it to disk,
+ * v2.1 M1 5.3 "Game log → Disk"). Nothing is kept in memory, so a long session does not grow.
+ * `parseRecording` and `replayFromNdjson` read what it writes.
+ */
+export class StreamRecorder implements PostTickHook {
+  private ticks = 0;
+
+  constructor(seed: number, private readonly write: (line: string) => void) {
+    const header: RecordHeader = { type: "header", seed, tickRate: TICK_RATE, version: 1 };
+    this.write(JSON.stringify(header) + "\n");
+  }
+
+  afterTick(world: Readonly<WorldState>, input: TickInput): void {
+    const entry: RecordEntry = { type: "tick", tick: world.tick, input };
+    this.write(JSON.stringify(entry) + "\n");
+    this.ticks++;
+  }
+
+  /** Ticks written so far. */
+  get ticksWritten(): number {
+    return this.ticks;
+  }
+}
+
 /** Parse an NDJSON recording back into header + entries. */
 export function parseRecording(ndjson: string): { header: RecordHeader; entries: RecordEntry[] } {
   const lines = ndjson.trim().split("\n");

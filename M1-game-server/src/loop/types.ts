@@ -173,7 +173,9 @@ export interface DeliveryState {
   targetPoint: number; // -1 if none
   targetPoints: number;
   compassTarget: { x: number; z: number };
-  findMeCooldown: number; // ticks remaining
+  findMeCooldown: number; // ticks until "Find me" can be pressed again
+  /** True while the LED of the player flashes white on the board (1 s after "Find me"). */
+  findMeFlash: boolean;
 }
 
 export interface TeamScore {

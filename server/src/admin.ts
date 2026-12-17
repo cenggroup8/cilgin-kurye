@@ -6,13 +6,15 @@ import { createHazards, type ActiveQuake, type HazardPlan } from "../../M1-game-
 import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick.js";
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl } from "../../M1-game-server/src/match/match-step.js";
+import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/types.js";
 import { MetricsCollector, type NetMetric } from "../../M1-game-server/src/state/metrics.js";
 import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
 
-const plan: HazardPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
+// One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
+const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
 export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQueue, match: Match, world: WorldState) {
   const params = new ParamRegistry(PARAMS);
@@ -85,5 +87,5 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
   };
   /** M2 → M1: network metrics of the phones after each ping round. */
   const network = (list: readonly NetMetric[]) => metrics.setNetwork(list);
-  return { handler, hazards, step, feed, network };
+  return { handler, hazards, step, feed, network, params, plan };
 }

@@ -26,7 +26,9 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
     match: matchControl(match, world),
     hazards: hazards.control,
     network: server,
-    sinks: { M4: hub.netParam },
+    // M2: delay, jitter and loss of the phone links (net.<p>.up/down.*, M2-4 emulator).
+    // The board.* queue values land in the same settings for BoardLink (I10).
+    sinks: { M2: (name, value) => { server.setParam(name, value); }, M4: hub.netParam },
   });
   hub.params(params.list().map(row => ({ ...row })));
 

@@ -79,3 +79,24 @@ it("does not send a queued reply to the replacement admin with the same command 
   server.tick();
   expect(await second.next("reply")).toEqual({ t: "reply", id: 1, ok: true });
 });
+
+it("passes the network queue values of a phone from the panel to M2 (I8)", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1 });
+  onTestFinished(() => server.close());
+  const phone = await TestLink.open(server.m2.port);
+  onTestFinished(() => phone.close());
+  await phone.hello("courier", server.m2.gameCode.value);
+  const conn = server.m2.registry.playerConns().find(c => c.playerNo === 0)!.connId;
+
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  panel.send({ t: "cmd", id: 1, name: "param_set", args: { name: "net.0.down.delay_ms", value: 150 } });
+  expect(await panel.next("reply")).toEqual({ t: "reply", id: 1, ok: true });
+  expect(server.m2.netem.get(0, "down")).toEqual({ delayMs: 150, jitterMs: 0, lossPct: 0 });
+
+  // The phone now gets what the server sends 150 ms later.
+  const start = performance.now();
+  server.m2.send(conn, { t: "net" });
+  await waitFor(() => phone.messages.find(m => m.t === "net"));
+  expect(performance.now() - start).toBeGreaterThanOrEqual(135);
+});

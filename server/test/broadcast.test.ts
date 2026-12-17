@@ -91,8 +91,9 @@ it("gives the panel the ping, jitter and frame rate of every phone with M1's met
   }
 
   const names = (m: { samples: { name: string }[] }) => new Set(m.samples.map((s) => s.name));
+  // The network metrics come through M1 (v2.1 M2 5.3, M1 5.3): in the same message as M1's scores.
   const net = await waitFor(
-    () => panel.messages.find((m) => m.t === "metrics" && names(m).has("net.7.ping_ms")),
+    () => panel.messages.find((m) => m.t === "metrics" && names(m).has("net.7.ping_ms") && names(m).has("score.0")),
     3000,
   );
   for (let p = 0; p < 8; p++) {

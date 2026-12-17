@@ -22,7 +22,7 @@ import { Match, type MatchConfig } from "../../M1-game-server/src/match/match.js
 import { RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
 import { buildGameState } from "../../M1-game-server/src/state/state-builder.js";
 import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
-import { attachBroadcast, netSamples, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
+import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
@@ -78,7 +78,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     queue,
     send: (connId, msg) => m2?.send(connId, msg),
     onRequest(session, msg) {
-      if (msg.t === "params_get") m2?.send(session.connId, admin.handler.paramsMessage());
+      if (msg.t === "params_get") m2?.send(session.connId, admin!.handler.paramsMessage());
     },
     others: (session, msg) => hub?.onMessage(session, msg),
   });
@@ -92,18 +92,20 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     admit: inbound.admit,
   });
   const server = m2;
+  let admin: ReturnType<typeof createAdmin> | undefined;
   hub = attachBroadcast({
     server,
     gameCode: () => server.gameCode.value,
-    // Twice per second, after each ping round: ping, jitter and frame rate of every phone
-    // to the panel (I7, #162). M1 does not use them, so they go straight to the admin feed.
-    toM1: (measures) => hub?.metrics(netSamples(measures, Date.now())),
+    // Twice per second, after each ping round: ping, jitter and frame rate of every phone go
+    // to M1, which sends them to the panel with its other metrics (v2.1 M2 5.3, M1 5.3; I7, #162).
+    toM1: (measures) =>
+      admin?.network(measures.map((m) => ({ player: m.playerNo, pingMs: m.rttMs, jitterMs: m.jitterMs, fps: m.fps }))),
   });
   const h = hub;
 
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  const admin = createAdmin(server, h, queue, match, world);
+  admin = createAdmin(server, h, queue, match, world);
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);

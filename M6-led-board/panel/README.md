@@ -26,6 +26,43 @@ Tahtaya güç kaynağı sağında kalacak şekilde bakınca haritanın kuzeyi ü
   Oyun mantığı canlandırmadır: teslimatlar zamanla olur, motorlar engellerin içinden geçer.
 - **LED testleri:** 10 test; her adımda tahtada ne yanması gerektiği yazar.
 
+## Vuruş sensörleri (Sensörler sekmesi)
+
+İki MPU-6050 aynı I2C hattında: SDA GPIO21, SCL GPIO22, 3,3 V. AD0'ı GND'de olan 0x68,
+3,3 V'ta olan 0x69'dur. Sensörler tahtanın altında; panel 0x68'i sağ üst (kuzeydoğu), 0x69'u
+sol alt (güneybatı) köşe sayar. Sağ üste vurunca nokta sol altta çıkıyorsa "Köşeleri değiştir".
+
+- Okuma ayrı bir görevde, saniyede 250 kez, I2C 100 kHz (uzun kablolarda 400 kHz okumaları bozdu) (`src/hit_sensor.*`); LED çizimi onu yavaşlatmaz.
+- Vuruş: yerçekimi çıkarılmış sarsıntı, oda gürültüsünün katını (hassasiyet) ya da en küçük
+  eşiği geçince 60 ms ölçülür, sonra 350 ms beklenir. Güç: `5 + 2 · log2(tepe / 1 g)`, 0-10.
+- Yer, kalibrasyonsuz: iki köşedeki enerji oranından, yalnız sağ üst - sol alt köşegeni
+  üzerinde. İki köşe sensörü köşegenin iki yanını ayıramaz.
+- Yer, kalibrasyonlu: haritada hedef seç, tahtada o noktaya birkaç kez vur (9 hedef). Her
+  vuruşun parmak izi (enerji oranı, iki sensörün ilk eğilme yönü, varış farkı) flaşa kaydedilir;
+  yeni vuruş en yakın 4 kaydın ağırlıklı ortalamasına konur.
+- "Vuruşta deprem" açıkken vuruş, bulunan yerden ve gücüyle LED depremini başlatır.
+- Seri port: `vurus` komutu iki sensörün anlık değerlerini yazar; her vuruş da yazılır.
+
+## Titreşim motorları
+
+İki motor tek çıkışta: GPIO25 (PWM, 1 kHz). Motorlar pine doğrudan değil, bir transistör ya da
+MOSFET üzerinden bağlanır; motor uçlarında ters bağlı diyot (1N4007) olur. ESP32 pini motor
+akımını veremez.
+
+Gösterim sekmesi, "Motorlar" bölümü:
+- **Motorlar: açık / kapalı** (açılışta kapalı). Açıkken her deprem (panelden, seri porttan ya da
+  vuruştan) motorları da çalıştırır: 250 ms'de yumuşakça açılır, güç 1'de en yüksek gücün %45'i,
+  10'da tamamı, deprem bitince durur.
+- **Motoru test et (3 sn):** anahtardan bağımsız, en yüksek güçte; tekrar basınca durur.
+- **Motor gücü:** %20-100, en yüksek güç.
+
+Motorlar dönerken ve durduktan sonra 1 sn vuruş aranmaz ve oda gürültüsü öğrenilmez; grafik
+titreşimi göstermeye devam eder. Böylece motorların salladığı tahta yeni bir deprem başlatmaz.
+Seri port: `motor ac`, `motor kapa`, `motor test`.
+
+Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module", kütüphane
+"Adafruit NeoPixel". Kod `src/` altındadır, IDE onu kendisi derler.
+
 ## Durum (1 Aralık 2026)
 
 Tahtada denendi ve çalışıyor: Wi-Fi paneli, gösterim modları, geri sayım, engeller,

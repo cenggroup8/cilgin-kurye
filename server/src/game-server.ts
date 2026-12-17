@@ -6,9 +6,11 @@
 //
 // The modules are separate packages, so they are imported by path. Each module keeps its
 // own fakes for its own tests and demos; here only the parts that are not written yet are
-// stand-ins: M3 (I3, I4), delivery (I6) and the board (I10).
+// stand-ins: delivery (I6) and the board (I10). M3 runs for real through `M3Adapter` (I3).
 
+import { readFileSync } from "node:fs";
 import { createAdmin } from "./admin.js";
+import { M3Adapter, type M3Plan } from "./m3-adapter.js";
 import { GameLoop } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
@@ -25,7 +27,7 @@ import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from ".
 import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
-import { startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
+import { DEFAULT_PATHS, startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
 
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
@@ -37,7 +39,7 @@ export interface GameServerOptions {
   /** Static file places of M2 (tests point them to a temp folder). */
   paths?: M2Options["paths"];
   match?: Partial<MatchConfig>;
-  /** Stand-in for M3 until the real adapter comes (I3, I4). */
+  /** Another M3 for tests (`standStillM3`, a scripted one). Default: the real M3 (`M3Adapter`). */
   m3?: M3Proxy;
   /** Start the 30 Hz loop. Turn off in tests to call `tick()` by hand. Default true. */
   run?: boolean;
@@ -54,7 +56,7 @@ export interface GameServer {
   close(): Promise<void>;
 }
 
-/** M3 stand-in: motorcycles stand still, no NPC cars, no bots. I3 and I4 replace it. */
+/** M3 stand-in for tests: motorcycles stand still, no NPC cars, no bots. */
 export const standStillM3: M3Proxy = {
   traffic: () => ({
     npcCars: [],
@@ -95,9 +97,17 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   hub = attachBroadcast({ server, gameCode: () => server.gameCode.value });
   const h = hub;
 
+  const seed = opts.seed ?? Date.now();
   const world = createInitialWorld();
   const match = new Match(opts.match);
   const admin = createAdmin(server, h, queue, match, world);
+  const m3 = opts.m3 ?? new M3Adapter({
+    plan: JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8")) as M3Plan,
+    roster: () => match.roster,
+    world: () => world,
+    params: admin.params,
+    seed,
+  });
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);
@@ -113,12 +123,12 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     match: new RealMatchStep(match),
     delivery: noopDelivery,
     hazards: admin.hazards.step,
-    m3: opts.m3 ?? standStillM3,
+    m3,
     hooks: [answerJoins, admin.feed, publish],
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
   const takeInput = (): TickInput => queue.take();
-  const loop = new GameLoop(world, new SeededRng(opts.seed ?? Date.now()), deps, takeInput);
+  const loop = new GameLoop(world, new SeededRng(seed), deps, takeInput);
   if (opts.run !== false) loop.start();
 
   return {

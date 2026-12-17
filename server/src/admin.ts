@@ -75,5 +75,5 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
       ]);
     },
   };
-  return { handler, hazards, step, feed };
+  return { handler, hazards, step, feed, params, plan };
 }

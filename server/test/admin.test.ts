@@ -1,0 +1,81 @@
+import { expect, it } from "vitest";
+import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
+import { startGameServer } from "../src/game-server.js";
+
+it("shares admin commands, hazards and live metrics with the panel and the joined phone", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1, match: { countdownTicks: 1 } });
+  onTestFinished(() => server.close());
+  const phone = await TestLink.open(server.m2.port);
+  onTestFinished(() => phone.close());
+  await phone.hello("courier", server.m2.gameCode.value);
+  phone.send({ t: "join", team: 0 });
+  await phone.next("joined");
+
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  panel.send({ t: "snapshot_get" });
+  const initial = await panel.next("snapshot");
+  expect(initial.state.phase).toBe("lobby");
+  expect(initial.params).toContainEqual(expect.objectContaining({ name: "game.bots" }));
+
+  let id = 0;
+  async function command(name: string, args = {}, error?: string) {
+    panel.send({ t: "cmd", id: ++id, name, args });
+    const reply = await waitFor(() => panel.messages.find(m => m.t === "reply" && m.id === id));
+    expect(reply).toEqual(error ? { t: "reply", id, ok: false, error } : { t: "reply", id, ok: true });
+  }
+
+  const quake = { mag: 5, zone: 4 };
+  await command("quake", quake, "wrong_phase");
+  await command("new_code");
+  expect(server.m2.gameCode.value).not.toBe(initial.state.gameCode);
+  await command("param_set", { name: "game.bots", value: 0 });
+  expect(await panel.next("param")).toMatchObject({ name: "game.bots", value: 0 });
+  await command("start");
+  expect(server.match.roster).toHaveLength(1);
+  await command("pause");
+  expect(server.world.phase).toBe("paused");
+  await command("resume");
+  const obstacle = { type: "puddle", segment: 2, lane: 1, pos: 0.5 };
+  await command("obstacle_add", obstacle);
+  const state = await waitFor(() => panel.messages.find(m => m.state?.obstacles.some((o: { type: string }) => o.type === "puddle")));
+  expect(state.state).toMatchObject({ phase: "playing", gameCode: server.m2.gameCode.value });
+  const puddle = state.state.obstacles.find((o: { type: string }) => o.type === "puddle");
+  expect(puddle).toMatchObject(obstacle);
+  await command("obstacle_remove", { id: puddle.id });
+  await command("quake", quake);
+  expect((await panel.next("board")).board.quake).toMatchObject(quake);
+  const frame = await waitFor(() => phone.messages.find(m => m.s?.quake?.active));
+  expect(frame.s.quake).toMatchObject({ magnitude: 5, centerX: 250, centerZ: 250 });
+  expect((await panel.next("metrics")).samples).toContainEqual(expect.objectContaining({ name: "score.0" }));
+
+  const second = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => second.close());
+  second.send({ t: "snapshot_get" });
+  const snapshot = await second.next("snapshot");
+  expect(snapshot.board.quake).toMatchObject(quake);
+  expect(snapshot.marks.filter((m: { name: string }) => m.name === "quake")).toHaveLength(1);
+  expect(snapshot.metrics.length).toBeGreaterThan(0);
+  second.send({ t: "cmd", id: 1, name: "end" });
+  expect(await second.next("reply")).toMatchObject({ ok: true });
+  expect(server.world.phase).toBe("ended");
+  second.send({ t: "cmd", id: 2, name: "reset" });
+  await waitFor(() => server.world.phase === "lobby" || undefined);
+  expect(server.world.quake).toBeNull();
+  expect(server.world.obstacles).toEqual([]);
+});
+
+it("does not send a queued reply to the replacement admin with the same command ID", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, run: false });
+  onTestFinished(() => server.close());
+  const first = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => first.close());
+  first.send({ t: "cmd", id: 1, name: "pause" });
+  await waitFor(() => server.queue.totals.adminCommands === 1 || undefined);
+  const second = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => second.close());
+  second.send({ t: "cmd", id: 1, name: "start" });
+  await waitFor(() => server.queue.totals.adminCommands === 2 || undefined);
+  server.tick();
+  expect(await second.next("reply")).toEqual({ t: "reply", id: 1, ok: true });
+});

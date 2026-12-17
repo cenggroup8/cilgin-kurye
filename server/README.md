@@ -27,9 +27,19 @@ Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, v
 | M1 döngü, M1-2 maç ve lobi | gerçek | |
 | M3 fizik ve trafik | `standStillM3`: motorlar durur, NPC yok | I3 #158, I4 #159 |
 | M1-3 teslimat | yok | I6 #161 |
-| M1-4 engeller ve deprem, M1-5 admin komutları | yok | I9 #164, I10 #165 |
+| M1-4 engeller ve deprem, M1-5 admin komutları | gerçek | |
+| Fiziksel tahta | Bağlı değil. M1 panelden gelen depremi doğrudan başlatır. | I10 #165 |
+| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. Ağ ölçümleri I7’de eklenecek. | I7 #162 |
 
 Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demoları onlarla çalışmaya devam ediyor.
+
+## Panelden deneme
+
+1. Telefonda QR kodunu açıp bir takım seç. Bilgisayarda `http://localhost:8080/admin/` adresini aç.
+2. **Başlat** düğmesine bas. Geri sayım bitince **Tüm tahta** seçiliyken **Deprem başlat** düğmesine bas. Haritada deprem bölgesi görünür ve telefondaki kamera sallanır.
+3. Haritadan bir engel ekle. Paneli yenilediğinde engel, son ölçümler ve kabul edilen komutların grafikteki işaretleri geri gelir.
+
+M5, `/ws/admin` üzerinden bağlanır. M2 komutları sıraya koyar. M1-5 her komutu bir sonraki tick içinde işler ve yanıtı komutu gönderen sekmeye iletir. Parametreler aynı oturumda maç sıfırlanınca korunur. Henüz bağlanmamış modüllerin parametreleri ve toplu parametre sıfırlama işlemi `owner_not_connected` döndürür.
 
 ## Test
 

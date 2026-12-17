@@ -6,14 +6,13 @@
 //
 // The modules are separate packages, so they are imported by path. Each module keeps its
 // own fakes for its own tests and demos; here only the parts that are not written yet are
-// stand-ins: M3 (I3, I4), delivery (I6), hazards and admin commands (I9, I10).
+// stand-ins: M3 (I3, I4), delivery (I6) and the board (I10).
 
+import { createAdmin } from "./admin.js";
 import { GameLoop } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
-  noopAdmin,
   noopDelivery,
-  noopHazards,
   type M3Proxy,
   type PostTickHook,
   type TickDeps,
@@ -78,6 +77,9 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const inbound = createInbound({
     queue,
     send: (connId, msg) => m2?.send(connId, msg),
+    onRequest(session, msg) {
+      if (msg.t === "params_get") m2?.send(session.connId, admin.handler.paramsMessage());
+    },
     others: (session, msg) => hub?.onMessage(session, msg),
   });
 
@@ -95,6 +97,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
 
   const world = createInitialWorld();
   const match = new Match(opts.match);
+  const admin = createAdmin(server, h, queue, match, world);
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);
@@ -106,12 +109,12 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     },
   };
   const deps: TickDeps = {
-    admin: noopAdmin,
+    admin: admin.step,
     match: new RealMatchStep(match),
     delivery: noopDelivery,
-    hazards: noopHazards,
+    hazards: admin.hazards.step,
     m3: opts.m3 ?? standStillM3,
-    hooks: [answerJoins, publish],
+    hooks: [answerJoins, admin.feed, publish],
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
   const takeInput = (): TickInput => queue.take();

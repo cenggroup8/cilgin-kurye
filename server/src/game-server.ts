@@ -6,13 +6,12 @@
 //
 // The modules are separate packages, so they are imported by path. Each module keeps its
 // own fakes for its own tests and demos; here only the parts that are not written yet are
-// stand-ins: M3 (I3, I4), delivery (I6) and the board (I10).
+// stand-ins: M3 (I3, I4) and the board (I10).
 
 import { createAdmin } from "./admin.js";
 import { GameLoop } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
-  noopDelivery,
   type M3Proxy,
   type PostTickHook,
   type TickDeps,
@@ -20,6 +19,7 @@ import {
 import type { TickInput } from "../../M1-game-server/src/loop/types.js";
 import { Match, type MatchConfig } from "../../M1-game-server/src/match/match.js";
 import { RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
+import { RealDeliveryStep } from "../../M1-game-server/src/delivery/delivery-step.js";
 import { buildGameState } from "../../M1-game-server/src/state/state-builder.js";
 import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
@@ -78,7 +78,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     queue,
     send: (connId, msg) => m2?.send(connId, msg),
     onRequest(session, msg) {
-      if (msg.t === "params_get") m2?.send(session.connId, admin.handler.paramsMessage());
+      if (msg.t === "params_get") m2?.send(session.connId, admin!.handler.paramsMessage());
     },
     others: (session, msg) => hub?.onMessage(session, msg),
   });
@@ -92,12 +92,20 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     admit: inbound.admit,
   });
   const server = m2;
-  hub = attachBroadcast({ server, gameCode: () => server.gameCode.value });
+  let admin: ReturnType<typeof createAdmin> | undefined;
+  hub = attachBroadcast({
+    server,
+    gameCode: () => server.gameCode.value,
+    // Twice per second, after each ping round: ping, jitter and frame rate of every phone go
+    // to M1, which sends them to the panel with its other metrics (v2.1 M2 5.3, M1 5.3; I7, #162).
+    toM1: (measures) =>
+      admin?.network(measures.map((m) => ({ player: m.playerNo, pingMs: m.rttMs, jitterMs: m.jitterMs, fps: m.fps }))),
+  });
   const h = hub;
 
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  const admin = createAdmin(server, h, queue, match, world);
+  admin = createAdmin(server, h, queue, match, world);
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);
@@ -108,13 +116,31 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
       h.publish({ tick: w.tick, game: buildGameState(w) });
     },
   };
+  // M1-3: packages, delivery points, compass, "Find me" and the team scores (I6).
+  const delivery = new RealDeliveryStep({
+    plan: admin.plan,
+    params: admin.params,
+    roster: () => match.roster,
+  });
+  // The admin's graphs of the deliveries (v2.1 M5: delivery time and distance).
+  const deliveryMetrics: PostTickHook = {
+    afterTick() {
+      const done = delivery.takeDone();
+      if (done.length === 0) return;
+      const time = Date.now();
+      h.metrics(done.flatMap((d) => [
+        { name: "delivery.time_s", value: d.time_s, time },
+        { name: "delivery.distance_m", value: d.distance_m, time },
+      ]));
+    },
+  };
   const deps: TickDeps = {
     admin: admin.step,
     match: new RealMatchStep(match),
-    delivery: noopDelivery,
+    delivery,
     hazards: admin.hazards.step,
     m3: opts.m3 ?? standStillM3,
-    hooks: [answerJoins, admin.feed, publish],
+    hooks: [delivery, deliveryMetrics, answerJoins, admin.feed, publish],
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
   const takeInput = (): TickInput => queue.take();

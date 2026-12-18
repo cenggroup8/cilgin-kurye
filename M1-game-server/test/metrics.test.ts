@@ -70,4 +70,25 @@ describe("MetricsCollector", () => {
     const mc = new MetricsCollector(8);
     expect(mc.latest()).toBeNull();
   });
+
+  it("puts the newest network metrics from M2 into each sample", () => {
+    const world = createInitialWorld();
+    const mc = new MetricsCollector(8);
+    const sampleNow = () => {
+      for (let i = 0; i < 15; i++) {
+        world.tick++;
+        mc.afterTick(world, emptyTickInput());
+      }
+      return mc.latest()!;
+    };
+
+    expect(sampleNow().network).toEqual([]);
+    const given = [{ player: 2, pingMs: 40, jitterMs: 5, fps: 58 }];
+    mc.setNetwork(given);
+    given[0]!.pingMs = 999; // M2's array may change later; the sample keeps its own copy
+    expect(sampleNow().network).toEqual([{ player: 2, pingMs: 40, jitterMs: 5, fps: 58 }]);
+    mc.setNetwork([{ player: 2, pingMs: 60, jitterMs: 9, fps: 30 }]);
+    expect(sampleNow().network[0]!.pingMs).toBe(60);
+    expect(mc.history[mc.history.length - 2]!.network[0]!.pingMs).toBe(40);
+  });
 });

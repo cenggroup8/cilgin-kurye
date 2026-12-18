@@ -2,7 +2,7 @@
 // It makes a moving test state 30 times per second, in the shape of M1-1's
 // `buildGameState` and `buildBoardState` (#78), gives metrics twice per second,
 // and writes down every input that M2 gives it.
-import type { NetMeasure } from "../../src/broadcast/broadcastHub.js";
+import { netSamples, type NetMeasure } from "../../src/broadcast/broadcastHub.js";
 import type { MetricSample } from "../../src/broadcast/adminFeed.js";
 import type { FrozenTick } from "../../src/broadcast/stateBroadcaster.js";
 import type { PlayerEvents, Session } from "../../src/session/types.js";
@@ -105,13 +105,7 @@ export class FakeM1 implements PlayerEvents {
   metrics(): MetricSample[] {
     const time = this.now();
     const out: MetricSample[] = [0, 1, 2, 3].map((team) => ({ name: `score.${team}`, time, value: Math.floor(this.tick / 30 / (5 + team)) * 100 }));
-    for (const m of this.latestMeasures) {
-      out.push(
-        { name: `net.${m.playerNo}.ping_ms`, time, value: m.rttMs },
-        { name: `net.${m.playerNo}.jitter_ms`, time, value: m.jitterMs },
-        { name: `net.${m.playerNo}.fps`, time, value: m.fps },
-      );
-    }
+    out.push(...netSamples(this.latestMeasures, time));
     return out;
   }
 

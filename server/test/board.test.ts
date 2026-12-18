@@ -94,3 +94,22 @@ it("without a board link there is no board and the M6 parameters are refused", a
   panel.send({ t: "cmd", id: 1, name: "param_set", args: { name: "board.brightness", value: 0.8 } });
   expect(await panel.next("reply")).toMatchObject({ ok: false, error: "owner_not_connected" });
 });
+
+it("the board link follows the shared network settings, so the admin's board.* values reach it", async ({ onTestFinished }) => {
+  const { NetemSettings } = await import("../../M2-network/src/netem/netem.js");
+  const { InputQueue } = await import("../../M2-network/src/queue/inputQueue.js");
+  const { Match } = await import("../../M1-game-server/src/match/match.js");
+  const { startBoard } = await import("../src/board.js");
+  const netem = new NetemSettings();
+  netem.setParam("board.down.delay_ms", 400);
+  const board = await startBoard({ board() {} }, new InputQueue(), new Match(), {
+    port: 0, host: "127.0.0.1", plan: "0.3.0", brightness: 0.5, maxMa: 8000, netem,
+  });
+  onTestFinished(() => board.close());
+  const emu = new BoardEmu({ host: "127.0.0.1", port: board.listenPort });
+  onTestFinished(() => emu.close());
+  const t0 = Date.now();
+  await emu.start();
+  await waitFor(() => (emu.configs.length > 0 ? true : undefined), 3000);
+  expect(Date.now() - t0).toBeGreaterThanOrEqual(350);
+});

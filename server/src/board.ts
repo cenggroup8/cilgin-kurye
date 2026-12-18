@@ -18,6 +18,7 @@ import { buildBoardState } from "../../M1-game-server/src/state/state-builder.js
 import { toBoardEvent } from "../../M2-network/src/board/boardEvent.js";
 import { BoardFeed, type BoardSink } from "../../M2-network/src/board/boardFeed.js";
 import { BoardLink } from "../../M2-network/src/board/boardLink.js";
+import type { NetemSettings } from "../../M2-network/src/netem/netem.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 
 /** Port of the board link (TCP and UDP), the same as the board program's. */
@@ -43,6 +44,12 @@ export interface BoardOptions {
   /** Start values of `board.brightness` and `board.max_ma`. */
   brightness: number;
   maxMa: number;
+  /**
+   * Network queue settings shared with M2 (`server.netem`), so the admin's
+   * `board.<up|down>.<delay_ms|jitter_ms|loss_pct>` reach the board link.
+   * Default: the link's own settings, which the admin does not change.
+   */
+  netem?: NetemSettings;
 }
 
 export interface Board {
@@ -63,6 +70,7 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
   const link = new BoardLink({
     port: opts.port,
     host: opts.host,
+    netem: opts.netem,
     // A hit or the motors: one earthquake event for M1, in the next tick.
     events: feed.events({ quake: (e) => queue.boardEvent(toBoardEvent(e)) }),
   });

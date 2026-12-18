@@ -23,6 +23,7 @@ import { edgeFrame, lanePoint } from '../../traffic/graph/laneGeometry.js';
 import type { RoadGraph } from '../../traffic/graph/types.js';
 import type { HitKind } from '../types.js';
 import {
+  ACCIDENT_CAR_SPACING_M,
   ACCIDENT_LANE_BLOCK_LENGTH_M,
   ACCIDENT_LANE_BLOCK_WIDTH_M,
   BARRIER_THICKNESS_M,
@@ -41,6 +42,8 @@ export interface ObstacleSite {
   y: number;
   /** Direction of the edge the obstacle is measured on, radians. */
   heading: number;
+  /** Metres along the road when the admin drew it long; missing: the usual size of the type. */
+  length?: number;
 }
 
 /**
@@ -76,12 +79,13 @@ export function obstacleSites(obstacles: readonly Obstacle[], graph: RoadGraph |
         x: frame.start.x + frame.dir.x * s,
         y: frame.start.y + frame.dir.y * s,
         heading: frame.heading,
+        ...(o.length === undefined ? {} : { length: o.length }),
       });
       continue;
     }
     if (!Number.isInteger(o.lane) || o.lane! < 0 || o.lane! >= frame.lanes) continue;
     const centre = lanePoint(graph, frame, o.lane!, s);
-    sites.push({ id: o.id, type: o.type, wholeRoad: false, x: centre.x, y: centre.y, heading: frame.heading });
+    sites.push({ id: o.id, type: o.type, wholeRoad: false, x: centre.x, y: centre.y, heading: frame.heading, ...(o.length === undefined ? {} : { length: o.length }) });
   }
   return sites;
 }
@@ -100,10 +104,28 @@ export function obstacleShapes(obstacles: readonly Obstacle[], graph: RoadGraph 
   for (const site of obstacleSites(obstacles, graph)) {
     if (site.type === 'puddle') continue; // not solid
     const hit: HitKind = site.type === 'roadWork' ? 'barrier' : 'obstacle';
-    const box: Obb = site.wholeRoad
-      ? { x: site.x, y: site.y, length: BARRIER_THICKNESS_M, width: ROAD_BLOCK_WIDTH_M, heading: site.heading }
-      : { x: site.x, y: site.y, length: ACCIDENT_LANE_BLOCK_LENGTH_M, width: ACCIDENT_LANE_BLOCK_WIDTH_M, heading: site.heading };
-    shapes.push({ id: site.id, hit, box });
+    if (site.wholeRoad) {
+      // A drawn road work block is as thick as it is long (a thin one stays thin).
+      const length = Math.max(BARRIER_THICKNESS_M, site.length ?? 0);
+      shapes.push({ id: site.id, hit, box: { x: site.x, y: site.y, length, width: ROAD_BLOCK_WIDTH_M, heading: site.heading } });
+      continue;
+    }
+    // An accident in a lane: one crashed car, or a row of them along the drawn length.
+    const cars = site.length === undefined ? 1 : Math.max(1, Math.round(site.length / ACCIDENT_CAR_SPACING_M));
+    for (let i = 0; i < cars; i++) {
+      const offset = (i - (cars - 1) / 2) * ACCIDENT_CAR_SPACING_M;
+      shapes.push({
+        id: site.id,
+        hit,
+        box: {
+          x: site.x + Math.cos(site.heading) * offset,
+          y: site.y + Math.sin(site.heading) * offset,
+          length: ACCIDENT_LANE_BLOCK_LENGTH_M,
+          width: ACCIDENT_LANE_BLOCK_WIDTH_M,
+          heading: site.heading,
+        },
+      });
+    }
   }
   return shapes;
 }

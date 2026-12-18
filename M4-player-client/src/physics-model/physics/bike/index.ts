@@ -8,7 +8,7 @@ export const BIKE_STAGES: Pick<PhysicsStages, 'speedAndSteering' | 'gripAndSlidi
   gripAndSliding,
 };
 
-export { maxWheelAngle, nextSpeed, wantedTurnRate } from './model.ts';
+export { MAX_BIKE_SPEED_MPS, maxWheelAngle, nextSpeed, wantedTurnRate } from './model.ts';
 export { applyGrip, wrapAngle } from './motion.ts';
 export { DEFAULT_BIKE_TUNING, G } from './tuning.ts';
 export type { BikeTuning } from './tuning.ts';

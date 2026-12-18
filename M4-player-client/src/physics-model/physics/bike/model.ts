@@ -11,6 +11,14 @@
 import type { Stage } from '../step.ts';
 import type { BikeTuning } from './tuning.ts';
 
+/**
+ * The admin can set a top speed and a speed factor for each player, and their product has no
+ * limit of its own. Above this speed (m/s) a motorcycle moves more than a barrier and its
+ * radius in one substep (1/60 s) and could pass through a wall, so it is never faster.
+ * 60 m/s is also the maximum of `physics.top_speed_mps`.
+ */
+export const MAX_BIKE_SPEED_MPS = 60;
+
 /** Largest front wheel angle at this speed, radians. */
 export function maxWheelAngle(speed: number, tuning: BikeTuning): number {
   const r = speed / tuning.steerRefSpeed;
@@ -70,10 +78,12 @@ export function nextSpeed(
   // Full throttle holds the top speed against the drag; the drag is felt when
   // the rider lets go of the throttle, and always above the top speed.
   const dragShare = speed > topSpeed ? 1 : 1 - throttle;
-  const accel = drive - brake * tuning.brake - dragShare * tuning.drag * speed;
+  // The brake bites harder at speed (`brakeSpeedGain`), so a fast motorcycle does not need thirty metres to stop.
+  const pedal = tuning.brake + tuning.brakeSpeedGain * speed;
+  const accel = drive - brake * pedal - dragShare * tuning.drag * speed;
   let v = Math.max(0, speed + accel * h);
   // In an accident slow zone the motorcycle brakes down to the cap.
-  if (speedCap !== null && v > speedCap) v = Math.max(speedCap, v - tuning.brake * h);
+  if (speedCap !== null && v > speedCap) v = Math.max(speedCap, v - tuning.capBrake * h);
   return v;
 }
 
@@ -106,7 +116,7 @@ export const speedAndSteering: Stage = (ctx) => {
     const throttle = clamp(input?.control.throttle ?? 0, 0, 1);
     const brake = clamp(input?.control.brake ?? 0, 0, 1);
     const steer = clamp(input?.control.steer ?? 0, -1, 1);
-    const topSpeed = world.params.topSpeed * (input?.speedFactor ?? 1);
+    const topSpeed = Math.min(MAX_BIKE_SPEED_MPS, world.params.topSpeed * (input?.speedFactor ?? 1));
     const surface = world.surfaceAt(bike.x, bike.y, world.params, ctx.input);
 
     const stopped = world.stoppedS.get(bike.id) ?? 0;

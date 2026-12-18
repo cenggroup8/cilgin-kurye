@@ -182,7 +182,7 @@ describe('reverse in the world', () => {
 
   it('reversing in a turn with too little grip slides to the outside of the real path', () => {
     const world = standing();
-    world.params.grip = 0.2;
+    world.params.grip = 0.1;
     const bike = world.bikes.get(0)!;
     for (let t = 0; t < 15; t++) {
       bike.speed = -2.5;
@@ -449,7 +449,7 @@ describe('the reverse starts only after the wait', () => {
       if (stood < 0 && st.v <= T.reverseEnterSpeed) stood = i;
       if (st.v < 0) reverse = i;
     }
-    expect(stood).toBe(34); // 6 m/s with 10 m/s^2: 36 substeps of 1/60 s are needed, the speed is below 0.05 in the 35th
+    expect(stood).toBe(20); // 6 m/s with a brake of 16 + 0.3 × speed m/s^2: about 21 substeps of 1/60 s, the speed is below 0.05 in the 21st
     expect(reverse - stood).toBe(30);
   });
 

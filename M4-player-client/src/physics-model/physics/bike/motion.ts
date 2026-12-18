@@ -39,8 +39,10 @@ export function applyGrip(
   slip: number,
   grip: number,
   h: number,
+  boost = 1,
 ): { turn: number; slip: number } {
-  const limit = grip * G;
+  // `boost` (tuning.lateralBoost): the tyres give a bit more side force than grip × g, so the turn can be tighter.
+  const limit = grip * G * boost;
   const needed = Math.abs(speed) * Math.abs(wantedTurn);
   if (needed > limit && Math.abs(speed) > 0) {
     const turn = Math.sign(wantedTurn) * (limit / Math.abs(speed));
@@ -61,7 +63,7 @@ export const gripAndSliding: Stage = (ctx) => {
     if (bike.fallen) continue;
     const surface = world.surfaceAt(bike.x, bike.y, world.params, ctx.input);
     const wanted = ctx.turn.get(bike.id) ?? 0;
-    const { turn, slip } = applyGrip(bike.speed, wanted, bike.slip, surface.grip, h);
+    const { turn, slip } = applyGrip(bike.speed, wanted, bike.slip, surface.grip, h, world.tuning.lateralBoost);
     bike.slip = slip;
     bike.sliding = Math.abs(slip) > SLIDE_LIMIT;
 

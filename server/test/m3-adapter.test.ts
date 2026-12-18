@@ -10,16 +10,19 @@ import { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl, RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
 import { createInitialWorld } from "../../M1-game-server/src/state/world.js";
 import { DEFAULT_PATHS } from "../../M2-network/src/server.js";
+import { RealDeliveryStep } from "../../M1-game-server/src/delivery/delivery-step.js";
 import { M3Adapter, type M3Plan } from "../src/m3-adapter.js";
 
 const plan: M3Plan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
-function game(bots: number, human = true) {
+function game(bots: number, human = true, realDelivery = false) {
   const world = createInitialWorld();
   const match = new Match({ countdownTicks: 1, lostWaitTicks: 30 });
   const params = new ParamRegistry(PARAMS);
   const m3 = new M3Adapter({ plan, roster: () => match.roster, world: () => world, params, seed: 11 });
-  const deps: TickDeps = { admin: noopAdmin, match: new RealMatchStep(match), delivery: noopDelivery, hazards: noopHazards, m3, hooks: [] };
+  // With no delivery a bot stays at its store and waits for a package (and, holding the brake, rolls backwards).
+  const delivery = realDelivery ? new RealDeliveryStep({ plan: plan as never, params, roster: () => match.roster }) : noopDelivery;
+  const deps: TickDeps = { admin: noopAdmin, match: new RealMatchStep(match), delivery, hazards: noopHazards, m3, hooks: realDelivery ? [delivery as never] : [] };
   const rng = new SeededRng(11);
   let seq = 0;
   const tick = (input: Partial<TickInput> = {}) => runTick(world, { ...emptyTickInput(), ...input }, rng, deps);
@@ -74,7 +77,7 @@ describe("M3Adapter", () => {
   });
 
   it("drives the bots: they leave the store on their own", () => {
-    const g = game(3, false);
+    const g = game(3, false, true); // with the real delivery: the bot gets its package and drives off
     const bots = g.match.roster.map((p) => p.playerNo);
     expect(bots).toHaveLength(3);
     const start = bots.map((no) => ({ ...g.world.poses[no]! }));

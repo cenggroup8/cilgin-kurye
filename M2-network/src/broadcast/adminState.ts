@@ -14,6 +14,8 @@
  *   deliveryPoints[] ← the current target of every player that has one:
  *                      {id: player index, x, z} from `delivery.compassTarget`
  *                      (the same points the board gets from M1-1 `buildBoardState`)
+ *   queues[]         ← queues: the package queue of each team (M1-3)
+ *                      {team, waiting, size, nextInSeconds, delivered, missed, total}
  *
  * A field that is missing or not a number becomes 0 (a string becomes ""), so one bad value
  * does not cost the admin the whole state.
@@ -30,6 +32,8 @@ export interface AdminState {
   npcCars: { id: number; x: number; z: number }[];
   obstacles: { id: number; type: string; segment: number; lane: number; pos: number; length?: number }[];
   deliveryPoints: { id: number; x: number; z: number }[];
+  /** Package queue of each team; empty outside a game. */
+  queues: { team: number; waiting: number; size: number; nextInSeconds: number; delivered: number; missed: number; total: number }[];
 }
 
 const PHASES: readonly string[] = ["lobby", "countdown", "playing", "paused", "ended"];
@@ -58,6 +62,7 @@ export function emptyAdminState(gameCode = ""): AdminState {
     npcCars: [],
     obstacles: [],
     deliveryPoints: [],
+    queues: [],
   };
 }
 
@@ -88,5 +93,14 @@ export function toAdminState(game: unknown, gameCode = ""): AdminState {
       const at = rec(d.compassTarget);
       return [{ id: num(p.index), x: num(at.x), z: num(at.z) }];
     }),
+    queues: list(g.queues).map((q) => ({
+      team: num(q.team),
+      waiting: num(q.waiting),
+      size: num(q.size),
+      nextInSeconds: num(q.nextInSeconds),
+      delivered: num(q.delivered),
+      missed: num(q.missed),
+      total: num(q.total),
+    })),
   };
 }

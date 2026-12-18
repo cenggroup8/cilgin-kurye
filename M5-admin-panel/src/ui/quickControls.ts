@@ -9,9 +9,11 @@ import { checkValue, fieldLabel, formatValue, serverError, stepOf } from '../par
 // `slider` is where the slider ends. The limits of the server are much wider than a slider can
 // show; a value above it is typed on the parameter page and the slider keeps it at the end.
 export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string; slider?: number }> = [
-  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s', slider: 30 },
+  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s', slider: 60 },
   { name: 'physics.npc_count', label: fieldLabel('physics.npc_count'), unit: 'araç', slider: 60 },
   { name: 'board.brightness', label: 'LED parlaklığı', unit: '' },
+  { name: 'game.queue_size', label: 'Kuyruk boyu', unit: 'paket', slider: 10 },
+  { name: 'game.queue_every_s', label: 'Yeni paket aralığı', unit: 's', slider: 90 },
 ];
 
 interface Slider {

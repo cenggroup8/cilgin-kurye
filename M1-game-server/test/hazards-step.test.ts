@@ -46,10 +46,12 @@ class ScriptedM3 implements M3Proxy {
   }
 }
 
-function setup(options: { rates?: number; seed?: number } = {}) {
+function setup(options: { rates?: number; seed?: number; fallAt?: number } = {}) {
   const params = new ParamRegistry(PARAMS);
   // No random obstacles unless a test asks for them.
   for (const t of ["heavy_traffic", "road_work", "accident", "puddle"]) params.set(`obstacles.${t}.rate_per_min`, options.rates ?? 0);
+  // These tests look at the fall at the start of the earthquake; the fall near the end has its own tests.
+  params.set("quake.fall_at", options.fallAt ?? 0);
   const board = new FakeBoard();
   board.connected = false;
   const hazards = createHazards({ params, plan: PLAN, board });
@@ -232,6 +234,7 @@ describe("penalties in the loop", () => {
 describe("ticks of the world", () => {
   it("endTick of an obstacle and the ticks of the earthquake are ticks of world.tick, counted from what is left", () => {
     const t = setup();
+    t.params.set("obstacles.puddle.duration_s", 30);
     t.world.tick = 1000; // the game has not started at tick 0 of the world
     t.place(0, { x: 250, z: 250 });
     t.hazards.control.addObstacle({ type: "puddle", segment: 5, lane: 1, pos: 0.5 }); // 30 s = 900 ticks

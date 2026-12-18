@@ -42,7 +42,7 @@ export class CityScene {
   private teamColor = "#3498db";
   private readonly fog = new THREE.Fog(SKY, 160, 520);
   cameraMode: CameraMode = "chase";
-  topSpeed = 15;
+  topSpeed = 35;
   readonly gearbox = new Gearbox();
   onShift: ((shift: Shift, gear: number) => void) | null = null;
   onCrash: ((strength: number) => void) | null = null;
@@ -152,7 +152,7 @@ export class CityScene {
         this.bikes.set(p.id, bike);
         this.scene.add(bike.root);
       }
-      bike.update(p, dt, this.groundAt(p.x, p.z));
+      bike.update(p, dt, this.groundAt(p.x, p.z), quakeShake(state.quake ?? null, p.x, p.z));
       this.emit(p, dt);
     }
     for (const id of [...this.bikes.keys()]) if (!seen.has(id)) this.drop(id);

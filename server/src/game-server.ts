@@ -23,11 +23,15 @@ import { Match, type MatchConfig } from "../../M1-game-server/src/match/match.js
 import { RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
 import { RealDeliveryStep } from "../../M1-game-server/src/delivery/delivery-step.js";
 import { buildGameState } from "../../M1-game-server/src/state/state-builder.js";
+import { PHYSICS_PARAM_KEYS } from "../../M3-physics-traffic/src/physics/params.js";
+import type { PhysicsParams } from "../../M3-physics-traffic/src/physics/types.js";
 import { createInitialWorld, defaultPose, MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
+import { NetemQueue, NetemSettings } from "../../M2-network/src/netem/netem.js";
+import type { Session } from "../../M2-network/src/session/types.js";
 
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
@@ -71,10 +75,70 @@ export const standStillM3: M3Proxy = {
   }),
 };
 
+/** Messages that the network emulator may lose: the ones that come again anyway (v2.1 6.5: joins and replies are never lost). */
+const LOSABLE = new Set(["state", "ping", "pong", "control"]);
+
+function losable(msg: unknown): boolean {
+  const t = (msg as { t?: unknown } | null)?.t;
+  return typeof t === "string" && LOSABLE.has(t);
+}
+
+/**
+ * The network emulator of M2-4 (`NetemSettings`, `NetemQueue`) on the phone links: what the
+ * server sends to a phone goes through its "down" queue, what the phone sends through its "up"
+ * queue. The admin sets delay, jitter and loss with `net.<p>.<up|down>.<…>` (owner M2).
+ */
+function phoneLinks(netem: NetemSettings) {
+  const links = new Map<number, { up: NetemQueue<() => void>; down: NetemQueue<() => void> }>();
+  const link = (player: number) => {
+    let l = links.get(player);
+    if (!l) {
+      l = {
+        up: new NetemQueue<() => void>((run) => run(), { ordered: true }),
+        down: new NetemQueue<() => void>((run) => run(), { ordered: true }),
+      };
+      netem.bind(player, l);
+      links.set(player, l);
+    }
+    return l;
+  };
+  const playerOf = (server: M2Server, connId: number): number | undefined => {
+    const s = server.registry.get(connId);
+    return s?.role === "player" ? s.playerNo : undefined;
+  };
+  return {
+    /** The M2 server as the broadcaster sees it: sending to a phone goes through the down queue. */
+    wrap(server: M2Server): M2Server {
+      return {
+        ...server,
+        send(connId, msg) {
+          const p = playerOf(server, connId);
+          if (p === undefined) return server.send(connId, msg);
+          link(p).down.push(() => server.send(connId, msg), losable(msg));
+        },
+        sendRaw(connId, bytes) {
+          const p = playerOf(server, connId);
+          if (p === undefined) return server.sendRaw(connId, bytes);
+          link(p).down.push(() => server.sendRaw(connId, bytes), true); // encoded game states
+        },
+      };
+    },
+    /** A message from a phone goes through its up queue before M2-2 reads it. */
+    inbound(on: (session: Session, msg: unknown, bytes: number) => void) {
+      return (session: Session, msg: unknown, bytes: number) => {
+        if (session.role !== "player" || session.playerNo === undefined) return on(session, msg, bytes);
+        link(session.playerNo).up.push(() => on(session, msg, bytes), losable(msg));
+      };
+    },
+  };
+}
+
 export async function startGameServer(opts: GameServerOptions = {}): Promise<GameServer> {
   const queue = new InputQueue();
   let m2: M2Server | undefined;
   let hub: BroadcastHub | undefined;
+  const netem = new NetemSettings();
+  const links = phoneLinks(netem);
 
   const inbound = createInbound({
     queue,
@@ -90,13 +154,13 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     publicHost: opts.publicHost,
     paths: opts.paths,
     events: queue,
-    onMessage: inbound.onMessage,
+    onMessage: links.inbound(inbound.onMessage),
     admit: inbound.admit,
   });
   const server = m2;
   let admin: ReturnType<typeof createAdmin> | undefined;
   hub = attachBroadcast({
-    server,
+    server: links.wrap(server),
     gameCode: () => server.gameCode.value,
     // Twice per second, after each ping round: ping, jitter and frame rate of every phone go
     // to M1, which sends them to the panel with its other metrics (v2.1 M2 5.3, M1 5.3; I7, #162).
@@ -108,7 +172,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const seed = opts.seed ?? Date.now();
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  admin = createAdmin(server, h, queue, match, world);
+  admin = createAdmin(server, h, queue, match, world, netem);
   const m3 = opts.m3 ?? new M3Adapter({
     plan: JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8")) as M3Plan,
     roster: () => match.roster,
@@ -121,9 +185,22 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
       for (const a of w.joinAnswers) server.answerJoin(a);
     },
   };
+  // The phones predict their own motorcycle with the same M3 rules, so they need the same
+  // physics values as the server: the admin's top speed, grip, ... and each player's speed factor.
+  // Without them a phone keeps the start values and, above them, slows its motorcycle down
+  // until the next server state pulls it up again.
+  const registry = admin.params;
+  const physics = () => {
+    const values = {} as Record<keyof PhysicsParams, number>;
+    for (const [field, name] of Object.entries(PHYSICS_PARAM_KEYS) as [keyof PhysicsParams, string][]) {
+      values[field] = registry.get(name);
+    }
+    const speedFactors = Array.from({ length: MAX_PLAYERS }, (_, p) => registry.get(`players.${p}.speed_factor`));
+    return { ...values, speedFactors };
+  };
   const publish: PostTickHook = {
     afterTick(w) {
-      h.publish({ tick: w.tick, game: buildGameState(w) });
+      h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics() } });
     },
   };
   // M1-3: packages, delivery points, compass, "Find me" and the team scores (I6).

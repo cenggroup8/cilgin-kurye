@@ -185,6 +185,18 @@ export interface TeamScore {
   score: number;
 }
 
+/** The package queue of a team (M1-3): packages waiting at the store and what came so far. */
+export interface TeamQueueState {
+  team: number;
+  waiting: number;
+  size: number;
+  nextInSeconds: number;
+  delivered: number;
+  missed: number;
+  /** Packages of the whole game. */
+  total: number;
+}
+
 /** M1 → M2: join sonucu, tick bittikten sonra gönderilir. */
 export interface JoinAnswer {
   playerKey: string;

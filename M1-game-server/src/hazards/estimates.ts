@@ -123,6 +123,7 @@ export const QUAKE_PARAMS = {
   radiusPerMag: "quake.radius_per_mag_m",
   duration: "quake.duration_s",
   roadClose: "quake.road_close_s",
+  fallAt: "quake.fall_at",
 } as const;
 
 /** Where an earthquake came from. The first two are `source` of a board event. */

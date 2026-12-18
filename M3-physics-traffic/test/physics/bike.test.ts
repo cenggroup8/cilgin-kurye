@@ -7,6 +7,7 @@ import {
   EMPTY_STAGES,
   MAX_BIKE_SPEED_MPS,
   nextSpeed,
+  OVER_TOP_DECEL,
   stepPhysics,
   wantedTurnRate,
   type BikeState,
@@ -68,7 +69,9 @@ describe('speed', () => {
 
   it('a straight run with full throttle gets close to the top speed and never above it', () => {
     let max = 0;
-    const bike = drive(worldWithBike(), 30 * 20, () => ({ throttle: 1 }), 1, (b) => (max = Math.max(max, b.speed)));
+    const world = worldWithBike();
+    world.params = { ...world.params, topSpeed: 15 };
+    const bike = drive(world, 30 * 20, () => ({ throttle: 1 }), 1, (b) => (max = Math.max(max, b.speed)));
     expect(bike.speed).toBeGreaterThan(0.9 * 15);
     expect(max).toBeLessThanOrEqual(15);
     expect(bike.x).toBeGreaterThan(200);
@@ -99,7 +102,9 @@ describe('speed', () => {
   });
 
   it('the speed factor of a player changes the top speed', () => {
-    const bike = drive(worldWithBike(), 30 * 20, () => ({ throttle: 1 }), 0.5);
+    const world = worldWithBike();
+    world.params = { ...world.params, topSpeed: 15 };
+    const bike = drive(world, 30 * 20, () => ({ throttle: 1 }), 0.5);
     expect(bike.speed).toBeGreaterThan(0.9 * 7.5);
     expect(bike.speed).toBeLessThanOrEqual(7.5);
   });
@@ -236,5 +241,33 @@ describe('the brake', () => {
     const half = 15 - nextSpeed(15, 0, 0.5, 60, null, 1 / 60, DEFAULT_BIKE_TUNING, 0);
     expect(half / full).toBeGreaterThan(0.4);
     expect(half / full).toBeLessThan(0.6);
+  });
+});
+
+describe('above the top speed', () => {
+  const h = 1 / 60;
+  it('full throttle stays at the top speed and never slows down', () => {
+    let v = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      const n = nextSpeed(v, 1, 0, 15, null, h, DEFAULT_BIKE_TUNING, 0);
+      expect(n).toBeGreaterThanOrEqual(v);
+      v = n;
+    }
+    expect(v).toBeCloseTo(15, 2);
+  });
+
+  it('a lowered top speed is reached by rolling, never faster than OVER_TOP_DECEL, and then held', () => {
+    let v = 40;
+    for (let i = 0; i < 60 * 20; i++) {
+      const n = nextSpeed(v, 1, 0, 15, null, h, DEFAULT_BIKE_TUNING, 0);
+      expect((v - n) / h).toBeLessThanOrEqual(OVER_TOP_DECEL + 1e-9);
+      expect(n).toBeGreaterThanOrEqual(15);
+      v = n;
+    }
+    expect(v).toBe(15);
+  });
+
+  it('the brake still brakes above the top speed', () => {
+    expect(40 - nextSpeed(40, 0, 1, 15, null, h, DEFAULT_BIKE_TUNING, 0)).toBeGreaterThan(OVER_TOP_DECEL * h * 5);
   });
 });

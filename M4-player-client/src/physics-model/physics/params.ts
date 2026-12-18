@@ -2,7 +2,7 @@ import type { PhysicsParams } from './types.ts';
 
 /** Start values, the same as in the M1 parameter registry (M1-5). */
 export const DEFAULT_PHYSICS_PARAMS: Readonly<PhysicsParams> = {
-  topSpeed: 15,
+  topSpeed: 35,
   grip: 1,
   gripPuddle: 0.4,
   gripQuake: 0.5,

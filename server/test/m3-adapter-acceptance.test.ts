@@ -163,9 +163,10 @@ describe("the top speed from the admin (b)", () => {
     expect(r.peak).toBeGreaterThan(15.5);
   }, 60_000);
 
-  it("the same ride with the start value (15) never passes 15.05 m/s", async () => {
+  it("the same ride with a top speed of 15 never passes 15.05 m/s", async () => {
     const g = await boot([0]);
     expect((await g.command("param_set", { name: "physics.npc_count", value: 0 })).ok).toBe(true);
+    expect((await g.command("param_set", { name: "physics.top_speed_mps", value: 15 })).ok).toBe(true);
     await g.startGame();
     const r = await ride(g, 300);
     expect(r.falls).toBe(0);

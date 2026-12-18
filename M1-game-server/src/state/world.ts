@@ -13,6 +13,7 @@ import type {
   PlayerSlot,
   Pose,
   QuakeState,
+  TeamQueueState,
   TeamScore,
 } from "../loop/types.js";
 
@@ -41,6 +42,8 @@ export interface WorldState {
   // Delivery (M1-3)
   deliveries: DeliveryState[];
   scores: TeamScore[];
+  /** Package queue of each team; empty outside a game. */
+  queues?: TeamQueueState[];
 
   // Penalties (M1-4)
   penaltyTicks: number[]; // per player, ticks remaining
@@ -112,6 +115,7 @@ export function createInitialWorld(): WorldState {
     poses,
     deliveries,
     scores,
+    queues: [],
     penaltyTicks,
     obstacles: [],
     obstacleVersion: 0,

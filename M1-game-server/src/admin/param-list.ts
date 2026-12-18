@@ -36,13 +36,18 @@ function game(): ParamDef[] {
     { name: "game.delivery_base", group: "game", min: 0, max: 100000, start: 100, integer: true, owner: "M1", label: "Base points of a delivery" },
     { name: "game.delivery_bonus", group: "game", min: 0, max: 10000, start: 2, owner: "M1", label: "Bonus points per second of expected travel time" },
     { name: "game.delivery_radius_m", group: "game", min: 1, max: 100, start: 4, owner: "M1", label: "Size of the delivery area (m)" },
+    // Package queue of each team (M1-3): a new package every 30 s, at most 5 waiting, 3 at the start.
+    // Bots deliver 2–4 packages a team in 5 min, so a fast team waits now and then and a slow one loses some.
+    { name: "game.queue_size", group: "game", min: 1, max: 20, start: 5, integer: true, owner: "M1", label: "Packages that can wait in the queue of a team" },
+    { name: "game.queue_start", group: "game", min: 0, max: 20, start: 3, integer: true, owner: "M1", label: "Packages in the queue at the start" },
+    { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 30, owner: "M1", label: "A new package comes to every queue after this time (s)" },
   ];
 }
 
 function obstacles(): ParamDef[] {
   return OBSTACLE_TYPES.flatMap((t): ParamDef[] => [
-    { name: `obstacles.${t}.rate_per_min`, group: "obstacles", min: 0, max: 600, start: 1, owner: "M1", label: `${t}: how often it appears by itself (per minute)` },
-    { name: `obstacles.${t}.duration_s`, group: "obstacles", min: 5, max: 3600, start: 30, owner: "M1", label: `${t}: how long it stays (s)` },
+    { name: `obstacles.${t}.rate_per_min`, group: "obstacles", min: 0, max: 600, start: 2, owner: "M1", label: `${t}: how often it appears by itself (per minute)` },
+    { name: `obstacles.${t}.duration_s`, group: "obstacles", min: 5, max: 3600, start: 40, owner: "M1", label: `${t}: how long it stays (s)` },
   ]).concat(
     // What an obstacle does is given by its own parameter (#80): road work is a solid barrier,
     // the puddle uses physics.grip_puddle, the accident has a speed limit around it.
@@ -65,7 +70,7 @@ function players(): ParamDef[] {
 
 function physics(): ParamDef[] {
   return [
-    { name: "physics.top_speed_mps", group: "physics", min: 5, max: 60, start: 15, owner: "M3", label: "Top speed of a motorcycle (m/s)" },
+    { name: "physics.top_speed_mps", group: "physics", min: 5, max: 60, start: 35, owner: "M3", label: "Top speed of a motorcycle (m/s)" },
     { name: "physics.grip", group: "physics", min: 0.1, max: 5, start: 1, owner: "M3", label: "Grip on a normal road" },
     { name: "physics.grip_puddle", group: "physics", min: 0.05, max: 5, start: 0.4, owner: "M3", label: "Grip on a water puddle" },
     { name: "physics.fall_speed_mps", group: "physics", min: 1, max: 100, start: 6, owner: "M3", label: "Hit speed above which a motorcycle falls (m/s)" },
@@ -82,6 +87,7 @@ function quake(): ParamDef[] {
     { name: "quake.radius_per_mag_m", group: "quake", min: 2, max: 100, start: 10, owner: "M1", label: "Radius of the earthquake area per strength step (m)" },
     { name: "quake.duration_s", group: "quake", min: 1, max: 60, start: 10, owner: "M1", label: "How long the earthquake lasts (s)" },
     { name: "quake.road_close_s", group: "quake", min: 5, max: 3600, start: 30, owner: "M1", label: "How long the road work from an earthquake stays (s)" },
+    { name: "quake.fall_at", group: "quake", min: 0, max: 1, start: 0.8, owner: "M1", label: "When the motorcycles in the area fall, as a part of the earthquake (0 = at once)" },
     { name: "quake.grip", group: "quake", min: 0.05, max: 5, start: 0.5, owner: "M3", label: "Grip inside the earthquake area" },
   ];
 }

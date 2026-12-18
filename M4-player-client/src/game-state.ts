@@ -19,6 +19,25 @@ interface PhoneState extends GameStateGuess {
   npcCars?: readonly { id?: number; x?: number; z?: number; heading?: number; speed?: number; size?: number; offroad?: boolean }[];
   obstacles?: readonly Partial<SceneObstacle>[];
   quake?: { active?: boolean; centerX?: number; centerZ?: number; radius?: number; magnitude?: number } | null;
+  /** Physics values of the server (admin parameters) and the speed factor of each player. */
+  physics?: Partial<Record<PhysicsField, number>> & { speedFactors?: readonly number[] };
+}
+
+/** The physics values the phone's prediction must share with the server. */
+export interface FramePhysics {
+  params: Partial<Record<PhysicsField, number>>;
+  speedFactor: number;
+}
+
+type PhysicsField = 'topSpeed' | 'grip' | 'gripPuddle' | 'gripQuake' | 'fallSpeed' | 'accidentSpeed';
+const PHYSICS_FIELDS: readonly PhysicsField[] = ['topSpeed', 'grip', 'gripPuddle', 'gripQuake', 'fallSpeed', 'accidentSpeed'];
+
+function readPhysics(raw: PhoneState['physics'], self: number): FramePhysics | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const params: Partial<Record<PhysicsField, number>> = {};
+  for (const field of PHYSICS_FIELDS) if (numeric(raw[field]) && raw[field] > 0) params[field] = raw[field];
+  const factor = Array.isArray(raw.speedFactors) ? raw.speedFactors[self] : undefined;
+  return { params, speedFactor: numeric(factor) && factor > 0 ? factor : 1 };
 }
 
 function numeric(value: unknown): value is number {
@@ -85,6 +104,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   return {
     phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
+    physics: readPhysics(state.physics, self),
     winners: items(state.winners).filter(numeric),
   };
 }

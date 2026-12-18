@@ -12,7 +12,7 @@
 import type { DeliveryStep, PostTickHook } from "../loop/tick.js";
 import type { SeededRng } from "../loop/rng.js";
 import type { WorldState } from "../state/world.js";
-import { defaultDelivery } from "../state/world.js";
+import { defaultDelivery, MATCH_DURATION_TICKS } from "../state/world.js";
 import { Deliveries } from "./deliveries.js";
 import type { DeliveryCityPlan, DeliveryEvent, ParamSource, TravelTimeTable } from "./types.js";
 
@@ -60,6 +60,7 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
     this.roster = opts.roster;
     this.tps = opts.ticksPerSecond ?? 30;
     this.deliveries = new Deliveries({
+      gameTicks: MATCH_DURATION_TICKS,
       plan: opts.plan,
       params: opts.params,
       rng: {
@@ -136,6 +137,7 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
     this.dirty = false;
     for (let i = 0; i < world.deliveries.length; i++) world.deliveries[i] = defaultDelivery();
     for (const s of world.scores) s.score = 0;
+    world.queues = [];
   }
 
   /** The players of `Deliveries` follow the roster: new players come in, players that left go. */
@@ -209,6 +211,15 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
     }
     const scores = this.deliveries.scores();
     for (const s of world.scores) s.score = scores[s.team] ?? 0;
+    world.queues = this.deliveries.teamQueues(tick).map((q) => ({
+      team: q.team,
+      waiting: q.waiting,
+      size: q.size,
+      nextInSeconds: Math.ceil(q.nextIn_s),
+      delivered: q.delivered,
+      missed: q.missed,
+      total: q.total,
+    }));
   }
 }
 

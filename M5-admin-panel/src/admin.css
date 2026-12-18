@@ -295,6 +295,19 @@
 .ck-admin .led { height: 3px; background: var(--edge); }
 .ck-admin .led.on { background: var(--team); }
 
+/* Package queue of a team: a box for every place, lit boxes wait at the store. */
+.ck-admin .team-queue { display: grid; gap: 1px; margin-top: 2px; }
+.ck-admin .queue-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.ck-admin .queue-label { font-size: .7rem; font-weight: 650; color: var(--ink-3); }
+.ck-admin .queue-slots { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+.ck-admin .queue-slot { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--edge-2); }
+.ck-admin .queue-slot.on { background: var(--team); border-color: var(--team); }
+.ck-admin .queue-count { font: 700 .8rem/1 var(--mono); font-variant-numeric: tabular-nums; }
+.ck-admin .queue-line { margin: 0; font-size: .74rem; }
+.ck-admin .team-queue[data-state="full"] .queue-slot.on { box-shadow: 0 0 0 1px var(--warn); }
+.ck-admin .team-queue[data-state="full"] .queue-line:not(.muted) { color: var(--warn); }
+.ck-admin .team-queue[data-state="empty"] .queue-line:not(.muted) { color: var(--red-ink); }
+
 /* Telemetry: four modules, each with its own colour. */
 .ck-admin .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .ck-admin .kpi {
@@ -610,3 +623,30 @@
   .ck-admin :is(.eq-scale li, .board-pill, .server-pill)::before { forced-color-adjust: none; }
   .ck-admin .nav a[aria-current="page"] { outline: 2px solid CanvasText; }
 }
+
+/* Network page: summary tiles, ready network conditions, graphs and the emulator table. */
+.ck-admin .net-kpis { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin-bottom: var(--s4); }
+.ck-admin .net-title { margin: var(--s5, 24px) 0 var(--s2); font-size: 1.05rem; }
+.ck-admin .net-hint { margin: 0 0 var(--s2); }
+.ck-admin .net-presets { display: grid; gap: var(--s3); padding: var(--s4); }
+.ck-admin .net-preset-player { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
+.ck-admin .net-preset-buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ck-admin .net-preset { display: grid; gap: 2px; text-align: start; padding: 8px 12px; min-width: 9rem; }
+.ck-admin .net-preset small { color: var(--ink-3); font-size: .74rem; font-weight: 400; }
+.ck-admin .net-preset-bad strong, .ck-admin .net-preset-awful strong { color: var(--red-ink); }
+.ck-admin .net-preset-status { margin: 0; }
+
+/* Network page: the chosen player. */
+.ck-admin .net-focus { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s2); }
+.ck-admin .net-focus-all.is-on { border-color: var(--cyan, #22d3ee); color: var(--cyan, #22d3ee); }
+.ck-admin .net-target { font-weight: 500; color: var(--ink-3); font-size: .92rem; }
+.ck-admin .data-table tr.is-selectable { cursor: pointer; }
+.ck-admin .data-table tr.is-selectable:hover td { background: rgba(148, 163, 184, .07); }
+.ck-admin .data-table tr.is-selected td { background: rgba(34, 211, 238, .12); }
+.ck-admin .data-table tr.is-selected td:first-child { box-shadow: inset 3px 0 0 var(--cyan, #22d3ee); }
+
+/* Ready conditions: network on the left, frame rate limit on the right (under it on a narrow screen). */
+.ck-admin .net-preset-rows { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s5, 24px); align-items: flex-start; }
+.ck-admin .net-preset-rows > div { display: grid; gap: var(--s2); }
+.ck-admin .net-preset-group { font-size: .78rem; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-3); }
+.ck-admin .net-fps { min-width: 7rem; }

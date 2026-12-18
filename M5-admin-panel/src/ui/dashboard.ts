@@ -4,6 +4,7 @@ import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import { areaSparkline } from './sparkline.ts';
+import type { TeamQueue } from '../comm/protocol.ts';
 import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
 
 // The dashboard of the command center: the team scores, telemetry cards, the couriers,
@@ -46,7 +47,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
 
   // The match clock and current phase live in the command bar.
   const teams = el('ol', 'teams');
-  const meters: Array<{ score: HTMLElement; meta: HTMLElement; names: HTMLElement; dots: HTMLElement[] }> = [];
+  const meters: Array<{ score: HTMLElement; meta: HTMLElement; names: HTMLElement; dots: HTMLElement[]; queue: HTMLElement }> = [];
   TEAM_NAMES.forEach((name, team) => {
     const li = el('li', 'team');
     li.style.setProperty('--team', TEAM_TONES[team]!);
@@ -60,9 +61,10 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const meta = el('p', 'team-meta', '');
     const names = el('ul', 'team-names');
     names.setAttribute('aria-label', `${name} takımının oyuncuları`);
-    li.append(head, meter, meta, names);
+    const queue = el('div', 'team-queue');
+    li.append(head, meter, meta, queue, names);
     teams.append(li);
-    meters.push({ score, meta, names, dots });
+    meters.push({ score, meta, names, dots, queue });
   });
   strip.append(teams);
 
@@ -70,7 +72,9 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
   function renderStrip() {
     const rows = teamRows(store);
     // A state comes 10 times per second; the scores change a few times a minute.
-    const key = rows.map((r) => `${r.score}/${r.players}/${r.fallen}/${r.members.map((p) => `${p.id}:${p.name}:${p.bot}:${p.connected}:${p.fallen}`).join(',')}`).join('|');
+    const queues = store.state?.queues ?? [];
+    const key = rows.map((r) => `${r.score}/${r.players}/${r.fallen}/${r.members.map((p) => `${p.id}:${p.name}:${p.bot}:${p.connected}:${p.fallen}`).join(',')}`).join('|')
+      + JSON.stringify(queues);
     if (key === stripKey) return;
     stripKey = key;
     const lit = litDots(rows.map((r) => r.score));
@@ -88,7 +92,31 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
         else if (p.fallen) item.append(el('span', 'player-tag', 'düştü'));
         return item;
       }));
+      renderQueue(m.queue, queues.find((q) => q.team === i), TEAM_NAMES[i] ?? '');
     });
+  }
+
+  // The package queue of a team: one box for every place, full boxes are waiting packages.
+  function renderQueue(box: HTMLElement, q: TeamQueue | undefined, team: string) {
+    if (!q) {
+      box.replaceChildren(el('p', 'queue-line muted', 'Paket kuyruğu oyun başlayınca görünür'));
+      return;
+    }
+    const state = q.waiting === 0 ? 'empty' : q.waiting >= q.size ? 'full' : 'ok';
+    box.dataset.state = state;
+    const slots = el('div', 'queue-slots');
+    slots.setAttribute('role', 'img');
+    slots.setAttribute('aria-label', `${team} kuyruğu: ${q.size} yerden ${q.waiting} paket bekliyor`);
+    for (let k = 0; k < q.size; k++) slots.append(el('span', `queue-slot${k < q.waiting ? ' on' : ''}`));
+    const count = el('span', 'queue-count', `${q.waiting}/${q.size}`);
+    const head = el('div', 'queue-head');
+    head.append(el('span', 'queue-label', 'Kuyruk'), count);
+    const note = state === 'full' ? 'Kuyruk dolu: gelen paket kaçar'
+      : state === 'empty' ? `Kuyruk boş: kuryeler ${q.nextInSeconds} sn bekler`
+      : `Yeni paket: ${q.nextInSeconds} sn`;
+    const line = el('p', 'queue-line', note);
+    const tally = el('p', 'queue-line muted', `Teslim ${q.delivered} / ${q.total}${q.missed > 0 ? ` · kaçan ${q.missed}` : ''}`);
+    box.replaceChildren(head, slots, line, tally);
   }
 
   // ── Telemetry cards ──

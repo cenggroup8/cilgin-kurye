@@ -8,8 +8,9 @@
 // All of them end in `request`, so the same strength gives the same radius.
 //
 // An earthquake has a centre (the centre of the zone) and a radius (from the strength).
-// At the start the board shakes, and every player inside the radius who has not fallen
-// falls (one penalty each, through `Penalties`). The roads are not closed at once and not
+// At the start the board shakes and the motorcycles inside the radius shake with it. Near the
+// end (`quake.fall_at` of the length, 0 = at once) every player inside the radius who has not
+// fallen falls (one penalty each, through `Penalties`). The roads are not closed at once and not
 // all of them: after a while (QUAKE_FIRST_AT to QUAKE_LAST_AT of the length) some of the
 // roads whose middle is inside the radius get damage, one after the other: road work (the road
 // is closed), heavy traffic, a puddle (a broken pipe) or an accident. Each of them stays for
@@ -90,6 +91,8 @@ export class Quakes {
   private current: ActiveQuake | null = null;
   private tickCount = 0;
   private dropped: number[] = [];
+  /** When the players inside the area fall (a tick of `tickCount`), or null when that is done. */
+  private fallAtTick: number | null = null;
   /** What the running earthquake still has to do, in the order of the ticks. */
   private pending: QuakeEffect[] = [];
   /** How many earthquakes there were since `clear`: part of the seed. */
@@ -152,13 +155,19 @@ export class Quakes {
     const radius = this.radiusOf(magnitude, zone);
     const inside = (px: number, pz: number) => Math.hypot(px - x, pz - z) <= radius;
 
-    const falls: number[] = [];
-    this.deps.players().forEach((p, player) => {
-      if (!p.fallen && inside(p.x, p.z) && this.deps.penalties.onFall(player)) falls.push(player);
-    });
-    this.dropped.push(...falls);
-
     const length = Math.max(1, secondsToTicks(this.deps.params.get(QUAKE_PARAMS.duration)));
+    // The motorcycles shake first and fall near the end; 0 keeps the old rule (they fall at once).
+    const fallAt = Math.min(1, Math.max(0, this.deps.params.get(QUAKE_PARAMS.fallAt)));
+    const falls: number[] = [];
+    if (fallAt === 0) {
+      this.deps.players().forEach((p, player) => {
+        if (!p.fallen && inside(p.x, p.z) && this.deps.penalties.onFall(player)) falls.push(player);
+      });
+      this.dropped.push(...falls);
+      this.fallAtTick = null;
+    } else {
+      this.fallAtTick = this.tickCount + Math.max(1, Math.round(length * fallAt));
+    }
     const effects = this.plan(magnitude, zone, x, z, radius, length);
     this.pending = [...effects];
     this.count++;
@@ -195,6 +204,7 @@ export class Quakes {
     if (!this.deps.clock.clockRunning) return null;
     this.tickCount++;
     this.appear();
+    this.fallNow();
     const q = this.current;
     if (q !== null && q.endTick <= this.tickCount) {
       this.current = null;
@@ -208,8 +218,22 @@ export class Quakes {
     this.current = null;
     this.tickCount = 0;
     this.dropped = [];
+    this.fallAtTick = null;
     this.pending = [];
     this.count = 0;
+  }
+
+  /** At `fallAtTick` the players who are inside the area then and still ride fall. */
+  private fallNow(): void {
+    const q = this.current;
+    if (q === null || this.fallAtTick === null || this.tickCount < this.fallAtTick) return;
+    this.fallAtTick = null;
+    const falls: number[] = [];
+    this.deps.players().forEach((p, player) => {
+      if (!p.fallen && Math.hypot(p.x - q.centerX, p.z - q.centerZ) <= q.radius && this.deps.penalties.onFall(player)) falls.push(player);
+    });
+    this.dropped.push(...falls);
+    this.current = Object.freeze({ ...q, falls });
   }
 
   /** Chooses what happens to which road and when. Only the earthquake itself seeds the choice. */

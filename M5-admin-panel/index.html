@@ -149,10 +149,20 @@
         <section data-page="ag" aria-labelledby="h-ag" hidden>
           <div class="page-head">
             <h1 id="h-ag" tabindex="-1">Ağ</h1>
-            <p class="lead">Sunucunun her telefon için ölçtüğü değerler. Gecikme, jitter ve kayıp eklemek için <a href="#/parametreler" class="link">Parametreler</a> sayfasındaki Ağ tablosunu kullanın.</p>
+            <p class="lead">Telefonların ve tahtanın bağlantısı: sunucunun ölçtüğü değerler, grafikleri ve ağ emülatörü. Bir oyuncuya gecikme, jitter ya da kayıp ekleyin, sonucunu aynı sayfada ölçümlerde ve grafiklerde görün.</p>
           </div>
+          <div class="kpis net-kpis" id="net-kpis"></div>
           <p id="net-board" class="note"></p>
+          <h2 class="net-title">Oyuncu başına ölçümler</h2>
+          <div class="net-focus" id="net-focus"></div>
           <div class="card table-card" id="net-table"></div>
+          <h2 class="net-title">Hazır ağ koşulları <span class="net-target" data-net-target></span></h2>
+          <div class="card net-presets" id="net-presets"></div>
+          <h2 class="net-title">Ağ grafikleri <span class="net-target" data-net-target></span></h2>
+          <div id="net-graphs"></div>
+          <h2 class="net-title">Ağ emülatörü ve kare hızı sınırı</h2>
+          <p class="muted net-hint">Gelen (sunucu → telefon) ve giden (telefon → sunucu) yön için ayrı ayrı. Değeri yazın, ✓ ile gönderin.</p>
+          <div class="card params-card" id="net-params"></div>
         </section>
 
         <section data-page="metrikler" aria-labelledby="h-metrik" hidden>

@@ -470,3 +470,38 @@ it("the same events give the same earthquake every time", () => {
   };
   expect(once()).toStrictEqual(once());
 });
+
+// ---- the motorcycles shake first and fall near the end (quake.fall_at) ----
+
+it("with quake.fall_at 0.8 nobody falls at the start; the players inside fall at 80 % of the earthquake", () => {
+  const { quakes, players, penalties, params, clock, obstacles } = setup();
+  params.set("quake.fall_at", 0.8);
+  clock.clockRunning = true;
+  players[0] = { x: 250, z: 250, fallen: false };
+  quakes.onBoardEvent(hit(7, 4)); // 5 s = 150 ticks, so the fall is at tick 120
+  expect(quakes.takeFalls()).toStrictEqual([]);
+  expect(penalties.players()).toStrictEqual([]);
+  run(quakes, obstacles, 119);
+  expect(quakes.takeFalls()).toStrictEqual([]);
+  run(quakes, obstacles, 1);
+  expect(quakes.takeFalls()).toStrictEqual([0]);
+  expect(quakes.active?.falls).toStrictEqual([0]);
+  expect(penalties.remainingTicks(0)).toBe(3 * TPS);
+  run(quakes, obstacles, 30);
+  expect(quakes.active).toBeNull();
+  expect(quakes.takeFalls()).toStrictEqual([]); // once only
+});
+
+it("only who is inside the area at the moment of the fall falls: riding out of it saves the player", () => {
+  const { quakes, players, params, clock, obstacles } = setup();
+  params.set("quake.fall_at", 0.8);
+  clock.clockRunning = true;
+  players[0] = { x: 250, z: 250, fallen: false };
+  players[1] = { x: 250, z: 250, fallen: false };
+  quakes.onBoardEvent(hit(7, 4));
+  run(quakes, obstacles, 60);
+  players[1] = { x: 400, z: 250, fallen: false }; // 150 m from the centre, the radius is 70 m
+  players[2] = { x: 260, z: 250, fallen: false }; // rode in during the shaking
+  run(quakes, obstacles, 60);
+  expect(quakes.takeFalls()).toStrictEqual([0, 2]);
+});

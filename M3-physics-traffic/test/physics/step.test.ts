@@ -94,7 +94,7 @@ describe('physics parameters', () => {
     expect(p.topSpeed).toBe(20);
     expect(p.gripQuake).toBe(0.3);
     expect(p.grip).toBe(DEFAULT_PHYSICS_PARAMS.grip);
-    expect(DEFAULT_PHYSICS_PARAMS.topSpeed).toBe(15);
+    expect(DEFAULT_PHYSICS_PARAMS.topSpeed).toBe(35);
   });
 
   it('the accident speed limit starts at 5 m/s and has the admin name obstacles.accident.speed_mps', () => {

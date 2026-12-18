@@ -12,6 +12,22 @@ export interface AdminState {
   npcCars: readonly { id: number; x: number; z: number }[];
   obstacles: readonly { id: number; type: string; segment: number; lane: number; pos: number; length?: number }[];
   deliveryPoints: readonly { id: number; x: number; z: number }[];
+  /** Package queue of each team (M1-3); an older server does not send it. */
+  queues?: readonly TeamQueue[];
+}
+
+export interface TeamQueue {
+  team: number;
+  /** Packages waiting at the store. */
+  waiting: number;
+  /** Places in the queue. */
+  size: number;
+  nextInSeconds: number;
+  delivered: number;
+  /** Packages that came while the queue was full. */
+  missed: number;
+  /** Packages of the whole game. */
+  total: number;
 }
 
 export interface Parameter {
@@ -101,6 +117,8 @@ function state(value: unknown): boolean {
       point(player) && finite(player.team) && typeof player.fallen === 'boolean') &&
     Array.isArray(value.npcCars) && value.npcCars.every(point) &&
     Array.isArray(value.deliveryPoints) && value.deliveryPoints.every(point) &&
+    (value.queues === undefined || (Array.isArray(value.queues) && value.queues.every((q) => record(q) &&
+      ['team', 'waiting', 'size', 'nextInSeconds', 'delivered', 'missed', 'total'].every((k) => finite(q[k]))))) &&
     Array.isArray(value.obstacles) && value.obstacles.every((item) =>
       record(item) && finite(item.id) && typeof item.type === 'string' &&
       finite(item.segment) && finite(item.lane) && finite(item.pos));

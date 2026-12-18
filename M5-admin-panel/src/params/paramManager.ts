@@ -39,7 +39,19 @@ function actionButton(text: string, label: string, className: string): HTMLButto
   return button;
 }
 
-export function bindParams(connection: AdminConnection, root: HTMLElement): ParamsHandle {
+export interface ParamsOptions {
+  /** Only these parameters are shown (the network page and the parameter page split the list). */
+  include?: (param: Parameter) => boolean;
+  /** Groups that are open when the forms are built. Default: the game group. */
+  open?: readonly string[];
+}
+
+/** The parameters of the network page: the network emulator of every phone and of the board link, and the frame rate limits. */
+export function isNetworkParam(param: Parameter): boolean {
+  return param.group === 'net' || /^board\.(up|down)\./.test(param.name);
+}
+
+export function bindParams(connection: AdminConnection, root: HTMLElement, options: ParamsOptions = {}): ParamsHandle {
   const fields = new Map<string, Field>();
   /** The row heads of the player tables, by player number, to write the names in. */
   const playerHeads = new Map<number, HTMLElement[]>();
@@ -207,11 +219,12 @@ export function bindParams(connection: AdminConnection, root: HTMLElement): Para
   function build(list: readonly Parameter[]) {
     fields.clear();
     playerHeads.clear();
-    const sections = layout(list).map((section) => {
+    const shown = options.include ? list.filter(options.include) : list;
+    const sections = layout(shown).map((section) => {
       const details = document.createElement('details');
       details.className = 'param-group';
       details.dataset.group = section.group;
-      details.open = section.group === 'game';
+      details.open = (options.open ?? ['game']).includes(section.group);
       const summary = document.createElement('summary');
       summary.textContent = groupLabel(section.group);
       details.append(summary, ...section.fields.map(fieldRow));

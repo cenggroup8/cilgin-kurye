@@ -19,6 +19,9 @@ import type { BikeTuning } from './tuning.js';
  */
 export const MAX_BIKE_SPEED_MPS = 60;
 
+/** Slowing down above the top speed, m/s² (under the 2.5 m/s² at which the phone lights the brake lamp). */
+export const OVER_TOP_DECEL = 2;
+
 /** Largest front wheel angle at this speed, radians. */
 export function maxWheelAngle(speed: number, tuning: BikeTuning): number {
   const r = speed / tuning.steerRefSpeed;
@@ -82,6 +85,9 @@ export function nextSpeed(
   const pedal = tuning.brake + tuning.brakeSpeedGain * speed;
   const accel = drive - brake * pedal - dragShare * tuning.drag * speed;
   let v = Math.max(0, speed + accel * h);
+  // Above the top speed (the admin lowered it, or the speed factor changed) the motorcycle only
+  // rolls back to it, at most OVER_TOP_DECEL: it never brakes by itself and stays at the top speed.
+  if (speed > topSpeed && brake === 0) v = Math.max(topSpeed, speed - Math.min(OVER_TOP_DECEL, tuning.drag * speed) * h);
   // In an accident slow zone the motorcycle brakes down to the cap.
   if (speedCap !== null && v > speedCap) v = Math.max(speedCap, v - tuning.capBrake * h);
   return v;

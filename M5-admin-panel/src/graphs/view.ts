@@ -25,9 +25,13 @@ export interface GraphsOptions {
   /** The communication manager of M5-1 (`AdminConnection`). */
   connection: { subscribe(listener: (e: AdminUpdate) => void): () => void };
   model?: GraphModel;
+  /** The name of the player in a place, for the legends "Oyuncu 1" …; `undefined`: the place is empty or unknown. */
+  playerName?: (index: number) => string | undefined;
 }
 
 export interface Graphs {
+  /** The names of the players changed: the legends are written again. */
+  refresh(): void;
   readonly model: GraphModel;
   /** Draw now (tests and the demo). */
   render(): void;
@@ -112,6 +116,16 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
     return card;
   }
 
+  /** "Oyuncu 3" → the name of player 2 when it is known; other lines keep their label. */
+  function labelOf(line: string): string {
+    const m = /^Oyuncu (\d+)$/.exec(line);
+    return m ? opts.playerName?.(Number(m[1]) - 1) ?? line : line;
+  }
+  /** The lines of a plot with their labels: a new name builds the plot again. */
+  function lineKeyOf(data: ChartData): string {
+    return data.lines.map((l) => `${l.metric}=${labelOf(l.name)}`).join('|');
+  }
+
   function size(card: Card): { width: number; height: number } {
     return { width: Math.max(240, card.plotBox.clientWidth), height: card.chart.id === 'seismic' ? 200 : 170 };
   }
@@ -126,7 +140,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       series: [
         { label: 'Saat', value: (_u: uPlot, v: number | null) => (v === null ? '—' : clock(v)) },
         ...data.lines.map((l) => ({
-          label: l.name,
+          label: labelOf(l.name),
           stroke: l.color,
           width: 1.5,
           spanGaps: true,
@@ -147,12 +161,17 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       hooks: { draw: [(u: uPlot) => drawMarks(u, card.data?.marks ?? [])] },
     };
     card.plot = new uPlot(options, toAligned(data), card.plotBox);
-    card.lineKey = data.lines.map((l) => l.metric).join('|');
+    card.lineKey = lineKeyOf(data);
   }
+
+  /** The graphs are on pages that are hidden most of the time: nothing is drawn for a page nobody sees. */
+  const offScreen = () =>
+    typeof document !== 'undefined' &&
+    (document.hidden || (!!root.closest('[hidden]') && !(opts.seismicRoot && !opts.seismicRoot.closest('[hidden]'))));
 
   function render(): void {
     frame = 0;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (offScreen()) return;
     drawnVersion = model.version;
     const [from, to] = windowRange();
     const group = groupSelect.value;
@@ -170,7 +189,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       card.empty.hidden = hasValues;
       card.plotBox.hidden = !hasValues;
       if (!hasValues) continue;
-      const key = data.lines.map((l) => l.metric).join('|');
+      const key = lineKeyOf(data);
       if (!card.plot || key !== card.lineKey) buildPlot(card, data);
       else card.plot.setData(toAligned(data), true);
     }
@@ -187,7 +206,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   }
 
   function schedule(): void {
-    if (frame || model.version === drawnVersion) return;
+    if (frame || model.version === drawnVersion || offScreen()) return;
     frame = requestAnimationFrame(render);
   }
 
@@ -198,6 +217,8 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   windowSelect.addEventListener('change', redraw);
   groupSelect.addEventListener('change', redraw);
   document.addEventListener('visibilitychange', redraw);
+  // The router tells when a page is shown: the graphs that were skipped are drawn then.
+  window.addEventListener('ck-page-shown', redraw);
   csvButton.addEventListener('click', () => {
     const rows = csvRows(model);
     const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
@@ -212,10 +233,15 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   return {
     model,
     render,
+    refresh() {
+      drawnVersion = -1;
+      schedule();
+    },
     destroy() {
       stop();
       if (frame) cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', redraw);
+      window.removeEventListener('ck-page-shown', redraw);
       for (const c of cards.values()) {
         c.observer?.disconnect();
         c.plot?.destroy();

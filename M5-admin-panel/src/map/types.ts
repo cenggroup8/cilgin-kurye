@@ -16,6 +16,16 @@ export interface HitResult {
   worldZ: number;
 }
 
+/** What the admin is drawing with the mouse held down: a stretch of one lane. */
+export interface DragSpan {
+  segment: number;
+  lane: number;
+  /** Where the press began, 0–1 along the segment. */
+  from: number;
+  /** Where the mouse is now, 0–1. */
+  to: number;
+}
+
 export type ToolType =
   | { kind: 'brush'; obstacle: ObstacleType }
   | { kind: 'eraser' }

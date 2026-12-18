@@ -1,4 +1,5 @@
 import { eventItem } from './eventItem.ts';
+import { roster } from './roster.ts';
 import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
@@ -45,7 +46,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
 
   // The match clock and current phase live in the command bar.
   const teams = el('ol', 'teams');
-  const meters: Array<{ score: HTMLElement; meta: HTMLElement; dots: HTMLElement[] }> = [];
+  const meters: Array<{ score: HTMLElement; meta: HTMLElement; names: HTMLElement; dots: HTMLElement[] }> = [];
   TEAM_NAMES.forEach((name, team) => {
     const li = el('li', 'team');
     li.style.setProperty('--team', TEAM_TONES[team]!);
@@ -57,14 +58,21 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     meter.setAttribute('aria-hidden', 'true');
     const dots = Array.from({ length: DOTS }, () => meter.appendChild(el('span', 'led')));
     const meta = el('p', 'team-meta', '');
-    li.append(head, meter, meta);
+    const names = el('ul', 'team-names');
+    names.setAttribute('aria-label', `${name} takımının oyuncuları`);
+    li.append(head, meter, meta, names);
     teams.append(li);
-    meters.push({ score, meta, dots });
+    meters.push({ score, meta, names, dots });
   });
   strip.append(teams);
 
+  let stripKey = '';
   function renderStrip() {
     const rows = teamRows(store);
+    // A state comes 10 times per second; the scores change a few times a minute.
+    const key = rows.map((r) => `${r.score}/${r.players}/${r.fallen}/${r.members.map((p) => `${p.id}:${p.name}:${p.bot}:${p.connected}:${p.fallen}`).join(',')}`).join('|');
+    if (key === stripKey) return;
+    stripKey = key;
     const lit = litDots(rows.map((r) => r.score));
     rows.forEach((row, i) => {
       const m = meters[i]!;
@@ -72,6 +80,14 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       m.meta.textContent = row.players === 0 ? 'Oyuncu yok'
         : `${row.players} oyuncu${row.fallen > 0 ? `, ${row.fallen} düşmüş` : ''}`;
       m.dots.forEach((d, k) => d.classList.toggle('on', k < lit[i]!));
+      m.names.replaceChildren(...row.members.map((p) => {
+        const item = el('li', `team-player${p.connected ? '' : ' is-lost'}${p.fallen ? ' is-down' : ''}`);
+        item.append(el('span', 'player-name', p.name));
+        if (p.bot) item.append(el('span', 'player-tag', 'bot'));
+        else if (!p.connected) item.append(el('span', 'player-tag', 'koptu'));
+        else if (p.fallen) item.append(el('span', 'player-tag', 'düştü'));
+        return item;
+      }));
     });
   }
 
@@ -189,14 +205,16 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       return;
     }
     const lit = eqSegments(net.map((n) => n.pingMs));
+    const names = new Map(roster(store.state).map((p) => [p.id, p.name]));
     const bars = el('ol', 'eq');
     net.forEach((n, i) => {
       const li = el('li', 'eq-bar');
       const ping = n.pingMs;
       if (ping !== undefined) li.dataset.level = ping < PING_GOOD_BELOW_MS ? 'good' : ping <= PING_WARN_MAX_MS ? 'warn' : 'bad';
-      const label = el('span', 'eq-label', `O${n.player + 1}`);
+      const who = names.get(n.player);
+      const label = el('span', 'eq-label', who ?? `O${n.player + 1}`);
       label.setAttribute('aria-hidden', 'true');
-      const playerName = el('span', 'visually-hidden', `Oyuncu ${n.player + 1}`);
+      const playerName = el('span', 'visually-hidden', who ?? `Oyuncu ${n.player + 1}`);
       const meter = el('div', 'eq-meter');
       meter.setAttribute('aria-hidden', 'true');
       for (let k = 0; k < EQ_SEGMENTS; k++) meter.append(el('span', k < lit[i]! ? 'seg on' : 'seg'));
@@ -247,7 +265,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
   };
   const drawKpis = whenChanged(() => `${v.metrics}|${v.board}|${v.status}|${counts()}`, renderKpis);
   const drawEntity = whenChanged(counts, renderEntity);
-  const drawEq = whenChanged(() => `${v.metrics}|${store.synced}`, renderEq);
+  const drawEq = whenChanged(() => `${v.metrics}|${store.synced}|${roster(store.state).map((p) => p.name).join(',')}`, renderEq);
   const drawRecent = whenChanged(() => `${v.events}|${store.synced}`, renderRecent);
 
   return {

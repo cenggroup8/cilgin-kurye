@@ -109,6 +109,55 @@
   margin: var(--s3) auto; padding: 6px; border-radius: var(--r-s); background: white;
 }
 .ck-admin .lobby-join img[hidden] { display: none; }
+.ck-admin .lobby-count { margin: var(--s2) 0; font-weight: 700; font-size: .92rem; color: var(--ink); }
+.ck-admin .lobby-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ck-admin .lobby-player {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s2);
+  padding: 5px 10px; border-radius: var(--r-s); border: 1px solid var(--edge-2); background: rgba(8, 13, 25, .55);
+  animation: ck-drop .5s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.ck-admin .lobby-player.is-lost { opacity: .55; }
+.ck-admin .lobby-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--team); box-shadow: 0 0 8px var(--team); }
+.ck-admin .lobby-name { font-weight: 700; overflow-wrap: anywhere; }
+.ck-admin .lobby-team { font-size: .78rem; color: var(--ink-3); white-space: nowrap; }
+@keyframes ck-drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Names of the players under the score of a team. */
+.ck-admin .team-names { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.ck-admin .team-player {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--team) 55%, transparent); background: color-mix(in srgb, var(--team) 14%, transparent);
+  font-size: .78rem; font-weight: 600; animation: ck-drop .4s ease-out both;
+}
+.ck-admin .team-player.is-lost { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; }
+.ck-admin .team-player.is-down { border-style: dashed; }
+.ck-admin .player-tag { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+
+/* A card that drops in from the top when a player joins. */
+.ck-admin .toasts {
+  position: fixed; top: 5.2rem; right: var(--s4); z-index: 40; display: grid; gap: var(--s2);
+  width: min(22rem, calc(100vw - 2 * var(--s4))); pointer-events: none;
+}
+.ck-admin .toast {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s3);
+  padding: var(--s3) var(--s4); border-radius: var(--r-m); border: 1px solid var(--team); border-left-width: 5px;
+  background: #0f1830; color: var(--ink); box-shadow: 0 10px 30px #000a, 0 0 18px color-mix(in srgb, var(--team) 35%, transparent);
+  animation: ck-toast-in .6s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+.ck-admin .toast strong { display: block; }
+.ck-admin .toast small { color: var(--ink-3); }
+.ck-admin .toast-icon {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--team) 25%, transparent); color: var(--team); font-weight: 800; font-size: 1.1rem;
+}
+.ck-admin .toast-lost, .ck-admin .toast-left { border-color: var(--red-ink); }
+.ck-admin .toast.is-leaving { animation: ck-toast-out .4s ease-in both; }
+@keyframes ck-toast-in {
+  0% { opacity: 0; transform: translateY(-48px) scale(.9); }
+  60% { opacity: 1; transform: translateY(6px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ck-toast-out { to { opacity: 0; transform: translateY(-20px) scale(.95); } }
 .ck-admin .banner { margin: var(--s4) var(--s5) 0; padding: var(--s3) var(--s4); border: 1px solid rgba(245, 158, 11, .45); background: rgba(245, 158, 11, .1); color: #fde68a; border-radius: var(--r-s); }
 
 /* ── Shell and sidebar ──────────────────────────────────────────────────── */
@@ -298,7 +347,7 @@
 .ck-admin .seg.on { background: var(--c); }
 .ck-admin :is(.eq-value, .eq-label) { font: 600 .72rem/1.2 var(--mono); font-variant-numeric: tabular-nums; }
 .ck-admin .eq-value { justify-self: end; color: var(--ink-2); white-space: nowrap; }
-.ck-admin .eq-label { color: var(--ink-3); }
+.ck-admin .eq-label { color: var(--ink-3); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ck-admin .eq-scale { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); list-style: none; padding: 0; margin-top: var(--s3); color: var(--ink-3); font-size: .72rem; }
 .ck-admin .eq-scale li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; vertical-align: .1em; border-radius: 50%; background: var(--c); }
 
@@ -412,25 +461,23 @@
   background: var(--bg); color: var(--ink); font-size: .8rem; font-weight: 700;
 }
 .ck-admin .map-stage.has-road .map-canvas { cursor: crosshair; }
-.ck-admin .map-loupe {
-  position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; overflow: hidden; border-radius: 16px;
-  background: var(--map-bg); box-shadow: 0 6px 22px #000b;
-}
-.ck-admin .map-lens { display: block; width: 100%; height: 100%; }
-.ck-admin .map-loupe::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: inset 0 0 0 2px var(--teal), inset 0 0 0 3px #101820;
-}
-.ck-admin .map-loupe.has-road::before {
-  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 10px; height: 10px; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #101820;
-}
+.ck-admin .map-loupe { position: fixed; z-index: 11; top: 0; left: 0; pointer-events: none; }
 .ck-admin .map-lens-label {
-  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
-  padding: 3px 8px; border: 1px solid var(--teal); border-radius: 999px;
+  display: block; padding: 3px 8px; border: 1px solid var(--teal); border-radius: 999px;
   background: #101820; color: var(--ink); white-space: nowrap; font-size: .75rem; font-weight: 700;
 }
 .ck-admin .map-slot { position: relative; }
+/* The map of the dashboard is smaller than the page of the map: the tools above it and the whole map
+   fit in one screen, so an obstacle can be drawn without scrolling back to the buttons. */
+.ck-admin .dash .map-stage { max-width: min(100%, 52vh, 480px); margin-inline: auto; }
+/* Two lines are kept free, so the map does not move down when a tool is chosen and its hint appears. */
+.ck-admin :is(.map-hint, .map-status) { flex: 0 0 100%; }
+.ck-admin .map-hint { margin: 0; font-size: .8rem; line-height: 1.3; color: var(--ink-3); min-height: 2.6em; }
+.ck-admin .map-status { margin: 0; font-size: .85rem; font-weight: 700; min-height: 1.3em; }
+.ck-admin .map-status[data-tone="ok"] { color: var(--emerald); }
+.ck-admin .map-status[data-tone="error"] { color: var(--red-ink); }
+.ck-admin .map-status[data-tone="info"] { color: var(--ink-2); }
+
 .ck-admin .map-card .card-head { justify-content: space-between; }
 .ck-admin .map-expand {
   display: grid;

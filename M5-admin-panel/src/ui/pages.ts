@@ -1,3 +1,4 @@
+import { playerName, playerNames } from './roster.ts';
 import { formatNumber, formatTime, GROUP_LABELS, metricGroup, metricLabel, metricUnit } from './format.ts';
 import { eventItem } from './eventItem.ts';
 import { sparkline } from './sparkline.ts';
@@ -16,9 +17,9 @@ export function bindNetworkPage(store: AdminStore, root: HTMLElement) {
     empty: () => store.synced ? 'Henüz ölçüm yok. Telefonlar bağlanınca sunucu saniyede iki kez ping ölçer.' : WAITING,
     initialSort: 'player',
     columns: [
-      { key: 'player', label: 'Oyuncu', width: '22%', text: (r) => `Oyuncu ${r.player + 1}`, sort: (r) => r.player },
+      { key: 'player', label: 'Oyuncu', width: '22%', text: (r) => playerName(playerNames(store.state), r.player), sort: (r) => r.player },
       { key: 'ping', label: 'Ping', numeric: true, width: '28%', text: (r) => formatNumber(r.pingMs, 'ms'), sort: (r) => r.pingMs,
-        extra: (r) => { const s = store.metrics.get(`net.${r.player}.ping_ms`); return s ? sparkline(s.samples, `Oyuncu ${r.player + 1} ping eğilimi`) : undefined; } },
+        extra: (r) => { const s = store.metrics.get(`net.${r.player}.ping_ms`); return s ? sparkline(s.samples, `${playerName(playerNames(store.state), r.player)} ping eğilimi`) : undefined; } },
       { key: 'jitter', label: 'Jitter', numeric: true, width: '16%', text: (r) => formatNumber(r.jitterMs, 'ms'), sort: (r) => r.jitterMs },
       { key: 'loss', label: 'Kayıp', numeric: true, width: '16%', text: (r) => formatNumber(r.lossPct, '%'), sort: (r) => r.lossPct },
       { key: 'fps', label: 'Kare hızı', numeric: true, width: '18%', text: (r) => formatNumber(r.fps, 'fps'), sort: (r) => r.fps },
@@ -27,7 +28,8 @@ export function bindNetworkPage(store: AdminStore, root: HTMLElement) {
   root.querySelector('#net-table')!.append(...table.element);
   const board = root.querySelector<HTMLElement>('#net-board')!;
   return {
-    render: whenChanged(() => `${store.versions.metrics}|${store.versions.board}|${store.synced}`, () => {
+    // The names are part of the key: a player who joins or is renamed redraws the table.
+    render: whenChanged(() => `${store.versions.metrics}|${store.versions.board}|${store.synced}|${[...playerNames(store.state)].join(',')}`, () => {
       table.setRows(playerNet(store));
       const b = store.board;
       board.textContent = !b ? 'Tahta verisi bekleniyor.'

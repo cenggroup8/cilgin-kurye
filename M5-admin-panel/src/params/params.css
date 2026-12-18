@@ -14,7 +14,7 @@
 .ck-admin .param-group > summary:hover { color: var(--cyan); }
 .ck-admin .param-group[open] > summary { border-bottom: 1px solid var(--line-soft); }
 .ck-admin .param-group > .param-field, .ck-admin .param-group > .param-table-wrap { margin: 0 var(--s4); }
-.ck-admin .param-field { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; gap: var(--s1) var(--s4); padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.ck-admin .param-field { display: grid; grid-template-columns: minmax(0, 1fr) 13rem; align-items: center; gap: var(--s1) var(--s4); padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .ck-admin .param-field:last-of-type { border-bottom: 0; }
 .ck-admin .param-field > span { font-size: .92rem; color: var(--ink-2); }
 .ck-admin .param-field input, .ck-admin .param-table input { width: 100%; min-height: 2.3rem; padding: 6px var(--s2); font-variant-numeric: tabular-nums; text-align: right; }
@@ -32,3 +32,17 @@
 .ck-admin input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 3px rgba(239, 68, 68, .2); }
 /* A table cell that does not match the search keeps its place but shows nothing. */
 .ck-admin .param-table td[data-filtered] > * { visibility: hidden; }
+
+/* The box and, beside it, the tick and the cross (shown only while there is a change that is not sent). */
+.ck-admin .param-control { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ck-admin .param-control input { flex: 1 1 auto; min-width: 0; }
+.ck-admin .param-actions { display: inline-flex; gap: 4px; flex: none; }
+.ck-admin .param-actions[hidden] { display: none; }
+.ck-admin .param-action {
+  width: 2.1rem; min-width: 2.1rem; height: 2.3rem; padding: 0; display: grid; place-items: center;
+  font-size: 1.05rem; font-weight: 800; line-height: 1; border-radius: var(--r-s); cursor: pointer;
+}
+.ck-admin .param-confirm { color: #052e1b; background: var(--emerald); border-color: #0f7a4d; }
+.ck-admin .param-cancel { color: #fff; background: #b3333f; border-color: #7c121c; }
+.ck-admin .param-action:disabled { opacity: .4; cursor: not-allowed; }
+.ck-admin .param-table .param-action { width: 1.7rem; min-width: 1.7rem; height: 2.1rem; font-size: .9rem; }

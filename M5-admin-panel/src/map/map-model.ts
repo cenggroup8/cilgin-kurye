@@ -1,0 +1,40 @@
+import type { AdminState } from '../comm/protocol.ts';
+import { serverError } from '../params/paramModel.ts';
+
+// Pure parts of the map clicks (no DOM), so they can be tested.
+
+/** The player that is nearest to a click on the map, if one is within `radius` metres. Only players in the game count. */
+export function nearestPlayer(
+  state: AdminState | null,
+  inGame: ReadonlyMap<number, string>,
+  x: number,
+  z: number,
+  radius = 12,
+): number | null {
+  let best: number | null = null;
+  let bestDistance = radius;
+  for (const p of state?.players ?? []) {
+    if (!inGame.has(p.id)) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d <= bestDistance) {
+      best = p.id;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+const MAP_ERRORS: Readonly<Record<string, string>> = {
+  unknown_player: 'Bu oyuncunun önüne konamaz: oyuncu şu an yolda değil (düşmüş, cezada ya da bağlı değil).',
+  unknown_road: 'Bu noktada yol bulunamadı.',
+  unknown_lane: 'Bu şerit yok.',
+  bad_pos: 'Yol üzerindeki konum geçersiz.',
+  bad_length: 'Engel uzunluğu geçersiz (en çok 90 m).',
+  bad_type: 'Engel türü geçersiz.',
+  wrong_phase: 'Engel yalnızca oyun sürerken ya da duraklatılmışken konabilir.',
+};
+
+/** Text for an error of an obstacle command. */
+export function mapError(error: string): string {
+  return MAP_ERRORS[error] ?? serverError(error);
+}

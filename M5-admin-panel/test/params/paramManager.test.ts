@@ -24,30 +24,110 @@ class StubElement {
   replaceChildren(...nodes: StubElement[]) { this.children = nodes; }
   querySelectorAll() { return []; }
   addEventListener(type: string, listener: (event: unknown) => void) { this.listeners.set(type, listener); }
+  hidden = false;
+  parentOf(root: StubElement): StubElement | undefined {
+    const walk = (n: StubElement): StubElement | undefined => (n.children.includes(this) ? n : n.children.map(walk).find(Boolean));
+    return walk(root);
+  }
   find(tag: string): StubElement | undefined {
     return this.tag === tag ? this : this.children.map((c) => c.find(tag)).find(Boolean);
   }
 }
 
-test('Enter sends one param_set, also when the disabled box then fires change', async () => {
+function findAll(node: StubElement, tag: string): StubElement[] {
+  return [...(node.tag === tag ? [node] : []), ...node.children.flatMap((c) => findAll(c, tag))];
+}
+
+/** A form with one parameter and a connection that records the commands; `reply` answers the next one. */
+async function setup(reply: 'never' | 'ok' | 'refused' = 'never') {
   globalThis.document = { createElement: (tag: string) => new StubElement(tag) } as unknown as Document;
   const { bindParams } = await import('../../src/params/paramManager.ts');
-  const sent: unknown[] = [];
+  const sent: Array<{ name: string; args: { name: string; value: number } }> = [];
   let publish!: (event: unknown) => void;
   const connection = {
     subscribe(listener: (event: unknown) => void) { publish = listener; return () => {}; },
-    command(command: unknown) { sent.push(command); return new Promise(() => {}); },  // no reply yet
+    command(command: { name: string; args: { name: string; value: number } }) {
+      sent.push(command);
+      if (reply === 'never') return new Promise(() => {});
+      return Promise.resolve(reply === 'ok' ? { ok: true } : { ok: false, error: 'out_of_range' });
+    },
   } as unknown as AdminConnection;
   const root = new StubElement('div');
   bindParams(connection, root as unknown as HTMLElement);
   publish({ t: 'connection', status: 'connected' });
   publish({ t: 'params', list: [{ name: 'game.duration_s', group: 'game', value: 180, min: 60, max: 600 }] });
-
   const input = root.find('input')!;
-  input.value = '240';
-  input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
-  // The browser: disabling the focused box takes the focus away, and that fires `change`.
-  input.listeners.get('change')!({});
+  const [confirm, cancel] = findAll(root, 'button');
+  const actions = confirm!.parentOf(root)!;
+  return { input, confirm: confirm!, cancel: cancel!, actions, sent, publish };
+}
 
-  assert.equal(sent.length, 1);
+const type = (input: StubElement, value: string) => {
+  input.value = value;
+  input.listeners.get('input')!({});
+};
+
+test('typing changes nothing in the game: no command goes out, even when the box loses focus (change)', async () => {
+  const f = await setup();
+  type(f.input, '240');
+  f.input.listeners.get('change')?.({});
+  assert.equal(f.sent.length, 0);
+});
+
+test('the tick and the cross are hidden until there is a change, and the tick needs a valid value', async () => {
+  const f = await setup();
+  assert.equal(f.actions.hidden, true);
+  type(f.input, '240');
+  assert.equal(f.actions.hidden, false);
+  assert.equal(f.confirm.disabled, false);
+  type(f.input, '9999'); // above the maximum of 600
+  assert.equal(f.actions.hidden, false);
+  assert.equal(f.confirm.disabled, true);
+  type(f.input, '180'); // back to the value in force: nothing to confirm
+  assert.equal(f.actions.hidden, true);
+});
+
+test('the tick sends one param_set with the new value', async () => {
+  const f = await setup('ok');
+  type(f.input, '240');
+  f.confirm.listeners.get('click')!({});
+  assert.equal(f.sent.length, 1);
+  assert.deepEqual(f.sent[0], { name: 'param_set', args: { name: 'game.duration_s', value: 240 } });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(f.input.value, '240');
+  assert.equal(f.actions.hidden, true, 'the buttons go away when the value is in force');
+});
+
+test('the cross gives the old value back and sends nothing', async () => {
+  const f = await setup();
+  type(f.input, '240');
+  f.cancel.listeners.get('click')!({});
+  assert.equal(f.input.value, '180');
+  assert.equal(f.actions.hidden, true);
+  assert.equal(f.sent.length, 0);
+});
+
+test('Enter is the tick and Esc is the cross; Enter sends only once', async () => {
+  const f = await setup();
+  type(f.input, '240');
+  f.input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
+  f.input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
+  f.input.listeners.get('change')?.({}); // the browser fires change when the sending box is disabled
+  assert.equal(f.sent.length, 1);
+  const g = await setup();
+  type(g.input, '300');
+  g.input.listeners.get('keydown')!({ key: 'Escape' });
+  assert.equal(g.input.value, '180');
+  assert.equal(g.sent.length, 0);
+});
+
+test('when the server refuses, the old value stays and the buttons go away', async () => {
+  const f = await setup('refused');
+  type(f.input, '500');
+  f.confirm.listeners.get('click')!({});
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(f.input.value, '180');
+  assert.equal(f.actions.hidden, true);
 });

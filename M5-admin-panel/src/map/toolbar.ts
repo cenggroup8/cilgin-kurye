@@ -11,13 +11,30 @@ export interface ToolbarCallbacks {
 }
 
 export interface ToolbarHandle {
-  setPlayerList(players: readonly { id: number; team: number }[]): void;
+  setPlayerList(players: readonly { id: number; team: number; name?: string }[]): void;
   setDensityParam(param: Parameter | undefined): void;
   setDensityValue(value: number): void;
   setConnected(connected: boolean): void;
   getSelectedPlayer(): number | null;
+  /** Selects a player in the list (the admin clicked it on the map). False when it is not in the list. */
+  selectPlayer(id: number): boolean;
+  /** A line under the tools: what the last click did, or why it did not work. It goes away by itself. */
+  setStatus(text: string, tone?: 'ok' | 'error' | 'info'): void;
   getActiveTool(): ToolType;
   element: HTMLElement;
+}
+
+/** What the tool in hand does, in one line under the buttons. */
+export function hintFor(tool: ToolType): string {
+  switch (tool.kind) {
+    case 'brush': return tool.obstacle === 'heavy_traffic'
+      ? 'Yola tıklayın: yoğun trafik bütün yolu etkiler.'
+      : 'Yola tıklayın ya da basılı tutup yol boyunca sürükleyerek uzunluğunu belirleyin. Esc iptal eder.';
+    case 'eraser': return 'Silmek istediğiniz engelin yanına tıklayın.';
+    case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.';
+    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.`;
+    case 'none': return '';
+  }
 }
 
 export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
@@ -36,12 +53,19 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   const playerTools = document.createElement('div');
   playerTools.className = 'map-player-tools';
   settings.append(playerTools);
-  bar.append(tools, settings);
+  const hint = document.createElement('p');
+  hint.className = 'map-hint';
+  const status = document.createElement('p');
+  status.className = 'map-status';
+  status.setAttribute('role', 'status');
+  bar.append(tools, settings, hint, status);
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
 
   const buttons: HTMLButtonElement[] = [];
 
   function setActive(tool: ToolType, selected?: HTMLButtonElement): void {
     activeTool = tool;
+    hint.textContent = hintFor(tool);
     for (const btn of buttons) {
       btn.classList.toggle('active', btn === selected);
       btn.setAttribute('aria-pressed', String(btn === selected));
@@ -197,12 +221,24 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     getActiveTool(): ToolType {
       return activeTool;
     },
+    selectPlayer(id: number): boolean {
+      const option = [...playerSelect.options].find((o) => o.value === String(id));
+      if (!option) return false;
+      playerSelect.value = String(id);
+      return true;
+    },
+    setStatus(text: string, tone: 'ok' | 'error' | 'info' = 'info'): void {
+      status.textContent = text;
+      status.dataset.tone = tone;
+      if (statusTimer) clearTimeout(statusTimer);
+      if (text) statusTimer = setTimeout(() => { status.textContent = ''; }, tone === 'error' ? 7000 : 4000);
+    },
     getSelectedPlayer(): number | null {
       const v = playerSelect.value;
       return v === '' ? null : Number(v);
     },
-    setPlayerList(players: readonly { id: number; team: number }[]): void {
-      const key = players.map(({ id, team }) => `${id}:${team}`).join(',');
+    setPlayerList(players: readonly { id: number; team: number; name?: string }[]): void {
+      const key = players.map(({ id, team, name }) => `${id}:${team}:${name ?? ''}`).join(',');
       if (key === playerListKey) return;
       playerListKey = key;
       const prev = playerSelect.value;
@@ -217,7 +253,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       for (const p of players) {
         const opt = document.createElement('option');
         opt.value = String(p.id);
-        opt.textContent = `Oyuncu ${p.id} (T${p.team})`;
+        opt.textContent = `${playerLabel(p)} (T${p.team})`;
         playerSelect.appendChild(opt);
       }
       // Restore previous selection if still valid.
@@ -226,4 +262,10 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       }
     },
   };
+}
+
+/** The name the player typed; "Oyuncu N" (1-based, as in the other lists) when there is none. */
+export function playerLabel(p: { id: number; name?: string }): string {
+  const name = p.name?.trim();
+  return name ? name : `Oyuncu ${p.id + 1}`;
 }

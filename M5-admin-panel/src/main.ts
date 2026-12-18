@@ -7,6 +7,8 @@ import { serverError } from './params/paramModel.ts';
 import { bindTopbar, commandLabel } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
 import { bindDashboard } from './ui/dashboard.ts';
+import { bindJoinToasts } from './ui/joinToasts.ts';
+import { playerNames } from './ui/roster.ts';
 import { formatTime, markLabel } from './ui/format.ts';
 import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
@@ -65,8 +67,9 @@ function placeMap(name: Page) {
   if (map.parentElement !== slot) slot.append(map);
 }
 
-mountGraphs({
+const graphs = mountGraphs({
   root: document.querySelector<HTMLElement>('#graphs')!,
+  playerName: (index) => playerNames(store.state).get(index),
   seismicRoot: document.querySelector<HTMLElement>('#seismic')!,
   connection,
 });
@@ -92,6 +95,7 @@ const views: Partial<Record<Page, { render(): void }>> = {
 const router = startRouter((name) => {
   placeMap(name);
   views[name]?.render();
+  window.dispatchEvent(new Event('ck-page-shown'));
 });
 
 // Live regions are written only when their text really changes; writing the same text again
@@ -100,7 +104,16 @@ function setLive(element: HTMLElement, text: string) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+let namesKey = '';
 store.subscribe(() => {
+  // The names of the players are in the legends of the graphs and in the rows of the parameter tables.
+  const names = playerNames(store.state);
+  const key = [...names].join(',');
+  if (key !== namesKey) {
+    namesKey = key;
+    params.setPlayerNames(names);
+    graphs.refresh();
+  }
   // After a drop the numbers on the page are the last known ones, not live: they are dimmed
   // until the snapshot of the new link comes (the banner of M5-1 says why).
   document.body.classList.toggle('is-stale', store.synced && store.status !== 'connected');
@@ -111,5 +124,7 @@ store.subscribe(() => {
   // Only the page on screen is drawn.
   views[router.current()]?.render();
 });
+
+bindJoinToasts(store);
 
 connection.start();

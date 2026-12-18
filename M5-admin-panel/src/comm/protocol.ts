@@ -6,9 +6,11 @@ export interface AdminState {
   phase: Phase;
   timeLeftSeconds: number;
   gameCode: string;
-  players: readonly { id: number; team: number; x: number; z: number; fallen: boolean }[];
+  /** `name` is the name the player typed when joining; an older server does not send it. */
+  /** `bot` and `connected` are new; an older server does not send them (then every slot counts as a player). */
+  players: readonly { id: number; team: number; name?: string; bot?: boolean; connected?: boolean; x: number; z: number; fallen: boolean }[];
   npcCars: readonly { id: number; x: number; z: number }[];
-  obstacles: readonly { id: number; type: string; segment: number; lane: number; pos: number }[];
+  obstacles: readonly { id: number; type: string; segment: number; lane: number; pos: number; length?: number }[];
   deliveryPoints: readonly { id: number; x: number; z: number }[];
 }
 
@@ -49,7 +51,7 @@ export type AdminCommand =
   | { name: 'start' | 'pause' | 'resume' | 'end' | 'reset' | 'new_code' | 'param_reset' }
   | { name: 'quake'; args: { mag: number; zone: number } }
   | { name: 'param_set'; args: { name: string; value: number } }
-  | { name: 'obstacle_add'; args: { type: string; segment: number; lane: number; pos: number } }
+  | { name: 'obstacle_add'; args: { type: string; segment: number; lane: number; pos: number; length?: number } }
   | { name: 'obstacle_remove'; args: { id: number } }
   | { name: 'road_close'; args: { segment: number } }
   | { name: 'obstacle_ahead'; args: { player: number; type: string } };

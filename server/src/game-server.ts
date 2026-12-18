@@ -78,7 +78,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     queue,
     send: (connId, msg) => m2?.send(connId, msg),
     onRequest(session, msg) {
-      if (msg.t === "params_get") m2?.send(session.connId, admin.handler.paramsMessage());
+      if (msg.t === "params_get") m2?.send(session.connId, admin!.handler.paramsMessage());
     },
     others: (session, msg) => hub?.onMessage(session, msg),
   });
@@ -92,12 +92,20 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     admit: inbound.admit,
   });
   const server = m2;
-  hub = attachBroadcast({ server, gameCode: () => server.gameCode.value });
+  let admin: ReturnType<typeof createAdmin> | undefined;
+  hub = attachBroadcast({
+    server,
+    gameCode: () => server.gameCode.value,
+    // Twice per second, after each ping round: ping, jitter and frame rate of every phone go
+    // to M1, which sends them to the panel with its other metrics (v2.1 M2 5.3, M1 5.3; I7, #162).
+    toM1: (measures) =>
+      admin?.network(measures.map((m) => ({ player: m.playerNo, pingMs: m.rttMs, jitterMs: m.jitterMs, fps: m.fps }))),
+  });
   const h = hub;
 
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  const admin = createAdmin(server, h, queue, match, world);
+  admin = createAdmin(server, h, queue, match, world);
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);

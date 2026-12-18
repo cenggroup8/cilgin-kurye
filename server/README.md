@@ -30,10 +30,10 @@ Sunucu her açılışta `M1-game-server/logs/game-<zaman>-seed<seed>.ndjson` dos
 | M2 oturum, kontroller, girdi kuyruğu, yayın | gerçek | |
 | M1 döngü (tick başına bir kontrol), M1-2 maç ve lobi, oyun kaydı ve olay günlüğü | gerçek | |
 | M3 fizik ve trafik | `standStillM3`: motorlar durur, NPC yok | I3 #158, I4 #159 |
-| M1-3 teslimat | yok | I6 #161 |
+| M1-3 teslimat: paket, teslim noktası, pusula, "Find me", takım puanları, panelde teslimat süresi ve mesafesi | gerçek | I3 #158: M3'ün seyahat süresi tablosu (o gelene kadar mesafeden tahmin, 8 m/s) |
 | M1-4 engeller ve deprem, M1-5 admin komutları | gerçek | |
 | Fiziksel tahta | Bağlı değil. M1 panelden gelen depremi doğrudan başlatır. | I10 #165 |
-| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. Ağ ölçümleri I7’de eklenecek. | I7 #162 |
+| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. M2-3 her telefonun ping, jitter ve kare hızını saniyede iki kez ölçüp M1’e verir; M1 bunları kendi metrikleriyle birlikte panele gönderir. | |
 
 Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demoları onlarla çalışmaya devam ediyor.
 

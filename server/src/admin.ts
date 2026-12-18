@@ -6,13 +6,15 @@ import { createHazards, type ActiveQuake, type HazardPlan } from "../../M1-game-
 import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick.js";
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl } from "../../M1-game-server/src/match/match-step.js";
-import { MetricsCollector } from "../../M1-game-server/src/state/metrics.js";
+import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/types.js";
+import { MetricsCollector, type NetMetric } from "../../M1-game-server/src/state/metrics.js";
 import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
 
-const plan: HazardPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
+// One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
+const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
 /** How an accepted admin command reads in the event log. */
 function describeCommand(name: string, args: Record<string, unknown> | undefined): string {
@@ -70,7 +72,9 @@ export function createAdmin(
         if (command.name === "reset") {
           // A start can follow reset in the same tick, skipping the lobby hook.
           hazards.clear(world);
+          const network = metrics.network;
           metrics = new MetricsCollector(MAX_PLAYERS);
+          metrics.setNetwork(network);
         }
         hub.commandAccepted(command.name, command.args);
         log(describeCommand(command.name, command.args));
@@ -102,8 +106,16 @@ export function createAdmin(
         ...sample.falls.map((value, i) => ({ name: `falls.${i}`, value, time })),
         { name: "traffic.car_count", value: sample.npcCount, time },
         { name: "traffic.npc_speed_mps", value: sample.meanNpcSpeed, time },
+        // Network metrics of the phones: M2 measured them, M1 adds them to the admin graphs (v2.1 M1 5.3).
+        ...sample.network.flatMap((m) => [
+          { name: `net.${m.player}.ping_ms`, value: m.pingMs, time },
+          { name: `net.${m.player}.jitter_ms`, value: m.jitterMs, time },
+          { name: `net.${m.player}.fps`, value: m.fps, time },
+        ]),
       ]);
     },
   };
-  return { handler, hazards, step, feed };
+  /** M2 → M1: network metrics of the phones after each ping round. */
+  const network = (list: readonly NetMetric[]) => metrics.setNetwork(list);
+  return { handler, hazards, step, feed, network, params, plan };
 }

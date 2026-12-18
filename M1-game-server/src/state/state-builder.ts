@@ -130,7 +130,7 @@ export function buildBoardState(world: Readonly<WorldState>): BoardState {
       fallen: world.poses[pl.index]!.fallen,
       carrying: world.deliveries[pl.index]!.hasPackage,
       bot: pl.isBot,
-      findMe: world.deliveries[pl.index]!.findMeCooldown > 0,
+      findMe: world.deliveries[pl.index]!.findMeFlash,
     }));
 
   // Fix: map ile index al, sonra filtrele — filter sonrası i yanlış oluyordu

@@ -151,3 +151,17 @@ test("the package icon shows only while the player carries a package", () => {
   h.view.update(state({ frame: { hasPackage: false } }));
   assert.equal(hidden(h.packageIcon), "true");
 });
+
+test("the speed meter is hidden without a speed and shows km/h with one", () => {
+  const h = setup();
+  const meter = h.root.byClass("hud-speed")[0]!;
+  const value = h.root.byClass("hud-speed-value")[0]!;
+  h.view.update(state());
+  assert.equal(meter.getAttribute("data-hidden"), "true");
+  h.view.update({ ...state(), speed: 12.5 });
+  assert.equal(meter.getAttribute("data-hidden"), "false");
+  assert.equal(value.textContent, "45");
+  assert.match(meter.getAttribute("aria-label") ?? "", /Hız 45 km\/sa/);
+  h.view.update({ ...state(), speed: 0 });
+  assert.equal(value.textContent, "0");
+});

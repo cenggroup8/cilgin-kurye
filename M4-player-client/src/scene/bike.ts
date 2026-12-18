@@ -197,8 +197,8 @@ export class BikeModel {
   }
 
   kick(shift: "up" | "down"): void {
-    this.pitch.velocity += shift === "up" ? -0.3 : 0.2;
-    this.nod.velocity += shift === "up" ? 0.6 : -0.4;
+    this.pitch.velocity += shift === "up" ? -0.22 : 0.16;
+    this.nod.velocity += shift === "up" ? 0.45 : -0.3;
   }
 
   dispose(): void {

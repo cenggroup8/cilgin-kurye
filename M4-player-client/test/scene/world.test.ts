@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundHeight, LAWN_TOP, SIDEWALK_TOP } from "../../src/scene/city.ts";
-import { ObstacleLayer, placeObstacle } from "../../src/scene/obstacles.ts";
+import * as THREE from "three";
+import { APPEAR_S, appearScale, ObstacleLayer, placeObstacle } from "../../src/scene/obstacles.ts";
+import { buildBoundary, OUTER_WALL_MARGIN_M } from "../../src/scene/boundary.ts";
+import { blink, DELIVERY_RADIUS_M, markerLook, STORE_RADIUS_M, TargetMarker, wave } from "../../src/scene/target-marker.ts";
 import { quakeShake } from "../../src/scene/scene.ts";
-import { blendCar, lerpHeading, SnapshotBuffer } from "../../src/scene/snapshots.ts";
+import { advance, blendCar, EXTRAPOLATE_S, lerpHeading, SnapshotBuffer } from "../../src/scene/snapshots.ts";
 import type { CityPlan, SceneCar } from "../../src/scene/types.ts";
 import planJson from "../../assets/city_plan.json" with { type: "json" };
 
@@ -100,4 +103,111 @@ test("the puddle knows when the bike is in it, for the splash sound", () => {
   assert.equal(layer.inPuddle(50, -lane / 2), false);
   layer.update([]);
   assert.equal(layer.inPuddle(50, lane / 2), false);
+});
+
+test("an obstacle that appears grows in with a small overshoot; the ones that were there do not", () => {
+  assert.ok(appearScale(0) < 0.01);
+  assert.ok(appearScale(APPEAR_S * 0.5) > 0.5);
+  assert.equal(Math.max(...[0.3, 0.5, 0.7, 0.8].map((t) => appearScale(APPEAR_S * t))) > 1, true);
+  close(appearScale(APPEAR_S), 1, 1e-9);
+  close(appearScale(APPEAR_S * 5), 1, 1e-9);
+
+  const widthOf = (layer: ObstacleLayer, index: number) => {
+    const m = new THREE.Matrix4();
+    const scale = new THREE.Vector3();
+    (layer as unknown as { meshes: Record<string, THREE.InstancedMesh> }).meshes.puddle!.getMatrixAt(index, m);
+    m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+    return scale.z;
+  };
+  const layer = new ObstacleLayer(plan);
+  const old = { id: 1, type: "puddle" as const, segment: 0, lane: 1, pos: 0.5 };
+  layer.update([old], 100);
+  const full = widthOf(layer, 0);
+  layer.update([old, { id: 2, type: "puddle" as const, segment: 3, lane: 1, pos: 0.5 }], 101);
+  close(widthOf(layer, 0), full, 1e-9); // the old one stays whole
+  assert.ok(widthOf(layer, 1) < full * 0.1, "the new one has just begun to grow"); // age 0
+  layer.update([old, { id: 2, type: "puddle" as const, segment: 3, lane: 1, pos: 0.5 }], 101 + APPEAR_S * 0.4);
+  const mid = widthOf(layer, 1);
+  assert.ok(mid > full * 0.3 && mid < full * 1.3, `growing: ${mid} of ${full}`);
+  layer.update([old, { id: 2, type: "puddle" as const, segment: 3, lane: 1, pos: 0.5 }], 101 + APPEAR_S + 0.01);
+  close(widthOf(layer, 1), full, 1e-9);
+  // the same list again after it has grown: nothing is rebuilt any more
+  const matrix = (layer as unknown as { meshes: Record<string, THREE.InstancedMesh> }).meshes.puddle!.instanceMatrix.version;
+  layer.update([old, { id: 2, type: "puddle" as const, segment: 3, lane: 1, pos: 0.5 }], 200);
+  assert.equal((layer as unknown as { meshes: Record<string, THREE.InstancedMesh> }).meshes.puddle!.instanceMatrix.version, matrix);
+});
+
+test("cars and riders are drawn where they are now: moved on along their heading by the time they were held back", () => {
+  const moved = advance([car(1, 100, 90), { ...car(2, 100, 0), speed: 10 }, { ...car(3, 0, 180), speed: 20 }]);
+  close(moved[0]!.x, 100); // no speed: stays
+  const east = advance([{ ...car(1, 100, 90), speed: 10 }])[0]!;
+  close(east.x, 100 + 10 * EXTRAPOLATE_S, 1e-9);
+  close(east.z, 0, 1e-9);
+  close(moved[1]!.z, -10 * EXTRAPOLATE_S, 1e-9); // north is -z
+  close(moved[2]!.z, 20 * EXTRAPOLATE_S, 1e-9); // south
+  const slow = advance([{ ...car(4, 5, 90), speed: 0.1 }]);
+  close(slow[0]!.x, 5); // a standing car does not creep
+  // the blend keeps the speed
+  assert.equal(blendCar({ ...car(1, 0), speed: 4 }, { ...car(1, 1), speed: 8 }, 0.5).speed, 6);
+});
+
+test("the outer wall of the physics is drawn: four sides, 10 m outside the 500 m city", () => {
+  const wall = buildBoundary(500);
+  const boxes = wall.children.filter((c) => (c as THREE.Mesh).geometry.type === "BoxGeometry");
+  assert.equal(boxes.length, 8); // four walls and four stripes on top
+  const xs = boxes.map((b) => b.position.x);
+  assert.ok(xs.some((x) => Math.abs(x + OUTER_WALL_MARGIN_M) < 1e-9));
+  assert.ok(xs.some((x) => Math.abs(x - (500 + OUTER_WALL_MARGIN_M)) < 1e-9));
+});
+
+test("a drawn obstacle: a puddle as long as drawn, a row of crashed cars, a long road work zone with a barrier at each end", () => {
+  const layer = new ObstacleLayer(plan);
+  layer.update([{ id: 1, type: "accident", segment: 0, lane: 1, pos: 0.5 }], 0);
+  assert.equal(layer.counts.body, 1);
+  layer.update([{ id: 1, type: "accident", segment: 0, lane: 1, pos: 0.5, length: 18 }], 0);
+  assert.equal(layer.counts.body, 3); // 18 m / 6 m
+  layer.update([{ id: 2, type: "road_work", segment: 31, lane: 0, pos: 0.5 }], 0);
+  const one = layer.counts.board!;
+  layer.update([{ id: 2, type: "road_work", segment: 31, lane: 0, pos: 0.5, length: 24 }], 0);
+  assert.equal(layer.counts.board, one * 2); // a barrier at each end
+  assert.ok(layer.counts.cone! > 8);
+  // a puddle keeps the length (the scale of the instance along the road)
+  const layer2 = new ObstacleLayer(plan);
+  layer2.update([{ id: 3, type: "puddle", segment: 0, lane: 1, pos: 0.5, length: 30 }], 0);
+  const m = new THREE.Matrix4();
+  const scale = new THREE.Vector3();
+  (layer2 as unknown as { meshes: Record<string, THREE.InstancedMesh> }).meshes.puddle!.getMatrixAt(0, m);
+  m.decompose(new THREE.Vector3(), new THREE.Quaternion(), scale);
+  close(scale.x, 30, 1e-9);
+});
+
+test("many obstacles at once (an earthquake): the layers hold them all", () => {
+  const layer = new ObstacleLayer(plan);
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: i, type: "road_work" as const, segment: i, lane: 0, pos: 0.5 }));
+  layer.update(many, 0);
+  assert.equal(layer.counts.board, 30 * 40);
+});
+
+test("the target marker: amber and 4 m with a package, the team colour and the 10 m of the store without; it blinks and sends out a wave", () => {
+  const delivery = markerLook(true, "#2f6fdb");
+  const store = markerLook(false, "#2f6fdb");
+  assert.equal(delivery.radius, DELIVERY_RADIUS_M);
+  assert.equal(delivery.color, "#ffc054");
+  assert.equal(store.radius, STORE_RADIUS_M);
+  assert.equal(store.color, "#2f6fdb");
+  const lows = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(blink);
+  assert.ok(Math.max(...lows) <= 1 && Math.min(...lows) >= 0.35 - 1e-9);
+  assert.ok(Math.max(...lows) - Math.min(...lows) > 0.4, "it really blinks");
+  close(wave(0), 0);
+  close(wave(0.75), 0.5);
+  close(wave(1.5), 0);
+  const marker = new TargetMarker();
+  assert.equal(marker.group.visible, false);
+  marker.set({ x: 100, z: 50 }, 0.1, delivery);
+  assert.equal(marker.group.visible, true);
+  close(marker.group.position.x, 100);
+  close(marker.group.position.z, 50);
+  marker.update(0.3);
+  marker.set(null, 0, delivery);
+  assert.equal(marker.group.visible, false);
 });

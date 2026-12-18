@@ -289,14 +289,23 @@ export class EngineAudio {
     this.pulseDepth.gain.setTargetAtTime(level * 0.35, t, 0.08);
   }
 
-  shift(): void {
+  /**
+   * The sound of a gear change. An upshift lifts off the power for a moment: a short soft dip of the engine
+   * (the revs fall by themselves, see `Gearbox`). A downshift blips the throttle: no dip, a small push.
+   */
+  shift(kind: "up" | "down" = "up"): void {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const g = this.master.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(VOLUME * 0.45, t + 0.04);
-    g.linearRampToValueAtTime(VOLUME, t + 0.18);
+    if (kind === "up") {
+      g.linearRampToValueAtTime(VOLUME * 0.62, t + 0.05);
+      g.linearRampToValueAtTime(VOLUME, t + 0.2);
+    } else {
+      g.linearRampToValueAtTime(VOLUME * 1.12, t + 0.04);
+      g.linearRampToValueAtTime(VOLUME, t + 0.16);
+    }
   }
 
   useGameSounds(): void {

@@ -5,6 +5,8 @@ import { CarLayer } from "./cars.ts";
 import { buildCity, groundHeight, type CityParts } from "./city.ts";
 import { Effects } from "./effects.ts";
 import { Gearbox, type Shift } from "./gearbox.ts";
+import { buildBoundary } from "./boundary.ts";
+import { markerLook, TargetMarker } from "./target-marker.ts";
 import { ObstacleLayer } from "./obstacles.ts";
 import { forwardOf } from "./pose.ts";
 import type { CityPlan, ScenePlayer, SceneQuake, SceneState } from "./types.ts";
@@ -36,6 +38,8 @@ export class CityScene {
   private readonly size: number;
   private readonly groundAt: (x: number, z: number) => number;
   private demoDeliveryRing?: THREE.Mesh;
+  private readonly marker = new TargetMarker();
+  private teamColor = "#3498db";
   private readonly fog = new THREE.Fog(SKY, 160, 520);
   cameraMode: CameraMode = "chase";
   topSpeed = 15;
@@ -88,7 +92,7 @@ export class CityScene {
 
     this.city = buildCity(plan);
     this.obstacles = new ObstacleLayer(plan);
-    this.scene.add(this.city.group, this.cars.group, this.fx.group, this.obstacles.group);
+    this.scene.add(this.city.group, this.cars.group, this.fx.group, this.obstacles.group, buildBoundary(this.size), this.marker.group);
     this.view = new ChaseCamera(canvas.clientWidth / Math.max(1, canvas.clientHeight));
   }
 
@@ -157,6 +161,7 @@ export class CityScene {
     this.clock += dt;
     this.city.props.update(this.clock);
     this.fx.update(dt);
+    this.marker.update(this.clock);
 
     const self = state.players.find((p) => p.id === state.self);
     if (self && dt > 0) this.shiftGears(self, dt);
@@ -174,6 +179,15 @@ export class CityScene {
 
   render(): void {
     this.renderer.render(this.scene, this.view.camera);
+  }
+
+  /**
+   * The place the compass points to, as a blinking ring with a beam of light: the delivery point while the player
+   * carries a package, the store while not. `null` hides it.
+   */
+  setTarget(target: { x: number; z: number } | null, hasPackage: boolean, teamColor?: string): void {
+    if (teamColor) this.teamColor = teamColor;
+    this.marker.set(target, target ? this.groundAt(target.x, target.z) : 0, markerLook(hasPackage, this.teamColor));
   }
 
   setDemoDeliveryTarget(target: { x: number; z: number } | null): void {

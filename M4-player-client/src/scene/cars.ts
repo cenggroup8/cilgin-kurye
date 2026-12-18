@@ -16,7 +16,7 @@ export class CarLayer {
   private readonly color = new THREE.Color();
   readonly capacity: number;
 
-  constructor(capacity = 64) {
+  constructor(capacity = 256) {
     this.capacity = capacity;
     const mat = () => new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.6 });
     this.body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat(), capacity);

@@ -26,7 +26,7 @@ export interface MatchControl {
 
 /** M1-4: obstacles and earthquake. M1-4 checks that the road and the player exist. */
 export interface HazardControl {
-  addObstacle(o: { type: ObstacleType; segment: number; lane: number; pos: number }): Result;
+  addObstacle(o: { type: ObstacleType; segment: number; lane: number; pos: number; length?: number }): Result;
   removeObstacle(id: number): Result;
   closeRoad(segment: number): Result;
   obstacleAhead(player: number, type: ObstacleType): Result;
@@ -218,10 +218,12 @@ export class AdminHandler {
         const segment = int(a.segment, 0, Number.MAX_SAFE_INTEGER);
         const lane = int(a.lane, 0, MAX_LANE);
         const pos = num(a.pos, 0, 1);
-        if (type === undefined || segment === undefined || lane === undefined || pos === undefined) {
+        // An obstacle the admin drew long has a length in metres along the road (optional).
+        const length = a.length === undefined ? undefined : num(a.length, 0, 90);
+        if (type === undefined || segment === undefined || lane === undefined || pos === undefined || (a.length !== undefined && length === undefined)) {
           return fail(BAD_ARGS);
         }
-        return done(hazards.addObstacle({ type, segment, lane, pos }));
+        return done(hazards.addObstacle({ type, segment, lane, pos, ...(length === undefined ? {} : { length }) }));
       }
       case "obstacle_remove": {
         const id = int(a.id, 0, Number.MAX_SAFE_INTEGER);

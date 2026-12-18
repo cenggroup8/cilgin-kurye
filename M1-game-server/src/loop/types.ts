@@ -154,6 +154,8 @@ export interface ObstacleEntry {
   segment: number;
   lane: number;
   pos: number;
+  /** Metres along the road, when the admin drew it long; absent: the usual size of the type. */
+  length?: number;
   endTick: number;
   source: "random" | "admin" | "quake";
 }

@@ -105,6 +105,17 @@ export interface BotTuning {
   followGap: number;
   /** Extra space for each m/s of the bot's speed (time gap), seconds. */
   followHeadway: number;
+  /**
+   * Below this speed the bot lets go of the brake, m/s. The motorcycle of M3-1 rolls back
+   * when the brake is held at a standstill, so a bot that waits must not hold it.
+   */
+  holdSpeed: number;
+  /** Speed for turning round when the way on is behind the bot (a U turn fits the road), m/s. */
+  turnRoundSpeed: number;
+  /** Seconds behind a motorcycle that stands still before the bot rides round it. */
+  passAfterSeconds: number;
+  /** Seconds the bot keeps riding round once it started. */
+  passSeconds: number;
 }
 
 export const DEFAULT_BOT_TUNING: BotTuning = {
@@ -117,7 +128,20 @@ export const DEFAULT_BOT_TUNING: BotTuning = {
   deliverWaitSeconds: 4,
   followGap: 2,
   followHeadway: 0.8,
+  holdSpeed: 0.3,
+  turnRoundSpeed: 2.5,
+  passAfterSeconds: 2,
+  passSeconds: 4,
 };
+
+/** Something slower than this counts as standing, m/s. */
+const STANDING_MPS = 0.5;
+/** Top speed while riding round something that stands, m/s. */
+const PASS_SPEED_MPS = 4;
+/** Road a bot wants on its edge before it turns off into a store's pickup area, m. */
+const MIN_TURN_OFF_ROOM_M = 12;
+/** Closer to the goal than this, a new route version does not change the bot's way, m. */
+const KEEP_LAST_M = 40;
 
 interface Goal {
   /** Store node or delivery candidate. */
@@ -244,8 +268,16 @@ export class BotDriver {
   private clock = 0;
   /** Something is right in front this tick. */
   private blocked = false;
+  /** A motorcycle that stands still keeps the bot at a stop (a rider waiting in its way). */
+  private heldByStanding = false;
+  /** Time held up behind something that stands. */
+  private blockedTime = 0;
+  /** Until this clock time the bot rides round what stands in front, one lane to the left. */
+  private passUntil = -1;
   /** Time standing at the delivery point without M1 taking the package. */
   private waitTime = 0;
+  /** Speed of the motorcycle in this tick, for `control()`. */
+  private speedNow = 0;
 
   constructor(
     private readonly fleet: BotFleet,
@@ -275,19 +307,32 @@ export class BotDriver {
   tick(input: BotTick, dt: number): BotControl {
     this.clock += dt;
     const { pose } = input;
+    this.speedNow = pose.speed;
     this.updatePhase(input);
 
     if (pose.fallen) {
       // Wait for the penalty; keep the phase and plan, start again from the pose M1 gives back.
       this.stuckTime = 0;
+      this.blockedTime = 0;
+      this.passUntil = -1;
       this.delayed.length = 0;
       return this.control(0, 0, 0);
     }
 
     const goal = this.goalFor(input);
     if (!goal) return this.control(0, 1, 0);
-    if (!this.path || !sameGoal(goal, this.goal) || this.routeVersion !== this.fleet.version) {
+    if (!this.path || !sameGoal(goal, this.goal)) {
       this.plan(pose, goal);
+    } else if (this.routeVersion !== this.fleet.version) {
+      if (this.path.length - this.progress > KEEP_LAST_M) {
+        // New road speeds or obstacles: a new way from the road the bot is on now. Looking for
+        // the nearest road again would, in an intersection, often pick a road beside or behind it.
+        this.plan(pose, goal, false, this.onPath(pose));
+      } else {
+        // The last metres: keep the way. The bot may already be turning off into the store,
+        // a few metres past where a new plan would start that turn, and would go round the block.
+        this.routeVersion = this.fleet.version;
+      }
     }
     if (!this.path) return this.control(0, 1, 0);
 
@@ -317,18 +362,54 @@ export class BotDriver {
     this.waitTime = 0;
 
     // Look ahead point: further ahead when faster.
+    const tuning = this.fleet.tuning;
     const look = 3 + 0.6 * pose.speed;
-    const target = this.path.at(this.progress + look);
+    const passing = this.clock < this.passUntil;
+    const target = passing ? this.leftOf(this.progress + look) : this.path.at(this.progress + look);
     const steer = this.steerTo(pose, target, dt);
 
-    const vTarget = this.targetSpeed(pose, remaining, input.neighbours ?? []);
+    let vTarget = this.targetSpeed(pose, remaining, input.neighbours ?? [], passing);
+    // The way on is to the side or behind: slow down so that the turn fits, instead of circling
+    // round the look ahead point at a speed where the motorcycle cannot turn that tight.
+    const headErr = Math.abs(angleDiff(Math.atan2(target.y - pose.y, target.x - pose.x), pose.heading));
+    const k = clamp((headErr - 0.4) / 0.8, 0, 1);
+    vTarget = Math.min(vTarget, vTarget + (tuning.turnRoundSpeed - vTarget) * k);
+
     const err = vTarget - pose.speed;
     const throttle = err > 0 ? Math.min(1, 0.3 * err + 0.2) : 0;
     // Something stands right in front: full brake, whatever the speed.
     const brake = this.blocked ? 1 : err < -0.5 ? Math.min(1, -0.25 * err) : 0;
 
-    this.watchStuck(pose, remaining > this.fleet.tuning.arriveRadius, dt);
+    // Held up behind a motorcycle that does not move: ride round it in the next lane.
+    if (this.heldByStanding && pose.speed < STANDING_MPS) this.blockedTime += dt;
+    else this.blockedTime = 0;
+    if (this.blockedTime >= tuning.passAfterSeconds) {
+      this.blockedTime = 0;
+      this.passUntil = this.clock + tuning.passSeconds;
+    }
+
+    this.watchStuck(pose, remaining > tuning.arriveRadius, dt);
     return this.control(throttle, brake, steer);
+  }
+
+  /** Where the bot is on its route: the road the path says, not the nearest one. */
+  private onPath(pose: BotPose): { edgeId: number; s: number } | undefined {
+    const edgeId = this.path?.edgeAt(this.progress);
+    if (edgeId === undefined) return undefined;
+    const f = this.fleet.frames[edgeId];
+    const s = (pose.x - f.start.x) * f.dir.x + (pose.y - f.start.y) * f.dir.y;
+    return { edgeId, s: clamp(s, 0, f.length) };
+  }
+
+  /** The point of the path at s, moved one lane to the left (to ride round something). */
+  private leftOf(s: number): Vec2 {
+    const path = this.path!;
+    const p = path.at(s);
+    const q = path.at(s + 1);
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (len < 1e-6) return p;
+    const w = this.fleet.planner.graph.laneWidth;
+    return { x: p.x - ((q.y - p.y) / len) * w, y: p.y + ((q.x - p.x) / len) * w };
   }
 
   private updatePhase({ carrying, delivery }: BotTick): void {
@@ -346,16 +427,15 @@ export class BotDriver {
     return { kind: 'store', id: this.storeNode };
   }
 
-  /** Finds a route from where the motorcycle is now to the goal. */
   /**
    * Finds a route from where the motorcycle is now to the goal. With `turnBack` the bot
    * turns round on its road and leaves it at the other end by another road, so it does
-   * not drive into the same block again.
+   * not drive into the same block again. `from` is the road the bot is on, when it knows it.
    */
-  private plan(pose: BotPose, goal: Goal, turnBack = false): void {
+  private plan(pose: BotPose, goal: Goal, turnBack = false, from?: { edgeId: number; s: number }): void {
     const { planner } = this.fleet;
     const graph = planner.graph;
-    let here = this.locate(pose);
+    let here = from ?? this.locate(pose);
     let avoidRoad: number | undefined;
     if (turnBack) {
       const back = graph.edges[here.edgeId].reverseId;
@@ -371,6 +451,9 @@ export class BotDriver {
     if (targets.length > 0) {
       // Come along the edge that has the goal on its right, stop there (or turn off into the store).
       const v = this.skill.maxSpeedMps;
+      // Every way but the one straight on along this edge first rides the rest of it. Without
+      // this a goal just ahead looked slower than one round the next corner.
+      const restOfEdge = Math.max(0, this.fleet.frames[here.edgeId].length - here.s) / v;
       let best: { edges: number[]; seconds: number; target: Target } | null = null;
       for (const target of targets) {
         const e = graph.edges[target.edgeId];
@@ -386,7 +469,7 @@ export class BotDriver {
           for (const st of starts) {
             const r = st.node === e.from ? { edgeIds: [], seconds: 0 } : planner.route(st.node, e.from, st.incoming);
             if (!r) continue;
-            const seconds = st.extra + r.seconds + target.s / v;
+            const seconds = restOfEdge + st.extra + r.seconds + target.s / v;
             if (!way || seconds < way.seconds) way = { edges: [...st.first, ...r.edgeIds, target.edgeId], seconds };
           }
         }
@@ -474,13 +557,18 @@ export class BotDriver {
     const pk = this.fleet.pickup(goal.id);
     if (!pk) return [];
     // The pickup area is off the road: leave the lane before it and drive in to its middle.
-    return this.fleet.approach(pk.at, 60).map(({ edgeId, s, side }) => {
+    const all = this.fleet.approach(pk.at, 60).map(({ edgeId, s, side }) => {
       const f = this.fleet.frames[edgeId];
       const turnS = Math.max(0, s - Math.min(8, side - laneOff));
       const edgeOfRoad = { x: f.start.x + f.dir.x * s + f.right.x * (graph.laneWidth * graph.roads[0].lanesPerDirection + 1),
         y: f.start.y + f.dir.y * s + f.right.y * (graph.laneWidth * graph.roads[0].lanesPerDirection + 1) };
       return { edgeId, s: turnS, tail: [edgeOfRoad, pk.at] };
     });
+    // A store at a corner can be reached from two roads. On the one where the turn off comes
+    // right after the intersection the bot has to turn twice in a few metres and misses the
+    // area at riding speed, so that way is only taken when there is no other.
+    const roomy = all.filter((t) => t.s >= MIN_TURN_OFF_ROOM_M);
+    return roomy.length > 0 ? roomy : all;
   }
 
   private lane(): number {
@@ -509,9 +597,9 @@ export class BotDriver {
     return { edgeId: best.edgeId, s: best.s };
   }
 
-  private targetSpeed(pose: BotPose, remaining: number, neighbours: readonly BotNeighbour[]): number {
+  private targetSpeed(pose: BotPose, remaining: number, neighbours: readonly BotNeighbour[], passing = false): number {
     const t = this.fleet.tuning;
-    let v = this.skill.maxSpeedMps;
+    let v = passing ? Math.min(PASS_SPEED_MPS, this.skill.maxSpeedMps) : this.skill.maxSpeedMps;
     // Stop at the goal: v² = 2·a·d.
     v = Math.min(v, Math.sqrt(2 * t.brakeDecel * Math.max(0, remaining - 1)));
     // Slow down before corners.
@@ -523,23 +611,32 @@ export class BotDriver {
     // Keep a gap to what is in front (a simple car following rule). "In front" is measured
     // along the bot's own route, so a car in the next road after a turn is seen in time.
     this.blocked = false;
+    this.heldByStanding = false;
     for (const n of neighbours) {
+      // A motorcycle that stands (a rider waiting at a store, one just up after a fall) is ridden
+      // round. A standing car may block the road (a jam, an accident): wait, then a new route.
+      const standing = Math.abs(n.speed) < STANDING_MPS && n.length === undefined;
+      // Riding round: what stands is beside the bot now, only what moves can be in the way.
+      if (passing && standing) continue;
       const ahead = this.aheadOnPath(pose, n);
       if (ahead === null) continue;
       // Free space between the bot and the car, and the space the bot wants at its speed.
       const gap = ahead - 1 - (n.length ?? 2) / 2;
       const want = t.followGap + t.followHeadway * pose.speed;
       const carV = Math.max(0, n.speed);
+      let vn: number;
       if (gap < 1) {
         this.blocked = true;
-        v = 0;
+        vn = 0;
       } else if (gap < want) {
         // Too close: fall back behind the car.
-        v = Math.min(v, carV * (gap / want));
+        vn = carV * (gap / want);
       } else {
         // Room to close in: as fast as still lets it brake down to the car's speed in time.
-        v = Math.min(v, carV + Math.sqrt(2 * t.brakeDecel * (gap - want)));
+        vn = carV + Math.sqrt(2 * t.brakeDecel * (gap - want));
       }
+      if (standing && vn < STANDING_MPS) this.heldByStanding = true;
+      v = Math.min(v, vn);
     }
     return Math.max(0, v);
   }
@@ -602,6 +699,9 @@ export class BotDriver {
   }
 
   private control(throttle: number, brake: number, steer: number): BotControl {
+    // Standing (or rolling back after a push): no brake. Held at a standstill, the brake of the
+    // M3-1 motorcycle starts the reverse, and the bot would roll away from where it waits.
+    if (throttle === 0 && this.speedNow < this.fleet.tuning.holdSpeed) brake = 0;
     return { seq: ++this.seq, throttle: clamp(throttle, 0, 1), brake: clamp(brake, 0, 1), steer: clamp(steer, -1, 1) };
   }
 }

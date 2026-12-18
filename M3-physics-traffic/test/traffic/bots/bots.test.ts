@@ -99,13 +99,14 @@ describe('bot drivers (M3-5)', () => {
 
   it('asks for a new route when it is stuck', () => {
     const { fleet, bot, bike } = setup();
-    // Something stands in front of the bot for 10 s and does not move.
-    let wall: { x: number; y: number; speed: number } | null = null;
+    // A car stands in front of the bot for 10 s and does not move (a standing motorcycle
+    // would be ridden round).
+    let wall: { x: number; y: number; speed: number; length: number } | null = null;
     const r = runDeliveries(fleet, bot, bike, [33], {
       maxSeconds: 600,
       neighbours: (t) => {
         if (t > 20 && t < 30) {
-          wall ??= { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0 };
+          wall ??= { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0, length: 4.5 };
           return [wall];
         }
         return [];
@@ -117,14 +118,14 @@ describe('bot drivers (M3-5)', () => {
 
   it('leaves a road that stays blocked by another road', () => {
     const { fleet, bot, bike } = setup();
-    // Something stands on the road for good, 25 m in front of where the bot is at 20 s.
-    let wall: { x: number; y: number; speed: number } | null = null;
+    // A car stands on the road for good, 25 m in front of where the bot is at 20 s.
+    let wall: { x: number; y: number; speed: number; length: number } | null = null;
     let blockedRoad = -1;
     const r = runDeliveries(fleet, bot, bike, [33], {
       maxSeconds: 600,
       neighbours: (t) => {
         if (t > 20 && !wall) {
-          wall = { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0 };
+          wall = { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0, length: 4.5 };
           blockedRoad = fleet.planner.graph.edges[bot.routeEdges[0]].roadId;
         }
         return wall ? [wall] : [];

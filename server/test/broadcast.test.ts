@@ -16,6 +16,7 @@ beforeEach(async () => {
   writeFileSync(join(dir, "city_plan.json"), "{}");
   server = await startGameServer({
     port: 0,
+    logDir: false,
     publicHost: "127.0.0.1",
     seed: 1,
     paths: { modelsDir: join(dir, "models"), cityPlanFile: join(dir, "city_plan.json") },

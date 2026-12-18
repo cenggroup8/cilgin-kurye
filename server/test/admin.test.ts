@@ -3,7 +3,7 @@ import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer } from "../src/game-server.js";
 
 it("shares admin commands, hazards and live metrics with the panel and the joined phone", async ({ onTestFinished }) => {
-  const server = await startGameServer({ port: 0, seed: 1, match: { countdownTicks: 1 } });
+  const server = await startGameServer({ port: 0, seed: 1, match: { countdownTicks: 1 }, logDir: false });
   onTestFinished(() => server.close());
   const phone = await TestLink.open(server.m2.port);
   onTestFinished(() => phone.close());
@@ -66,7 +66,7 @@ it("shares admin commands, hazards and live metrics with the panel and the joine
 });
 
 it("does not send a queued reply to the replacement admin with the same command ID", async ({ onTestFinished }) => {
-  const server = await startGameServer({ port: 0, run: false });
+  const server = await startGameServer({ port: 0, run: false, logDir: false });
   onTestFinished(() => server.close());
   const first = await TestLink.open(server.m2.port, "/ws/admin");
   onTestFinished(() => first.close());

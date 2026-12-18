@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GameRecorder, parseRecording } from "../src/state/recorder.js";
+import { GameRecorder, parseRecording, StreamRecorder } from "../src/state/recorder.js";
 import { createInitialWorld, TICK_RATE } from "../src/state/world.js";
 import { emptyTickInput, type TickInput } from "../src/loop/types.js";
 
@@ -67,5 +67,24 @@ describe("parseRecording", () => {
 
   it("throws when first line is not a header", () => {
     expect(() => parseRecording('{"type":"tick","tick":1,"input":{}}')).toThrow("header");
+  });
+});
+
+describe("StreamRecorder", () => {
+  it("writes the same lines as GameRecorder, one at a time", () => {
+    const world = createInitialWorld();
+    const kept = new GameRecorder(9);
+    const written: string[] = [];
+    const stream = new StreamRecorder(9, (line) => written.push(line));
+    for (let i = 0; i < 4; i++) {
+      world.tick = i + 1;
+      const input: TickInput = { ...emptyTickInput(), controls: [{ player: 0, seq: i, throttle: 1, brake: 0, steer: 0 }] };
+      kept.afterTick(world, input);
+      stream.afterTick(world, input);
+    }
+    expect(written.every((l) => l.endsWith("\n"))).toBe(true);
+    expect(written.join("")).toBe(kept.toNdjson());
+    expect(stream.ticksWritten).toBe(4);
+    expect(parseRecording(written.join("")).entries).toHaveLength(4);
   });
 });

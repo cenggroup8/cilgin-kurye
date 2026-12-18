@@ -17,7 +17,7 @@ it("a phone picks up a package, delivers it, and the team, the phone and the pan
     traffic: () => ({ npcCars: [], botControls: [], travelTimes: [], trafficMetrics: { npcCount: 0, meanNpcSpeed: 0, botRouteChanges: 0 } }),
     physics: () => ({ poses: poses.map((p) => ({ ...p })), collisions: [], falls: [] }),
   };
-  const server = await startGameServer({ port: 0, seed: 5, m3, match: { countdownTicks: 1 } });
+  const server = await startGameServer({ port: 0, logDir: false, seed: 5, m3, match: { countdownTicks: 1 } });
   onTestFinished(() => server.close());
   const phone = await TestLink.open(server.m2.port);
   const panel = await TestLink.open(server.m2.port, "/ws/admin");

@@ -11,9 +11,11 @@
 import { readFileSync } from "node:fs";
 import { createAdmin } from "./admin.js";
 import { M3Adapter, type M3Plan } from "./m3-adapter.js";
-import { GameLoop } from "../../M1-game-server/src/loop/game-loop.js";
+import { GameLog } from "./game-log.js";
+import { GameLoop, type LoopStats } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
+  ControlQueue,
   type M3Proxy,
   type PostTickHook,
   type TickDeps,
@@ -47,6 +49,8 @@ export interface GameServerOptions {
   m3?: M3Proxy;
   /** Start the 30 Hz loop. Turn off in tests to call `tick()` by hand. Default true. */
   run?: boolean;
+  /** Folder of the game recordings. Default `M1-game-server/logs`; `false` writes none. */
+  logDir?: string | false;
 }
 
 export interface GameServer {
@@ -55,6 +59,12 @@ export interface GameServer {
   readonly match: Match;
   readonly queue: InputQueue;
   readonly hub: BroadcastHub;
+  /** The recording on disk and the event log of the admin (I2). */
+  readonly log: GameLog;
+  /** How the 30 Hz loop keeps up (ticks, late steps, longest backlog and tick). */
+  loopStats(): Readonly<LoopStats>;
+  /** One tick by hand with a given input instead of the queue (playing back a recording). */
+  runInput(input: TickInput): void;
   /** One tick by hand: takes the queue, runs M1, answers joins, sends the state. */
   tick(): void;
   close(): Promise<void>;
@@ -145,6 +155,10 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     send: (connId, msg) => m2?.send(connId, msg),
     onRequest(session, msg) {
       if (msg.t === "params_get") m2?.send(session.connId, admin!.handler.paramsMessage());
+      if (msg.t === "log_get") {
+        const since = typeof msg.fields.since === "number" ? msg.fields.since : undefined;
+        m2?.send(session.connId, { t: "log", entries: log.since(since) });
+      }
     },
     others: (session, msg) => hub?.onMessage(session, msg),
   });
@@ -170,9 +184,11 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const h = hub;
 
   const seed = opts.seed ?? Date.now();
+  const log = new GameLog({ seed, dir: opts.logDir, onEvent: (e) => h.event(e.message) });
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  admin = createAdmin(server, h, queue, match, world, netem);
+  admin = createAdmin(server, h, queue, match, world, (message) => log.add(message), netem);
+  const matchStep = new RealMatchStep(match);
   const m3 = opts.m3 ?? new M3Adapter({
     plan: JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8")) as M3Plan,
     roster: () => match.roster,
@@ -203,6 +219,17 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
       h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics() } });
     },
   };
+  // A line in the event log when the loop was more than a few ticks late (I2): none is dropped.
+  let loop: GameLoop | undefined;
+  let lateSeen = 0;
+  const lagNote: PostTickHook = {
+    afterTick() {
+      const backlog = loop?.stats.maxBacklog ?? 0;
+      if (backlog <= Math.max(3, lateSeen)) return;
+      lateSeen = backlog;
+      log.add(`Sunucu ${backlog} tick geride kaldı; tick atlanmadı, sırayla işlendi`);
+    },
+  };
   // M1-3: packages, delivery points, compass, "Find me" and the team scores (I6).
   const delivery = new RealDeliveryStep({
     plan: admin.plan,
@@ -223,16 +250,19 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   };
   const deps: TickDeps = {
     admin: admin.step,
-    match: new RealMatchStep(match),
+    match: matchStep,
     delivery,
     hazards: admin.hazards.step,
     m3,
-    hooks: [delivery, deliveryMetrics, answerJoins, admin.feed, publish],
+    hooks: [delivery, deliveryMetrics, answerJoins, admin.feed, log.hook(() => matchStep.lastEvents), publish, lagNote],
+    // One control per player per tick, oldest first: the phone predicts with the same steps (M4-4).
+    controlQueue: new ControlQueue(MAX_PLAYERS),
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
   const takeInput = (): TickInput => queue.take();
-  const loop = new GameLoop(world, new SeededRng(seed), deps, takeInput);
-  if (opts.run !== false) loop.start();
+  loop = new GameLoop(world, new SeededRng(seed), deps, takeInput);
+  const running = loop;
+  if (opts.run !== false) running.start();
 
   return {
     m2: server,
@@ -240,11 +270,15 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     match,
     queue,
     hub: h,
-    tick: () => loop.runSync(1),
+    log,
+    loopStats: () => running.stats,
+    tick: () => running.runSync(1),
+    runInput: (input) => running.runSync(1, () => input),
     async close() {
-      loop.stop();
+      running.stop();
       h.close();
       await server.close();
+      await log.close();
     },
   };
 }

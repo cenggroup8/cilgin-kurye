@@ -7,13 +7,15 @@ import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl } from "../../M1-game-server/src/match/match-step.js";
 import type { ParamSink } from "../../M1-game-server/src/admin/admin.js";
+import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/types.js";
 import { MetricsCollector } from "../../M1-game-server/src/state/metrics.js";
 import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
 
-const plan: HazardPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
+// One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
+const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
 /** The LED board for M1-4 and M1-5 (I10); without it the admin earthquake starts at once. */
 export interface AdminBoard {
@@ -91,5 +93,5 @@ export function createAdmin(
       ]);
     },
   };
-  return { handler, hazards, step, feed };
+  return { handler, hazards, step, feed, params, plan };
 }

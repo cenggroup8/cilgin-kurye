@@ -57,8 +57,8 @@ describe("M2-3 admin state (AdminState of M5-1, #114)", () => {
       timeLeftSeconds: 296,
       gameCode: "123456",
       players: [
-        { id: 0, team: 0, x: 10, z: 20, fallen: false },
-        { id: 5, team: 2, x: 30, z: 40, fallen: true },
+        { id: 0, team: 0, name: "a", bot: false, connected: true, x: 10, z: 20, fallen: false },
+        { id: 5, team: 2, name: "b", bot: true, connected: true, x: 30, z: 40, fallen: true },
       ],
       npcCars: [{ id: 2, x: 55, z: 66 }],
       obstacles: [{ id: 7, type: "accident", segment: 12, lane: 1, pos: 0.4 }],

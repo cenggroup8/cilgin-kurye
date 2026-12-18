@@ -169,12 +169,16 @@ export function attachBroadcast(opts: HubOptions): BroadcastHub {
     return out.sort((a, b) => a.playerNo - b.playerNo);
   }
 
+  let toM1HasValues = false;
+
   function pingRound(): NetMeasure[] {
     const conns = server.registry.playerConns();
     meter.keep(conns.map((c) => c.connId));
     for (const { connId } of conns) server.send(connId, meter.ping(connId));
     const m = measures();
-    if (m.length > 0) opts.toM1?.(m);
+    // After the last phone leaves, M1 hears one empty list, so the panel stops drawing old values.
+    if (m.length > 0 || toM1HasValues) opts.toM1?.(m);
+    toM1HasValues = m.length > 0;
     return m;
   }
 

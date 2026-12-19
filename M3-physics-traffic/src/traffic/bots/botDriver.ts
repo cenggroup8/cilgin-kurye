@@ -203,6 +203,40 @@ const CAR_DRIVES_MPS = 0.3;
 /** Seconds standing right against something (closer than the bot can ride round) before it backs up. */
 const CLOSE_BACK_SECONDS = 1.5;
 /**
+ * Free space kept in front of a barrier across the road (road work), m. The bot never rides
+ * round one, so it needs no room for that, and a delivery point can be right at it (road work
+ * closes a road in its middle, where its delivery point is).
+ */
+const BARRIER_GAP_M = 0.8;
+/**
+ * The way on turns more than this away from where the bot faces, rad: something in front of
+ * its nose but off the route is in the way only until the bot has turned away from it.
+ */
+const TURN_AWAY_RAD = 0.5;
+/** Closer to a barrier than this, the bot stands right against it, m. */
+const BARRIER_TOUCH_M = 0.4;
+/**
+ * Middle of the motorcycle to a barrier when it stands in front of it, m: its front, half the
+ * barrier and the free space kept (as targetSpeed() stops it).
+ */
+const BARRIER_STOP_M = 1 + BARRIER_THICKNESS_M / 2 + BARRIER_GAP_M;
+/**
+ * Road work closes a road in its middle, and the delivery points are there too (M1 puts the
+ * barrier up to about 1.2 m off the point). A barrier up to this far before the point: the bot
+ * stops in front of it, then creeps to within M1's 4 m of the point, m.
+ */
+const BARRIER_AT_POINT_M = 1.3;
+/** Free space kept in front while it creeps to the point, m. */
+const CREEP_ROOM_M = 0.6;
+/** M1 takes a package within game.delivery_radius_m (4 m at the start) of the point: the bot wants this, m. */
+const DELIVER_NEAR_M = 3.2;
+/** Speed for the last metres to a delivery point it stopped too far from (pushed off its lane), m/s. */
+const CREEP_MPS = 1.2;
+/** It creeps to the point only when the point is in front within this angle, rad (else it comes round). */
+const CREEP_ANGLE = 1.0;
+/** Arrived only when the route has at most arriveRadius + this left (a new way round can end where it starts), m. */
+const ARRIVE_SLACK_M = 2;
+/**
  * The delivery point is behind a barrier on the road that has it on its right: the bot comes
  * along the other side of the road and crosses over to it, starting this far before it, m.
  */
@@ -298,6 +332,11 @@ export class BotFleet {
     return this.blocks.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) < radius);
   }
 
+  /** Where barriers across the road are on this edge (distances along it). */
+  barriersOn(edgeId: number): readonly number[] {
+    return this.barriers.get(edgeId) ?? [];
+  }
+
   /** A barrier across the road on this edge between `from` and `to` (distances along it). */
   barrierBetween(edgeId: number, from: number, to: number): boolean {
     return (this.barriers.get(edgeId) ?? []).some((s) => s > from && s < to);
@@ -385,6 +424,15 @@ export class BotDriver {
   private passCars = false;
   /** The way on is behind the bot: it turns round. */
   private turningRound = false;
+  /**
+   * Turning, something stands too close in front for the turn: turning round, or turning away
+   * from what is in front of the nose but off the route (the motorcycle cannot turn standing).
+   */
+  private tooCloseToTurn = false;
+  /** Angle between where the bot faces and the way on, this tick, rad. */
+  private headErr = 0;
+  /** The last thing aheadOnPath() found was in front of the nose, not on the route. */
+  private offRoute = false;
   /** Time pushing against something (throttle, no speed) while riding round it. */
   private pushTime = 0;
   /** Until this clock time the bot backs up a little, to get room to ride round. */
@@ -467,7 +515,13 @@ export class BotDriver {
     this.progress = proj.s;
     const remaining = this.path.length - this.progress;
     const end = this.path.at(this.path.length);
-    const atGoal = Math.hypot(end.x - pose.x, end.y - pose.y) < this.fleet.tuning.arriveRadius || remaining < 0.5;
+    const { arriveRadius } = this.fleet.tuning;
+    // At a delivery point, near the end of the route also along it: the way round that the bot
+    // takes when M1 did not take the package comes back to the point and starts near its own
+    // end, and the bot must ride it. (At the store waiting anywhere near the pickup is right.)
+    const nearEnd = Math.hypot(end.x - pose.x, end.y - pose.y) < arriveRadius &&
+      (goal.kind === 'store' || remaining < arriveRadius + ARRIVE_SLACK_M);
+    const atGoal = nearEnd || remaining < 0.5;
 
     if (atGoal) {
       if (this.phase === 'toStore') this.phase = 'pickup';
@@ -477,11 +531,23 @@ export class BotDriver {
       this.stuckTime = 0;
       // Standing at the delivery point and M1 does not take the package: the bot is in the wrong
       // place, so it comes round again. (At the store waiting is right: M1 may have no point free.)
-      if (this.phase === 'deliver' && pose.speed < 0.5) this.waitTime += dt;
+      if (this.phase === 'deliver') this.waitTime += dt;
       if (this.phase === 'deliver' && this.waitTime > this.fleet.tuning.deliverWaitSeconds) {
         this.waitTime = 0;
         this.phase = 'toDelivery';
         this.plan(pose, goal, true);
+        return this.control(0, 1, 0);
+      }
+      // The end of the route is in the lane, the point at the edge of the road. Pushed off the
+      // lane (up after a fall), the bot can stand at the end and still be too far for M1:
+      // then it rides the last metres to the point slowly, when the point is in front.
+      const point = this.phase === 'deliver' && goal.kind === 'delivery' ? this.fleet.candidatePoint(goal.id) : undefined;
+      if (point && Math.hypot(point.x - pose.x, point.y - pose.y) > DELIVER_NEAR_M &&
+          Math.abs(angleDiff(Math.atan2(point.y - pose.y, point.x - pose.x), pose.heading)) < CREEP_ANGLE) {
+        if (this.roomInFront(pose, [...given, ...this.fleet.blocksNear(pose, NEAR_M)])) {
+          const err = CREEP_MPS - pose.speed;
+          return this.control(err > 0 ? Math.min(1, 0.3 * err + 0.2) : 0, err < -0.3 ? 0.3 : 0, this.steerTo(pose, point, dt));
+        }
         return this.control(0, 1, 0);
       }
       return this.control(0, 1, this.steerTo(pose, end, dt));
@@ -498,6 +564,7 @@ export class BotDriver {
     const neighbours = [...given, ...this.fleet.blocksNear(pose, NEAR_M)];
     const headErr = Math.abs(angleDiff(Math.atan2(target.y - pose.y, target.x - pose.x), pose.heading));
     this.turningRound = headErr > Math.PI / 2;
+    this.headErr = headErr;
     // Backing up: the brake held at a standstill reverses the M3-1 motorcycle. Reversing turns
     // it the other way, so the steer is turned round to bring the front towards the next lane.
     if (this.clock < this.backUntil) {
@@ -539,7 +606,8 @@ export class BotDriver {
     // Standing right against something (up after a fall, or at the nose of a car that turned
     // into the bot's way): back up a little. A car that waits for the bot in front of it drives
     // on once the bot is out of its lane, and the bot gets room to ride round the rest.
-    if (this.blocked && pose.speed < STANDING_MPS) this.closeTime += dt;
+    // Turning round, but something stands so close in front that the turn would touch it: the same.
+    if ((this.blocked || this.tooCloseToTurn) && pose.speed < STANDING_MPS) this.closeTime += dt;
     else this.closeTime = 0;
     if (this.closeTime >= CLOSE_BACK_SECONDS && !this.somethingBehind(pose, neighbours)) {
       this.closeTime = 0;
@@ -734,9 +802,13 @@ export class BotDriver {
     if (goal.kind === 'delivery') {
       const p = this.fleet.candidatePoint(goal.id);
       if (!p) return [];
-      // The point is at the edge of the road: stop in the lane next to it.
+      // The point is at the edge of the road: stop in the lane next to it. Road work right at
+      // the point: in front of its barrier.
       return this.fleet.approach(p, graph.laneWidth * graph.roads[0].lanesPerDirection + 1)
-        .map(({ edgeId, s }) => ({ edgeId, s, tail: [], roomy: true }));
+        .map(({ edgeId, s }) => {
+          const at = this.fleet.barriersOn(edgeId).filter((b) => b > s - BARRIER_AT_POINT_M && b < s + BARRIER_STOP_M);
+          return { edgeId, s: at.length > 0 ? Math.max(0, Math.min(...at) - BARRIER_STOP_M) : s, tail: [], roomy: true };
+        });
     }
     const pk = this.fleet.pickup(goal.id);
     if (!pk) return [];
@@ -817,6 +889,7 @@ export class BotDriver {
     this.heldByStanding = false;
     this.heldByCar = false;
     this.blockAhead = false;
+    this.tooCloseToTurn = false;
     for (const n of neighbours) {
       // A motorcycle that stands (a rider waiting at a store, one just up after a fall) is ridden
       // round. A standing car may block the road (a jam, an accident): wait, then a new route.
@@ -833,11 +906,12 @@ export class BotDriver {
       if (ahead === null) continue;
       // Free space between the bot and the car, and the space the bot wants at its speed.
       const gap = ahead - 1 - (n.length ?? 2) / 2;
-      // Behind what stands, room to ride round it later.
-      const want = t.followGap + (still ? STILL_ROOM_M : 0) + t.followHeadway * pose.speed;
+      // Behind what stands, room to ride round it later. Not at a barrier: never ridden round.
+      const barrier = n.fixed === true && n.passable === false;
+      const want = (barrier ? BARRIER_GAP_M : t.followGap + (still ? STILL_ROOM_M : 0)) + t.followHeadway * pose.speed;
       const carV = Math.max(0, n.speed);
       let vn: number;
-      if (gap < 1) {
+      if (gap < (barrier ? BARRIER_TOUCH_M : 1)) {
         this.blocked = true;
         vn = 0;
       } else if (gap < want) {
@@ -849,6 +923,8 @@ export class BotDriver {
       }
       if (standing && vn < STANDING_MPS) this.heldByStanding = true;
       else if (still && n.passable === undefined && vn < STANDING_MPS) this.heldByCar = true;
+      const turningAway = !ridingRound && this.offRoute && this.headErr > TURN_AWAY_RAD;
+      if ((this.turningRound || turningAway) && vn < STANDING_MPS) this.tooCloseToTurn = true;
       v = Math.min(v, vn);
     }
     return Math.max(0, v);
@@ -859,6 +935,7 @@ export class BotDriver {
    * not in the way (behind, too far, or beside the route: the other lane or direction).
    */
   private aheadOnPath(pose: BotPose, n: BotNeighbour): number | null {
+    this.offRoute = false;
     const near = Math.hypot(n.x - pose.x, n.y - pose.y);
     if (near > NEAR_M) return null;
     const hx = Math.cos(pose.heading);
@@ -881,7 +958,20 @@ export class BotDriver {
     // what is so close that the turn would touch it: the bot turns away from the rest.
     const side = Math.abs(-(n.x - pose.x) * hy + (n.y - pose.y) * hx);
     const range = this.turningRound ? TURN_ROUND_REACH_M : 10;
-    return along > 0 && along < range && side < 1.6 ? along : null;
+    if (!(along > 0 && along < range && side < 1.6)) return null;
+    this.offRoute = this.path !== null;
+    return along;
+  }
+
+  /** Nothing right in front of the bot's nose, closer than CREEP_ROOM_M. */
+  private roomInFront(pose: BotPose, neighbours: readonly BotNeighbour[]): boolean {
+    const hx = Math.cos(pose.heading);
+    const hy = Math.sin(pose.heading);
+    return !neighbours.some((n) => {
+      const along = (n.x - pose.x) * hx + (n.y - pose.y) * hy;
+      const side = Math.abs(-(n.x - pose.x) * hy + (n.y - pose.y) * hx);
+      return along > 0 && along - 1 - (n.length ?? 2) / 2 < CREEP_ROOM_M && side < 1.6;
+    });
   }
 
   /** Something close behind the bot, where backing up would hit it. */

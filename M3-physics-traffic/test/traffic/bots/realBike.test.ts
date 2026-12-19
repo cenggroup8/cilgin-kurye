@@ -349,4 +349,101 @@ describe('bot drivers on the M3-1 motorcycle', () => {
     // It came along the other side of the road, from the other end.
     expect(bot.routeEdges[bot.routeEdges.length - 1]).toBe(graph.edges[road.edgeId].reverseId);
   });
+
+  it('delivers to a point right at road work across its road (an earthquake closes roads in their middle, where the points are)', () => {
+    const graph = new BotFleet(plan).planner.graph;
+    const points = candidatePoints(plan);
+    const edgeOfRoad = graph.laneWidth * graph.roads[0].lanesPerDirection + 1;
+    // The barrier at the point, a little before it and a little after it.
+    for (const offset of [0, -0.3, -1.2, 0.5, 1.2]) {
+      const fleet = new BotFleet(plan);
+      const [id, road] = [...points]
+        .map(([id, p]) => [id, fleet.approach(p, edgeOfRoad)[0]] as const)
+        .find(([, r]) => r !== undefined && r.s > 40 && r.s < fleet.frames[r.edgeId].length - 25)!;
+      const point = points.get(id)!;
+      const bot = fleet.addBot(0, 0, { skill: 0.5, seed: 10 });
+      const bike = atStore(0);
+      const barrierS = road.s + offset;
+      bike.obstacles = [{ id: 1, type: 'roadWork', roadId: graph.edges[road.edgeId].roadId, edgeId: road.edgeId, s: barrierS }];
+      fleet.update(bike.obstacles);
+      const f = fleet.frames[road.edgeId];
+      const barrier = { x: f.start.x + f.dir.x * barrierS, y: f.start.y + f.dir.y * barrierS };
+      let delivered = false;
+      let closest = Infinity;
+      for (let i = 0; i < 150 * 30 && !delivered && !bike.fallen; i++) {
+        bike.step(bot.tick({ pose: bike, carrying: true, delivery: id }, DT));
+        delivered = Math.hypot(bike.x - point.x, bike.y - point.y) <= DELIVERY_RADIUS_M && Math.abs(bike.speed) < STOP_SPEED_MPS;
+        // Along the road to the barrier, on the bot's side of the road.
+        const along = (bike.x - barrier.x) * f.dir.x + (bike.y - barrier.y) * f.dir.y;
+        const side = (bike.x - barrier.x) * f.right.x + (bike.y - barrier.y) * f.right.y;
+        if (side > 0 && side < edgeOfRoad && along < 0) closest = Math.min(closest, -along);
+      }
+      expect(bike.fallen, `barrier ${offset} m from the point`).toBe(false);
+      expect(delivered, `barrier ${offset} m from the point`).toBe(true);
+      // Not into it: half of it (0.5 m) and the front of the motorcycle (about 1 m).
+      expect(closest, `barrier ${offset} m from the point`).toBeGreaterThan(1.6);
+    }
+  });
+
+  it('turns away from road work right in front of it, also from the outer lane where the turn is not a full U-turn', () => {
+    const fleet = new BotFleet(plan);
+    const graph = fleet.planner.graph;
+    // A long road away from the stores; road work across it in the middle.
+    const e = graph.edges.find((x) => fleet.frames[x.id].length > 80 && x.id > 20)!;
+    const f = fleet.frames[e.id];
+    const barrierS = f.length / 2;
+    const back = fleet.frames[e.reverseId];
+    const obstacles: Obstacle[] = [{ id: 1, type: 'roadWork', roadId: e.roadId, edgeId: e.id, s: barrierS }];
+    fleet.update(obstacles);
+    for (const [lane, room] of [[1, 2.6], [0, 2.6], [1, 3.5]] as const) {
+      const bot = fleet.addBot(lane * 10 + room, 0, { skill: 0.5, seed: 12 });
+      // Up after a fall on the other side of the road, nose 1.5 m from the barrier.
+      const at = lanePoint(graph, back, lane, back.length - barrierS - room);
+      const bike = new CityBike({ ...at, heading: Math.atan2(back.dir.y, back.dir.x) });
+      bike.obstacles = obstacles;
+      let away = 0;
+      for (let i = 0; i < 12 * 30 && !bike.fallen; i++) {
+        bike.step(bot.tick({ pose: bike, carrying: false, delivery: null }, DT));
+        away = Math.max(away, Math.hypot(bike.x - at.x, bike.y - at.y));
+      }
+      expect(bike.fallen).toBe(false);
+      expect(away).toBeGreaterThan(15);
+    }
+  });
+
+  it('delivers after a fall pushed it off its lane, too far from the point for M1', () => {
+    const fleet = new BotFleet(plan);
+    const graph = fleet.planner.graph;
+    const points = candidatePoints(plan);
+    const edgeOfRoad = graph.laneWidth * graph.roads[0].lanesPerDirection + 1;
+    const [id, road] = [...points]
+      .map(([id, p]) => [id, fleet.approach(p, edgeOfRoad)[0]] as const)
+      .find(([, r]) => r !== undefined && r.s > 40 && r.s < fleet.frames[r.edgeId].length - 25)!;
+    const point = points.get(id)!;
+    const f = fleet.frames[road.edgeId];
+    const bot = fleet.addBot(0, 0, { skill: 0.5, seed: 11 });
+    const start = lanePoint(graph, f, 1, road.s - 30);
+    const bike = new CityBike({ ...start, heading: Math.atan2(f.dir.y, f.dir.x) });
+    const moto = bike.world.bikes.get(0)!;
+    let pushed = false;
+    let delivered = false;
+    for (let i = 0; i < 120 * 30 && !delivered && !bike.fallen; i++) {
+      bike.step(bot.tick({ pose: bike, carrying: true, delivery: id }, DT));
+      const along = (bike.x - f.start.x) * f.dir.x + (bike.y - f.start.y) * f.dir.y;
+      if (!pushed && along > road.s - 6) {
+        // As after a fall: standing 1.6 m before the end of its route and 2.4 m off its lane,
+        // away from the point. The end is 2.9 m away (arrived), the point 4.4 m (M1 says no).
+        pushed = true;
+        const at = lanePoint(graph, f, 1, road.s - 1.6);
+        moto.x = at.x - f.right.x * 2.4;
+        moto.y = at.y - f.right.y * 2.4;
+        moto.speed = 0;
+        expect(Math.hypot(moto.x - point.x, moto.y - point.y)).toBeGreaterThan(DELIVERY_RADIUS_M);
+      }
+      delivered = Math.hypot(bike.x - point.x, bike.y - point.y) <= DELIVERY_RADIUS_M && Math.abs(bike.speed) < STOP_SPEED_MPS;
+    }
+    expect(pushed).toBe(true);
+    expect(bike.fallen).toBe(false);
+    expect(delivered).toBe(true);
+  });
 });

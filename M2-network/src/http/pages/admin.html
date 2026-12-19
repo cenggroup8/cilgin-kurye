@@ -15,19 +15,25 @@
 <h1>Join the game</h1>
 <div id="qr"></div>
 <div id="code"></div>
-<p id="url"></p>
+<p id="hint">The game code is in the terminal of the server.</p>
 <p id="status">Connecting…</p>
 <script src="/vendor/msgpack.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  async function showJoin() {
-    const j = await (await fetch("/join")).json();
-    $("code").textContent = j.code;
-    $("url").textContent = j.url;
-    $("qr").innerHTML = await (await fetch("/qr.svg")).text();
+  /** The code comes with the game state, only to a page that is logged in. */
+  async function showJoin(code) {
+    if (!code || code === $("code").textContent) return;
+    $("code").textContent = code;
+    $("hint").hidden = true;
+    const qr = await fetch(`/qr.svg?code=${code}`);
+    if (qr.ok) $("qr").innerHTML = await qr.text();
   }
-  showJoin();
   const ws = new WebSocket(`ws://${location.host}/ws/admin`);
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = (e) => {
+    const m = MessagePack.decode(new Uint8Array(e.data));
+    if (m.t === "snapshot" || m.t === "state") showJoin(m.state?.gameCode);
+  };
   const pin = new URLSearchParams(location.hash.slice(1)).get("pin");
   ws.onopen = () => {
     ws.send(MessagePack.encode({ t: "login", pin: pin ?? "" }));

@@ -27,7 +27,7 @@ export type TeamId = 0 | 1 | 2 | 3;
 export const MAX_PLAYERS_PER_TEAM = 2;
 
 /** Why M2 refused a hello (draft of M2-1). */
-export type JoinRefusal = "bad_code" | "full" | "bad_hello";
+export type JoinRefusal = "bad_code" | "too_many_codes" | "full" | "bad_hello";
 
 /** Link state that M4-3 will give to M4-1. */
 export type ConnectionState = "connected" | "reconnecting";

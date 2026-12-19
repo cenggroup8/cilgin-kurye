@@ -111,6 +111,7 @@ its answer comes back as `reply`.
 | `too_many` | The link sent more than its limit per second. Sent at most once per second |
 | `unexpected` | A message that is not allowed now, for example a second `hello` |
 | `bad_hello`, `bad_code`, `full` | The hello was refused; the link is then closed with code 4003 (M2-1) |
+| `too_many_codes` | Like `bad_code`: this address sent 10 wrong game codes. Every code is refused until a minute after the first wrong one; a player that already joined can still come back |
 | `bad_pin` | The first admin message was not a `login` with the right PIN; the link is then closed with code 4003 (M2-1) |
 | `bad_join` | The join was refused |
 

@@ -64,7 +64,7 @@ export interface NetClientOptions {
 }
 
 const OPEN = 1;
-const REFUSALS: readonly string[] = ["bad_code", "full", "bad_hello"];
+const REFUSALS: readonly string[] = ["bad_code", "too_many_codes", "full", "bad_hello"];
 
 export function defaultUrl(): string {
   const loc = (globalThis as { location?: { protocol: string; host: string } }).location;

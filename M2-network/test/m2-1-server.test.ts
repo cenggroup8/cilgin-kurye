@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_PATHS, startM2Server, type M2Server } from "../src/server.js";
+import { GameCode, MAX_WRONG, WRONG_WINDOW_MS } from "../src/http/gameCode.js";
+import { qrSvg } from "../src/http/joinInfo.js";
 import { RecordingM1, TestLink, waitFor } from "./helpers.js";
 
 let server: M2Server;
@@ -42,6 +44,8 @@ afterEach(async () => {
 });
 
 const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`);
+
+const wrongCode = () => (server.gameCode.value === "000000" ? "000001" : "000000");
 
 /** Sends a request with this exact address (fetch and ws clean it first) and gives the answer. */
 function rawRequest(target: string, headers: string[] = []): Promise<string> {
@@ -86,11 +90,19 @@ describe("web server and join", () => {
   });
 
   it("the QR code holds the address of the main computer and the game code", async () => {
-    const info = await (await get("/join")).json();
-    expect(info.code).toMatch(/^\d{6}$/);
-    expect(info.url).toBe(`http://192.168.1.20:${server.port}/?code=${info.code}`);
-    const svg = await (await get("/qr.svg")).text();
-    expect(svg).toContain("<svg");
+    const code = server.gameCode.value;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(server.joinUrl()).toBe(`http://192.168.1.20:${server.port}/?code=${code}`);
+    expect(await (await get(`/qr.svg?code=${code}`)).text()).toBe(await qrSvg(server.joinUrl()));
+  });
+
+  it("no page gives the game code to someone who does not know it", async () => {
+    expect((await get("/join")).status).toBe(404);
+    for (const path of ["/qr.svg", "/qr.svg?code=", `/qr.svg?code=${wrongCode()}`]) {
+      const answer = await get(path);
+      expect(answer.status).toBe(403);
+      expect(await answer.text()).not.toContain(server.gameCode.value);
+    }
   });
 
   it("serves the built pages, with separate assets for the player and admin", async () => {
@@ -132,7 +144,29 @@ describe("web server and join", () => {
     const old = server.gameCode.value;
     const next = server.newGameCode();
     expect(next).not.toBe(old);
-    expect((await (await get("/join")).json()).code).toBe(next);
+    expect(server.joinUrl()).toContain(`code=${next}`);
+    expect((await get(`/qr.svg?code=${old}`)).status).toBe(403);
+    expect((await get(`/qr.svg?code=${next}`)).status).toBe(200);
+  });
+});
+
+describe("wrong game codes", () => {
+  it("stop only the address that sent them, and only for a minute", () => {
+    let now = 0;
+    const code = new GameCode("123456", () => now);
+    for (let i = 0; i < MAX_WRONG; i++) expect(code.check("000000", "a")).toBe("wrong");
+    expect(code.check("123456", "a")).toBe("wait");
+    expect(code.check("123456", "b")).toBe("ok");
+    now = WRONG_WINDOW_MS - 1;
+    expect(code.check("123456", "a")).toBe("wait");
+    now = WRONG_WINDOW_MS;
+    expect(code.check("123456", "a")).toBe("ok");
+  });
+
+  it("a few typing mistakes do not stop a player", () => {
+    const code = new GameCode("123456", () => 0);
+    for (let i = 0; i < MAX_WRONG - 1; i++) code.check("000000", "a");
+    expect(code.check("123456", "a")).toBe("ok");
   });
 });
 
@@ -148,6 +182,22 @@ describe("sessions and access", () => {
     const p = await phone();
     expect(await p.hello("key-a", "000000")).toEqual({ t: "error", reason: "bad_code" });
     expect(await p.closed()).toBe(4003);
+  });
+
+  it("too many wrong codes: the address waits, but a player that joined comes back", async () => {
+    const code = server.gameCode.value;
+    const a = await phone();
+    await a.hello("key-a", code);
+    // Half on the page address, half with a hello: both count together.
+    for (let i = 0; i < MAX_WRONG / 2; i++) {
+      expect((await get(`/qr.svg?code=${wrongCode()}`)).status).toBe(403);
+      expect((await (await phone()).hello("key-b", wrongCode())).reason).toBe("bad_code");
+    }
+    const b = await phone();
+    expect(await b.hello("key-b", code)).toEqual({ t: "error", reason: "too_many_codes" });
+    expect(await b.closed()).toBe(4003);
+    expect((await get(`/qr.svg?code=${code}`)).status).toBe(403);
+    expect(await (await phone()).hello("key-a", code)).toMatchObject({ t: "welcome", player: 0 });
   });
 
   it("after a reload the same player number comes back, and M1 hears lost and returned", async () => {

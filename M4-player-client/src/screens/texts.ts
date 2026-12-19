@@ -12,6 +12,7 @@ export const TEXT = {
   },
   refusal: {
     bad_code: "Oyun kodu yanlış. Ekrandaki numarayı kontrol et.",
+    too_many_codes: "Çok fazla yanlış kod girildi. Bir dakika bekleyip tekrar dene.",
     full: "Oyun dolu.",
     bad_hello: "Katılınamadı. Sayfayı yenileyip tekrar dene.",
   },

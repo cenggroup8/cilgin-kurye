@@ -89,9 +89,11 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
       return sendFile(res, paths.cityPlanFile);
     case "/vendor/msgpack.js":
       return sendFile(res, MSGPACK_BROWSER);
-    case "/join":
-      return send(res, 200, TYPES[".json"], JSON.stringify({ code: gameCode.value, url: link() }));
     case "/qr.svg":
+      // The picture holds the game code, so only who knows the code gets it (the admin page does).
+      if (gameCode.check(url.searchParams.get("code"), req.socket.remoteAddress ?? "") !== "ok") {
+        return send(res, 403, "text/plain", "wrong game code");
+      }
       return send(res, 200, TYPES[".svg"], await qrSvg(link()));
   }
 

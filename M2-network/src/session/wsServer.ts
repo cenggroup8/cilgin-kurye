@@ -94,7 +94,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     const role = path === "/ws" ? "player" : path === "/ws/admin" ? "admin" : null;
     if (!role) return socket.destroy();
     if (role === "admin" && !sameSite(req.headers.origin, req.headers.host)) return socket.destroy();
-    wss.handleUpgrade(req, socket, head, (ws) => accept(ws, role));
+    wss.handleUpgrade(req, socket, head, (ws) => accept(ws, role, req.socket.remoteAddress ?? ""));
   });
 
   function send(connId: number, msg: unknown): void {
@@ -165,7 +165,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     ws?.close(code, reason);
   }
 
-  function accept(ws: WebSocket, role: "player" | "admin"): void {
+  function accept(ws: WebSocket, role: "player" | "admin", address: string): void {
     const connId = nextId++;
     links.set(connId, ws);
     // A message over maxPayload or a broken frame makes ws emit "error" and then close the
@@ -219,7 +219,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
       session.bytesIn += bytes;
 
       if (role === "admin" && isType(msg, "login")) return; // already in, or no PIN needed
-      if (role === "player" && session.playerKey === undefined) return onHello(connId, msg);
+      if (role === "player" && session.playerKey === undefined) return onHello(connId, msg, address);
       if (role === "player" && isType(msg, "join")) {
         // M2-2: the team must be 0–3 (contract); which team is free is M1's decision.
         if (checkFields(msg as Record<string, unknown>, PHONE_IN.join!.fields) || !registry.join(connId, (msg as { team?: unknown }).team)) {
@@ -240,13 +240,13 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     });
   }
 
-  function onHello(connId: number, msg: unknown): void {
+  function onHello(connId: number, msg: unknown, address: string): void {
     if (!isType(msg, "hello")) {
       send(connId, { t: "error", reason: "bad_hello" });
       return drop(connId, CLOSE.rejected, "bad_hello");
     }
     const m = msg as { key?: unknown; name?: unknown; code?: unknown };
-    const r = registry.hello(connId, { playerKey: m.key, name: m.name, code: m.code });
+    const r = registry.hello(connId, { playerKey: m.key, name: m.name, code: m.code }, address);
     if (!r.ok) {
       send(connId, { t: "error", reason: r.reason });
       return drop(connId, CLOSE.rejected, r.reason);

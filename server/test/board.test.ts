@@ -66,7 +66,7 @@ it("a hit on the board starts the earthquake in M1 and reaches the admin and the
   const board = await waitFor(() => panel.messages.find((m) => m.t === "board" && m.board?.quake));
   expect(board.board.quake).toMatchObject({ mag: 6, zone: 2 });
   // The board state now carries the earthquake (`eq` not empty).
-  await waitFor(() => ((emu.states.at(-1)!.d as { eq: unknown[] }).eq.length > 0 ? true : undefined));
+  await waitFor(() => (((emu.states.at(-1)?.d as { eq: unknown[] } | undefined)?.eq.length ?? 0) > 0 ? true : undefined));
 });
 
 it("the admin earthquake makes the board shake; with no board event M1 starts it after the wait (K11)", async ({ onTestFinished }) => {

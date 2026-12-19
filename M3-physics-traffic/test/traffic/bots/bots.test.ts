@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BotFleet, skillFromLevel } from '../../../src/traffic/bots/index.js';
+import { BotFleet, skillFromLevel, type BotNeighbour } from '../../../src/traffic/bots/index.js';
 import type { Obstacle } from '../../../src/common/types.js';
 import { NpcTraffic } from '../../../src/traffic/npc/index.js';
 import { gridPlan, runDeliveries, SimBike } from './helpers.js';
@@ -99,13 +99,14 @@ describe('bot drivers (M3-5)', () => {
 
   it('asks for a new route when it is stuck', () => {
     const { fleet, bot, bike } = setup();
-    // Something stands in front of the bot for 10 s and does not move.
-    let wall: { x: number; y: number; speed: number } | null = null;
+    // Something that fills the road stands in front of the bot for 10 s and does not move
+    // (passable: false; a standing motorcycle or car would be ridden round).
+    let wall: BotNeighbour | null = null;
     const r = runDeliveries(fleet, bot, bike, [33], {
       maxSeconds: 600,
       neighbours: (t) => {
         if (t > 20 && t < 30) {
-          wall ??= { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0 };
+          wall ??= { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0, length: 4.5, passable: false };
           return [wall];
         }
         return [];
@@ -117,14 +118,14 @@ describe('bot drivers (M3-5)', () => {
 
   it('leaves a road that stays blocked by another road', () => {
     const { fleet, bot, bike } = setup();
-    // Something stands on the road for good, 25 m in front of where the bot is at 20 s.
-    let wall: { x: number; y: number; speed: number } | null = null;
+    // Something that fills the road stands there for good, 25 m in front of where the bot is at 20 s.
+    let wall: BotNeighbour | null = null;
     let blockedRoad = -1;
     const r = runDeliveries(fleet, bot, bike, [33], {
       maxSeconds: 600,
       neighbours: (t) => {
         if (t > 20 && !wall) {
-          wall = { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0 };
+          wall = { x: bike.x + Math.cos(bike.heading) * 25, y: bike.y + Math.sin(bike.heading) * 25, speed: 0, length: 4.5, passable: false };
           blockedRoad = fleet.planner.graph.edges[bot.routeEdges[0]].roadId;
         }
         return wall ? [wall] : [];
@@ -170,7 +171,8 @@ describe('bot drivers (M3-5)', () => {
       expect(r.deliveries).toBe(ORDERS.length);
       expect(closest).toBeGreaterThan(1);
     }
-  });
+    // 5 rides among 80 cars: a few seconds, more than vitest's 5 s on a slow computer.
+  }, 30_000);
 
   it('follows a slow car at a gap that grows with speed, and speeds up when the lane is free', () => {
     const { fleet, bot, bike } = setup(1);

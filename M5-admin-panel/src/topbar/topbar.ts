@@ -20,6 +20,7 @@ const connectionLabels: Record<ConnectionStatus, string> = {
   connecting: 'Sunucuya bağlanıyor…',
   reconnecting: 'Bağlantı kesildi. Yeniden bağlanıyor…',
   replaced: 'Başka bir yönetici bağlandı. Bu oturum kapatıldı.',
+  locked: 'Panel kilitli. Sunucunun terminalindeki PIN gerekli.',
   connected: '',
 };
 const allowed: Record<MatchCommand, readonly Phase[]> = {

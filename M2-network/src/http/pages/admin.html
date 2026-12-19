@@ -17,6 +17,7 @@
 <div id="code"></div>
 <p id="url"></p>
 <p id="status">Connecting…</p>
+<script src="/vendor/msgpack.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   async function showJoin() {
@@ -27,9 +28,16 @@
   }
   showJoin();
   const ws = new WebSocket(`ws://${location.host}/ws/admin`);
-  ws.onopen = () => ($("status").textContent = "Admin connected");
+  const pin = new URLSearchParams(location.hash.slice(1)).get("pin");
+  ws.onopen = () => {
+    ws.send(MessagePack.encode({ t: "login", pin: pin ?? "" }));
+    $("status").textContent = "Admin connected";
+  };
   ws.onclose = (e) =>
-    ($("status").textContent = e.code === 4001 ? "Another admin logged in. This page is closed." : "Admin link lost");
+    ($("status").textContent =
+      e.code === 4001 ? "Another admin logged in. This page is closed."
+      : e.code === 4003 ? "Wrong PIN. Open the admin link from the terminal of the server."
+      : "Admin link lost");
 </script>
 </body>
 </html>

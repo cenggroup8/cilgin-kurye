@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { Codec } from "../codec/codec.js";
 import { PHONE_IN, checkFields } from "../codec/schema.js";
+import { samePin, sameSite } from "./adminAccess.js";
 import { NetemQueue, type NetemSettings, type Scheduler } from "../netem/netem.js";
 import type { SessionRegistry } from "./registry.js";
 import { TEAM_COLORS, type JoinAnswer, type Session } from "./types.js";
@@ -10,7 +11,8 @@ import { TEAM_COLORS, type JoinAnswer, type Session } from "./types.js";
  * Accepts WebSocket links and keeps the session record (M2-1).
  *
  *   /ws        phones: the first message must be a hello
- *   /ws/admin  admin page: a new link takes the place of the old one
+ *   /ws/admin  admin page: a new link takes the place of the old one. With `adminPin` the first
+ *              message must be a login with the PIN; until then the old link stays
  *
  * Message shapes: contracts/messages.md (M2-2). Every message first goes through
  * `admit` (M2-2 limits, on the raw bytes), then it is decoded with the M2-2 codec.
@@ -40,6 +42,8 @@ export interface WsOptions {
   admit?: (session: Session, bytes: number) => boolean;
   /** M2-2 codec. Default: MessagePack only. With `readable` a link may also speak JSON text. */
   codec?: Codec;
+  /** PIN of the admin link. Default: none, every admin link is let in (tests, demos). */
+  adminPin?: string;
   /** M2-4 network emulator settings for the phone links. Default: none, messages go at once. */
   netem?: NetemSettings;
   /** Clock and random numbers of the emulator queues (tests). */
@@ -89,6 +93,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     }
     const role = path === "/ws" ? "player" : path === "/ws/admin" ? "admin" : null;
     if (!role) return socket.destroy();
+    if (role === "admin" && !sameSite(req.headers.origin, req.headers.host)) return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => accept(ws, role));
   });
 
@@ -167,8 +172,13 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     // link itself (1009, 1002). Without a listener Node throws the error and the whole server
     // stops, so one bad phone could end the game for everybody.
     ws.on("error", () => {});
-    const { replacedAdmin } = registry.open(connId, role);
-    if (replacedAdmin !== undefined) drop(replacedAdmin, CLOSE.adminReplaced, "replaced by a new admin login");
+    let entered = false;
+    const enter = () => {
+      entered = true;
+      const { replacedAdmin } = registry.open(connId, role);
+      if (replacedAdmin !== undefined) drop(replacedAdmin, CLOSE.adminReplaced, "replaced by a new admin login");
+    };
+    if (role === "player" || opts.adminPin === undefined) enter();
 
     // M2-4: a phone link goes through the emulator queues; they follow the player number
     // from the hello on. Without settings they hand every message on at once.
@@ -181,7 +191,18 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
       else handle(buf, isBinary);
     });
 
+    /** The first message of an admin link when there is a PIN. A wrong one closes the link. */
+    function login(buf: Buffer, isBinary: boolean): void {
+      if (links.get(connId) !== ws) return; // refused already
+      const d = codec.decode(buf, !isBinary);
+      if (d.ok && d.format === "json") jsonLinks.add(connId);
+      if (d.ok && isType(d.msg, "login") && samePin((d.msg as { pin?: unknown }).pin, opts.adminPin!)) return enter();
+      send(connId, { t: "error", reason: "bad_pin" });
+      drop(connId, CLOSE.rejected, "bad_pin");
+    }
+
     function handle(buf: Buffer, isBinary: boolean): void {
+      if (!entered) return login(buf, isBinary);
       const bytes = buf.length;
       const session = registry.get(connId);
       if (!session) return;
@@ -197,6 +218,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
       session.msgsIn++;
       session.bytesIn += bytes;
 
+      if (role === "admin" && isType(msg, "login")) return; // already in, or no PIN needed
       if (role === "player" && session.playerKey === undefined) return onHello(connId, msg);
       if (role === "player" && isType(msg, "join")) {
         // M2-2: the team must be 0–3 (contract); which team is free is M1's decision.

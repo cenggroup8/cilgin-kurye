@@ -13,10 +13,12 @@
 import type { ParamSink } from "../../M1-game-server/src/admin/admin.js";
 import type { BoardPort } from "../../M1-game-server/src/hazards/index.js";
 import type { PostTickHook } from "../../M1-game-server/src/loop/tick.js";
+import { TICK_RATE, type WorldState } from "../../M1-game-server/src/state/world.js";
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { buildBoardState } from "../../M1-game-server/src/state/state-builder.js";
 import { toBoardEvent } from "../../M2-network/src/board/boardEvent.js";
 import { BoardFeed, type BoardSink } from "../../M2-network/src/board/boardFeed.js";
+import type { VibrateCommand } from "../../M2-network/src/board/checks.js";
 import { BoardLink } from "../../M2-network/src/board/boardLink.js";
 import type { NetemSettings } from "../../M2-network/src/netem/netem.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
@@ -34,6 +36,9 @@ export const BOARD_TONES: readonly (readonly [number, number, number])[] = [
   [200, 110, 255], [110, 0, 200],
   [255, 230, 80], [210, 140, 0],
 ];
+
+/** No time and no strength: the board stops its motors (board_protocol.md, `V`). */
+const STOP: VibrateCommand = { mask: 15, duty: 0, ms: 0, ramp_ms: 0 };
 
 export interface BoardOptions {
   /** 0 picks a free port (tests). */
@@ -86,11 +91,32 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
     get connected() {
       return link.metrics().connected;
     },
-    vibrate: (cmd) => link.vibrate(cmd),
+    vibrate(cmd) {
+      if (!link.vibrate(cmd)) return false;
+      shaking = cmd.duty > 0 && cmd.ms > 0 ? { cmd, leftMs: cmd.ms, on: true } : null;
+      return true;
+    },
+  };
+
+  // The board runs a vibrate command to its end by itself. The earthquake of the game stands still
+  // in a pause and is over when the game is over, so the motors do the same.
+  let shaking: { cmd: VibrateCommand; leftMs: number; on: boolean } | null = null;
+  const followGame = (phase: WorldState["phase"]) => {
+    if (!shaking) return;
+    if (phase === "playing") {
+      if (!shaking.on) shaking.on = link.vibrate({ ...shaking.cmd, ms: Math.round(shaking.leftMs) });
+      shaking.leftMs -= 1000 / TICK_RATE;
+      if (shaking.leftMs <= 0) shaking = null;
+      return;
+    }
+    if (shaking.on) link.vibrate(STOP);
+    shaking.on = false;
+    if (phase !== "paused") shaking = null;
   };
 
   const hook: PostTickHook = {
     afterTick(w) {
+      followGame(w.phase);
       const state = buildBoardState(w, opts.stores);
       link.setWorldState({ ...state, winners: w.phase === "ended" ? match.winners : undefined });
     },

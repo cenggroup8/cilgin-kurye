@@ -91,6 +91,7 @@ async function start() {
   es.addEventListener("v", (e) => {
     const v = JSON.parse(e.data);
     shakeUntil = Date.now() + v.ms;
+    if (v.ms === 0 || v.duty === 0) return note("Motorlar durdu");
     note(`Motorlar titriyor: güç ${Math.round(v.duty * 100)} %, ${(v.ms / 1000).toFixed(1)} sn`);
   });
   es.addEventListener("q", (e) => {

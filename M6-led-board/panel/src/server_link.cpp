@@ -127,6 +127,11 @@ void poll(uint32_t now, uint16_t fps, uint32_t maEst) {
   if (!connected) shaker::stopCommand();
   boardlink::VibrateCmd cmd;
   while (link->takeVibrate(cmd)) {
+    if (cmd.duty <= 0 || cmd.ms == 0) {  // dur: oyun duraklatildi ya da bitti, olay gonderilmez
+      shaker::stopCommand();
+      hits::mute(now + 1000);  // motorlar dururken titresim vurus sayilmasin
+      continue;
+    }
     shaker::command(now, cmd.duty, cmd.ms, cmd.rampMs);
     hits::mute(now + cmd.ms + 1000);  // titresim kendi kendine vurus sayilmasin
     // Motorlar tahtayi salladi: olay depremi baslatir (M1-4 bekliyor, K11).

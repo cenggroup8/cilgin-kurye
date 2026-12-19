@@ -83,6 +83,45 @@ it("the admin earthquake makes the board shake; with no board event M1 starts it
   expect(server.admin.hazards.quakes.active).toMatchObject({ source: "admin", zone: 8, magnitude: 5 });
 });
 
+it("a pause stops the motors, and they shake on for the rest of the earthquake after it", async ({ onTestFinished }) => {
+  const { server, emu, command } = await setup(onTestFinished);
+  await command("start");
+  await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+  await command("quake", { mag: 5, zone: 8 });
+  await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000); // after the 1.5 s wait
+
+  expect(await command("pause")).toMatchObject({ ok: true });
+  await waitFor(() => (emu.vibrates.length === 2 ? true : undefined));
+  expect(emu.vibrates[1]!.d).toMatchObject({ mask: 15, duty: 0, ms: 0 });
+  await new Promise((r) => setTimeout(r, 200));
+  expect(emu.vibrates).toHaveLength(2); // one stop for one pause
+
+  expect(await command("resume")).toMatchObject({ ok: true });
+  await waitFor(() => (emu.vibrates.length === 3 ? true : undefined));
+  const rest = emu.vibrates[2]!.d as { mask: number; duty: number; ms: number };
+  expect(rest).toMatchObject({ mask: 8, duty: 0.5 });
+  expect(rest.ms).toBeGreaterThan(5000);
+  expect(rest.ms).toBeLessThan(8700); // 10 s without what was before the pause
+});
+
+it("the end of the game and a reset stop the motors for good", async ({ onTestFinished }) => {
+  const { server, emu, command } = await setup(onTestFinished);
+  for (const stop of [["end"], ["pause", "reset"], ["reset"]]) {
+    const before = emu.vibrates.length;
+    await command("start");
+    await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+    expect(await command("quake", { mag: 8, zone: -1 })).toMatchObject({ ok: true });
+    for (const name of stop) expect(await command(name)).toMatchObject({ ok: true });
+    await waitFor(() => (emu.vibrates.length >= before + 2 ? true : undefined));
+    if (stop.at(-1) !== "reset") await command("reset");
+    await command("start"); // a new game does not go on with the old shaking
+    await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(emu.vibrates.slice(before).map((v) => (v.d as { duty: number }).duty > 0)).toEqual([true, false]);
+    await command("reset");
+  }
+});
+
 it("the admin's brightness goes to the board as a new config", async ({ onTestFinished }) => {
   const { emu, command } = await setup(onTestFinished);
   expect(await command("param_set", { name: "board.brightness", value: 0.8 })).toMatchObject({ ok: true });

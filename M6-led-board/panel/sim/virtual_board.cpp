@@ -130,6 +130,7 @@ int main(int argc, char** argv) {
     boardlink::VibrateCmd cmd;
     while (link.takeVibrate(cmd)) {
       std::printf("V %u %.2f %u\n", cmd.mask, cmd.duty, cmd.ms);
+      if (cmd.duty <= 0 || cmd.ms == 0) continue;  // stop: no shaking to report
       boardlink::QuakeOut q;
       q.id = ++eventId;
       q.motor = true;

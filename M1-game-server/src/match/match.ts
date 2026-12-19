@@ -21,7 +21,7 @@ export interface MatchConfig {
   countdownTicks: number;
   /** Length of a game, at most 5 minutes. */
   gameTicks: number;
-  /** How long the place of a lost player is kept before a bot takes over, 30 s. */
+  /** How long a lost player is waited for, 30 s: then a bot takes over; in the lobby the place becomes free. */
   lostWaitTicks: number;
 }
 
@@ -54,6 +54,8 @@ export type MatchEvent =
   | { type: "phase"; from: Phase; to: Phase }
   | { type: "bot_took_over"; playerNo: number }
   | { type: "player_back"; playerNo: number; fromBot: boolean }
+  /** In the lobby: this player was away too long (or at the reset), and the place is free again. */
+  | { type: "player_removed"; playerNo: number; playerKey: string; name: string }
   | { type: "game_over"; winners: number[]; draw: boolean };
 
 const OK: Result = { ok: true };
@@ -68,6 +70,8 @@ export class Match {
   private _roster: RosterEntry[] = [];
   private _winners: number[] = [];
   private pending: MatchEvent[] = [];
+  /** After a reset: the players that are away leave at the end of this tick. */
+  private dropLost = false;
 
   constructor(config: Partial<MatchConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -228,7 +232,11 @@ export class Match {
     return OK;
   }
 
-  /** Back to the lobby. The bots leave, the humans keep their places and teams. */
+  /**
+   * Back to the lobby. The bots leave, the humans keep their places and teams. Humans that are
+   * away leave in the tick() of the same tick, after the returns of that tick: so a player that
+   * comes back just now stays, and M1 and M2 always agree.
+   */
   reset(): Result {
     this._roster = this._roster.filter((p) => p.human);
     for (const p of this._roster) {
@@ -239,6 +247,7 @@ export class Match {
     this.countdownLeft = 0;
     this._gameTicks = 0;
     this._winners = [];
+    this.dropLost = true;
     if (this._phase !== "lobby") this.setPhase("lobby");
     return OK;
   }
@@ -258,7 +267,10 @@ export class Match {
       this.countLostPlayers();
       this._gameTicks++;
       if (this._gameTicks >= this.config.gameTicks) this.finish(scores);
+    } else if (this._phase === "lobby") {
+      this.freeLostPlaces();
     }
+    this.dropLost = false;
     const out = this.pending;
     this.pending = [];
     return out;
@@ -284,6 +296,17 @@ export class Match {
         this.pending.push({ type: "bot_took_over", playerNo: p.playerNo });
       }
     }
+  }
+
+  /** Lobby: a player that is away too long gives the place to another phone. */
+  private freeLostPlaces(): void {
+    this._roster = this._roster.filter((p) => {
+      if (!p.human || p.connected || p.lostTicks === null) return true;
+      p.lostTicks++;
+      if (!this.dropLost && p.lostTicks < this.config.lostWaitTicks) return true;
+      this.pending.push({ type: "player_removed", playerNo: p.playerNo, playerKey: p.playerKey!, name: p.name });
+      return false;
+    });
   }
 
   private setPhase(to: Phase): void {

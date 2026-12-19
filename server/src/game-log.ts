@@ -112,6 +112,7 @@ export class GameLog {
       if (e.type === "phase") this.add(`Aşama: ${PHASES[e.from] ?? e.from} → ${PHASES[e.to] ?? e.to}`);
       else if (e.type === "bot_took_over") this.add(`Oyuncu ${e.playerNo + 1} dönmedi, motorunu bot sürüyor`);
       else if (e.type === "player_back") this.add(`Oyuncu ${e.playerNo + 1} geri döndü${e.fromBot ? ", botu bıraktı" : ""}`);
+      else if (e.type === "player_removed") this.add(`${e.name || "Bir oyuncu"} dönmedi, yeri boşaldı`);
       else if (e.type === "game_over") {
         const teams = e.winners.map((t) => TEAMS[t] ?? String(t)).join(", ");
         this.add(e.draw ? `Oyun bitti: berabere (${teams})` : `Oyun bitti: kazanan ${teams}`);

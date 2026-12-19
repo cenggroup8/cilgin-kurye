@@ -6,7 +6,14 @@ import { RecordingM1 } from "./helpers.js";
 function setup() {
   const code = new GameCode("123456");
   const m1 = new RecordingM1();
-  return { code, m1, reg: new SessionRegistry(code, m1) };
+  const reg = new SessionRegistry(code, m1);
+  /** The phone chose a team and M1 accepted it: from now on the place is kept for it. */
+  const inTeam = (connId: number, playerKey: string, team = 0) => {
+    reg.join(connId, team);
+    reg.answerJoin({ playerKey, ok: true, team });
+    m1.events.length = 0;
+  };
+  return { code, m1, reg, inTeam };
 }
 
 describe("game code", () => {
@@ -37,11 +44,12 @@ describe("sessions and access", () => {
   });
 
   it("keeps the same number after a reload and tells M1 lost and returned", () => {
-    const { reg, m1 } = setup();
+    const { reg, m1, inTeam } = setup();
     reg.open(1, "player");
     reg.hello(1, { playerKey: "a", code: "123456" });
     reg.open(2, "player");
     reg.hello(2, { playerKey: "b", code: "123456" });
+    inTeam(1, "a");
     reg.close(1);
     reg.open(3, "player");
     expect(reg.hello(3, { playerKey: "a", code: "123456" })).toMatchObject({ ok: true, playerNo: 0, returning: true });
@@ -52,9 +60,10 @@ describe("sessions and access", () => {
   });
 
   it("lets a known player back after a new game code", () => {
-    const { reg, code } = setup();
+    const { reg, code, inTeam } = setup();
     reg.open(1, "player");
     reg.hello(1, { playerKey: "a", code: "123456" });
+    inTeam(1, "a");
     reg.close(1);
     code.renew();
     reg.open(2, "player");
@@ -90,6 +99,43 @@ describe("sessions and access", () => {
     expect(reg.join(1, "x")).toBe(false);
     expect(reg.join(1, 2)).toBe(true);
     expect(m1.events).toEqual([{ type: "join", playerKey: "a", playerNo: 0, name: "Ayşe", team: 2 }]);
+  });
+
+  it("a phone that leaves without a team frees its place at once", () => {
+    const { reg, m1 } = setup();
+    for (let i = 0; i < 20; i++) {
+      reg.open(i, "player");
+      expect(reg.hello(i, { playerKey: `k${i}`, code: "123456" })).toMatchObject({ ok: true, playerNo: 0 });
+      reg.close(i);
+    }
+    expect(reg.players()).toEqual([]);
+    expect(m1.events).toEqual([]); // M1 never heard of them
+  });
+
+  it("the place waits for M1's answer to a join, then stays or becomes free", () => {
+    for (const ok of [true, false]) {
+      const { reg, m1 } = setup();
+      reg.open(1, "player");
+      reg.hello(1, { playerKey: "a", code: "123456" });
+      reg.join(1, 2);
+      reg.close(1);
+      expect(m1.events.map((e) => e.type)).toEqual(["join", "lost"]);
+      expect(reg.players()).toHaveLength(1);
+      reg.answerJoin({ playerKey: "a", ok, team: ok ? 2 : undefined });
+      expect(reg.players()).toHaveLength(ok ? 1 : 0);
+    }
+  });
+
+  it("a refused change of team keeps the place and the old team", () => {
+    const { reg, inTeam } = setup();
+    reg.open(1, "player");
+    reg.hello(1, { playerKey: "a", code: "123456" });
+    inTeam(1, "a", 3);
+    reg.join(1, 0);
+    reg.answerJoin({ playerKey: "a", ok: false });
+    reg.close(1);
+    reg.open(2, "player");
+    expect(reg.hello(2, { playerKey: "a" })).toMatchObject({ ok: true, returning: true, team: 3 });
   });
 
   it("a released place can be used by a new player", () => {

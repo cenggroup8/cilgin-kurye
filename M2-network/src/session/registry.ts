@@ -13,6 +13,8 @@ interface Slot {
   connId: number | null;
   /** The team M1 accepted (`answerJoin`), if any. */
   team?: number;
+  /** Joins that M1 has not answered yet. */
+  asked: number;
 }
 
 /**
@@ -22,6 +24,7 @@ interface Slot {
  * - A new admin link takes the place of the old one.
  * - The player key keeps the same player number after a reload or a lost link.
  * - At most 8 players. A new key gets "full" when all places are taken.
+ * - A place without a team is free again when its link closes. With a team M1 decides (`release`).
  */
 export class SessionRegistry {
   private sessions = new Map<number, Session>();
@@ -81,7 +84,7 @@ export class SessionRegistry {
 
     const playerNo = this.freeNumber();
     if (playerNo === null) return { ok: false, reason: "full" };
-    const slot: Slot = { playerKey: key, playerNo, name, connId };
+    const slot: Slot = { playerKey: key, playerNo, name, connId, asked: 0 };
     this.slots.set(key, slot);
     this.bind(session, slot);
     return { ok: true, playerNo, returning: false };
@@ -92,6 +95,8 @@ export class SessionRegistry {
     const s = this.sessions.get(connId);
     if (!s?.playerKey || s.playerNo === undefined) return false;
     if (typeof team !== "number" || !Number.isInteger(team)) return false;
+    const slot = this.slots.get(s.playerKey);
+    if (slot) slot.asked++;
     this.events.join({ playerKey: s.playerKey, playerNo: s.playerNo, name: s.name ?? "", team });
     return true;
   }
@@ -104,7 +109,9 @@ export class SessionRegistry {
   answerJoin(a: { playerKey: string; ok: boolean; team?: number }): { connId: number; playerNo: number } | undefined {
     const slot = this.slots.get(a.playerKey);
     if (!slot) return undefined;
+    if (slot.asked > 0) slot.asked--;
     if (a.ok) slot.team = a.team;
+    this.freeUnused(slot);
     return slot.connId === null ? undefined : { connId: slot.connId, playerNo: slot.playerNo };
   }
 
@@ -120,11 +127,13 @@ export class SessionRegistry {
     const slot = s.playerKey ? this.slots.get(s.playerKey) : undefined;
     if (slot && slot.connId === connId) {
       slot.connId = null;
+      // M1 does not know a phone that never asked for a team.
+      if (this.freeUnused(slot)) return;
       this.events.lost({ playerKey: slot.playerKey, playerNo: slot.playerNo });
     }
   }
 
-  /** Frees a player place for good. M1 decides when (for example on reset). */
+  /** Frees a player place for good. M1 decides when: away too long in the lobby, or at the reset. */
   release(playerKey: string): void {
     this.slots.delete(playerKey);
   }
@@ -150,6 +159,12 @@ export class SessionRegistry {
     return [...this.slots.values()]
       .map((s) => ({ playerKey: s.playerKey, playerNo: s.playerNo, name: s.name, connected: s.connId !== null }))
       .sort((a, b) => a.playerNo - b.playerNo);
+  }
+
+  /** A place with no link, no team and no open question to M1 is free again. */
+  private freeUnused(slot: Slot): boolean {
+    if (slot.connId !== null || slot.team !== undefined || slot.asked > 0) return false;
+    return this.slots.delete(slot.playerKey);
   }
 
   private bind(session: Session, slot: Slot): void {

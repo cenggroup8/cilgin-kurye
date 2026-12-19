@@ -99,6 +99,8 @@ export class NetClient {
   private me: PlayerInfo | null = null;
   private refusal: Refusal | null = null;
   private lastState = -1;
+  /** The team to ask for again when the server does not tell it before its first state. */
+  private teamToAsk: number | null = null;
   private lastHeard = 0;
   /** When the socket opened; null while it is still opening. */
   private openedAt: number | null = null;
@@ -274,17 +276,24 @@ export class NetClient {
         this.seq.refresh();
         this.setState("connected");
         this.emit({ t: "welcome", player: { ...this.me } });
-        // A server that does not know this player any more (it restarted) does not know its
-        // team either: ask for it again. A server that knows it sends `joined` by itself (#94).
-        if (!m.returning && knownTeam !== null) this.join(knownTeam);
+        // A server that does not know this player any more (it restarted) does not know its team
+        // either. A server that knows it sends `joined` right after the welcome (#94), also with
+        // `returning: false` when this page takes the player back from another tab. So ask only
+        // when the first state comes without it: in a game a second join is refused.
+        this.teamToAsk = m.returning ? null : knownTeam;
         if (this.findMeWaiting && this.send({ t: "find_me" })) this.findMeWaiting = false;
         return;
       }
       case "joined":
+        this.teamToAsk = null;
         this.me = { player: m.player, returning: this.me?.returning ?? false, team: m.team, color: m.color || TEAM_COLORS[m.team] };
         this.emit({ t: "joined", player: { ...this.me } });
         return;
       case "state":
+        if (this.teamToAsk !== null) {
+          this.join(this.teamToAsk);
+          this.teamToAsk = null;
+        }
         if (this.state !== "connected" || m.seq <= this.lastState) return;
         this.lastState = m.seq;
         this.stats.statesIn++;

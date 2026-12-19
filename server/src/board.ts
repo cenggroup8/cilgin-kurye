@@ -60,7 +60,7 @@ export interface Board {
   readonly port: BoardPort;
   /** After each tick: the board state from M1's world. */
   readonly hook: PostTickHook;
-  /** M1-5 sink for the parameters with owner M6 (`board.brightness`, `board.max_ma`). */
+  /** M1-5 sink for `board.brightness` and `board.max_ma` (owner M6) and `board.state_hz` (owner M2). */
   readonly sink: ParamSink;
   close(): Promise<void>;
 }
@@ -97,6 +97,7 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
   // M1-5 pushes every value at each start; the board gets a new config only on a change.
   const paramSink: ParamSink = (name, value) => {
     if (name === "board.brightness" && value !== config.bright) config.bright = value;
+    else if (name === "board.state_hz") return void link.setParam(name, value);
     else if (name === "board.max_ma" && value !== config.max_ma) config.max_ma = value;
     else return;
     link.setConfig(config);

@@ -148,3 +148,16 @@ it("a game with a board plays back without one to the same game: the wait for th
   expect(replay.board).toBeNull();
   expect(snapshot(replay)).toEqual(before);
 }, 30_000);
+
+it("the admin's board.state_hz changes how often the board gets the state", async ({ onTestFinished }) => {
+  const { server, command } = await setup(onTestFinished);
+  const rate = async () => {
+    const before = server.board!.link.metrics().statesSent;
+    await new Promise((r) => setTimeout(r, 1000));
+    return server.board!.link.metrics().statesSent - before;
+  };
+  expect(await command("param_set", { name: "board.state_hz", value: 10 })).toMatchObject({ ok: true });
+  const slow = await rate();
+  expect(await command("param_set", { name: "board.state_hz", value: 30 })).toMatchObject({ ok: true });
+  expect(await rate()).toBeGreaterThan(slow * 1.8);
+});

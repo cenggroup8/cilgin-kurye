@@ -71,7 +71,11 @@ export function createAdmin(
     sinks: {
       M3: () => {},
       M4: hub.netParam,
-      ...(netem ? { M2: (name: string, value: number) => void netem.setParam(name, value) } : {}),
+      ...(netem ? {
+        M2: (name: string, value: number) => {
+          if (!netem.setParam(name, value)) board?.sink(name, value); // `board.state_hz`
+        },
+      } : {}),
       ...(board ? { M6: board.sink } : {}),
     },
   });

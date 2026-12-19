@@ -58,7 +58,7 @@ bulunca paneldeki tahta bilgisi "bağlı" olur ve gecikme, kayıp ve sismik graf
 - **Panelden deprem:** önce tahtaya titreşim komutu gider; motorların olayı depremi başlatır. Tahta
   1,5 sn içinde olay göndermezse deprem oyunda yine başlar (K11). Tahta bağlı değilse hemen başlar.
 - **Parlaklık ve güç sınırı** (`board.brightness`, `board.max_ma`) yeni ayar olarak tahtaya gider.
-  `board.state_hz` (sahibi M2) M2 parametreleri bağlanınca `board.link.setParam` ile ayarlanır.
+  `board.state_hz` tahtaya saniyede kaç durum gönderildiğini hemen değiştirir.
 
 ## Test
 

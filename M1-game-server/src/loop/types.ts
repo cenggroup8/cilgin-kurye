@@ -48,6 +48,11 @@ export interface TickInput {
   reconnects: ReconnectInput[];
   adminCommands: AdminCommand[];
   boardEvents: BoardEvent[];
+  /**
+   * True while the LED board is connected; absent without a board. The admin's earthquake waits
+   * for a connected board (M1-4, K11), so this is in the recording like every other input.
+   */
+  boardConnected?: boolean;
 }
 
 export function emptyTickInput(): TickInput {

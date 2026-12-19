@@ -3,8 +3,10 @@
 // One way in for all three sources: a hand hit and the motors of the board come as a
 // board event (`onBoardEvent`), the admin button comes as `quake` (`HazardControl`).
 // The admin button first sends the vibrate command to the board; the board then
-// reports the shaking as an event, and that event starts the earthquake. Only when no
-// board is connected (or it refuses the command) the button starts it directly.
+// reports the shaking as an event, and that event starts the earthquake. When no board
+// is connected (or it refuses the command) the button starts it directly; when the board
+// took the command but no event comes in `BOARD_WAIT_S`, the button's earthquake starts
+// anyway (K11).
 // All of them end in `request`, so the same strength gives the same radius.
 //
 // An earthquake has a centre (the centre of the zone) and a radius (from the strength).
@@ -23,6 +25,7 @@
 
 import {
   ALL_MOTORS,
+  BOARD_WAIT_S,
   CITY_SIZE_M,
   MAX_MAGNITUDE,
   MOTOR_BIT_OF_ZONE,
@@ -89,6 +92,8 @@ export class Quakes {
   private readonly deps: QuakesDeps;
   private readonly middles: { id: number; x: number; z: number }[];
   private current: ActiveQuake | null = null;
+  /** The admin button's earthquake while the board is asked to shake (K11). */
+  private waiting: { magnitude: number; zone: number; untilTick: number } | null = null;
   private tickCount = 0;
   private dropped: number[] = [];
   /** When the players inside the area fall (a tick of `tickCount`), or null when that is done. */
@@ -132,22 +137,33 @@ export class Quakes {
   quake(magnitude: number, zone: number): Result {
     const bad = check(magnitude, zone, WHOLE_BOARD);
     if (bad) return bad;
-    if (this.current) return { ok: false, error: "quake_active" };
+    if (this.current || this.waiting) return { ok: false, error: "quake_active" };
     const { board } = this.deps;
-    if (board.connected && board.vibrate(this.vibrateFor(magnitude, zone))) return { ok: true };
+    if (board.connected && board.vibrate(this.vibrateFor(magnitude, zone))) {
+      this.waiting = { magnitude, zone, untilTick: this.tickCount + secondsToTicks(BOARD_WAIT_S) };
+      return { ok: true };
+    }
     return this.request(magnitude, zone, "admin");
   }
 
   /** Step 2 of the tick: an event of the board. False when it was ignored. */
   onBoardEvent(e: BoardQuakeEvent): boolean {
     if (e.source !== "hand" && e.source !== "motors") return false;
-    return this.request(e.magnitude, e.zone, e.source).ok;
+    // The motors answer the admin button: its strength and zone count (the board cannot name
+    // the whole board, and it measures the shaking only roughly).
+    const w = e.source === "motors" ? this.waiting : null;
+    const ok = (w ? this.request(w.magnitude, w.zone, "motors", true) : this.request(e.magnitude, e.zone, e.source)).ok;
+    if (ok) this.waiting = null; // the board answered (or a hand was faster): no second earthquake
+    return ok;
   }
 
-  /** The one way in. Ignored while an earthquake goes on. */
-  request(magnitude: number, zone: number, source: QuakeSource): Result {
+  /**
+   * The one way in. Ignored while an earthquake goes on. `fromButton`: the strength and zone
+   * come from the admin button (also when the motors answer it), so the whole board is allowed.
+   */
+  request(magnitude: number, zone: number, source: QuakeSource, fromButton = source === "admin"): Result {
     // A board event never names the whole board; only the admin button does.
-    const bad = check(magnitude, zone, source === "admin" ? WHOLE_BOARD : 0);
+    const bad = check(magnitude, zone, fromButton ? WHOLE_BOARD : 0);
     if (bad) return bad;
     if (this.current) return { ok: false, error: "quake_active" };
 
@@ -203,6 +219,12 @@ export class Quakes {
   tick(): ActiveQuake | null {
     if (!this.deps.clock.clockRunning) return null;
     this.tickCount++;
+    const w = this.waiting;
+    if (w !== null && w.untilTick <= this.tickCount) {
+      // K11: the board took the command but sent no event. Start it in the game.
+      this.waiting = null;
+      this.request(w.magnitude, w.zone, "admin");
+    }
     this.appear();
     this.fallNow();
     const q = this.current;
@@ -216,6 +238,7 @@ export class Quakes {
   /** For a new game: no earthquake, time starts again. */
   clear(): void {
     this.current = null;
+    this.waiting = null;
     this.tickCount = 0;
     this.dropped = [];
     this.fallAtTick = null;

@@ -71,17 +71,39 @@ describe("buildBoardState", () => {
     expect(bs.timeLeft_s).toBeCloseTo((MATCH_DURATION_TICKS - 600) / TICK_RATE);
   });
 
-  it("includes only connected or bot players", () => {
+  it("includes only connected players and named bots; empty places stay off the board", () => {
     const world = createInitialWorld();
+    world.players[0]!.name = "Ali";
     world.players[0]!.connected = true;
     world.players[0]!.isBot = false;
+    world.players[1]!.name = "Ayşe"; // lost, not yet a bot
     world.players[1]!.connected = false;
     world.players[1]!.isBot = false;
+    world.players[2]!.name = "Bot 2";
     world.players[2]!.isBot = true;
+    // places 3–7: empty (no name, isBot as in createInitialWorld)
 
     const bs = buildBoardState(world);
-    const connectedOrBot = world.players.filter(p => p.connected || p.isBot).length;
-    expect(bs.players).toHaveLength(connectedOrBot);
+    expect(bs.players.map(p => p.no)).toEqual([0, 2]);
+  });
+
+  it("before the game the players are at the store of their team, in the game at their pose", () => {
+    const stores = [{ x: 18, z: 18 }, { x: 482, z: 18 }, { x: 18, z: 482 }, { x: 482, z: 482 }];
+    const world = createInitialWorld();
+    Object.assign(world.players[0]!, { name: "Ali", connected: true, isBot: false, team: 3 });
+    const place = () => {
+      const { x, z } = buildBoardState(world, stores).players[0]!;
+      return { x, z };
+    };
+    for (const phase of ["lobby", "countdown"] as const) {
+      world.phase = phase;
+      expect(place()).toEqual({ x: 482, z: 482 });
+    }
+    Object.assign(world.poses[0]!, { x: 100, z: 200 });
+    for (const phase of ["playing", "paused", "ended"] as const) {
+      world.phase = phase;
+      expect(place()).toEqual({ x: 100, z: 200 });
+    }
   });
 
   it("maps obstacles to board format", () => {
@@ -113,6 +135,7 @@ describe("buildBoardState", () => {
 
   it("board players include heading, speed, and bot fields", () => {
     const world = createInitialWorld();
+    world.players[0]!.name = "Ali";
     world.players[0]!.connected = true;
     world.players[0]!.isBot = false;
     world.poses[0]!.heading = 90;

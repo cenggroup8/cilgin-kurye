@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { AdminHandler } from "../../M1-game-server/src/admin/admin.js";
 import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
-import { createHazards, type ActiveQuake, type HazardPlan } from "../../M1-game-server/src/hazards/index.js";
+import { createHazards, type ActiveQuake, type BoardPort, type HazardPlan } from "../../M1-game-server/src/hazards/index.js";
 import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick.js";
 import type { Match } from "../../M1-game-server/src/match/match.js";
 import { matchControl } from "../../M1-game-server/src/match/match-step.js";
+import type { ParamSink } from "../../M1-game-server/src/admin/admin.js";
 import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/types.js";
 import { MetricsCollector, type NetMetric } from "../../M1-game-server/src/state/metrics.js";
 import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
@@ -45,12 +46,16 @@ export function createAdmin(
   world: WorldState,
   /** A line for the event log (I2). */
   log: (message: string) => void = () => {},
+  /** The LED board for M1-4 (I10); without it the admin earthquake starts at once. */
+  boardPort: BoardPort = { connected: false, vibrate: () => false },
+  /** The LED board for M1-5: the parameters of M6; null: no board link, they are refused. */
+  board: { sink: ParamSink } | null = null,
 ) {
   const params = new ParamRegistry(PARAMS);
   const hazards = createHazards({
     params, plan,
-    // Until I10 connects BoardLink, M1 starts the quake directly.
-    board: { connected: false, vibrate: () => false },
+    // The board shakes first and its event starts the quake; no event in time, M1 starts it (K11).
+    board: boardPort,
   });
   const handler = new AdminHandler({
     params,
@@ -58,9 +63,16 @@ export function createAdmin(
     hazards: hazards.control,
     network: server,
     // M3Adapter reads the registry every tick (readParams), so the sink only has to exist.
-    // M2: delay, jitter and loss of every phone link (M2-4 emulator inside M2-1, net.<p>.up/down.*).
-    // The board.* queue values land in the same settings (server.netem) for the board link (I10).
-    sinks: { M2: (name, value) => { server.setParam(name, value); }, M3: () => {}, M4: hub.netParam },
+    // M2: delay, jitter and loss of the phone links and the board link (M2-4 emulator, `server.netem`).
+    // M6: brightness and current limit of the LED board, only with a board link.
+    sinks: {
+      M2: (name, value) => {
+        if (!server.setParam(name, value)) board?.sink(name, value); // `board.state_hz`
+      },
+      M3: () => {},
+      M4: hub.netParam,
+      ...(board ? { M6: board.sink } : {}),
+    },
   });
   hub.params(params.list().map(row => ({ ...row })));
 

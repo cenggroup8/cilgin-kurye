@@ -8,7 +8,8 @@
     "setup": "npm ci && npm --prefix ../M1-game-server ci && npm --prefix ../M2-network ci",
     "start": "tsx src/main.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "engines": {
     "node": ">=20"

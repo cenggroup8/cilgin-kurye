@@ -97,17 +97,30 @@ export function toBoardState(w: WorldBoardState, sizeM = WORLD_SIZE_M): Record<s
       p.speed,
     ]),
     dp: w.deliveries.map((d) => [d.player, u(d.x), u(d.z), d.delivered ? 1 : 0]),
-    ob: w.obstacles.map((o) => {
-      const type = OBSTACLE[o.type];
-      if (type === undefined) throw new Error(`unknown obstacle type ${String(o.type)}`);
-      return [o.segment, type, o.lane];
-    }),
+    ob: obstacles(w.obstacles),
     // Proposal in board_protocol.md: an empty list when there is no earthquake.
     eq: w.quake ? [1, u(w.quake.x), u(w.quake.z), w.quake.mag, Math.max(0, Math.round(w.quake.ms))] : [],
   };
   // Winner teams as bits, only at the end (board_protocol.md, `win`). No winners: no field.
   if (ph === PHASE.ended && w.winners && w.winners.length > 0) d.win = winBits(w.winners);
   return d;
+}
+
+/**
+ * One entry for each road and type. The board draws an obstacle on the whole road, so more of the
+ * same kind on one road look the same, and it refuses a state with more than 240 (60 roads × 4
+ * types). The newest one stays the last: the board draws it on top.
+ */
+function obstacles(list: readonly WorldObstacle[]): number[][] {
+  const out = new Map<string, number[]>();
+  for (const o of list) {
+    const type = OBSTACLE[o.type];
+    if (type === undefined) throw new Error(`unknown obstacle type ${String(o.type)}`);
+    const key = `${o.segment}:${type}`;
+    out.delete(key);
+    out.set(key, [o.segment, type, o.lane]);
+  }
+  return [...out.values()];
 }
 
 /** Teams 0–3 as bits (bit i = team i). Other team numbers throw, like unknown phases. */

@@ -3,6 +3,7 @@ import type { HazardControl } from "../src/admin/admin.js";
 import type { ActiveQuake, BoardQuakeEvent } from "../src/hazards/estimates.js";
 import { ObstacleList } from "../src/hazards/obstacles.js";
 import { Penalties } from "../src/hazards/penalties.js";
+import { BOARD_WAIT_S } from "../src/hazards/estimates.js";
 import { Quakes, zoneCenter } from "../src/hazards/quakes.js";
 import { PLAN } from "./delivery-fakes.js";
 import { FakeBoard, FakeClock, FakeParams, TPS, farPlayers } from "./hazards-fakes.js";
@@ -389,8 +390,22 @@ it("with a board, the admin button sends the vibrate command and starts nothing 
   expect(board.sent).toStrictEqual([{ mask: 15, duty: 0.7, ms: 5000, ramp_ms: 200 }]);
   expect(quakes.active).toBeNull();
   // the motors shake the board, the board reports it, and that event starts the earthquake
+  // with the strength and zone of the button
   expect(quakes.onBoardEvent(hit(6, 4, "motors"))).toBe(true);
-  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 6, radius: 60 });
+  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 7, zone: 4, radius: 70 });
+});
+
+it("a whole-board admin earthquake stays whole-board when the motors answer from the middle", () => {
+  const { quakes } = setup();
+  quakes.quake(5, -1);
+  expect(quakes.onBoardEvent(hit(5, 4, "motors"))).toBe(true);
+  expect(quakes.active).toMatchObject({ source: "motors", zone: -1, radius: 360 });
+});
+
+it("a motor event without a waiting admin button uses its own strength and zone", () => {
+  const { quakes } = setup();
+  expect(quakes.onBoardEvent(hit(6, 2, "motors"))).toBe(true);
+  expect(quakes.active).toMatchObject({ source: "motors", magnitude: 6, zone: 2 });
 });
 
 it("the vibrate command uses the motor of a corner zone, and all four motors elsewhere", () => {
@@ -469,6 +484,49 @@ it("the same events give the same earthquake every time", () => {
     return { q: quakes.active, falls: quakes.takeFalls(), o: obstacles.items, v: obstacles.version };
   };
   expect(once()).toStrictEqual(once());
+});
+
+// ---- K11: the board took the command but sends no event ----
+
+it("when the board sends no event in BOARD_WAIT_S, the admin button's earthquake starts anyway", () => {
+  const { quakes, obstacles, players } = setup();
+  players[1] = { x: 260, z: 250, fallen: false };
+  expect(quakes.quake(7, 4)).toStrictEqual({ ok: true });
+  const wait = Math.round(BOARD_WAIT_S * TPS);
+  run(quakes, obstacles, wait - 1);
+  expect(quakes.active).toBeNull();
+  run(quakes, obstacles, 1);
+  expect(quakes.active).toMatchObject({ source: "admin", magnitude: 7, zone: 4, radius: 70 });
+  expect(quakes.takeFalls()).toStrictEqual([1]);
+});
+
+it("a board event in time starts the earthquake once; no second one after the wait", () => {
+  const { quakes, obstacles } = setup();
+  quakes.quake(7, 4);
+  run(quakes, obstacles, 5);
+  expect(quakes.onBoardEvent(hit(7, 4, "motors"))).toBe(true);
+  const started = quakes.active;
+  run(quakes, obstacles, Math.round(BOARD_WAIT_S * TPS) + 5);
+  expect(quakes.active).toBe(started);
+});
+
+it("while the board is asked to shake, a second admin button is refused", () => {
+  const { quakes, board } = setup();
+  quakes.quake(7, 4);
+  expect(quakes.quake(5, 2)).toStrictEqual({ ok: false, error: "quake_active" });
+  expect(board.sent).toHaveLength(1);
+});
+
+it("the wait counts only while the game clock runs, and clear() forgets it", () => {
+  const { quakes, obstacles, clock } = setup();
+  quakes.quake(7, 4);
+  clock.clockRunning = false;
+  run(quakes, obstacles, 200);
+  expect(quakes.active).toBeNull();
+  quakes.clear();
+  clock.clockRunning = true;
+  run(quakes, obstacles, 200);
+  expect(quakes.active).toBeNull();
 });
 
 // ---- the motorcycles shake first and fall near the end (quake.fall_at) ----

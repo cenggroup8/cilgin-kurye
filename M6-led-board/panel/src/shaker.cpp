@@ -14,17 +14,20 @@ bool on = false, pwmOk = false;
 float maxPower = 1.0f;
 float current = 0;
 uint32_t testStart = 0, testLength = 0;
+uint32_t cmdStart = 0, cmdLength = 0, cmdRamp = 0;
+float cmdDuty = 0;
 
 void write(float d) {
   current = d;
   if (pwmOk) ledcWrite(kPin, uint32_t(lroundf(d * ((1u << PWM_BITS) - 1))));
 }
 
-float envelope(uint32_t age, uint32_t length) {
+float envelope(uint32_t age, uint32_t length, uint32_t ramp = RAMP_MS) {
+  if (ramp == 0) return 1.0f;
   const uint32_t left = length - age;
   float env = 1.0f;
-  if (age < RAMP_MS) env = float(age) / RAMP_MS;
-  if (left < RAMP_MS) env = fminf(env, float(left) / RAMP_MS);
+  if (age < ramp) env = float(age) / ramp;
+  if (left < ramp) env = fminf(env, float(left) / ramp);
   return env;
 }
 
@@ -67,6 +70,7 @@ void setEnabled(bool v) {
   on = v;
   if (!on) {
     testLength = 0;
+    cmdLength = 0;
     write(0);
   }
 }
@@ -81,6 +85,15 @@ void test(uint32_t now, uint32_t ms) {
   if (!ms) write(0);
 }
 
+void command(uint32_t now, float duty, uint32_t ms, uint32_t rampMs) {
+  cmdStart = now;
+  cmdLength = ms;
+  cmdDuty = constrain(duty, 0.0f, 1.0f);
+  cmdRamp = min(rampMs, ms / 2);
+}
+
+void stopCommand() { cmdLength = 0; }
+
 void update(uint32_t now, bool active, uint32_t age, uint32_t length, float mag) {
   // Test, anahtardan bağımsız çalışır.
   if (testLength) {
@@ -90,6 +103,15 @@ void update(uint32_t now, bool active, uint32_t age, uint32_t length, float mag)
       return;
     }
     testLength = 0;
+  }
+  // Sunucunun komutu: yalnız anahtar açıkken.
+  if (cmdLength) {
+    const uint32_t t = now - cmdStart;
+    if (t < cmdLength) {
+      write(on ? maxPower * cmdDuty * envelope(t, cmdLength, cmdRamp) : 0);
+      return;
+    }
+    cmdLength = 0;
   }
   if (!on || !active || age >= length) {
     write(0);

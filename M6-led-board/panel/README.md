@@ -1,8 +1,8 @@
 # Tahta paneli
 
 ESP32 tek başına çalışır: kendi Wi-Fi ağını kurar, panel sayfasını sunar, animasyonları
-kendisi oynatır. Sunucuya, internete ya da başka bir modüle ihtiyaç yoktur. Oyun programı
-değildir; LED tahtasını göstermek ve denemek içindir. `../firmware` değişmez, bu klasör
+kendisi oynatır. Sunucuya, internete ya da başka bir modüle ihtiyaç yoktur. **Sunucu modunda**
+(aşağıda) ayrıca oyun sunucusuna bağlanır ve gerçek oyunu gösterir (I10, #165). `../firmware` değişmez, bu klasör
 kendi başına derlenir. Kesilmemiş 6 + 6 şeritli tahta içindir (zincir A GPIO16, zincir B
 GPIO17).
 
@@ -42,6 +42,40 @@ sol alt (güneybatı) köşe sayar. Sağ üste vurunca nokta sol altta çıkıyo
   yeni vuruş en yakın 4 kaydın ağırlıklı ortalamasına konur.
 - "Vuruşta deprem" açıkken vuruş, bulunan yerden ve gücüyle LED depremini başlatır.
 - Seri port: `vurus` komutu iki sensörün anlık değerlerini yazar; her vuruş da yazılır.
+
+## Sunucu modu (oyun sunucusuna bağlanma)
+
+Gösterim sekmesi, "Oyun sunucusu" bölümü:
+
+1. **Wi-Fi ve sunucu adresi:** sunucunun çalıştığı bilgisayarın bağlı olduğu Wi-Fi'ın adı ve
+   şifresi, istersen yedek sunucu adresi (bilgisayarın IP'si). "Kaydet ve bağlan". Flaşta kalır.
+   Tahtanın kendi ağı (`CilginKurye-Tahta`) açık kalır; panel ondan da açılır.
+2. **Sunucu modu: açık.** Tahta sunucuyu ağda kendisi bulur (UDP yayını, port 47100), bulamazsa
+   5 sn sonra yedek adresi dener. Bulana kadar LED'lerde "aranıyor" görünümü vardır. Açılışta da
+   açık kalır; başka bir gösterim modu seçince kapanır.
+
+Sunucu modunda:
+- LED'ler sunucunun gönderdiği oyunu ekibin çizim koduyla (`src/team/led`) gösterir.
+  Parlaklık admin panelindeki `board.brightness`'tır.
+- Tahtaya vuruş sunucuya deprem olayı olarak gider (güç, bölge, yer, güven); deprem
+  sunucudan gelen durumla LED'lere gelir. Panelin kendi depremi başlamaz.
+- Admin panelinden deprem verilince sunucu titreşim komutu gönderir: motorlar (anahtar
+  açıksa) komutun gücü ve süresiyle döner, tahta "motor" olayını hemen sunucuya bildirir ve
+  deprem oyunda başlar. Anahtar kapalıysa motorlar dönmez ama olay yine gider.
+- Sunucu bağlantısı koparsa motorlar hemen durur, tahta yeniden arar.
+- Saniyede bir durum raporu (kare hızı, Wi-Fi gücü, akım, bellek, eksik sensör) ve saniyede
+  10 sarsıntı örneği (admin'in sismik grafiği) gider.
+
+Bağlantı kodu ekibin M6-1 kodunun kopyasıdır: `src/team/link` = `../firmware/src/link`
+(77240d7). Orada değişirse buraya da kopyalanmalı.
+
+Seri port: `wifi <ad> <şifre>` (yalnız ad: şifresiz ağ), `sunucu ac`, `sunucu kapa`,
+`sunucu yedek <ip>`; `durum` sunucu bağlantısını da yazar.
+
+Sunucu tarafı: `server/` (`npm start`, `BOARD_PORT` varsayılan 47100).
+
+**Tahta yoksa:** `sim/` aynı kodu bilgisayarda çalıştırıp tahtayı tarayıcıda gösterir
+(sanal tahta, `sim/README.md`).
 
 ## Titreşim motorları
 

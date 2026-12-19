@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { encode } from "@msgpack/msgpack";
-import { NetClient, type NetEvent } from "../../src/net/client.ts";
+import { NetClient, type NetEvent, type SocketLike } from "../../src/net/client.ts";
 import { memoryStore, type KeyValueStore } from "../../src/net/storage.ts";
 import { ContractServer, waitFor } from "./contract-server.ts";
 
@@ -170,6 +170,23 @@ describe("coming back (done criteria of #45)", () => {
     await waitFor(() => c.stats.statesIn > 0);
   });
 
+  it("a delay longer than the silence limit costs one new link, then the player drives on", async () => {
+    const { c } = client(memoryStore(), { firstMessageMs: 2500 });
+    c.hello("p", server.code);
+    await connected(c);
+    const player = c.player!.player;
+    const links = c.stats.links;
+    server.delayMs = 1200; // the limit is 600
+    await waitFor(() => c.connection === "reconnecting");
+    await connected(c);
+    const states = c.stats.statesIn;
+    await waitFor(() => c.stats.statesIn > states + 60); // 2 s of states
+    assert.equal(c.connection, "connected");
+    assert.equal(c.stats.links, links + 1);
+    assert.equal(c.player?.player, player);
+    assert.ok(c.sendControl({ seq: 1, throttle: 1, brake: 0, steer: 0 }));
+  });
+
   it("a Find me pressed while the link is down goes out when it comes back", async () => {
     const { c } = client();
     c.hello("p", server.code);
@@ -200,6 +217,96 @@ describe("coming back (done criteria of #45)", () => {
     // The new server did not know the player, so the client asked for its team again.
     await waitFor(() => server.messages("join").some((r) => r.msg.team === 3));
     await waitFor(() => c.player?.team === 3);
+  });
+});
+
+describe("how long a link may be silent", () => {
+  /** A client with a hand-driven clock and sockets. */
+  function byHand() {
+    let now = 0;
+    const timers = new Map<number, { at: number; every: number | null; fn: () => void }>();
+    let id = 0;
+    const sockets: SocketLike[] = [];
+    const add = (fn: () => void, ms: number, every: number | null) => (timers.set(++id, { at: now + ms, every, fn }), id);
+    const c = new NetClient({
+      url: "ws://x/ws", store: memoryStore(), now: () => now,
+      timers: {
+        setTimeout: (fn, ms) => add(fn, ms, null), clearTimeout: (t) => void timers.delete(t as number),
+        setInterval: (fn, ms) => add(fn, ms, ms), clearInterval: (t) => void timers.delete(t as number),
+      },
+      openSocket: () => {
+        const s: SocketLike = { binaryType: "", readyState: 1, send() {}, close() {}, onopen: null, onmessage: null, onclose: null, onerror: null };
+        sockets.push(s);
+        return s;
+      },
+    });
+    const wait = (ms: number) => {
+      for (const end = now + ms; now < end;) {
+        now += 100;
+        for (const [k, t] of [...timers]) {
+          if (t.at > now || !timers.has(k)) continue;
+          if (t.every === null) timers.delete(k);
+          else t.at += t.every;
+          t.fn();
+        }
+      }
+    };
+    const hear = () => sockets.at(-1)!.onmessage!({ data: encode({ t: "welcome", player: 0, returning: false }) });
+    c.hello("p", "123456");
+    return { c, sockets, wait, hear, open: () => sockets.at(-1)!.onopen!({}) };
+  }
+
+  it("a link that does not open is given up after 3 s", () => {
+    const t = byHand();
+    t.wait(4000);
+    assert.equal(t.c.stats.links, 2);
+  });
+
+  it("an open link may wait for the biggest delay and jitter, but not for ever", () => {
+    const t = byHand();
+    t.open();
+    t.wait(15_000);
+    assert.equal(t.c.stats.links, 1);
+    t.hear();
+    assert.equal(t.c.connection, "connected");
+
+    const dead = byHand();
+    dead.open();
+    dead.wait(19_000);
+    assert.equal(dead.c.stats.links, 2);
+  });
+
+  it("jitter: after a late welcome the next message may be late too; later 3 s count again", () => {
+    const t = byHand();
+    t.open();
+    t.wait(5000);
+    t.hear();
+    t.wait(9000);
+    assert.equal(t.c.connection, "connected");
+    t.hear();
+    t.wait(5000);
+    assert.equal(t.c.connection, "reconnecting");
+  });
+
+  it("after a fast welcome a dead Wi-Fi is still noticed after 3 s", () => {
+    const t = byHand();
+    t.open();
+    t.wait(100);
+    t.hear();
+    t.wait(2500);
+    assert.equal(t.c.connection, "connected");
+    t.wait(1500);
+    assert.equal(t.c.connection, "reconnecting");
+  });
+
+  it("wake() closes the try that still waits", () => {
+    const t = byHand();
+    t.wait(4000); // the second try is open
+    let closed = false;
+    t.sockets[1]!.close = () => void (closed = true);
+    t.c.wake();
+    assert.ok(closed);
+    assert.equal(t.sockets.length, 3);
   });
 });
 

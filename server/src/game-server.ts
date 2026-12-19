@@ -224,6 +224,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
       port: opts.boardPort,
       host: opts.boardHost,
       plan: cityPlanVersion(opts.paths?.cityPlanFile ?? DEFAULT_PATHS.cityPlanFile),
+      stores: [...adminParts.plan.stores].sort((a, b) => a.team - b.team).map((s) => s.pickup),
       brightness: paramStart("board.brightness"),
       maxMa: paramStart("board.max_ma"),
       netem,

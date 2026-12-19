@@ -49,6 +49,9 @@ it("in the lobby the board shows only the players who joined, not the empty plac
   const s = emu.states.at(-1)!.d as S;
   expect(s.ph).toBe(0);
   expect(s.p.map((p) => p.slice(0, 4))).toEqual([[0, 2, 0, 1]]); // player 0, team 2, light, in game
+  // Waits at the purple store (18, 482 m), not at (0, 0): the blue corner.
+  expect(s.p[0]![4]).toBeCloseTo(18 / 500, 2);
+  expect(s.p[0]![5]).toBeCloseTo(482 / 500, 2);
 });
 
 it("a hit on the board starts the earthquake in M1 and reaches the admin and the phones", async ({ onTestFinished }) => {
@@ -107,7 +110,7 @@ it("the board link follows the shared network settings, so the admin's board.* v
   const netem = new NetemSettings();
   netem.setParam("board.down.delay_ms", 400);
   const board = await startBoard({ board() {} }, new InputQueue(), new Match(), {
-    port: 0, host: "127.0.0.1", plan: "0.3.0", brightness: 0.5, maxMa: 8000, netem,
+    port: 0, host: "127.0.0.1", plan: "0.3.0", stores: [], brightness: 0.5, maxMa: 8000, netem,
   });
   onTestFinished(() => board.close());
   const emu = new BoardEmu({ host: "127.0.0.1", port: board.listenPort });

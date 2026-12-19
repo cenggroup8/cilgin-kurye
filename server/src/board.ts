@@ -41,6 +41,8 @@ export interface BoardOptions {
   host?: string;
   /** Version of the city plan (city_plan.json `version`); the board compares it with its own. */
   plan: string;
+  /** The store of each team (index = team), metres: the players wait there before the game. */
+  stores: readonly { x: number; z: number }[];
   /** Start values of `board.brightness` and `board.max_ma`. */
   brightness: number;
   maxMa: number;
@@ -89,7 +91,7 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
 
   const hook: PostTickHook = {
     afterTick(w) {
-      const state = buildBoardState(w);
+      const state = buildBoardState(w, opts.stores);
       link.setWorldState({ ...state, winners: w.phase === "ended" ? match.winners : undefined });
     },
   };

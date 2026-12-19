@@ -87,6 +87,25 @@ describe("buildBoardState", () => {
     expect(bs.players.map(p => p.no)).toEqual([0, 2]);
   });
 
+  it("before the game the players are at the store of their team, in the game at their pose", () => {
+    const stores = [{ x: 18, z: 18 }, { x: 482, z: 18 }, { x: 18, z: 482 }, { x: 482, z: 482 }];
+    const world = createInitialWorld();
+    Object.assign(world.players[0]!, { name: "Ali", connected: true, isBot: false, team: 3 });
+    const place = () => {
+      const { x, z } = buildBoardState(world, stores).players[0]!;
+      return { x, z };
+    };
+    for (const phase of ["lobby", "countdown"] as const) {
+      world.phase = phase;
+      expect(place()).toEqual({ x: 482, z: 482 });
+    }
+    Object.assign(world.poses[0]!, { x: 100, z: 200 });
+    for (const phase of ["playing", "paused", "ended"] as const) {
+      world.phase = phase;
+      expect(place()).toEqual({ x: 100, z: 200 });
+    }
+  });
+
   it("maps obstacles to board format", () => {
     const world = createInitialWorld();
     world.obstacles.push({

@@ -80,7 +80,13 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
   let nextId = 1;
 
   http.on("upgrade", (req, socket, head) => {
-    const path = new URL(req.url ?? "/", "http://localhost").pathname;
+    // Some addresses ("//") are not a URL and throw. Here nobody catches it, so it would stop the server.
+    let path: string;
+    try {
+      path = new URL(req.url ?? "/", "http://localhost").pathname;
+    } catch {
+      return socket.destroy();
+    }
     const role = path === "/ws" ? "player" : path === "/ws/admin" ? "admin" : null;
     if (!role) return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => accept(ws, role));

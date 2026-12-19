@@ -18,6 +18,8 @@ export class ContractServer {
   port = 0;
   /** When false the server sends nothing (a link that looks alive but is dead). */
   talking = true;
+  /** Every message to the phones waits this long, also the welcome (the network emulator of M2-4). */
+  delayMs = 0;
   private http: Server | null = null;
   private wss: WebSocketServer | null = null;
   private slots = new Map<string, Slot>();
@@ -74,6 +76,7 @@ export class ContractServer {
     this.lastControl.clear();
     this.received.length = 0;
     this.talking = true;
+    this.delayMs = 0;
   }
 
   get url(): string {
@@ -156,7 +159,7 @@ export class ContractServer {
     if (!this.talking) return;
     const players = [...this.slots.values()].map((sl) => ({ index: sl.player, connected: sl.link !== null, control: { seq: this.lastControl.get(sl.player) ?? 0 } }));
     const bytes = encode({ t: "state", seq: this.tick, s: { phase: "playing", players } });
-    for (const [ws, s] of this.links) if (s && ws.readyState === ws.OPEN) ws.send(bytes);
+    for (const [ws, s] of this.links) if (s) this.deliver(ws, bytes);
   }
 
   private pingAll(): void {
@@ -165,7 +168,15 @@ export class ContractServer {
   }
 
   private send(ws: WebSocket, m: unknown): void {
-    if (ws.readyState === ws.OPEN) ws.send(encode(m));
+    this.deliver(ws, encode(m));
+  }
+
+  private deliver(ws: WebSocket, bytes: Uint8Array): void {
+    const now = () => {
+      if (ws.readyState === ws.OPEN) ws.send(bytes);
+    };
+    if (this.delayMs > 0) setTimeout(now, this.delayMs);
+    else now();
   }
 }
 

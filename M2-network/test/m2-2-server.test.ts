@@ -14,10 +14,12 @@ afterEach(async () => {
   stack = undefined;
 });
 
+/** A phone with a team that M1 accepted, so it may drive. */
 async function phoneLink(s: CheckedStack, key: string): Promise<TestLink> {
   const link = await TestLink.open(s.server.port);
   const w = await link.hello(key, s.server.gameCode.value);
   expect(w.t).toBe("welcome");
+  expect(s.server.answerJoin({ playerKey: key, ok: true, team: 0 })).toBe(true);
   return link;
 }
 
@@ -179,10 +181,12 @@ describe("M2-2 in the server", () => {
     ws.send(JSON.stringify({ t: "hello", key: "json", name: "j", code: stack.server.gameCode.value }));
     await waitFor(() => (got.length > 0 ? true : undefined));
     expect(got[0]).toMatchObject({ t: "welcome" });
+    stack.server.answerJoin({ playerKey: "json", ok: true, team: 0 });
     ws.send(JSON.stringify(control(1)));
     ws.send(JSON.stringify(control(2, { steer: 3 })));
-    await waitFor(() => (got.length > 1 ? true : undefined));
-    expect(got[1]).toEqual({ t: "error", reason: "out_of_range", ref: "control" });
+    await waitFor(() => (got.length > 2 ? true : undefined));
+    expect(got[1]).toMatchObject({ t: "joined", team: 0 });
+    expect(got[2]).toEqual({ t: "error", reason: "out_of_range", ref: "control" });
     expect(stack.tick().controls).toHaveLength(1);
     ws.close();
   });

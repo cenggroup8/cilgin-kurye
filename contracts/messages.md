@@ -37,7 +37,8 @@ out; if it is there, it must be the player number of this link, or the message g
 `not_your_player`. The server always uses the player number of the link, never the one in
 the message. A control whose `seq` is not bigger than the last one of this link is old or
 repeated and is dropped without an answer. A new link (after a reload) starts again from
-the first `seq` it sends.
+the first `seq` it sends. Before the first `joined` of a player, `control` and `find_me` get
+`unexpected`: the player has no motorcycle yet, and a bot may ride with the same number.
 
 ## Server → phone
 
@@ -101,7 +102,7 @@ its answer comes back as `reply`.
 | `not_your_player` | A control names another player |
 | `too_big` | The message is bigger than the size limit of the link |
 | `too_many` | The link sent more than its limit per second. Sent at most once per second |
-| `unexpected` | A message that is not allowed now, for example a second `hello` |
+| `unexpected` | A message that is not allowed now, for example a second `hello`, or a `control` before the team is accepted |
 | `bad_hello`, `bad_code`, `full` | The hello was refused; the link is then closed with code 4003 (M2-1) |
 | `bad_join` | The join was refused |
 

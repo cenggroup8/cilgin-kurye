@@ -104,7 +104,11 @@ export class SessionRegistry {
   answerJoin(a: { playerKey: string; ok: boolean; team?: number }): { connId: number; playerNo: number } | undefined {
     const slot = this.slots.get(a.playerKey);
     if (!slot) return undefined;
-    if (a.ok) slot.team = a.team;
+    if (a.ok) {
+      slot.team = a.team;
+      const session = slot.connId === null ? undefined : this.sessions.get(slot.connId);
+      if (session) session.team = a.team;
+    }
     return slot.connId === null ? undefined : { connId: slot.connId, playerNo: slot.playerNo };
   }
 
@@ -155,6 +159,7 @@ export class SessionRegistry {
   private bind(session: Session, slot: Slot): void {
     session.playerKey = slot.playerKey;
     session.playerNo = slot.playerNo;
+    session.team = slot.team;
     session.name = slot.name;
   }
 

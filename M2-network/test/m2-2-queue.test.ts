@@ -8,7 +8,7 @@ import { InputQueue } from "../src/queue/inputQueue.js";
 import type { Session } from "../src/session/types.js";
 
 function phone(playerNo: number): Session {
-  return { connId: 10 + playerNo, role: "player", playerKey: `key-${playerNo}`, playerNo, name: "p", lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 };
+  return { connId: 10 + playerNo, role: "player", playerKey: `key-${playerNo}`, playerNo, team: 1, name: "p", lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 };
 }
 
 describe("input queue", () => {

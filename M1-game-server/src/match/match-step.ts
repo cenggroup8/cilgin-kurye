@@ -22,6 +22,11 @@ export class RealMatchStep implements MatchStep {
 
   constructor(readonly match: Match = new Match()) {}
 
+  /** The countdown of a new game started in the last tick (not a countdown after a pause). */
+  get newGame(): boolean {
+    return this.lastEvents.some((e) => e.type === "phase" && e.from === "lobby" && e.to === "countdown");
+  }
+
   update(world: WorldState, input: TickInput, _rng: SeededRng): void {
     // Answers of this tick only; the server sends them after the tick.
     world.joinAnswers = [];

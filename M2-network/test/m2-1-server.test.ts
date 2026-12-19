@@ -1,3 +1,4 @@
+import { connect } from "node:net";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +42,37 @@ afterEach(async () => {
 });
 
 const get = (path: string) => fetch(`http://127.0.0.1:${server.port}${path}`);
+
+/** Sends a request with this exact address (fetch and ws clean it first) and gives the answer. */
+function rawRequest(target: string, headers: string[] = []): Promise<string> {
+  return new Promise((ok, fail) => {
+    const socket = connect(server.port, "127.0.0.1", () => {
+      socket.write([`GET ${target} HTTP/1.1`, "Host: 127.0.0.1", ...headers, "", ""].join("\r\n"));
+    });
+    let answer = "";
+    socket.on("data", (d) => (answer += d));
+    socket.on("close", () => ok(answer));
+    socket.on("error", fail);
+  });
+}
+
+const UPGRADE = [
+  "Connection: Upgrade", "Upgrade: websocket", "Sec-WebSocket-Version: 13", "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+];
+
+describe("addresses that are not a URL", () => {
+  it("a WebSocket request with such an address is closed, and the server goes on", async () => {
+    for (const target of ["//", "http://["]) expect(await rawRequest(target, UPGRADE)).toBe("");
+    const p = await phone();
+    expect((await p.hello("key-a", server.gameCode.value)).t).toBe("welcome");
+  });
+
+  it("a page request with such an address gets 400", async () => {
+    for (const target of ["//", "/%"]) {
+      expect(await rawRequest(target, ["Connection: close"])).toMatch(/^HTTP\/1\.1 400 /);
+    }
+  });
+});
 
 describe("web server and join", () => {
   it("serves the phone and admin pages, the models and the city plan", async () => {

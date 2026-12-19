@@ -63,8 +63,14 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
   if (req.method !== "GET" && req.method !== "HEAD") {
     return send(res, 405, "text/plain", "method not allowed");
   }
-  const url = new URL(req.url ?? "/", "http://localhost");
-  const path = decodeURIComponent(url.pathname);
+  let url: URL;
+  let path: string;
+  try {
+    url = new URL(req.url ?? "/", "http://localhost");
+    path = decodeURIComponent(url.pathname);
+  } catch {
+    return send(res, 400, "text/plain", "bad address"); // for example "//" or "/%"
+  }
   const { paths, gameCode } = opts;
   const link = () => joinUrl(opts.publicHost, opts.publicPort(), gameCode.value);
 

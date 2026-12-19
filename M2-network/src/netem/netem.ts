@@ -56,6 +56,8 @@ export class NetemQueue<T> {
   private readonly random: () => number;
   private lastAt = -Infinity;
   private waiting = 0;
+  /** Ordered queues: the messages that wait, oldest first. */
+  private readonly line: T[] = [];
 
   constructor(
     private readonly deliver: (msg: T) => void,
@@ -85,10 +87,13 @@ export class NetemQueue<T> {
     if (this.opts.ordered) at = Math.max(at, this.lastAt);
     this.lastAt = at;
     this.waiting++;
+    if (this.opts.ordered) this.line.push(msg);
     this.scheduler.after(at - now, () => {
       this.waiting--;
       this.stats.delivered++;
-      this.deliver(msg);
+      // Timers for the same moment may fire in any order (Node keeps one list per length), so in
+      // an ordered queue each timer hands on the oldest message that waits, not its own.
+      this.deliver(this.opts.ordered ? this.line.shift()! : msg);
     });
   }
 }

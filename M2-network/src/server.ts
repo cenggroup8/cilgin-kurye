@@ -5,6 +5,7 @@ import { GameCode } from "./http/gameCode.js";
 import { createHttpServer, type StaticPaths } from "./http/httpServer.js";
 import { joinUrl, lanAddress } from "./http/joinInfo.js";
 import { Codec } from "./codec/codec.js";
+import { NetemSettings } from "./netem/netem.js";
 import { SessionRegistry } from "./session/registry.js";
 import type { JoinAnswer, PlayerEvents, Session } from "./session/types.js";
 import { attachWebSockets } from "./session/wsServer.js";
@@ -35,6 +36,11 @@ export interface M2Options {
   admit?: (session: Session, bytes: number) => boolean;
   /** Also take JSON text from a link (readable form, development only). Default: `M2_READABLE=1`. */
   readable?: boolean;
+  /**
+   * M2-4 network emulator settings. Give the same object to `BoardLink` so one
+   * `setParam` serves the phones and the board. Default: a new, empty one.
+   */
+  netem?: NetemSettings;
 }
 
 export interface M2Server {
@@ -51,6 +57,13 @@ export interface M2Server {
   buffered(connId: number): number;
   /** M1's answer to a join: the phone gets `joined` or `bad_join` (see `JoinAnswer`). */
   answerJoin(a: JoinAnswer): boolean;
+  /** Delay, jitter and loss of each phone link (M2-4); `net.<p>.<up|down>.*`. */
+  netem: NetemSettings;
+  /**
+   * An admin parameter with owner M2 (M1-5 passes it on). False when the name is not
+   * a network queue value.
+   */
+  setParam(name: string, value: number): boolean;
   close(): Promise<void>;
 }
 
@@ -68,7 +81,8 @@ export async function startM2Server(opts: M2Options): Promise<M2Server> {
     publicPort: () => port,
   });
   const codec = new Codec({ readable: opts.readable ?? process.env.M2_READABLE === "1" });
-  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec });
+  const netem = opts.netem ?? new NetemSettings();
+  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec, netem });
 
   await new Promise<void>((ok, fail) => {
     http.once("error", fail);
@@ -86,6 +100,8 @@ export async function startM2Server(opts: M2Options): Promise<M2Server> {
     sendRaw: ws.sendRaw,
     buffered: ws.buffered,
     answerJoin: ws.answerJoin,
+    netem,
+    setParam: (name, value) => netem.setParam(name, value),
     close: () =>
       new Promise((ok) => {
         ws.close();

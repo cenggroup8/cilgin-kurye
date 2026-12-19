@@ -13,7 +13,6 @@ import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/wor
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
-import type { NetemSettings } from "../../M2-network/src/netem/netem.js";
 
 // One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
 const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
@@ -47,8 +46,6 @@ export function createAdmin(
   world: WorldState,
   /** A line for the event log (I2). */
   log: (message: string) => void = () => {},
-  /** The M2-4 network emulator of the phone links (owner M2 parameters). */
-  netem?: NetemSettings,
   /** The LED board for M1-4 (I10); without it the admin earthquake starts at once. */
   boardPort: BoardPort = { connected: false, vibrate: () => false },
   /** The LED board for M1-5: the parameters of M6; null: no board link, they are refused. */
@@ -66,16 +63,14 @@ export function createAdmin(
     hazards: hazards.control,
     network: server,
     // M3Adapter reads the registry every tick (readParams), so the sink only has to exist.
-    // M2: delay, jitter and loss of the phone links and the board link (M2-4 network emulator).
+    // M2: delay, jitter and loss of the phone links and the board link (M2-4 emulator, `server.netem`).
     // M6: brightness and current limit of the LED board, only with a board link.
     sinks: {
+      M2: (name, value) => {
+        if (!server.setParam(name, value)) board?.sink(name, value); // `board.state_hz`
+      },
       M3: () => {},
       M4: hub.netParam,
-      ...(netem ? {
-        M2: (name: string, value: number) => {
-          if (!netem.setParam(name, value)) board?.sink(name, value); // `board.state_hz`
-        },
-      } : {}),
       ...(board ? { M6: board.sink } : {}),
     },
   });

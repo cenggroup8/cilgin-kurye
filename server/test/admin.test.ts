@@ -100,3 +100,22 @@ it("passes the network queue values of a phone from the panel to M2 (I8)", async
   await waitFor(() => phone.messages.find(m => m.t === "net"));
   expect(performance.now() - start).toBeGreaterThanOrEqual(135);
 });
+
+it("brings the start values back without a LED board", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1, logDir: false });
+  onTestFinished(() => server.close());
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  const command = async (id: number, name: string, args: Record<string, unknown>) => {
+    panel.send({ t: "cmd", id, name, args });
+    return waitFor(() => panel.messages.find((m) => m.t === "reply" && m.id === id));
+  };
+  panel.send({ t: "params_get" });
+  const start = (await panel.next("params")).list;
+
+  expect((await command(1, "param_set", { name: "game.bots", value: 0 })).ok).toBe(true);
+  expect((await command(2, "param_set", { name: "physics.top_speed_mps", value: 15 })).ok).toBe(true);
+  panel.messages.length = 0;
+  expect(await command(3, "param_reset", {})).toMatchObject({ ok: true });
+  expect((await panel.next("params")).list).toEqual(start);
+});

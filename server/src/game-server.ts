@@ -32,8 +32,6 @@ import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadca
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
-import { NetemQueue, NetemSettings } from "../../M2-network/src/netem/netem.js";
-import type { Session } from "../../M2-network/src/session/types.js";
 
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
@@ -85,70 +83,10 @@ export const standStillM3: M3Proxy = {
   }),
 };
 
-/** Messages that the network emulator may lose: the ones that come again anyway (v2.1 6.5: joins and replies are never lost). */
-const LOSABLE = new Set(["state", "ping", "pong", "control"]);
-
-function losable(msg: unknown): boolean {
-  const t = (msg as { t?: unknown } | null)?.t;
-  return typeof t === "string" && LOSABLE.has(t);
-}
-
-/**
- * The network emulator of M2-4 (`NetemSettings`, `NetemQueue`) on the phone links: what the
- * server sends to a phone goes through its "down" queue, what the phone sends through its "up"
- * queue. The admin sets delay, jitter and loss with `net.<p>.<up|down>.<…>` (owner M2).
- */
-function phoneLinks(netem: NetemSettings) {
-  const links = new Map<number, { up: NetemQueue<() => void>; down: NetemQueue<() => void> }>();
-  const link = (player: number) => {
-    let l = links.get(player);
-    if (!l) {
-      l = {
-        up: new NetemQueue<() => void>((run) => run(), { ordered: true }),
-        down: new NetemQueue<() => void>((run) => run(), { ordered: true }),
-      };
-      netem.bind(player, l);
-      links.set(player, l);
-    }
-    return l;
-  };
-  const playerOf = (server: M2Server, connId: number): number | undefined => {
-    const s = server.registry.get(connId);
-    return s?.role === "player" ? s.playerNo : undefined;
-  };
-  return {
-    /** The M2 server as the broadcaster sees it: sending to a phone goes through the down queue. */
-    wrap(server: M2Server): M2Server {
-      return {
-        ...server,
-        send(connId, msg) {
-          const p = playerOf(server, connId);
-          if (p === undefined) return server.send(connId, msg);
-          link(p).down.push(() => server.send(connId, msg), losable(msg));
-        },
-        sendRaw(connId, bytes) {
-          const p = playerOf(server, connId);
-          if (p === undefined) return server.sendRaw(connId, bytes);
-          link(p).down.push(() => server.sendRaw(connId, bytes), true); // encoded game states
-        },
-      };
-    },
-    /** A message from a phone goes through its up queue before M2-2 reads it. */
-    inbound(on: (session: Session, msg: unknown, bytes: number) => void) {
-      return (session: Session, msg: unknown, bytes: number) => {
-        if (session.role !== "player" || session.playerNo === undefined) return on(session, msg, bytes);
-        link(session.playerNo).up.push(() => on(session, msg, bytes), losable(msg));
-      };
-    },
-  };
-}
-
 export async function startGameServer(opts: GameServerOptions = {}): Promise<GameServer> {
   const queue = new InputQueue();
   let m2: M2Server | undefined;
   let hub: BroadcastHub | undefined;
-  const netem = new NetemSettings();
-  const links = phoneLinks(netem);
 
   const inbound = createInbound({
     queue,
@@ -168,13 +106,14 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     publicHost: opts.publicHost,
     paths: opts.paths,
     events: queue,
-    onMessage: links.inbound(inbound.onMessage),
+    // The M2-4 network emulator of the phone links runs inside M2-1 (net.<p>.<up|down>.*, I8).
+    onMessage: inbound.onMessage,
     admit: inbound.admit,
   });
   const server = m2;
   let admin: ReturnType<typeof createAdmin> | undefined;
   hub = attachBroadcast({
-    server: links.wrap(server),
+    server,
     gameCode: () => server.gameCode.value,
     // Twice per second, after each ping round: ping, jitter and frame rate of every phone go
     // to M1, which sends them to the panel with its other metrics (v2.1 M2 5.3, M1 5.3; I7, #162).
@@ -187,7 +126,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const log = new GameLog({ seed, dir: opts.logDir, onEvent: (e) => h.event(e.message) });
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  admin = createAdmin(server, h, queue, match, world, (message) => log.add(message), netem);
+  admin = createAdmin(server, h, queue, match, world, (message) => log.add(message));
   const matchStep = new RealMatchStep(match);
   const m3 = opts.m3 ?? new M3Adapter({
     plan: JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8")) as M3Plan,

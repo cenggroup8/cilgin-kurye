@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { Codec } from "../codec/codec.js";
 import { PHONE_IN, checkFields } from "../codec/schema.js";
+import { NetemQueue, type NetemSettings, type Scheduler } from "../netem/netem.js";
 import type { SessionRegistry } from "./registry.js";
 import { TEAM_COLORS, type JoinAnswer, type Session } from "./types.js";
 
@@ -17,6 +18,11 @@ import { TEAM_COLORS, type JoinAnswer, type Session } from "./types.js";
  *
  * A join goes to M1 as a request. M1 answers with `answerJoin`, and only then the phone gets
  * `joined` (or `bad_join`).
+ *
+ * With `netem` every phone link gets an up and a down queue of the M2-4 network emulator,
+ * bound to its player number after the hello (`net.<p>.<up|down>.*`). Without settings the
+ * queues hand every message on at once, so nothing changes. Loss is used only on `control`
+ * (up) and `state` (down), as contracts/messages.md says. Admin links are never delayed.
  */
 export const CLOSE = {
   adminReplaced: 4001,
@@ -34,6 +40,18 @@ export interface WsOptions {
   admit?: (session: Session, bytes: number) => boolean;
   /** M2-2 codec. Default: MessagePack only. With `readable` a link may also speak JSON text. */
   codec?: Codec;
+  /** M2-4 network emulator settings for the phone links. Default: none, messages go at once. */
+  netem?: NetemSettings;
+  /** Clock and random numbers of the emulator queues (tests). */
+  netemScheduler?: Scheduler;
+  netemRandom?: () => number;
+}
+
+/** Emulator queues of one phone link. */
+interface PhoneQueues {
+  up: NetemQueue<{ buf: Buffer; isBinary: boolean }>;
+  down: NetemQueue<Uint8Array | string>;
+  unbind?: () => void;
 }
 
 export interface WsHandle {
@@ -58,6 +76,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
   const codec = opts.codec ?? new Codec();
   /** Links that sent JSON text (readable form) get their answers as JSON text too. */
   const jsonLinks = new Set<number>();
+  const phones = new Map<number, PhoneQueues>();
   let nextId = 1;
 
   http.on("upgrade", (req, socket, head) => {
@@ -69,12 +88,43 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
 
   function send(connId: number, msg: unknown): void {
     const ws = links.get(connId);
-    if (ws && ws.readyState === ws.OPEN) ws.send(codec.encode(msg, jsonLinks.has(connId) ? "json" : "msgpack"));
+    if (!ws || ws.readyState !== ws.OPEN) return;
+    const data = codec.encode(msg, jsonLinks.has(connId) ? "json" : "msgpack");
+    const q = phones.get(connId);
+    if (q) q.down.push(data, isType(msg, "state"));
+    else ws.send(data);
   }
 
+  /** M2-3 sends only the game state this way, so on a phone link it may be lost. */
   function sendRaw(connId: number, bytes: Uint8Array): void {
     const ws = links.get(connId);
-    if (ws && ws.readyState === ws.OPEN) ws.send(bytes);
+    if (!ws || ws.readyState !== ws.OPEN) return;
+    const q = phones.get(connId);
+    if (q) q.down.push(bytes, true);
+    else ws.send(bytes);
+  }
+
+  function phoneQueues(connId: number, ws: WebSocket, handle: (buf: Buffer, isBinary: boolean) => void): PhoneQueues {
+    const options = { ordered: true, scheduler: opts.netemScheduler, random: opts.netemRandom };
+    return {
+      up: new NetemQueue(({ buf, isBinary }) => handle(buf, isBinary), options),
+      // A message that waited may find the link closed or replaced: then it is gone, like on a real network.
+      down: new NetemQueue((data) => {
+        if (links.get(connId) === ws && ws.readyState === ws.OPEN) ws.send(data);
+      }, options),
+    };
+  }
+
+  /** Only a control may be lost on the way up. The type is read only when loss is set. */
+  function droppableUp(q: PhoneQueues, buf: Buffer, isBinary: boolean): boolean {
+    if (q.up.settings.lossPct <= 0) return false;
+    const d = codec.decode(buf, !isBinary);
+    return d.ok && isType(d.msg, "control");
+  }
+
+  function forget(connId: number): void {
+    phones.get(connId)?.unbind?.();
+    phones.delete(connId);
   }
 
   function buffered(connId: number): number {
@@ -100,6 +150,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     const ws = links.get(connId);
     links.delete(connId);
     jsonLinks.delete(connId);
+    forget(connId);
     ws?.close(code, reason);
   }
 
@@ -113,8 +164,18 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     const { replacedAdmin } = registry.open(connId, role);
     if (replacedAdmin !== undefined) drop(replacedAdmin, CLOSE.adminReplaced, "replaced by a new admin login");
 
+    // M2-4: a phone link goes through the emulator queues; they follow the player number
+    // from the hello on. Without settings they hand every message on at once.
+    const q = role === "player" && opts.netem ? phoneQueues(connId, ws, handle) : undefined;
+    if (q) phones.set(connId, q);
+
     ws.on("message", (data: RawData, isBinary: boolean) => {
       const buf = Buffer.isBuffer(data) ? data : Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data);
+      if (q) q.up.push({ buf, isBinary }, droppableUp(q, buf, isBinary));
+      else handle(buf, isBinary);
+    });
+
+    function handle(buf: Buffer, isBinary: boolean): void {
       const bytes = buf.length;
       const session = registry.get(connId);
       if (!session) return;
@@ -139,12 +200,13 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
         return;
       }
       opts.onMessage?.(session, msg, bytes);
-    });
+    }
 
     ws.on("close", () => {
       if (links.get(connId) === ws) {
         links.delete(connId);
         jsonLinks.delete(connId);
+        forget(connId);
       }
       registry.close(connId);
     });
@@ -162,6 +224,12 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
       return drop(connId, CLOSE.rejected, r.reason);
     }
     if (r.replacedConnId !== undefined) drop(r.replacedConnId, CLOSE.playerReplaced, "same player opened elsewhere");
+    // From now on the link has the delay, jitter and loss of its player number.
+    const q = phones.get(connId);
+    if (q && opts.netem) {
+      q.unbind?.();
+      q.unbind = opts.netem.bind(r.playerNo, q);
+    }
     send(connId, { t: "welcome", player: r.playerNo, returning: r.returning });
     // A player that comes back (reload, lost link) learns its team again without a new join.
     if (r.team !== undefined) joined(connId, r.playerNo, r.team);
@@ -175,6 +243,7 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
     close() {
       for (const ws of links.values()) ws.terminate();
       links.clear();
+      for (const connId of [...phones.keys()]) forget(connId);
       wss.close();
     },
   };

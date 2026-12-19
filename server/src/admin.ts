@@ -12,7 +12,6 @@ import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/wor
 import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
 import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
-import type { NetemSettings } from "../../M2-network/src/netem/netem.js";
 
 // One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
 const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
@@ -46,8 +45,6 @@ export function createAdmin(
   world: WorldState,
   /** A line for the event log (I2). */
   log: (message: string) => void = () => {},
-  /** The M2-4 network emulator of the phone links (owner M2 parameters). */
-  netem?: NetemSettings,
 ) {
   const params = new ParamRegistry(PARAMS);
   const hazards = createHazards({
@@ -61,8 +58,9 @@ export function createAdmin(
     hazards: hazards.control,
     network: server,
     // M3Adapter reads the registry every tick (readParams), so the sink only has to exist.
-    // M2: delay, jitter and loss of every phone link (M2-4 network emulator, see `phoneLinks`).
-    sinks: { M3: () => {}, M4: hub.netParam, ...(netem ? { M2: (name: string, value: number) => void netem.setParam(name, value) } : {}) },
+    // M2: delay, jitter and loss of every phone link (M2-4 emulator inside M2-1, net.<p>.up/down.*).
+    // The board.* queue values land in the same settings (server.netem) for the board link (I10).
+    sinks: { M2: (name, value) => { server.setParam(name, value); }, M3: () => {}, M4: hub.netParam },
   });
   hub.params(params.list().map(row => ({ ...row })));
 

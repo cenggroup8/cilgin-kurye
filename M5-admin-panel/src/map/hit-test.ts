@@ -77,3 +77,25 @@ export function hitTest(wx: number, wz: number): HitResult | null {
     worldZ: wz,
   };
 }
+
+/** Where along a segment (0 at node A, 1 at node B) a world point is, by its projection on the road. Clamped. */
+export function posOnSegment(segmentId: number, wx: number, wz: number): number {
+  const seg = SEGMENTS.find((s) => s.id === segmentId);
+  if (!seg) return 0;
+  const raw = seg.dir === 'EW' ? (wx - seg.ax) / SEGMENT_LENGTH : (wz - seg.az) / SEGMENT_LENGTH;
+  return clamp01(raw);
+}
+
+/** The longest obstacle the admin can draw (metres, as M1 checks it) and the shortest drag that counts as a drag. */
+export const MAX_DRAW_LENGTH_M = 90;
+export const MIN_DRAG_M = 4;
+
+/** Middle and length of a dragged stretch. A drag shorter than `MIN_DRAG_M` is a click: no length. */
+export function spanOf(from: number, to: number): { pos: number; length?: number } {
+  const metres = Math.min(MAX_DRAW_LENGTH_M, Math.abs(to - from) * SEGMENT_LENGTH);
+  if (metres < MIN_DRAG_M) return { pos: from };
+  const middle = (from + to) / 2;
+  // A stretch longer than the limit is cut around the start of the press, towards where the mouse is.
+  const pos = Math.abs(to - from) * SEGMENT_LENGTH > MAX_DRAW_LENGTH_M ? from + Math.sign(to - from) * (MAX_DRAW_LENGTH_M / SEGMENT_LENGTH) / 2 : middle;
+  return { pos: Math.round(pos * 1000) / 1000, length: Math.round(metres * 10) / 10 };
+}

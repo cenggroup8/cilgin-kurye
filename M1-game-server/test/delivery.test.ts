@@ -195,7 +195,9 @@ describe("Find me", () => {
 describe("the whole delivery cycle", () => {
   /** Players ride to their point and back; returns all events. */
   function play(seed: number, rounds: number) {
-    const { d } = setup(seed);
+    const { d, params } = setup(seed);
+    // Players are moved every tick here, so the queue must never be empty: a package every tick.
+    params.set("game.queue_every_s", 1 / TPS);
     for (let p = 0; p < 8; p++) d.addPlayer(p, Math.floor(p / 2));
     const events: DeliveryEvent[] = [];
     const travel = fakeTravel(POSITIONS);
@@ -234,5 +236,59 @@ describe("the whole delivery cycle", () => {
     const b = play(9, 100);
     expect(a.events).toEqual(b.events);
     expect(a.d.scores()).toEqual(b.d.scores());
+  });
+});
+
+describe("package queue of each team", () => {
+  const S = (seconds: number) => Math.round(seconds * TPS);
+
+  it("starts with 3 of 5 places full and a new package every 30 s", () => {
+    const { d } = setup();
+    d.update(0, [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(0)[0]).toMatchObject({ waiting: 3, size: 5, nextIn_s: 30, delivered: 0, missed: 0, total: 13 });
+    d.update(S(30), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(30)).map((q) => q.waiting)).toEqual([4, 4, 4, 4]);
+  });
+
+  it("a player takes the first package; with an empty queue the player waits for the next one", () => {
+    const { d, params } = setup();
+    params.set("game.queue_start", 1);
+    d.addPlayer(0, 0);
+    d.addPlayer(1, 0);
+    const travel = fakeTravel(POSITIONS);
+    d.update(0, [atStore(0), atStore(1)], travel);
+    expect(d.player(0, 0).hasPackage).toBe(true);
+    expect(d.player(1, 0).hasPackage).toBe(false);
+    expect(d.teamQueues(0)[0]!.waiting).toBe(0);
+    d.update(S(29), [atStore(0), atStore(1)], travel);
+    expect(d.player(1, S(29)).hasPackage).toBe(false);
+    d.update(S(30), [atStore(0), atStore(1)], travel);
+    expect(d.player(1, S(30)).hasPackage).toBe(true);
+    // The other teams have their own queues.
+    expect(d.teamQueues(S(30))[1]!.waiting).toBe(2);
+  });
+
+  it("loses the package that comes to a full queue", () => {
+    const { d } = setup();
+    d.update(0, [], fakeTravel(POSITIONS));
+    d.update(S(120), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(120))[2]).toMatchObject({ waiting: 5, missed: 2, total: 13 });
+  });
+
+  it("counts deliveries, follows the admin's size and starts again after reset", () => {
+    const { d, params } = setup();
+    d.addPlayer(0, 0);
+    const travel = fakeTravel(POSITIONS);
+    d.update(0, [atStore(0)], travel);
+    const pt = POSITIONS.get(d.player(0, 0).candidate!)!;
+    d.update(1, [at(0, pt.x, pt.z)], travel);
+    expect(d.teamQueues(1)[0]!.delivered).toBe(1);
+    params.set("game.queue_size", 1);
+    d.update(2, [], travel);
+    expect(d.teamQueues(2)[0]).toMatchObject({ waiting: 1, size: 1 });
+    d.reset();
+    params.set("game.queue_size", 5);
+    d.update(0, [], travel);
+    expect(d.teamQueues(0)[0]).toMatchObject({ waiting: 3, delivered: 0, missed: 0 });
   });
 });

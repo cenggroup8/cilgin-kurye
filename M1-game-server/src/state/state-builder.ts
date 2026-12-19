@@ -10,6 +10,7 @@ import type {
   PlayerSlot,
   Pose,
   QuakeState,
+  TeamQueueState,
   TeamScore,
 } from "../loop/types.js";
 import type { WorldState } from "./world.js";
@@ -36,6 +37,8 @@ export interface GameState {
   readonly remainingSeconds: number;
   readonly players: readonly Readonly<PlayerState>[];
   readonly scores: readonly Readonly<TeamScore>[];
+  /** Package queue of each team (M1-3); empty outside a game. */
+  readonly queues: readonly Readonly<TeamQueueState>[];
   readonly obstacles: readonly Readonly<ObstacleEntry>[];
   readonly obstacleVersion: number;
   readonly quake: Readonly<QuakeState> | null;
@@ -106,6 +109,7 @@ export function buildGameState(world: Readonly<WorldState>): GameState {
     remainingSeconds,
     players,
     scores: world.scores.map((s) => ({ ...s })),
+    queues: (world.queues ?? []).map((q) => ({ ...q })),
     obstacles: world.obstacles.map((o) => ({ ...o })),
     obstacleVersion: world.obstacleVersion,
     quake: world.quake ? { ...world.quake } : null,

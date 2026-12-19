@@ -45,6 +45,7 @@ function m1Game() {
     obstacleVersion: 3,
     quake: null,
     npcCars: [{ id: 2, x: 55, z: 66, heading: 0, speed: 9, lane: 0, size: 1 }],
+    queues: [{ team: 0, waiting: 2, size: 5, nextInSeconds: 12, delivered: 4, missed: 1, total: 13 }],
   };
 }
 
@@ -57,13 +58,15 @@ describe("M2-3 admin state (AdminState of M5-1, #114)", () => {
       timeLeftSeconds: 296,
       gameCode: "123456",
       players: [
-        { id: 0, team: 0, x: 10, z: 20, fallen: false },
-        { id: 5, team: 2, x: 30, z: 40, fallen: true },
+        { id: 0, team: 0, name: "a", bot: false, connected: true, x: 10, z: 20, fallen: false },
+        { id: 5, team: 2, name: "b", bot: true, connected: true, x: 30, z: 40, fallen: true },
       ],
       npcCars: [{ id: 2, x: 55, z: 66 }],
       obstacles: [{ id: 7, type: "accident", segment: 12, lane: 1, pos: 0.4 }],
       // Only the player with a target; id is the player's index.
       deliveryPoints: [{ id: 0, x: 150, z: 200 }],
+      // The package queue of each team goes as it is.
+      queues: [{ team: 0, waiting: 2, size: 5, nextInSeconds: 12, delivered: 4, missed: 1, total: 13 }],
     });
   });
 

@@ -103,6 +103,8 @@ export const COMMAND_ARGS: Readonly<Record<string, Readonly<Record<string, Field
     segment: SEGMENT,
     lane: { kind: "int", min: 0, max: 4 },
     pos: { kind: "number", min: 0, max: 1 },
+    // Metres along the road, when the admin drew the obstacle long (M1 checks 0–90).
+    length: { kind: "number", min: 0, max: 100, optional: true },
   },
   obstacle_remove: { id: { kind: "int", min: 0, max: INT_MAX } },
   road_close: { segment: SEGMENT },

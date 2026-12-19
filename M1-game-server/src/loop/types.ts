@@ -154,6 +154,8 @@ export interface ObstacleEntry {
   segment: number;
   lane: number;
   pos: number;
+  /** Metres along the road, when the admin drew it long; absent: the usual size of the type. */
+  length?: number;
   endTick: number;
   source: "random" | "admin" | "quake";
 }
@@ -181,6 +183,18 @@ export interface DeliveryState {
 export interface TeamScore {
   team: number;
   score: number;
+}
+
+/** The package queue of a team (M1-3): packages waiting at the store and what came so far. */
+export interface TeamQueueState {
+  team: number;
+  waiting: number;
+  size: number;
+  nextInSeconds: number;
+  delivered: number;
+  missed: number;
+  /** Packages of the whole game. */
+  total: number;
 }
 
 /** M1 → M2: join sonucu, tick bittikten sonra gönderilir. */

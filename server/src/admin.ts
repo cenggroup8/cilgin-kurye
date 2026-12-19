@@ -16,7 +16,36 @@ import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
 // One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
 const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
 
-export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQueue, match: Match, world: WorldState) {
+/** How an accepted admin command reads in the event log. */
+function describeCommand(name: string, args: Record<string, unknown> | undefined): string {
+  const a = args ?? {};
+  switch (name) {
+    case "start": return "Admin oyunu başlattı";
+    case "pause": return "Admin oyunu duraklattı";
+    case "resume": return "Admin oyunu sürdürdü";
+    case "end": return "Admin oyunu bitirdi";
+    case "reset": return "Admin lobiye döndü";
+    case "new_code": return "Admin yeni oyun kodu aldı";
+    case "param_set": return `Parametre: ${String(a.name)} = ${String(a.value)}`;
+    case "param_reset": return "Parametreler başlangıç değerlerine döndü";
+    case "obstacle_add": return `Admin engel ekledi: ${String(a.type)}`;
+    case "obstacle_remove": return `Admin engeli kaldırdı (#${String(a.id)})`;
+    case "road_close": return `Admin yolu kapattı (yol ${String(a.segment)})`;
+    case "obstacle_ahead": return `Admin oyuncu ${Number(a.player) + 1} önüne engel koydu: ${String(a.type)}`;
+    case "quake": return `Admin depremi: güç ${String(a.mag)}, bölge ${a.zone === -1 ? "tüm tahta" : String(a.zone)}`;
+    default: return `Admin komutu: ${name}`;
+  }
+}
+
+export function createAdmin(
+  server: M2Server,
+  hub: BroadcastHub,
+  queue: InputQueue,
+  match: Match,
+  world: WorldState,
+  /** A line for the event log (I2). */
+  log: (message: string) => void = () => {},
+) {
   const params = new ParamRegistry(PARAMS);
   const hazards = createHazards({
     params, plan,
@@ -28,9 +57,10 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
     match: matchControl(match, world),
     hazards: hazards.control,
     network: server,
-    // M2: delay, jitter and loss of the phone links (net.<p>.up/down.*, M2-4 emulator).
-    // The board.* queue values land in the same settings for BoardLink (I10).
-    sinks: { M2: (name, value) => { server.setParam(name, value); }, M4: hub.netParam },
+    // M3Adapter reads the registry every tick (readParams), so the sink only has to exist.
+    // M2: delay, jitter and loss of every phone link (M2-4 emulator inside M2-1, net.<p>.up/down.*).
+    // The board.* queue values land in the same settings (server.netem) for the board link (I10).
+    sinks: { M2: (name, value) => { server.setParam(name, value); }, M3: () => {}, M4: hub.netParam },
   });
   hub.params(params.list().map(row => ({ ...row })));
 
@@ -50,6 +80,7 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
           metrics.setNetwork(network);
         }
         hub.commandAccepted(command.name, command.args);
+        log(describeCommand(command.name, command.args));
         if (notice) hub.paramChanged(notice.name, notice.value);
         if (params) hub.params(params.list.map(row => ({ ...row })));
       }
@@ -87,7 +118,6 @@ export function createAdmin(server: M2Server, hub: BroadcastHub, queue: InputQue
       ]);
     },
   };
-  /** M2 → M1: network metrics of the phones after each ping round. */
   const network = (list: readonly NetMetric[]) => metrics.setNetwork(list);
   return { handler, hazards, step, feed, network, params, plan };
 }

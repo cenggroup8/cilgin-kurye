@@ -37,6 +37,12 @@ export interface Obstacle {
   lane?: number;
   /** Distance from the start stop line of that edge (metres). Missing = middle of the road. */
   s?: number;
+  /**
+   * Metres along the road when the admin drew the obstacle long (`s` is then its middle): the
+   * length of a puddle, the thickness of a road work block, the number of crashed cars of an accident.
+   * Missing: the usual size of the type.
+   */
+  length?: number;
 }
 
 export interface PlayerPose {

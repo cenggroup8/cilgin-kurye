@@ -57,7 +57,7 @@ export function colliderSurface(world: PhysicsWorld, base: SurfaceProvider = nor
       for (const site of obstacleSites(scene.obstacles, graph)) {
         if (site.type === 'puddle') {
           const width = site.wholeRoad ? PUDDLE_ROAD_WIDTH_M : graph.laneWidth;
-          if (inRectangle(x, y, site, PUDDLE_LENGTH_M, width)) grip = Math.min(grip, params.gripPuddle);
+          if (inRectangle(x, y, site, site.length ?? PUDDLE_LENGTH_M, width)) grip = Math.min(grip, params.gripPuddle);
         } else if (site.type === 'accident') {
           if (Math.hypot(x - site.x, y - site.y) <= ACCIDENT_SLOW_RADIUS_M) {
             speedCap = speedCap === null ? params.accidentSpeed : Math.min(speedCap, params.accidentSpeed);

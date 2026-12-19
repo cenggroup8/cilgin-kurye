@@ -37,13 +37,33 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
     return button;
   });
 
+  // The server sends a state about 30 times a second. A button that is rewritten at that rate
+  // (new text node, new attributes) can lose the finger's press on a phone: the touch starts on
+  // the old text node and ends on a new one, and the click never comes. So only what changed is written.
+  const shown = buttons.map(() => ({ label: "", disabled: null as boolean | null, pressed: "", style: "" }));
+
   function render(): void {
     slots.forEach((slot, index) => {
       const button = buttons[index]!;
-      button.textContent = slot.label;
-      button.disabled = !slot.selectable;
-      button.setAttribute("aria-pressed", slot.mine ? "true" : "false");
-      button.setAttribute("style", `--team-color:${slot.color}`);
+      const last = shown[index]!;
+      if (last.label !== slot.label) {
+        button.textContent = slot.label;
+        last.label = slot.label;
+      }
+      if (last.disabled !== !slot.selectable) {
+        button.disabled = !slot.selectable;
+        last.disabled = !slot.selectable;
+      }
+      const pressed = slot.mine ? "true" : "false";
+      if (last.pressed !== pressed) {
+        button.setAttribute("aria-pressed", pressed);
+        last.pressed = pressed;
+      }
+      const style = `--team-color:${slot.color}`;
+      if (last.style !== style) {
+        button.setAttribute("style", style);
+        last.style = style;
+      }
     });
   }
 

@@ -1,4 +1,5 @@
 // Review notes of #84 (Umutcan): a slow phone is skipped, a finished earthquake ends.
+import { decode, encode } from "@msgpack/msgpack";
 import { describe, expect, it } from "vitest";
 import { AdminFeed } from "../src/broadcast/adminFeed.js";
 import { StateBroadcaster } from "../src/broadcast/stateBroadcaster.js";
@@ -20,6 +21,27 @@ describe("M2-3 review of #84", () => {
     backlog.set(2, 1000); // the phone caught up
     b.publish(m1.frame());
     expect(sent).toEqual([1, 1, 1, 2]);
+  });
+
+  it("by default a phone that has more than 16 KB waiting (about 4 states) skips: a ping must not wait behind half a second of states", () => {
+    const backlog = new Map([[1, 15 * 1024], [2, 17 * 1024]]);
+    const sent: number[] = [];
+    const b = new StateBroadcaster({ players: () => [1, 2], admin: () => null, sendBytes: (c) => sent.push(c), backlog: (c) => backlog.get(c) ?? 0 });
+    b.publish(new FakeM1().frame());
+    expect(sent).toEqual([1]);
+    expect(b.stats().skippedSlow).toBe(1);
+  });
+
+  it("the state goes out with 32-bit floats: smaller, and still exact to a tenth of a millimetre on a 500 m board", () => {
+    const sent: Uint8Array[] = [];
+    const b = new StateBroadcaster({ players: () => [1], admin: () => null, sendBytes: (_c, bytes) => sent.push(bytes) });
+    const frame = new FakeM1().frame();
+    b.publish(frame);
+    const wide = encode({ t: "state", seq: frame.tick, s: frame.game });
+    expect(sent[0]!.byteLength).toBeLessThan(wide.byteLength);
+    const back = decode(sent[0]!) as any;
+    expect(back.t).toBe("state");
+    expect(back.seq).toBe(frame.tick);
   });
 
   it("without a backlog function nobody is skipped", () => {

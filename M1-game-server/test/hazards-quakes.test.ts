@@ -67,7 +67,28 @@ it("a whole-board earthquake (zone −1) covers the whole city, at any strength"
   expect(quakes.quake(0, -1)).toStrictEqual({ ok: true });
   expect(quakes.active).toMatchObject({ centerX: 250, centerZ: 250, radius: 360 });
   expect(quakes.takeFalls()).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7]); // everybody
-  expect(obstacles.items).toHaveLength(60); // every road of the city plan
+  expect(obstacles.items).toHaveLength(0); // nothing yet: the board shakes first
+  // Not every road of the city plan: some are hit, and by different things.
+  const effects = quakes.active!.effects;
+  run(quakes, obstacles, 5 * TPS);
+  expect(obstacles.items.length).toBe(effects.length);
+  expect(effects.length).toBeGreaterThan(0);
+  expect(effects.length).toBeLessThan(60);
+});
+
+it("a strong whole-board earthquake does not close all the roads: the damage is mixed", () => {
+  const { quakes, obstacles, board } = setup();
+  board.connected = false;
+  quakes.quake(10, -1);
+  const effects = quakes.active!.effects;
+  const roadWork = effects.filter((e) => e.type === "road_work");
+  expect(effects.length).toBeGreaterThan(15);
+  expect(effects.length).toBeLessThan(60);
+  expect(roadWork.length).toBeGreaterThan(0);
+  expect(roadWork.length).toBeLessThan(effects.length / 2);
+  expect(new Set(effects.map((e) => e.type))).toStrictEqual(new Set(["road_work", "heavy_traffic", "puddle", "accident"]));
+  expect(new Set(effects.map((e) => e.segment)).size).toBe(effects.length); // one thing on a road
+  expect(obstacles.items).toHaveLength(0);
 });
 
 it("a hand hit, the motors and the admin button with the same strength give the same area", () => {
@@ -137,35 +158,118 @@ it("takeFalls gives each fall once", () => {
   expect(quakes.takeFalls()).toStrictEqual([]);
 });
 
-// ---- roads ----
+// ---- roads: the shaking comes first, the damage later, and not on every road ----
 
-it("the roads whose middle is inside the radius get road work for quake.road_close_s", () => {
-  const { quakes, obstacles } = setup();
-  quakes.onBoardEvent(hit(7, 4)); // radius 70: h_2_2, h_3_2, v_2_2, v_2_3
-  expect(quakes.active?.roads).toStrictEqual([12, 17, 44, 45]);
-  expect(obstacles.items.map((o) => [o.segment, o.type, o.lane, o.source, o.endTick])).toStrictEqual(
-    [12, 17, 44, 45].map((s) => [s, "road_work", 0, "quake", 30 * TPS]),
-  );
-  expect(obstacles.version).toBe(4);
+const NEAR = [12, 17, 44, 45]; // radius 70 round zone 4: h_2_2, h_3_2, v_2_2, v_2_3
+
+it("only roads whose middle is inside the radius can be hit, and only some of them", () => {
+  const { quakes } = setup();
+  quakes.onBoardEvent(hit(10, 4)); // radius 100 m
+  const q = quakes.active!;
+  const inside = (id: number) => {
+    const a = PLAN.nodes.find((n) => n.id === PLAN.segments.find((s) => s.id === id)!.a)!;
+    const b = PLAN.nodes.find((n) => n.id === PLAN.segments.find((s) => s.id === id)!.b)!;
+    return Math.hypot((a.x + b.x) / 2 - q.centerX, (a.z + b.z) / 2 - q.centerZ) <= q.radius;
+  };
+  const candidates = PLAN.segments.filter((s) => inside(s.id)).length;
+  expect(q.roads.every(inside)).toBe(true);
+  expect(q.roads.length).toBeGreaterThan(0);
+  expect(q.roads.length).toBeLessThan(candidates);
+  void NEAR;
 });
 
-it("a smaller radius closes fewer roads, and a road just outside stays open", () => {
+it("nothing appears at the start; the damage appears one by one between 25% and 65% of the earthquake", () => {
+  const { quakes, obstacles, board } = setup();
+  board.connected = false;
+  quakes.quake(8, -1);
+  const effects = quakes.active!.effects;
+  expect(effects.length).toBeGreaterThan(3);
+  expect(obstacles.items).toHaveLength(0);
+  expect(obstacles.version).toBe(0);
+  const length = 5 * TPS;
+  for (const e of effects) {
+    expect(e.tick).toBeGreaterThanOrEqual(Math.round(length * 0.25));
+    expect(e.tick).toBeLessThanOrEqual(Math.round(length * 0.65));
+  }
+  expect(new Set(effects.map((e) => e.tick)).size).toBeGreaterThan(2); // not all in the same tick
+  const counts: number[] = [];
+  for (let t = 0; t < length; t++) {
+    quakes.tick();
+    obstacles.tick();
+    counts.push(obstacles.items.length);
+  }
+  expect(counts[Math.round(length * 0.25) - 2]).toBe(0);
+  expect(counts[length - 1]).toBeGreaterThan(0);
+  // they come one after the other: the count never goes down while the earthquake runs, and rises in steps
+  for (let i = 1; i < counts.length; i++) expect(counts[i]!).toBeGreaterThanOrEqual(counts[i - 1]!);
+  expect(new Set(counts).size).toBeGreaterThan(2);
+  // the shaking is still on after the last damage
+  expect(effects[effects.length - 1]!.tick).toBeLessThan(length - Math.round(length * 0.3));
+});
+
+it("the damage is road work, heavy traffic, a puddle or an accident, on the right lanes, source quake", () => {
+  const { quakes, obstacles, board } = setup();
+  board.connected = false;
+  quakes.quake(10, -1);
+  run(quakes, obstacles, 5 * TPS);
+  const items = obstacles.items;
+  expect(items.length).toBeGreaterThan(10);
+  for (const o of items) {
+    expect(o.source).toBe("quake");
+    expect(["road_work", "heavy_traffic", "puddle", "accident"]).toContain(o.type);
+    if (o.type === "road_work" || o.type === "heavy_traffic") expect(o.lane).toBe(0);
+    else expect([1, 2, 3, 4]).toContain(o.lane);
+    expect(o.pos).toBeGreaterThanOrEqual(0.15);
+    expect(o.pos).toBeLessThanOrEqual(0.85);
+  }
+  expect(new Set(items.map((o) => o.type)).size).toBeGreaterThan(2);
+});
+
+it("the same earthquake in the same game gives the same damage; another zone or strength gives another", () => {
+  const damage = (mag: number, zone: number) => {
+    const { quakes, board } = setup();
+    board.connected = false;
+    quakes.quake(mag, zone);
+    return JSON.stringify(quakes.active!.effects);
+  };
+  expect(damage(10, 4)).toBe(damage(10, 4));
+  expect(damage(10, 4)).not.toBe(damage(9, 4));
+  expect(damage(10, -1)).not.toBe(damage(10, 4));
+});
+
+it("a stronger earthquake hits more roads than a light one", () => {
+  const hits = (mag: number) => {
+    let total = 0;
+    for (let i = 0; i < 20; i++) {
+      const { quakes, board, obstacles } = setup();
+      board.connected = false;
+      run(quakes, obstacles, i * 7); // another start tick gives another seed
+      quakes.quake(mag, -1);
+      total += quakes.active!.effects.length;
+    }
+    return total;
+  };
+  expect(hits(10)).toBeGreaterThan(hits(1) * 1.3);
+});
+
+it("a smaller radius reaches fewer roads, and a road just outside stays whole", () => {
   const { quakes, obstacles } = setup();
   quakes.onBoardEvent(hit(4.99, 4)); // radius 49.9 m: the middles are 50 m away
   expect(quakes.active?.roads).toStrictEqual([]);
+  run(quakes, obstacles, 5 * TPS);
   expect(obstacles.items).toHaveLength(0);
 });
 
-it("a road that is closed already keeps its road work", () => {
-  const { quakes, obstacles } = setup();
-  obstacles.closeRoad(12); // the admin: 30 s, source admin
+it("a road that is closed already keeps its road work (and gets no second one)", () => {
+  const { quakes, obstacles, board } = setup();
+  board.connected = false;
+  for (const id of PLAN.segments.map((s) => s.id)) obstacles.closeRoad(id); // the admin: 30 s, source admin
   run(quakes, obstacles, 10);
-  quakes.onBoardEvent(hit(7, 4));
-  const seg12 = obstacles.items.filter((o) => o.segment === 12);
-  expect(seg12).toHaveLength(1);
-  expect(seg12[0]).toMatchObject({ id: 0, source: "admin", endTick: 30 * TPS });
-  expect(obstacles.items).toHaveLength(4);
-  expect(quakes.active?.roads).toContain(12);
+  quakes.quake(10, -1);
+  run(quakes, obstacles, 5 * TPS);
+  const roadWork = obstacles.items.filter((o) => o.type === "road_work");
+  expect(roadWork).toHaveLength(60);
+  expect(roadWork.every((o) => o.source === "admin")).toBe(true);
 });
 
 it("closeRoad without options works as before; with options it takes the end time and the source", () => {
@@ -178,14 +282,29 @@ it("closeRoad without options works as before; with options it takes the end tim
   ]);
 });
 
-it("the road work of an earthquake ends after quake.road_close_s of game time", () => {
-  const { quakes, obstacles, params } = setup();
+it("the damage goes away one by one, each after about quake.road_close_s from its own start", () => {
+  const { quakes, obstacles, params, board } = setup();
+  board.connected = false;
   params.set("quake.road_close_s", 10);
-  quakes.onBoardEvent(hit(7, 4));
-  run(quakes, obstacles, 10 * TPS - 1);
-  expect(obstacles.items).toHaveLength(4);
-  run(quakes, obstacles, 1);
-  expect(obstacles.items).toHaveLength(0);
+  quakes.quake(8, -1);
+  const effects = quakes.active!.effects;
+  expect(effects.length).toBeGreaterThan(3);
+  for (const e of effects) {
+    expect(e.durationTicks).toBeGreaterThanOrEqual(5 * TPS); // 0.5 × 10 s
+    expect(e.durationTicks).toBeLessThanOrEqual(15 * TPS); // 1.5 × 10 s
+  }
+  const counts: number[] = [];
+  for (let t = 0; t < 5 * TPS + 16 * TPS; t++) {
+    quakes.tick();
+    obstacles.tick();
+    counts.push(obstacles.items.length);
+  }
+  const top = Math.max(...counts);
+  expect(top).toBeGreaterThan(3);
+  expect(counts[5 * TPS - 1]).toBe(top); // all of them are there when the earthquake ends
+  expect(counts[counts.length - 1]).toBe(0); // and all gone 16 s later
+  const steps = new Set(counts.slice(5 * TPS)).size;
+  expect(steps).toBeGreaterThan(2); // they end at different times, not all together
 });
 
 // ---- time ----
@@ -248,7 +367,7 @@ it("a second event during an earthquake is ignored; after the end the next one c
   expect(quakes.onBoardEvent(hit(10, 0, "motors"))).toBe(false);
   expect(quakes.active).toBe(first);
   expect(quakes.takeFalls()).toStrictEqual([]);
-  expect(obstacles.items).toHaveLength(4);
+  expect(quakes.active?.effects).toBe(first?.effects);
   run(quakes, obstacles, 5 * TPS);
   expect(quakes.active).toBeNull();
   expect(quakes.onBoardEvent(hit(10, 0, "motors"))).toBe(true);
@@ -350,4 +469,39 @@ it("the same events give the same earthquake every time", () => {
     return { q: quakes.active, falls: quakes.takeFalls(), o: obstacles.items, v: obstacles.version };
   };
   expect(once()).toStrictEqual(once());
+});
+
+// ---- the motorcycles shake first and fall near the end (quake.fall_at) ----
+
+it("with quake.fall_at 0.8 nobody falls at the start; the players inside fall at 80 % of the earthquake", () => {
+  const { quakes, players, penalties, params, clock, obstacles } = setup();
+  params.set("quake.fall_at", 0.8);
+  clock.clockRunning = true;
+  players[0] = { x: 250, z: 250, fallen: false };
+  quakes.onBoardEvent(hit(7, 4)); // 5 s = 150 ticks, so the fall is at tick 120
+  expect(quakes.takeFalls()).toStrictEqual([]);
+  expect(penalties.players()).toStrictEqual([]);
+  run(quakes, obstacles, 119);
+  expect(quakes.takeFalls()).toStrictEqual([]);
+  run(quakes, obstacles, 1);
+  expect(quakes.takeFalls()).toStrictEqual([0]);
+  expect(quakes.active?.falls).toStrictEqual([0]);
+  expect(penalties.remainingTicks(0)).toBe(3 * TPS);
+  run(quakes, obstacles, 30);
+  expect(quakes.active).toBeNull();
+  expect(quakes.takeFalls()).toStrictEqual([]); // once only
+});
+
+it("only who is inside the area at the moment of the fall falls: riding out of it saves the player", () => {
+  const { quakes, players, params, clock, obstacles } = setup();
+  params.set("quake.fall_at", 0.8);
+  clock.clockRunning = true;
+  players[0] = { x: 250, z: 250, fallen: false };
+  players[1] = { x: 250, z: 250, fallen: false };
+  quakes.onBoardEvent(hit(7, 4));
+  run(quakes, obstacles, 60);
+  players[1] = { x: 400, z: 250, fallen: false }; // 150 m from the centre, the radius is 70 m
+  players[2] = { x: 260, z: 250, fallen: false }; // rode in during the shaking
+  run(quakes, obstacles, 60);
+  expect(quakes.takeFalls()).toStrictEqual([0, 2]);
 });

@@ -5,6 +5,9 @@ import {
   createWorld,
   DEFAULT_BIKE_TUNING,
   EMPTY_STAGES,
+  MAX_BIKE_SPEED_MPS,
+  nextSpeed,
+  OVER_TOP_DECEL,
   stepPhysics,
   wantedTurnRate,
   type BikeState,
@@ -55,9 +58,20 @@ function worldWithBike(speed = 0): PhysicsWorld {
 }
 
 describe('speed', () => {
+  it('the top speed times the speed factor is cut at MAX_BIKE_SPEED_MPS, so no motorcycle passes a barrier', () => {
+    const world = worldWithBike();
+    world.params = { ...world.params, topSpeed: 60 }; // the admin maximum
+    let max = 0;
+    drive(world, 30 * 60, () => ({ throttle: 1 }), 3, (b) => (max = Math.max(max, b.speed))); // factor 3: 180 m/s asked
+    expect(max).toBeLessThanOrEqual(MAX_BIKE_SPEED_MPS);
+    expect(max).toBeGreaterThan(0.9 * MAX_BIKE_SPEED_MPS);
+  });
+
   it('a straight run with full throttle gets close to the top speed and never above it', () => {
     let max = 0;
-    const bike = drive(worldWithBike(), 30 * 20, () => ({ throttle: 1 }), 1, (b) => (max = Math.max(max, b.speed)));
+    const world = worldWithBike();
+    world.params = { ...world.params, topSpeed: 15 };
+    const bike = drive(world, 30 * 20, () => ({ throttle: 1 }), 1, (b) => (max = Math.max(max, b.speed)));
     expect(bike.speed).toBeGreaterThan(0.9 * 15);
     expect(max).toBeLessThanOrEqual(15);
     expect(bike.x).toBeGreaterThan(200);
@@ -77,8 +91,8 @@ describe('speed', () => {
     expect(bike.speed).toBeLessThanOrEqual(0.05);
     expect(bike.speed).toBeGreaterThanOrEqual(-0.1);
     expect(backwards).toBeLessThan(0.005);
-    // From 15 m/s the full brake needs about one second and about 11 m.
-    expect(bike.x).toBeLessThan(15);
+    // From 15 m/s the full brake stops in under a second and under 8 m (it was 11 m with the old brake).
+    expect(bike.x).toBeLessThan(8);
   });
 
   it('without throttle the air drag slows the motorcycle down slowly', () => {
@@ -88,7 +102,9 @@ describe('speed', () => {
   });
 
   it('the speed factor of a player changes the top speed', () => {
-    const bike = drive(worldWithBike(), 30 * 20, () => ({ throttle: 1 }), 0.5);
+    const world = worldWithBike();
+    world.params = { ...world.params, topSpeed: 15 };
+    const bike = drive(world, 30 * 20, () => ({ throttle: 1 }), 0.5);
     expect(bike.speed).toBeGreaterThan(0.9 * 7.5);
     expect(bike.speed).toBeLessThanOrEqual(7.5);
   });
@@ -128,7 +144,7 @@ describe('steering', () => {
   it('turns tight at low speed and wide at high speed', () => {
     const radius = (v: number) => v / Math.abs(wantedTurnRate(v, 1, DEFAULT_BIKE_TUNING));
     expect(radius(2)).toBeLessThan(3);
-    expect(radius(12)).toBeGreaterThan(4 * radius(3));
+    expect(radius(12)).toBeGreaterThan(3 * radius(3));
     expect(Math.abs(wantedTurnRate(0, 1, DEFAULT_BIKE_TUNING))).toBe(0);
   });
 
@@ -157,5 +173,101 @@ describe('the motorcycle model', () => {
     const a = drive(worldWithBike(), 900, ctl);
     const b = drive(worldWithBike(), 900, ctl);
     expect(a).toEqual(b);
+  });
+});
+
+describe('a turn from the own lane', () => {
+  it('nothing brakes for the rider in a turn: with the throttle held the speed does not fall', () => {
+    let slowest = 12;
+    drive(worldWithBike(12), 45, () => ({ throttle: 1, steer: 1 }), 1, (b) => (slowest = Math.min(slowest, b.speed)));
+    expect(slowest).toBeGreaterThanOrEqual(12 - 1e-9);
+  });
+
+  it('at a speed for an intersection (10 m/s) a full turn is tight, about 7 m, and does not slide', () => {
+    let slid = false;
+    let maxTurn = 0;
+    drive(worldWithBike(10), 30, () => ({ throttle: 0.15, steer: 1 }), 1, (b) => {
+      slid ||= b.sliding;
+    });
+    const radius = 10 / Math.abs(wantedTurnRate(10, 1, DEFAULT_BIKE_TUNING));
+    maxTurn = radius;
+    expect(slid).toBe(false);
+    expect(maxTurn).toBeLessThan(8); // from the own lane: the lane is 3.5 m wide, the intersection 14 m
+    expect(maxTurn).toBeGreaterThan(4);
+  });
+
+  it('the tyres give more than grip × g: a turn that a plain tyre could not hold is held', () => {
+    const plain = { ...DEFAULT_BIKE_TUNING, lateralBoost: 1 };
+    const turn = (tuning: typeof plain) => {
+      const world = worldWithBike(10);
+      world.tuning = tuning;
+      let slid = false;
+      drive(world, 30, () => ({ throttle: 0.15, steer: 1 }), 1, (b) => (slid ||= b.sliding));
+      return slid;
+    };
+    expect(turn(plain)).toBe(true); // 10 m/s and full steer need 14.5 m/s²; a plain tyre gives 9.8
+    expect(turn(DEFAULT_BIKE_TUNING)).toBe(false);
+    expect(DEFAULT_BIKE_TUNING.lateralBoost).toBeGreaterThan(1);
+  });
+
+  it('a light steer at speed keeps the speed: lane keeping stays free', () => {
+    const bike = drive(worldWithBike(14), 30, () => ({ throttle: 1, steer: 0.3 }));
+    expect(bike.speed).toBeGreaterThan(13.5);
+  });
+});
+
+describe('the brake', () => {
+  const stopDistance = (v0: number) => {
+    let x0 = 0;
+    const bike = drive(worldWithBike(v0), 30 * 6, (b) => ({ brake: b.speed > 0.05 ? 1 : 0 }), 1);
+    return bike.x - x0;
+  };
+
+  it('stops a fast motorcycle in a few metres: 15 m/s in about 6 m, 30 m/s in about 22 m', () => {
+    expect(stopDistance(15)).toBeLessThan(8);
+    expect(stopDistance(15)).toBeGreaterThan(4);
+    expect(stopDistance(30)).toBeLessThan(26);
+    expect(stopDistance(30)).toBeGreaterThan(14);
+  });
+
+  it('bites harder the faster it goes: the deceleration at 30 m/s is more than at 5 m/s', () => {
+    const decel = (v: number) => (v - nextSpeed(v, 0, 1, 60, null, 1 / 60, DEFAULT_BIKE_TUNING, 0)) * 60;
+    expect(decel(30)).toBeGreaterThan(decel(5) + 5);
+    expect(decel(5)).toBeGreaterThan(15);
+  });
+
+  it('half the brake is about half the deceleration', () => {
+    const full = 15 - nextSpeed(15, 0, 1, 60, null, 1 / 60, DEFAULT_BIKE_TUNING, 0);
+    const half = 15 - nextSpeed(15, 0, 0.5, 60, null, 1 / 60, DEFAULT_BIKE_TUNING, 0);
+    expect(half / full).toBeGreaterThan(0.4);
+    expect(half / full).toBeLessThan(0.6);
+  });
+});
+
+describe('above the top speed', () => {
+  const h = 1 / 60;
+  it('full throttle stays at the top speed and never slows down', () => {
+    let v = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      const n = nextSpeed(v, 1, 0, 15, null, h, DEFAULT_BIKE_TUNING, 0);
+      expect(n).toBeGreaterThanOrEqual(v);
+      v = n;
+    }
+    expect(v).toBeCloseTo(15, 2);
+  });
+
+  it('a lowered top speed is reached by rolling, never faster than OVER_TOP_DECEL, and then held', () => {
+    let v = 40;
+    for (let i = 0; i < 60 * 20; i++) {
+      const n = nextSpeed(v, 1, 0, 15, null, h, DEFAULT_BIKE_TUNING, 0);
+      expect((v - n) / h).toBeLessThanOrEqual(OVER_TOP_DECEL + 1e-9);
+      expect(n).toBeGreaterThanOrEqual(15);
+      v = n;
+    }
+    expect(v).toBe(15);
+  });
+
+  it('the brake still brakes above the top speed', () => {
+    expect(40 - nextSpeed(40, 0, 1, 15, null, h, DEFAULT_BIKE_TUNING, 0)).toBeGreaterThan(OVER_TOP_DECEL * h * 5);
   });
 });

@@ -2,13 +2,14 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
+import { TEAMS } from './screens/lobby-model.ts';
 import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
 export function mountGame(
-  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { replay, presentation }: { replay: boolean; presentation: boolean },
+  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { presentation }: { replay?: boolean; presentation: boolean },
 ) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
@@ -99,7 +100,7 @@ export function mountGame(
       ready = false;
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
-      scene.onShift = () => audio.shift();
+      scene.onShift = (kind) => audio.shift(kind);
       scene.onCrash = (strength) => audio.crash(strength);
       scene.onSplash = (strength) => audio.splash(strength);
       resize();
@@ -118,7 +119,7 @@ export function mountGame(
     frameRate.limit = client.fpsLimit;
     if (scene) {
       scene.targetFps = frameRate.limit ?? 60;
-      scene.topSpeed = predictor?.topSpeed ?? 15;
+      scene.topSpeed = predictor?.ownTopSpeed ?? 35;
     }
     const drawDt = frameRate.frame(now, dt);
     if (!frame || drawDt === null) return;
@@ -137,10 +138,11 @@ export function mountGame(
     const worldPose = pose && { x: pose.x, z: pose.z, headingDeg: pose.heading };
     const drawn = pose && self ? { ...self, ...pose } : null;
     if (scene) {
-      const players = rivals.sample(now / 1000);
+      // Drawn where they are now, like the own motorcycle: see `advance`.
+      const players = advance(rivals.sample(now / 1000));
       if (drawn) players.unshift(drawn);
-      scene.update({ self: self?.id ?? null, players, cars: cars.sample(now / 1000), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
-      if (replay) scene.setDemoDeliveryTarget(frame.hud.hasPackage ? frame.target : null);
+      scene.update({ self: self?.id ?? null, players, cars: advance(cars.sample(now / 1000)), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
+      scene.setTarget(frame.phase === 'playing' ? frame.target : null, frame.hud.hasPackage, frame.hud.myTeam === null ? undefined : TEAMS[frame.hud.myTeam]?.color);
       scene.render();
       client.setFps(frameRate.fps);
       const live = frame.phase === 'playing' && !!drawn;
@@ -152,6 +154,7 @@ export function mountGame(
       frame: frame.hud, selfPose: worldPose, target: frame.target, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
       viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
+      ...(drawn ? { speed: Math.abs(drawn.speed) } : {}),
     });
   }
 
@@ -193,6 +196,7 @@ export function mountGame(
         const lastSeq = client.toLocalSeq(next.lastControl);
         if (!ready || selfId !== self.id) predictor.reset(self.id, self, lastSeq);
         else predictor.onServerState(self, lastSeq);
+        if (next.physics) predictor.setPhysics(next.physics.params, next.physics.speedFactor);
         predictor.setScene({ obstacles: next.obstacles, cars: next.cars, quake: next.quake && { centerX: next.quake.x, centerZ: next.quake.z, radius: next.quake.radius, magnitude: next.quake.magnitude } });
         selfId = self.id;
         ready = true;

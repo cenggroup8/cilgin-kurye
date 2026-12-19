@@ -6,8 +6,9 @@ import {
 } from './city.ts';
 import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
 import type { AdminState } from '../comm/protocol.ts';
-import type { HitResult } from './types.ts';
+import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
+import { MAX_DRAW_LENGTH_M, MIN_DRAG_M } from './hit-test.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
 const BG_COLOR = '#2e4a2e';
@@ -16,7 +17,20 @@ const LANE_DASH = [4, 6];                      // in metres — scaled later
 const LANE_CENTER_COLOR = '#cccc44';
 const LANE_EDGE_COLOR = '#cccccc';
 
+/** What is drawn above the city for the tool in hand. */
+export interface MapOverlay {
+  tool: ToolType['kind'];
+  /** The stretch being dragged, with the colour of the obstacle. */
+  span: DragSpan | null;
+  spanColor: string;
+  /** The players that are in the game, with their names (the empty places of the server are not drawn). */
+  players: ReadonlyMap<number, string>;
+}
+
+const NO_OVERLAY: MapOverlay = { tool: 'none', span: null, spanColor: '#9af1dc', players: new Map() };
+
 export class MapRenderer {
+  private overlay: MapOverlay = NO_OVERLAY;
   private readonly ctx: CanvasRenderingContext2D;
   private dpr = 1;
   private scale = 1;
@@ -41,6 +55,10 @@ export class MapRenderer {
     this.scale = Math.max(0, Math.min(this.canvas.width - pad * 2, this.canvas.height - pad * 2)) / WORLD_SIZE;
     this.ox = (this.canvas.width - WORLD_SIZE * this.scale) / 2;
     this.oz = (this.canvas.height - WORLD_SIZE * this.scale) / 2;
+  }
+
+  setOverlay(overlay: MapOverlay): void {
+    this.overlay = overlay;
   }
 
   /** Convert world metres to canvas pixels. */
@@ -98,7 +116,11 @@ export class MapRenderer {
     // 4. Lane markings remain readable above the earthquake region.
     if (quakeZone !== undefined) this.drawQuakeZone(ctx, quakeZone);
     this.drawLaneMarkings(ctx);
-    if (target) this.drawHoverHighlight(ctx, target);
+    if (target) {
+      if (this.overlay.tool === 'close_road') this.drawHoverHighlight(ctx, target);
+      else if (this.overlay.tool === 'brush' || this.overlay.tool === 'eraser') this.drawCursor(ctx, target);
+    }
+    if (this.overlay.span) this.drawSpan(ctx, this.overlay.span, this.overlay.spanColor);
 
     // 5. Stores
     this.drawStores(ctx);
@@ -115,12 +137,16 @@ export class MapRenderer {
       this.drawRect(ctx, car.x, car.z, 3, 2, '#78909c');
     }
 
-    // 8. Players
+    // 8. Players: only those in the game (the server sends eight places, the empty ones have no name).
+    const pick = this.overlay.tool === 'obstacle_ahead';
     for (const p of state.players) {
+      const name = this.overlay.players.get(p.id);
+      if (name === undefined) continue;
       const color = TEAM_COLORS[p.team] ?? '#ffffff';
       if (p.fallen) {
         this.drawX(ctx, p.x, p.z, 5, '#f44336');
       }
+      if (pick) this.drawPickRing(ctx, p.x, p.z);
       this.drawCircle(ctx, p.x, p.z, 4, color);
       // Player id label
       ctx.fillStyle = '#ffffff';
@@ -128,10 +154,16 @@ export class MapRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(p.id), this.wx(p.x), this.wz(p.z));
+      // The name next to the player, always: who is who on the map.
+      this.drawName(ctx, p.x, p.z, name, pick);
     }
 
     // 9. Obstacle badges stay legible over moving traffic.
     for (const obs of state.obstacles) {
+      if (obs.length !== undefined && obs.length > 0) {
+        const half = obs.length / 2 / SEGMENT_LENGTH;
+        this.drawStretch(ctx, obs.segment, obs.lane, obs.pos - half, obs.pos + half, obstacleAppearance(obs.type).color, 0.55);
+      }
       const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
       this.drawObstacle(ctx, x, z, obs.type);
     }
@@ -268,6 +300,86 @@ export class MapRenderer {
     ctx.strokeStyle = '#9af1dc';
     ctx.lineWidth = this.dpr;
     ctx.strokeRect(left, top, width, height);
+  }
+
+  /** A small ring where the brush will put the obstacle. Not the whole lane: the obstacle is a point or a stretch. */
+  private drawCursor(ctx: CanvasRenderingContext2D, hit: HitResult): void {
+    const { x, z } = segmentToWorld(hit.segment, hit.lane, hit.pos);
+    const px = this.wx(x);
+    const pz = this.wz(z);
+    const r = 6 * this.dpr;
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5 * this.dpr;
+    ctx.beginPath();
+    ctx.arc(px, pz, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(116, 221, 197, .55)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** The stretch of road that the admin is dragging, with its length in metres. */
+  private drawSpan(ctx: CanvasRenderingContext2D, span: DragSpan, color: string): void {
+    this.drawStretch(ctx, span.segment, span.lane, span.from, span.to, color, 0.7);
+    const metres = Math.min(MAX_DRAW_LENGTH_M, Math.abs(span.to - span.from) * SEGMENT_LENGTH);
+    if (metres < MIN_DRAG_M) return;
+    const mid = segmentToWorld(span.segment, span.lane, (span.from + span.to) / 2);
+    ctx.save();
+    ctx.font = `bold ${11 * this.dpr}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const text = `${Math.round(metres)} m`;
+    const px = this.wx(mid.x);
+    const pz = this.wz(mid.z) - 8 * this.dpr;
+    const w = ctx.measureText(text).width + 10 * this.dpr;
+    ctx.fillStyle = '#101820';
+    ctx.fillRect(px - w / 2, pz - 15 * this.dpr, w, 16 * this.dpr);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, px, pz);
+    ctx.restore();
+  }
+
+  /** A thick line along one lane (the whole road: a band as wide as the road) from one position to another. */
+  private drawStretch(ctx: CanvasRenderingContext2D, segment: number, lane: number, from: number, to: number, color: string, alpha: number): void {
+    const a = segmentToWorld(segment, lane, Math.min(1, Math.max(0, Math.min(from, to))));
+    const b = segmentToWorld(segment, lane, Math.min(1, Math.max(0, Math.max(from, to))));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'butt';
+    ctx.lineWidth = this.wLen(lane === 0 ? ROAD_WIDTH : LANE_WIDTH * 0.9);
+    ctx.beginPath();
+    ctx.moveTo(this.wx(a.x), this.wz(a.z));
+    ctx.lineTo(this.wx(b.x), this.wz(b.z));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawPickRing(ctx: CanvasRenderingContext2D, x: number, z: number): void {
+    ctx.save();
+    ctx.strokeStyle = '#ce93d8';
+    ctx.lineWidth = 2 * this.dpr;
+    ctx.setLineDash([4 * this.dpr, 3 * this.dpr]);
+    ctx.beginPath();
+    ctx.arc(this.wx(x), this.wz(z), this.wLen(8), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, emphasis: boolean): void {
+    ctx.save();
+    ctx.font = `${emphasis ? 'bold ' : ''}${(emphasis ? 12 : 10) * this.dpr}px sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const px = this.wx(x) + this.wLen(5.5);
+    const pz = this.wz(z) - this.wLen(5.5);
+    const w = ctx.measureText(name).width + 8 * this.dpr;
+    ctx.fillStyle = 'rgba(16, 24, 32, .78)';
+    ctx.fillRect(px - 3 * this.dpr, pz - 7 * this.dpr, w, 14 * this.dpr);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(name, px + this.dpr, pz);
+    ctx.restore();
   }
 
   // ── Primitive helpers ─────────────────────────────────────────

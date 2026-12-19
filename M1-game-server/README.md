@@ -47,7 +47,7 @@ Node.js 20 or newer.
 npm install
 npm test            # all tests
 npm run demo:match  # M1-2: a scripted match with the real times, printed second by second
-npm run demo:quake  # M1-4: an earthquake in zone 4, who falls, which roads close, second by second
+npm run demo:quake  # M1-4: an earthquake in zone 4, who falls, which roads are hit and when, second by second
 ```
 
 ## M1-2: match and lobby (`src/match/match.ts`)
@@ -80,6 +80,8 @@ Open points for the team:
   stays until reset and the 30 s wait starts with the countdown.
 
 ## M1-4: obstacles, penalties and earthquake in the loop (`src/hazards/`)
+
+**The earthquake in time (TAHMİN).** It starts with the shaking: the board shakes and the players inside the radius fall, but no road is touched. Between 25% and 65% of `quake.duration_s` the damage shows up one road after the other, on a part of the roads whose middle is inside the radius (the chance is higher for a stronger earthquake and near the centre): road work (the road is closed), heavy traffic, a puddle (a broken pipe) or an accident. The shaking goes on to the end. Each damage stays 0.5 to 1.5 × `quake.road_close_s` from the moment it appeared, so after the earthquake they go away one by one. The choice is random but seeded by the earthquake itself, so a replay gives the same damage.
 
 `createHazards({ params, plan, board })` (`hazards-step.ts`) builds the parts of M1-4 (`ObstacleList`,
 `Penalties`, `Quakes`, the random obstacles in `spawner.ts`) and gives the loop what it needs:

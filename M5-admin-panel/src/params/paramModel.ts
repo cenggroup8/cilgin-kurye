@@ -18,7 +18,7 @@ const ROW_LABELS: Readonly<Record<string, string>> = {
 };
 
 const COLUMN_LABELS: Readonly<Record<string, string>> = {
-  rate_per_min: 'Sıklık (/dk)', duration_s: 'Süre (s)', speed_mps: 'Hız sınırı (m/s)', effect: 'Etki (0–1)',
+  rate_per_min: 'Kendiliğinden çıkma (dakikada)', duration_s: 'Yolda kalma (s)', speed_mps: 'Hız sınırı (m/s)', effect: 'Etki (0–1)',
   far_chance: 'Uzak nokta olasılığı', speed_factor: 'Hız çarpanı',
   'up.delay_ms': '↑ Gecikme (ms)', 'up.jitter_ms': '↑ Dalgalanma (ms)', 'up.loss_pct': '↑ Kayıp (%)',
   'down.delay_ms': '↓ Gecikme (ms)', 'down.jitter_ms': '↓ Dalgalanma (ms)', 'down.loss_pct': '↓ Kayıp (%)',
@@ -31,6 +31,9 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'game.delivery_base': 'Teslimat başına temel puan',
   'game.delivery_bonus': 'Tahmini yolculuk süresinin saniye başına ek puanı',
   'game.delivery_radius_m': 'Teslimat alanı yarıçapı (m)',
+  'game.queue_size': 'Bir takımın kuyruğunda bekleyebilecek paket sayısı',
+  'game.queue_start': 'Oyun başında kuyruktaki paket sayısı',
+  'game.queue_every_s': 'Her kuyruğa yeni paket gelme aralığı (s)',
   'physics.top_speed_mps': 'Motosikletin azami hızı (m/s)',
   'physics.grip': 'Normal yolda tutuş',
   'physics.grip_puddle': 'Su birikintisinde tutuş',

@@ -254,6 +254,8 @@ export class NetClient {
         this.retryMs = this.retryMinMs;
         // A new link: the server may have restarted, so the tick numbers can start again.
         this.lastState = -1;
+        // Another page with the same key may have driven since the last link.
+        this.seq.refresh();
         this.setState("connected");
         this.emit({ t: "welcome", player: { ...this.me } });
         // A server that does not know this player any more (it restarted) does not know its

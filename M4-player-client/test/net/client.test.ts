@@ -75,6 +75,34 @@ describe("joining", () => {
   });
 });
 
+describe("two pages with the same key", () => {
+  it("the first page drives again at once after it takes the player back", async () => {
+    const store = memoryStore();
+    const first = client(store).c;
+    first.hello("a", server.code);
+    await connected(first);
+    const player = first.player!.player;
+    const wires = () => server.messages("control").filter((r) => r.player === player).map((r) => r.msg.seq as number);
+    for (let seq = 1; seq <= 10; seq++) first.sendControl({ seq, throttle: 1, brake: 0, steer: 0 });
+    await waitFor(() => wires().length === 10);
+
+    const second = client(store).c;
+    second.hello("a", server.code);
+    await connected(second);
+    await waitFor(() => first.connection === "replaced");
+    for (let seq = 1; seq <= 200; seq++) second.sendControl({ seq, throttle: 1, brake: 0, steer: 0 });
+    await waitFor(() => wires().length === 210);
+
+    first.hello("a", server.code);
+    await connected(first);
+    first.sendControl({ seq: 11, throttle: 0, brake: 1, steer: 0 });
+    await waitFor(() => wires().length === 211);
+    const all = wires();
+    assert.ok(all[210]! > Math.max(...all.slice(0, 210)), "the server takes the first control");
+    assert.equal(first.toLocalSeq(all[210]!), 11);
+  });
+});
+
 describe("in the game", () => {
   it("gives every state once, in order, and answers pings", async () => {
     const { c, events } = client();

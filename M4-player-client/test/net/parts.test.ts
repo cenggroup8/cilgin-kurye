@@ -62,6 +62,27 @@ describe("control numbers across a reload", () => {
     assert.ok(second.toLocal(last) <= 0);
   });
 
+  it("a page that comes back after another page goes on above the numbers of that page", () => {
+    const store = memoryStore();
+    const first = new SeqOffset(store, "k");
+    for (let n = 1; n <= 10; n++) first.toWire(n);
+    const second = new SeqOffset(store, "k");
+    let last = 0;
+    for (let n = 1; n <= 300; n++) last = second.toWire(n);
+    first.refresh();
+    assert.ok(first.toWire(11) > last);
+    assert.equal(first.toLocal(first.toWire(12)), 12);
+    assert.ok(first.toLocal(last) <= 0, "a number of the other page is not one of this page");
+  });
+
+  it("a new link without another page keeps the numbering", () => {
+    const seq = new SeqOffset(memoryStore(), "k");
+    const sent = seq.toWire(40);
+    seq.refresh();
+    assert.equal(seq.toLocal(sent), 40);
+    assert.equal(seq.toWire(41), sent + 1);
+  });
+
   it("keys do not share numbers", () => {
     const store = memoryStore();
     new SeqOffset(store, "a").toWire(100);

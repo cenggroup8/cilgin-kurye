@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Kalibrasyonu</title>
+<!--
+  LED calibration for a board of 6 horizontal and 6 vertical uncut WS2812B strips on two chains.
+  Talks to tools/led_calibration/firmware over Web Serial (Chrome or Edge). Without a board it
+  runs on a simulated one. The result is a JSON file and a C++ header for the board program.
+-->
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #666a70; --line: #d9d7d2;
+  --accent: #0b6bcb; --accent-ink: #ffffff; --warn: #a15c00; --bad: #b3261e; --good: #1f7a3a;
+  --board: #16181c; --chip: #eef0f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --panel: #1b1d20; --ink: #ecedee; --muted: #9da3aa; --line: #2e3136;
+    --accent: #4c9aff; --accent-ink: #0b0c0e; --warn: #e5a54b; --bad: #ff7b72; --good: #5bc77a;
+    --board: #0b0c0e; --chip: #26292e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+h1 { font-size: 19px; margin: 0; }
+h2 { font-size: 17px; margin: 0 0 8px; }
+h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
+button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { opacity: .5; cursor: default; }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+input[type=number] { width: 78px; }
+textarea { width: 100%; min-height: 180px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+.conn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#status { color: var(--muted); }
+#status.ok { color: var(--good); }
+#status.bad { color: var(--bad); }
+nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; padding: 12px 16px 24px; }
+@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.help { color: var(--muted); margin: 0 0 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid var(--line); }
+tr.active td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+tr.pick { cursor: pointer; }
+.big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 4px 9px; border-radius: 999px; }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.good { color: var(--good); }
+ul.issues { margin: 6px 0; padding-left: 20px; }
+canvas { display: block; width: 100%; background: var(--board); border-radius: 10px; }
+#raw { margin-top: 6px; cursor: crosshair; }
+#log { font: 12px/1.4 ui-monospace, Consolas, monospace; color: var(--muted); margin-top: 8px; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+svg.grid { width: 100%; max-width: 460px; display: block; margin: 6px auto; background: var(--board); border-radius: 10px; }
+svg.grid line { stroke: #3a3f47; stroke-width: 14; stroke-linecap: round; cursor: pointer; }
+svg.grid line.sel { stroke: #e0a400; }
+svg.grid line.bad { stroke: #6b2620; }
+svg.grid circle { fill: #8a9099; cursor: pointer; }
+svg.grid circle.sel { fill: #ffffff; }
+svg.grid text { fill: #8a9099; font-size: 15px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+.settings { display: grid; grid-template-columns: auto auto; gap: 6px 10px; align-items: center; justify-content: start; margin-top: 8px; }
+kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LED kalibrasyonu</h1>
+  <div class="conn">
+    <button id="connect" class="primary">ESP32'ye bağlan</button>
+    <button id="simulate">Simülasyon</button>
+    <button id="disconnect" hidden>Bağlantıyı kes</button>
+    <span id="status">Bağlı değil</span>
+  </div>
+</header>
+<nav id="steps">
+  <button data-step="1">1. Şerit sınırları</button>
+  <button data-step="2">2. Kesişimler</button>
+  <button data-step="3">3. Dene</button>
+  <button data-step="4">4. Konfigürasyon</button>
+</nav>
+<main>
+  <section class="card" id="panel"></section>
+  <section class="card">
+    <div class="row" style="justify-content: space-between; margin-top: 0">
+      <h2 id="viewTitle" style="margin: 0">Tahta</h2>
+      <select id="viewMode" hidden>
+        <option value="real">Sanal tahta (gerçek dizilim)</option>
+        <option value="map">Kalibrasyona göre</option>
+      </select>
+    </div>
+    <canvas id="board" width="640" height="640"></canvas>
+    <h3>Zincirler, ham sırayla (bir LED'e tıkla: imleç oraya gider)</h3>
+    <canvas id="raw" width="808" height="200"></canvas>
+    <details>
+      <summary>Ayarlar</summary>
+      <div class="settings" id="settings"></div>
+    </details>
+    <div id="log"></div>
+  </section>
+</main>
+<script>
+'use strict';
+
+// ---------------------------------------------------------------------------------------
+// Model
+// ---------------------------------------------------------------------------------------
+
+const MAX = 640;      // LEDs per chain the firmware can hold
+const LINES = 6;      // strips per direction
+const GUESS = 86;     // LEDs per strip, a first guess only
+const STORE = 'ledcal.v1';
+
+const AXIS = ['h', 'v'];  // chain A: horizontal strips, chain B: vertical strips
+const LINE_NAMES = {
+  h: ['Satır 1 (üst)', 'Satır 2', 'Satır 3', 'Satır 4', 'Satır 5', 'Satır 6 (alt)'],
+  v: ['Sütun 1 (sol)', 'Sütun 2', 'Sütun 3', 'Sütun 4', 'Sütun 5', 'Sütun 6 (sağ)'],
+};
+const DIRS = {
+  h: [['east', '→ soldan sağa'], ['west', '← sağdan sola']],
+  v: [['north', '↑ aşağıdan yukarı'], ['south', '↓ yukarıdan aşağı']],
+};
+
+function defaults() {
+  const strips = [];
+  for (let c = 0; c < 2; c++)
+    for (let k = 0; k < LINES; k++)
+      // As wired: both chains start at the bottom left and run as a snake.
+      strips.push(c === 0
+        ? { chain: 0, order: k, line: LINES - 1 - k, dir: k % 2 ? 'west' : 'east', first: null, last: null, cross: null }
+        : { chain: 1, order: k, line: k, dir: k % 2 ? 'south' : 'north', first: null, last: null, cross: null });
+  return { strips, lengths: [600, 600], colorOrder: 'grb', pins: [16, 17], ma: 3000, bright: 0.5 };
+}
+
+function load() {
+  try {
+    const c = JSON.parse(localStorage.getItem(STORE));
+    if (c && Array.isArray(c.strips) && c.strips.length === 12) return Object.assign(defaults(), c);
+  } catch (e) { /* no saved calibration */ }
+  return defaults();
+}
+
+let cfg = load();
+function save() { try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) { /* private window */ } }
+
+const axisOf = s => AXIS[s.chain];
+const forward = s => s.dir === 'east' || s.dir === 'south';   // index grows to east / south
+const count = s => s.first != null && s.last != null && s.last >= s.first ? s.last - s.first + 1 : 0;
+const geoToRaw = (s, j) => forward(s) ? s.first + j : s.last - j;  // j = 0 at the west / north end
+const rawToGeo = (s, i) => forward(s) ? i - s.first : s.last - i;
+const stripOf = (axis, line) => cfg.strips.find(s => axisOf(s) === axis && s.line === line);
+const stripName = s => LINE_NAMES[axisOf(s)][s.line];
+
+function evenCross(s) {
+  const n = count(s);
+  return [0, 1, 2, 3, 4, 5].map(k => geoToRaw(s, Math.round(k * (n - 1) / 5)));
+}
+function crossOf(s) {
+  if (!count(s)) return null;
+  return s.cross && s.cross.length === 6 ? s.cross : evenCross(s);
+}
+
+/** The 60 road segments in the game's numbering: h_r_c = r*5+c, v_r_c = 30+r*6+c. */
+function segments() {
+  const out = [];
+  const add = (name, s, a, b) => {
+    const cr = s && crossOf(s);
+    if (!cr) { out.push({ id: out.length, name, ok: false }); return; }
+    const lo = Math.min(cr[a], cr[b]) + 1, hi = Math.max(cr[a], cr[b]) - 1;
+    out.push({ id: out.length, name, ok: hi >= lo, chain: s.chain, first: lo, count: Math.max(0, hi - lo + 1), reversed: !forward(s) });
+  };
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 5; c++) add(`h_${r}_${c}`, stripOf('h', r), c, c + 1);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) add(`v_${r}_${c}`, stripOf('v', c), r, r + 1);
+  return out;
+}
+
+/** Node r,c: the crossing LED on the row strip (chain A) and on the column strip (chain B). */
+function nodes() {
+  const out = [];
+  for (let r = 0; r < 6; r++) {
+    const row = [];
+    for (let c = 0; c < 6; c++) {
+      const h = stripOf('h', r), v = stripOf('v', c);
+      const ch = h && crossOf(h), cv = v && crossOf(v);
+      row.push({ h: ch ? ch[c] : null, v: cv ? cv[r] : null });
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+/** Crossings grow from west / north along the data direction. */
+function crossInOrder(s) {
+  const g = crossOf(s).map(i => rawToGeo(s, i));
+  return g.every((v, k) => !k || v > g[k - 1]);
+}
+/** Crossings set by their place on the board, but the strip's data direction is the other way. */
+function crossBackwards(s) {
+  if (!count(s) || !s.cross) return false;
+  const g = s.cross.map(i => rawToGeo(s, i));
+  return g.every((v, k) => !k || v < g[k - 1]);
+}
+const FLIP = { east: 'west', west: 'east', north: 'south', south: 'north' };
+/** Turns every strip whose crossings run backwards; the crossings stay where they are. */
+function fixDirections() {
+  const turned = cfg.strips.filter(crossBackwards);
+  for (const s of turned) s.dir = FLIP[s.dir];
+  return turned.length;
+}
+
+function issues() {
+  const list = [];
+  for (let c = 0; c < 2; c++) {
+    const name = c ? 'B (dikey)' : 'A (yatay)';
+    const st = cfg.strips.filter(s => s.chain === c).sort((a, b) => a.order - b.order);
+    st.forEach((s, k) => {
+      if (!count(s)) { list.push(`Zincir ${name}, şerit ${k + 1}: ilk ya da son LED eksik.`); return; }
+      const prev = st[k - 1];
+      if (prev && count(prev) && s.first <= prev.last) list.push(`Zincir ${name}: şerit ${k + 1}, şerit ${k}'in içine başlıyor.`);
+      if (s.last >= cfg.lengths[c]) list.push(`Zincir ${name}, şerit ${k + 1}: son LED zincir uzunluğunu (${cfg.lengths[c]}) aşıyor.`);
+      const cr = crossOf(s);
+      if (!s.cross) list.push(`${stripName(s)}: kesişimler ayarlanmadı (eşit aralık varsayıldı).`);
+      if (cr.some(i => i < s.first || i > s.last)) list.push(`${stripName(s)}: bir kesişim şeridin dışında.`);
+      if (crossBackwards(s)) list.push(`${stripName(s)}: kesişimler veri yönünün tersine sıralı, veri yönü büyük ihtimalle ters ("Yönleri kesişimlere göre düzelt").`);
+      else if (!crossInOrder(s)) list.push(`${stripName(s)}: kesişimler sırasız.`);
+    });
+    const lines = st.map(s => s.line);
+    if (new Set(lines).size !== 6) list.push(`Zincir ${name}: iki şerit aynı ${c ? 'sütunda' : 'satırda'}.`);
+  }
+  return list;
+}
+
+// ---------------------------------------------------------------------------------------
+// Export
+// ---------------------------------------------------------------------------------------
+
+function exportJson() {
+  const segs = segments(), nds = nodes();
+  return JSON.stringify({
+    format: 'cilgin-kurye-led-calibration',
+    version: 1,
+    created: new Date().toISOString(),
+    board: '6 horizontal + 6 vertical uncut WS2812B strips, two chains',
+    colorOrder: cfg.colorOrder,
+    pins: cfg.pins,
+    chains: [0, 1].map(c => ({ name: 'AB'[c], axis: AXIS[c], leds: chainLeds(c) })),
+    rules: {
+      line: 'h: row 0 (north) .. 5 (south); v: column 0 (west) .. 5 (east)',
+      dir: 'direction in which the chain index grows on the strip',
+      cross: 'chain index of the LED at node k, k from west (h) or north (v)',
+      segment: 'LEDs between two crossings; h_r_c = r*5+c, v_r_c = 30+r*6+c; reversed: index grows from node b to node a',
+    },
+    strips: cfg.strips.map(s => ({ chain: s.chain, order: s.order, axis: axisOf(s), line: s.line, dir: s.dir, first: s.first, last: s.last, cross: crossOf(s) })),
+    segments: segs.map(s => s.ok ? { id: s.id, name: s.name, chain: s.chain, first: s.first, count: s.count, reversed: s.reversed } : { id: s.id, name: s.name, missing: true }),
+    nodes: nds,
+  }, null, 2);
+}
+
+function chainLeds(c) {
+  const ends = cfg.strips.filter(s => s.chain === c && count(s)).map(s => s.last + 1);
+  return ends.length ? Math.max(...ends) : 0;
+}
+
+function exportCpp() {
+  const bad = issues().filter(t => !t.includes('varsayıldı'));
+  const strip = s => {
+    const cr = crossOf(s) || [0, 0, 0, 0, 0, 0];
+    return `    {${s.chain}, ${s.first ?? 0}, ${s.last ?? 0}, ${!forward(s)}, {${cr.join(', ')}}},  // ${axisOf(s)}${s.line}`;
+  };
+  const rows = [0, 1, 2, 3, 4, 5].map(r => stripOf('h', r));
+  const cols = [0, 1, 2, 3, 4, 5].map(c => stripOf('v', c));
+  const segs = segments().map(s => s.ok
+    ? `    {${s.chain}, ${s.first}, ${s.count}, ${s.reversed}},  // ${s.id} ${s.name}`
+    : `    {0, 0, 0, false},  // ${s.id} ${s.name}: MISSING`);
+  const nds = nodes().map(row => '    {' + row.map(n => `{${n.h ?? 0}, ${n.v ?? 0}}`).join(', ') + '},');
+  return [
+    '// LED calibration of the uncut 6x6 board, made with tools/led_calibration.',
+    `// ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Colour order ${cfg.colorOrder}, chain A on GPIO${cfg.pins[0]}, chain B on GPIO${cfg.pins[1]}.`,
+    ...(bad.length ? ['// WARNING: the calibration is not complete:', ...bad.map(t => '//   ' + t)] : []),
+    '#pragma once',
+    '#include <cstdint>',
+    '',
+    'namespace calib {',
+    '',
+    `constexpr uint16_t kChainLeds[2] = {${chainLeds(0)}, ${chainLeds(1)}};  // LEDs to send on chain A and B`,
+    '',
+    '/** One strip: LEDs first..last of its chain; cross[k] is the LED at node k (from west / north). */',
+    'struct Strip {',
+    '  uint8_t chain;    // 0 = A (horizontal), 1 = B (vertical)',
+    '  uint16_t first, last;',
+    '  bool reversed;    // true: the index grows to the west (rows) or to the north (columns)',
+    '  uint16_t cross[6];',
+    '};',
+    '',
+    '/** Rows from north to south. */',
+    'constexpr Strip kRows[6] = {', ...rows.map(strip), '};',
+    '',
+    '/** Columns from west to east. */',
+    'constexpr Strip kCols[6] = {', ...cols.map(strip), '};',
+    '',
+    '/** The LEDs between two crossings. Numbering as in contracts/city_plan.json:',
+    ' *  h_r_c = r * 5 + c, v_r_c = 30 + r * 6 + c. Node a is west / north. */',
+    'struct Segment {',
+    '  uint8_t chain;',
+    '  uint16_t first;   // lowest chain index of the segment',
+    '  uint8_t count;',
+    '  bool reversed;    // true: the index grows from node b to node a',
+    '};',
+    '',
+    'constexpr Segment kSegments[60] = {', ...segs, '};',
+    '',
+    '/** Node [row][column]: the LED of the row strip (chain A) and of the column strip (chain B). */',
+    'struct Node {',
+    '  uint16_t h, v;',
+    '};',
+    '',
+    'constexpr Node kNodes[6][6] = {', ...nds, '};',
+    '',
+    '/** Chain index of the LED nearest to place t on segment s (0 at node a, 1 at node b). */',
+    'inline uint16_t ledOnSegment(uint8_t s, float t) {',
+    '  const Segment& g = kSegments[s];',
+    '  if (t < 0) t = 0;',
+    '  if (t > 1) t = 1;',
+    '  const uint16_t k = uint16_t(t * (g.count - 1) + 0.5f);',
+    '  return g.reversed ? g.first + g.count - 1 - k : g.first + k;',
+    '}',
+    '',
+    '}  // namespace calib',
+    '',
+  ].join('\n');
+}
+
+// ---------------------------------------------------------------------------------------
+// Simulated board: what the real LEDs would show, for trying the tool without a board
+// ---------------------------------------------------------------------------------------
+
+const sim = (() => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const strips = [];
+  const start = [0, 0];
+  const d = defaults();
+  for (const s of d.strips) {
+    const n = GUESS + [0, 1, -1, 0, 0, 1, -1, 0, 1, 0, 0, -1][strips.length];
+    const t = Object.assign({}, s, { first: start[s.chain], last: start[s.chain] + n - 1 });
+    start[s.chain] += n;
+    t.crossGeo = [0, 1, 2, 3, 4, 5].map(k => Math.min(n - 1, Math.max(0, Math.round(k * (n - 1) / 5 + (k && k < 5 ? Math.round(rnd() * 2 - 1) : 0)))));
+    strips.push(t);
+  }
+  return { strips, frame: [new Uint8Array(MAX * 3), new Uint8Array(MAX * 3)] };
+})();
+
+class SimLink {
+  constructor() { this.name = 'Simülasyon'; }
+  async frame(lines) {
+    for (const line of lines) {
+      const w = line.split(' ');
+      const f = sim.frame;
+      if (w[0] === 'c') { f[0].fill(0); f[1].fill(0); }
+      else if (w[0] === 'p') { const [c, i, r, g, b] = w.slice(1).map(Number); f[c].set([r, g, b], i * 3); }
+      else if (w[0] === 'f') { const [c, a, z, r, g, b] = w.slice(1).map(Number); for (let i = a; i <= z; i++) f[c].set([r, g, b], i * 3); }
+    }
+    await new Promise(r => setTimeout(r, 15));
+  }
+  async close() {}
+}
+
+// ---------------------------------------------------------------------------------------
+// Serial link to the firmware
+// ---------------------------------------------------------------------------------------
+
+class SerialLink {
+  constructor(port) { this.port = port; this.waiters = []; this.name = 'ESP32'; this.dead = false; }
+
+  async open() {
+    await this.port.open({ baudRate: 115200, bufferSize: 8192 });
+    // DTR and RTS low: the ESP32 runs (they drive EN and GPIO0 on the DevKit).
+    try { await this.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* not supported */ }
+    this.writer = this.port.writable.getWriter();
+    this.reading = this.readLoop();
+  }
+
+  async readLoop() {
+    const dec = new TextDecoder();
+    let buf = '';
+    this.reader = this.port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let n;
+        while ((n = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, n).replace(/\r$/, '');
+          buf = buf.slice(n + 1);
+          this.onLine(line);
+        }
+      }
+    } catch (e) {
+      if (!this.closing) log('Seri port okunamadı: ' + e.message);
+    } finally {
+      this.dead = true;
+      try { this.reader.releaseLock(); } catch (e) { /* already released */ }
+    }
+  }
+
+  onLine(line) {
+    if (line.startsWith('hata')) log('ESP32: ' + line);
+    const i = this.waiters.findIndex(w => w.match(line));
+    if (i >= 0) this.waiters.splice(i, 1)[0].resolve(line);
+  }
+
+  waitFor(match, ms) {
+    return new Promise((resolve, reject) => {
+      const w = { match, resolve };
+      this.waiters.push(w);
+      setTimeout(() => {
+        const i = this.waiters.indexOf(w);
+        if (i >= 0) { this.waiters.splice(i, 1); reject(new Error('cevap gelmedi')); }
+      }, ms);
+    });
+  }
+
+  async write(text) { await this.writer.write(new TextEncoder().encode(text)); }
+
+  async hello() {
+    for (let i = 0; i < 12; i++) {
+      const p = this.waitFor(l => l.startsWith('kalibrasyon '), 500);
+      await this.write('?\n');
+      try { return await p; } catch (e) { /* the ESP32 may still be starting */ }
+    }
+    throw new Error('ESP32 cevap vermedi. Kartta kalibrasyon programı yüklü mü?');
+  }
+
+  /** Sends one frame and waits until the LEDs have it. */
+  async frame(lines) {
+    const p = this.waitFor(l => l === 'ok', 3000);
+    await this.write(lines.join('\n') + '\ns\n');
+    await p;
+  }
+
+  async close() {
+    this.closing = true;
+    try { await this.reader.cancel(); } catch (e) { /* closed */ }
+    await this.reading;
+    try { this.writer.releaseLock(); } catch (e) { /* released */ }
+    try { await this.port.close(); } catch (e) { /* closed */ }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// UI state and the picture on the LEDs
+// ---------------------------------------------------------------------------------------
+
+const S = { step: 1, chain: 0, order: 0, cursor: 0, x: 0, xk: 0, showAll: false, sel: new Set(), test: null, tour: 0 };
+let link = null;
+const frame = [new Uint8Array(MAX * 3), new Uint8Array(MAX * 3)];
+
+const $ = id => document.getElementById(id);
+function log(text) {
+  const el = $('log');
+  const t = new Date().toTimeString().slice(0, 8);
+  el.textContent = (`${t} ${text}\n` + el.textContent).split('\n').slice(0, 30).join('\n');
+}
+
+const current = () => cfg.strips.find(s => s.chain === S.chain && s.order === S.order);
+const xStrip = () => cfg.strips[S.x];
+
+function put(c, i, rgb) {
+  if (i == null || i < 0 || i >= MAX) return;
+  const k = cfg.bright;
+  frame[c].set([Math.round(rgb[0] * k), Math.round(rgb[1] * k), Math.round(rgb[2] * k)], i * 3);
+}
+function fill(c, a, z, rgb) { for (let i = a; i <= z; i++) put(c, i, rgb); }
+
+const WHITE = [230, 230, 230], RED = [200, 0, 0], DIM_GREEN = [0, 45, 0], ORANGE = [220, 90, 0], BLUE = [0, 40, 220];
+const DONE = [[0, 0, 70], [50, 0, 60]];
+
+function hue(p) {  // p 0..1: red, yellow, green, cyan, blue, violet
+  const h = p * 5, i = Math.floor(h), f = h - i;
+  const c = [[255, 0, 0], [255, 200, 0], [0, 255, 0], [0, 200, 255], [0, 0, 255], [160, 0, 255], [160, 0, 255]];
+  return c[i].map((v, n) => Math.round((v + (c[i + 1][n] - v) * f) * 0.6));
+}
+
+function scene() {
+  frame[0].fill(0);
+  frame[1].fill(0);
+  if (S.step === 1) {
+    const s = current();
+    for (const o of cfg.strips)
+      if (o.chain === S.chain && o !== s && count(o)) fill(o.chain, o.first, o.last, DONE[o.order % 2]);
+    if (s.first != null && S.cursor >= s.first) { fill(S.chain, s.first, S.cursor, DIM_GREEN); put(S.chain, s.first, RED); }
+    put(S.chain, S.cursor, WHITE);
+  } else if (S.step === 2) {
+    if (S.showAll) {
+      for (const s of cfg.strips) { const cr = crossOf(s); if (cr) for (const i of cr) put(s.chain, i, s.chain ? BLUE : ORANGE); }
+    } else {
+      const s = xStrip(), cr = crossOf(s);
+      if (cr) {
+        fill(s.chain, s.first, s.last, [0, 18, 0]);
+        cr.forEach(i => put(s.chain, i, ORANGE));
+        put(s.chain, cr[S.xk], WHITE);
+        // The strip that crosses here, and its LED at this node.
+        const p = stripOf(axisOf(s) === 'h' ? 'v' : 'h', S.xk), pc = p && crossOf(p);
+        if (pc) { fill(p.chain, p.first, p.last, [0, 0, 18]); put(p.chain, pc[s.line], BLUE); }
+      }
+    }
+  } else if (S.step === 3) {
+    const segs = segments(), nds = nodes();
+    if (S.test === 'rainbow') {
+      for (const s of cfg.strips) {
+        const n = count(s);
+        for (let j = 0; j < n; j++) put(s.chain, geoToRaw(s, j), hue(Math.round(j / (n - 1) * 12) / 12));
+      }
+    } else if (S.test === 'nodes') {
+      for (const g of segs) if (g.ok) fill(g.chain, g.first, g.first + g.count - 1, [0, 12, 12]);
+      for (const row of nds) for (const n of row) { put(0, n.h, WHITE); put(1, n.v, WHITE); }
+    } else if (S.test === 'tour') {
+      const g = segs[S.tour % 60];
+      if (g.ok) {
+        fill(g.chain, g.first, g.first + g.count - 1, [200, 150, 0]);
+        const a = g.reversed ? g.first + g.count - 1 : g.first;  // LED next to node a
+        put(g.chain, a, RED);
+      }
+    }
+    for (const key of S.sel) {
+      const [kind, x, y] = key.split(':');
+      if (kind === 's') { const g = segs[+x]; if (g.ok) fill(g.chain, g.first, g.first + g.count - 1, [200, 150, 0]); }
+      else { const n = nds[+x][+y]; put(0, n.h, WHITE); put(1, n.v, WHITE); }
+    }
+  }
+}
+
+function encode() {
+  const out = [`n ${cfg.lengths[0]} ${cfg.lengths[1]}`, `o ${cfg.colorOrder}`, `a ${cfg.ma}`, `pin ${cfg.pins[0]} ${cfg.pins[1]}`, 'c'];
+  for (let c = 0; c < 2; c++) {
+    const f = frame[c], n = Math.min(MAX, cfg.lengths[c]);
+    const same = (i, j) => f[i * 3] === f[j * 3] && f[i * 3 + 1] === f[j * 3 + 1] && f[i * 3 + 2] === f[j * 3 + 2];
+    for (let i = 0; i < n;) {
+      if (!f[i * 3] && !f[i * 3 + 1] && !f[i * 3 + 2]) { i++; continue; }
+      let j = i;
+      while (j + 1 < n && same(j + 1, i)) j++;
+      const rgb = `${f[i * 3]} ${f[i * 3 + 1]} ${f[i * 3 + 2]}`;
+      out.push(j > i ? `f ${c} ${i} ${j} ${rgb}` : `p ${c} ${i} ${rgb}`);
+      i = j + 1;
+    }
+  }
+  return out;
+}
+
+let busy = false, dirty = false, lastSent = '';
+async function pump() {
+  dirty = true;
+  if (busy || !link) return;
+  busy = true;
+  while (dirty && link) {
+    dirty = false;
+    const lines = encode(), key = lines.join('|');
+    if (key === lastSent) continue;
+    try {
+      await link.frame(lines);
+      lastSent = key;
+      drawBoard();
+    } catch (e) {
+      log('Kare gönderilemedi: ' + e.message);
+      if (link.dead) { disconnected(); break; }
+    }
+  }
+  busy = false;
+}
+
+function update() {
+  save();
+  scene();
+  drawRaw();
+  drawBoard();
+  pump();
+}
+
+// ---------------------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------------------
+
+/** Place of an LED on the board in node units (x east, y south), or null. */
+function placeMapped(s, i) {
+  const cr = crossOf(s);
+  if (!cr || i < s.first || i > s.last) return null;
+  const g = cr.map(k => rawToGeo(s, k)), j = rawToGeo(s, i);
+  let pos;
+  const lerp = (k) => (g[k + 1] === g[k] ? k : k + (j - g[k]) / (g[k + 1] - g[k]));
+  if (j <= g[0]) pos = lerp(0);
+  else if (j >= g[5]) pos = lerp(4);
+  else { let k = 0; while (k < 4 && j > g[k + 1]) k++; pos = lerp(k); }
+  return axisOf(s) === 'h' ? [pos, s.line] : [s.line, pos];
+}
+function placeReal(s, i) {
+  if (i < s.first || i > s.last) return null;
+  const g = s.crossGeo, j = rawToGeo(s, i);
+  let k = 0;
+  while (k < 4 && j > g[k + 1]) k++;
+  const pos = k + (j - g[k]) / (g[k + 1] - g[k]);
+  return axisOf(s) === 'h' ? [pos, s.line] : [s.line, pos];
+}
+
+function drawBoard() {
+  const cv = $('board'), x = cv.getContext('2d'), W = cv.width;
+  const realView = link instanceof SimLink && $('viewMode').value === 'real';
+  $('viewMode').hidden = !(link instanceof SimLink);
+  $('viewTitle').textContent = realView ? 'Sanal tahta' : 'Tahta (kalibrasyona göre)';
+  x.fillStyle = getComputedStyle(document.body).getPropertyValue('--board').trim() || '#111';
+  x.fillRect(0, 0, W, W);
+  const P = v => 60 + v * (W - 120) / 5;
+  const f = realView ? sim.frame : frame;
+  const list = realView ? sim.strips : cfg.strips.filter(count);
+  const size = W / 110;
+  for (const s of list) {
+    for (let i = s.first; i <= s.last; i++) {
+      const p = realView ? placeReal(s, i) : placeMapped(s, i);
+      if (!p) continue;
+      const r = f[s.chain][i * 3], g = f[s.chain][i * 3 + 1], b = f[s.chain][i * 3 + 2];
+      const scale = realView ? 1 : 1 / Math.max(cfg.bright, 0.05);
+      const lit = r || g || b;
+      x.fillStyle = lit ? `rgb(${Math.min(255, r * scale * 1.3)},${Math.min(255, g * scale * 1.3)},${Math.min(255, b * scale * 1.3)})` : '#2a2d33';
+      const off = s.chain ? size * 0.7 : -size * 0.7;  // the two strips side by side at a crossing
+      const px = P(p[0]) + (s.chain ? off : 0), py = P(p[1]) + (s.chain ? 0 : off);
+      x.fillRect(px - size / 2, py - size / 2, size, size);
+    }
+  }
+  if (!list.length) {
+    x.fillStyle = '#8a9099';
+    x.font = `${W / 30}px system-ui`;
+    x.textAlign = 'center';
+    x.fillText('Şerit sınırları girilince tahta burada görünür.', W / 2, W / 2);
+  }
+}
+
+const RAW_COLS = 100, CELL = 8;
+function drawRaw() {
+  const cv = $('raw'), x = cv.getContext('2d');
+  const rows = [0, 1].map(c => Math.ceil(cfg.lengths[c] / RAW_COLS));
+  const H = rows.reduce((a, r) => a + 22 + r * CELL + 6, 0);
+  if (cv.height !== H) cv.height = H;
+  x.fillStyle = getComputedStyle(document.body).getPropertyValue('--board').trim() || '#111';
+  x.fillRect(0, 0, cv.width, cv.height);
+  let y = 0;
+  layoutRaw = [];
+  for (let c = 0; c < 2; c++) {
+    x.fillStyle = '#9da3aa';
+    x.font = '12px system-ui';
+    x.textAlign = 'left';
+    x.fillText(`Zincir ${'AB'[c]} (${c ? 'dikey' : 'yatay'}, GPIO${cfg.pins[c]}) - 0..${cfg.lengths[c] - 1}`, 4, y + 15);
+    y += 22;
+    layoutRaw.push({ c, y });
+    const starts = new Set(cfg.strips.filter(s => s.chain === c && s.first != null).map(s => s.first));
+    for (let i = 0; i < cfg.lengths[c]; i++) {
+      const cx = 4 + (i % RAW_COLS) * CELL, cy = y + Math.floor(i / RAW_COLS) * CELL;
+      const r = frame[c][i * 3], g = frame[c][i * 3 + 1], b = frame[c][i * 3 + 2];
+      const k = 1 / Math.max(cfg.bright, 0.05);
+      x.fillStyle = r || g || b ? `rgb(${Math.min(255, r * k)},${Math.min(255, g * k)},${Math.min(255, b * k)})` : '#2a2d33';
+      x.fillRect(cx, cy, CELL - 2, CELL - 2);
+      if (starts.has(i)) { x.fillStyle = '#ffd24a'; x.fillRect(cx - 2, cy, 1, CELL - 2); }
+    }
+    y += rows[c] * CELL + 6;
+  }
+}
+let layoutRaw = [];
+
+$('raw').addEventListener('click', e => {
+  const cv = $('raw'), rect = cv.getBoundingClientRect();
+  const px = (e.clientX - rect.left) * cv.width / rect.width, py = (e.clientY - rect.top) * cv.height / rect.height;
+  for (const L of layoutRaw) {
+    const rows = Math.ceil(cfg.lengths[L.c] / RAW_COLS);
+    if (py < L.y || py >= L.y + rows * CELL) continue;
+    const i = Math.floor((py - L.y) / CELL) * RAW_COLS + Math.floor((px - 4) / CELL);
+    if (i < 0 || i >= cfg.lengths[L.c]) return;
+    if (S.step === 1) {
+      S.chain = L.c;
+      const s = cfg.strips.find(t => t.chain === L.c && count(t) && i >= t.first && i <= t.last);
+      if (s && s.order !== S.order) S.order = s.order;
+      S.cursor = i;
+      render();
+    } else if (S.step === 2) {
+      const s = xStrip();
+      if (s.chain === L.c && count(s) && i >= s.first && i <= s.last) { setCross(i); render(); }
+    }
+    return;
+  }
+});
+
+// ---------------------------------------------------------------------------------------
+// Panels
+// ---------------------------------------------------------------------------------------
+
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+function render() {
+  for (const b of document.querySelectorAll('#steps button')) b.classList.toggle('on', +b.dataset.step === S.step);
+  $('panel').innerHTML = [panel1, panel2, panel3, panel4][S.step - 1]();
+  renderSettings();
+  update();
+}
+
+function panel1() {
+  const st = cfg.strips.filter(s => s.chain === S.chain).sort((a, b) => a.order - b.order);
+  const s = current(), axis = AXIS[S.chain];
+  const n = s.first != null && S.cursor >= s.first ? S.cursor - s.first + 1 : 0;
+  return `
+  <h2>1. Şerit sınırları</h2>
+  <p class="help">Her şeritte ilk ve son LED'i bul. <b>Beyaz</b> imleç, <b>kırmızı</b> şeridin ilk LED'i,
+  <b>yeşil</b> ilk LED'den imlece kadar olan kısım. Yeşil şeridin sonuna tam oturunca <b>Son LED bu</b>
+  (<kbd>Enter</kbd>). Sonraki şerit otomatik açılır. <kbd>←</kbd> <kbd>→</kbd> ±1, <kbd>Shift</kbd> ile ±10.
+  Satır ve yön sütunlarını tahtadaki gerçek yerleşime göre düzelt.</p>
+  <div class="row">
+    <button data-act="chain" data-v="0" class="${S.chain === 0 ? 'on' : ''}">Zincir A: yatay (GPIO${cfg.pins[0]})</button>
+    <button data-act="chain" data-v="1" class="${S.chain === 1 ? 'on' : ''}">Zincir B: dikey (GPIO${cfg.pins[1]})</button>
+  </div>
+  <table>
+    <tr><th>#</th><th>Yeri</th><th>Veri yönü</th><th>İlk</th><th>Son</th><th>Adet</th></tr>
+    ${st.map(t => `
+      <tr class="pick ${t === s ? 'active' : ''}" data-act="pick" data-v="${t.order}">
+        <td>${t.order + 1}</td>
+        <td><select data-field="line" data-v="${t.order}">${LINE_NAMES[axis].map((nm, i) => `<option value="${i}" ${i === t.line ? 'selected' : ''}>${nm}</option>`).join('')}</select></td>
+        <td><select data-field="dir" data-v="${t.order}">${DIRS[axis].map(([v, nm]) => `<option value="${v}" ${v === t.dir ? 'selected' : ''}>${nm}</option>`).join('')}</select></td>
+        <td>${t.first ?? '-'}</td><td>${t.last ?? '-'}</td><td>${count(t) || '-'}</td>
+      </tr>`).join('')}
+  </table>
+  <h3>Şerit ${s.order + 1} (${esc(LINE_NAMES[axis][s.line])})</h3>
+  <div class="row">
+    <span>İmleç</span><input type="number" min="0" max="${cfg.lengths[S.chain] - 1}" value="${S.cursor}" data-field="cursor">
+    <span class="big">${S.cursor}</span>
+    <span class="help" style="margin:0">${n ? `ilk LED ${s.first} → ${n} LED` : ''}</span>
+  </div>
+  <div class="row">
+    <button data-act="move" data-v="-10">−10</button><button data-act="move" data-v="-1">−1</button>
+    <button data-act="move" data-v="1">+1</button><button data-act="move" data-v="10">+10</button>
+  </div>
+  <div class="row">
+    <button data-act="first">İlk LED bu</button>
+    <button data-act="last" class="primary">Son LED bu ⏎</button>
+  </div>`;
+}
+
+/** Strips as listed in step 2: rows from the top, then columns from the left. */
+function stripOrder() {
+  return [...cfg.strips.keys()].sort((a, b) => cfg.strips[a].chain - cfg.strips[b].chain || cfg.strips[a].line - cfg.strips[b].line);
+}
+
+/** The first strip after `from` (wrapping) whose crossings are not set yet, or null. */
+function nextOpenStrip(from) {
+  const order = stripOrder(), at = order.indexOf(from);
+  for (let n = 1; n <= order.length; n++) {
+    const g = order[(at + n) % order.length];
+    if (count(cfg.strips[g]) && !cfg.strips[g].cross) return g;
+  }
+  return null;
+}
+
+function stripButtons() {
+  return stripOrder().map(g => {
+    const s = cfg.strips[g];
+    const mark = !count(s) ? ' (sınır yok)' : s.cross ? ' ✓' : '';
+    return `<button data-act="xstrip" data-v="${g}" class="${g === S.x ? 'on' : ''}" ${count(s) ? '' : 'disabled'}>${esc(stripName(s))}${mark}</button>`;
+  }).join('');
+}
+
+function panel2() {
+  const s = xStrip(), cr = crossOf(s), other = axisOf(s) === 'h' ? 'v' : 'h';
+  return `
+  <h2>2. Kesişimler</h2>
+  <p class="help">Her şeridin üstünden 6 dik şerit geçer. Oyun yolları bu kesişimlerin arasındaki LED'lerdir.
+  <b>Turuncu</b> bu şeridin kesişim LED'leri, <b>beyaz</b> seçili olan. <b>Mavi</b> karşı şeritteki eşi
+  (o şeridin sınırları girildiyse). Beyazı <kbd>←</kbd> <kbd>→</kbd> ile kesişimin tam üstüne getir,
+  <kbd>Enter</kbd> ile sonrakine geç. Altıncıdan sonra sonraki şerit açılır.</p>
+  <div class="chips">${stripButtons()}</div>
+  ${cr ? `
+  <h3>${esc(stripName(s))}: kesişimler (${axisOf(s) === 'h' ? 'soldan sağa' : 'yukarıdan aşağı'})</h3>
+  <div class="chips">${cr.map((i, k) => `<button class="chip ${k === S.xk ? 'on' : ''}" data-act="xk" data-v="${k}">${esc(LINE_NAMES[other][k].replace(/ \(.*\)/, ''))}: ${i}</button>`).join('')}</div>
+  <div class="row">
+    <button data-act="move" data-v="-10">−10</button><button data-act="move" data-v="-1">−1</button>
+    <button data-act="move" data-v="1">+1</button><button data-act="move" data-v="10">+10</button>
+    <button data-act="xnext" class="primary">Sonraki ⏎</button>
+  </div>
+  <div class="row">
+    <button data-act="even">Eşit aralıkla dağıt</button>
+    <label><input type="checkbox" data-field="showAll" ${S.showAll ? 'checked' : ''}> Bütün kesişimleri göster (yatay turuncu, dikey mavi)</label>
+  </div>` : '<p class="warn">Önce 1. adımda bu şeridin ilk ve son LED\'ini gir.</p>'}`;
+}
+
+function panel3() {
+  const segs = segments();
+  const P = v => 50 + v * 100;
+  let svg = '<svg class="grid" viewBox="0 0 600 600">';
+  for (const g of segs) {
+    const [ax, r, c] = g.name.split('_').map((v, i) => i ? +v : v);
+    const [x1, y1, x2, y2] = ax === 'h' ? [c, r, c + 1, r] : [c, r, c, r + 1];
+    const cls = S.sel.has('s:' + g.id) ? 'sel' : g.ok ? '' : 'bad';
+    svg += `<line class="${cls}" x1="${P(x1)}" y1="${P(y1)}" x2="${P(x2)}" y2="${P(y2)}" data-act="seg" data-v="${g.id}"><title>${g.name} (${g.id})${g.ok ? ', ' + g.count + ' LED' : ''}</title></line>`;
+  }
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++)
+    svg += `<circle class="${S.sel.has(`n:${r}:${c}`) ? 'sel' : ''}" cx="${P(c)}" cy="${P(r)}" r="11" data-act="node" data-v="${r}:${c}"><title>kavşak ${r},${c}</title></circle>`;
+  svg += '</svg>';
+  const list = issues();
+  return `
+  <h2>3. Dene</h2>
+  <p class="help">Bir yola ya da kavşağa tıkla, tahtada o LED'ler yansın. <kbd>Shift</kbd> ile birden çok seç.
+  <b>Renk geçişi</b>: her şerit soldan sağa / yukarıdan aşağı kırmızıdan mora gider; tersi giden şeridin yönü yanlıştır.
+  <b>Yollar sırayla</b>: 60 yol sırayla yanar, kırmızı LED yolun başı (sol / üst).</p>
+  ${svg}
+  <div class="row">
+    <button data-act="test" data-v="rainbow" class="${S.test === 'rainbow' ? 'on' : ''}">Renk geçişi</button>
+    <button data-act="test" data-v="tour" class="${S.test === 'tour' ? 'on' : ''}">Yollar sırayla</button>
+    <button data-act="test" data-v="nodes" class="${S.test === 'nodes' ? 'on' : ''}">Bütün kavşaklar</button>
+    <button data-act="clear">Kapat</button>
+  </div>
+  ${S.test === 'tour' ? `<p>Şu an: <b>${segs[S.tour % 60].name}</b> (yol ${S.tour % 60})</p>` : ''}
+  ${issueList(list)}`;
+}
+
+function issueList(list) {
+  const fix = cfg.strips.some(crossBackwards)
+    ? '<div class="row"><button data-act="fixdir" class="primary">Yönleri kesişimlere göre düzelt</button></div>' : '';
+  return fix + (list.length
+    ? `<h3>Eksikler</h3><ul class="issues">${list.map(t => `<li class="${t.includes('varsayıldı') ? 'warn' : 'bad'}">${esc(t)}</li>`).join('')}</ul>`
+    : '<p class="good">Kalibrasyon tam: 12 şerit, 60 yol, 36 kavşak.</p>');
+}
+
+function panel4() {
+  return `
+  <h2>4. Konfigürasyon</h2>
+  <p class="help">Bunu kendi programımıza kopyalarız. C++ başlığı <code>calib::kSegments</code> (oyunun yol numaralarıyla),
+  <code>calib::kNodes</code> ve <code>calib::ledOnSegment(yol, t)</code> verir. JSON'u sakla: buradan geri yüklenir.</p>
+  ${issueList(issues())}
+  <h3>C++ başlığı (led_calibration.h)</h3>
+  <textarea id="cppOut" readonly>${esc(exportCpp())}</textarea>
+  <div class="row"><button data-act="copy" data-v="cppOut">Kopyala</button><button data-act="download" data-v="cpp">İndir</button></div>
+  <h3>JSON (led_calibration.json)</h3>
+  <textarea id="jsonOut" readonly>${esc(exportJson())}</textarea>
+  <div class="row"><button data-act="copy" data-v="jsonOut">Kopyala</button><button data-act="download" data-v="json">İndir</button>
+  <label>JSON yükle <input type="file" accept=".json,application/json" data-field="import"></label></div>`;
+}
+
+function renderSettings() {
+  $('settings').innerHTML = `
+    <span>Zincir A uzunluğu</span><input type="number" min="1" max="${MAX}" value="${cfg.lengths[0]}" data-field="len0">
+    <span>Zincir B uzunluğu</span><input type="number" min="1" max="${MAX}" value="${cfg.lengths[1]}" data-field="len1">
+    <span>Zincir A pini</span><input type="number" min="0" max="33" value="${cfg.pins[0]}" data-field="pin0">
+    <span>Zincir B pini</span><input type="number" min="0" max="33" value="${cfg.pins[1]}" data-field="pin1">
+    <span>Renk sırası</span><select data-field="colorOrder"><option ${cfg.colorOrder === 'grb' ? 'selected' : ''}>grb</option><option ${cfg.colorOrder === 'rgb' ? 'selected' : ''}>rgb</option></select>
+    <span>Akım sınırı (mA)</span><input type="number" min="500" max="20000" step="100" value="${cfg.ma}" data-field="ma">
+    <span>Parlaklık</span><input type="range" min="0.05" max="1" step="0.05" value="${cfg.bright}" data-field="bright">
+    <span></span><button data-act="reset">Kalibrasyonu sıfırla</button>`;
+}
+
+// ---------------------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------------------
+
+function clampCursor() { S.cursor = Math.max(0, Math.min(cfg.lengths[S.chain] - 1, S.cursor)); }
+
+function pickStrip(order) {
+  S.order = order;
+  const s = current();
+  if (s.first == null) {
+    const prev = cfg.strips.find(t => t.chain === S.chain && t.order === order - 1);
+    s.first = order === 0 ? 0 : prev && prev.last != null ? prev.last + 1 : null;
+  }
+  S.cursor = s.last != null ? s.last : s.first != null ? s.first + GUESS - 1 : S.cursor;
+  clampCursor();
+}
+
+function setCross(i) {
+  const s = xStrip();
+  if (!s.cross) s.cross = evenCross(s);
+  s.cross[S.xk] = Math.max(s.first, Math.min(s.last, i));
+}
+
+function pickX(g) {
+  S.x = g;
+  S.xk = 0;
+}
+
+function act(name, v, e) {
+  if (name === 'chain') { S.chain = +v; pickStrip(0); }
+  else if (name === 'pick') { if (e.target.closest('select')) return; pickStrip(+v); }
+  else if (name === 'move') {
+    if (S.step === 1) { S.cursor += +v; clampCursor(); }
+    else if (S.step === 2) { const s = xStrip(); if (!count(s)) return; const cr = crossOf(s); setCross(cr[S.xk] + (+v) * (forward(s) ? 1 : -1)); }
+  } else if (name === 'first') {
+    const s = current();
+    s.first = S.cursor;
+    if (s.last != null && s.last < s.first) s.last = null;
+    s.cross = null;
+    S.cursor = Math.min(cfg.lengths[S.chain] - 1, S.cursor + GUESS - 1);
+  } else if (name === 'last') {
+    const s = current();
+    if (s.first == null || S.cursor < s.first) { log('Önce bu şeridin ilk LED\'ini gir ("İlk LED bu").'); return; }
+    s.last = S.cursor;
+    s.cross = null;
+    log(`${stripName(s)}: ${s.first}..${s.last}, ${count(s)} LED.`);
+    if (s.order < LINES - 1) {
+      const next = cfg.strips.find(t => t.chain === S.chain && t.order === s.order + 1);
+      if (next.first == null || next.first <= s.last) next.first = s.last + 1;
+      pickStrip(s.order + 1);
+    } else {
+      log(`Zincir ${'AB'[S.chain]} tamam.` + (S.chain === 0 ? ' Şimdi zincir B.' : ' Şimdi 2. adım: kesişimler.'));
+      if (S.chain === 0) { S.chain = 1; pickStrip(0); }
+    }
+  } else if (name === 'xstrip') pickX(+v);
+  else if (name === 'xk') S.xk = +v;
+  else if (name === 'xnext') {
+    if (S.xk < 5) S.xk++;
+    else {
+      const s = xStrip();
+      if (count(s)) s.cross = crossOf(s).slice();  // confirmed, also when left at the even guess
+      const next = nextOpenStrip(S.x);
+      if (next != null) pickX(next); else log('Bütün şeritlerin kesişimleri girildi. Şimdi 3. adım: dene.');
+    }
+  } else if (name === 'fixdir') {
+    log(`${fixDirections()} şeridin veri yönü çevrildi. 3. adımda "Renk geçişi" ile kontrol et.`);
+  } else if (name === 'even') { const s = xStrip(); s.cross = evenCross(s); }
+  else if (name === 'seg' || name === 'node') {
+    const key = (name === 'seg' ? 's:' : 'n:') + v;
+    if (!e.shiftKey) { const had = S.sel.has(key) && S.sel.size === 1; S.sel.clear(); if (!had) S.sel.add(key); }
+    else if (S.sel.has(key)) S.sel.delete(key); else S.sel.add(key);
+  } else if (name === 'test') { S.test = S.test === v ? null : v; S.tour = 0; tourTimer(); }
+  else if (name === 'clear') { S.test = null; S.sel.clear(); tourTimer(); }
+  else if (name === 'copy') { const t = $(v); t.select(); navigator.clipboard?.writeText(t.value).then(() => log('Kopyalandı.'), () => document.execCommand('copy')); return; }
+  else if (name === 'download') {
+    const [text, file, type] = v === 'cpp' ? [exportCpp(), 'led_calibration.h', 'text/plain'] : [exportJson(), 'led_calibration.json', 'application/json'];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return;
+  } else if (name === 'reset') {
+    if (!confirm('Bütün şerit sınırları ve kesişimler silinsin mi?')) return;
+    cfg = defaults();
+    S.chain = 0; S.x = 0; S.sel.clear(); pickStrip(0);
+  }
+  render();
+}
+
+let tour = null;
+function tourTimer() {
+  clearInterval(tour);
+  tour = null;
+  if (S.test === 'tour' && S.step === 3) tour = setInterval(() => { S.tour++; if (S.step === 3) render(); }, 700);
+}
+
+document.addEventListener('click', e => {
+  const st = e.target.closest('#steps button');
+  if (st) { S.step = +st.dataset.step; if (S.step === 2) { const g = stripOrder().find(i => count(cfg.strips[i]) && !cfg.strips[i].cross) ?? (count(xStrip()) ? S.x : stripOrder().find(i => count(cfg.strips[i]))); if (g != null) pickX(g); } tourTimer(); render(); return; }
+  const el = e.target.closest('[data-act]');
+  if (el && !el.disabled) act(el.dataset.act, el.dataset.v, e);
+});
+
+document.addEventListener('change', e => {
+  const el = e.target, f = el.dataset.field;
+  if (!f) return;
+  const num = +el.value;
+  if (f === 'line' || f === 'dir') {
+    const s = cfg.strips.find(t => t.chain === S.chain && t.order === +el.dataset.v);
+    s[f] = f === 'line' ? num : el.value;
+    s.cross = null;
+  } else if (f === 'cursor') { S.cursor = num; clampCursor(); }
+  else if (f === 'showAll') S.showAll = el.checked;
+  else if (f === 'len0' || f === 'len1') cfg.lengths[+f[3]] = Math.max(1, Math.min(MAX, num || 1));
+  else if (f === 'pin0' || f === 'pin1') cfg.pins[+f[3]] = num;
+  else if (f === 'colorOrder') cfg.colorOrder = el.value;
+  else if (f === 'ma') cfg.ma = Math.max(500, Math.min(20000, num || 3000));
+  else if (f === 'bright') cfg.bright = num;
+  else if (f === 'import') { importFile(el.files[0]); return; }
+  render();
+});
+document.addEventListener('input', e => { if (e.target.dataset.field === 'bright') { cfg.bright = +e.target.value; update(); } });
+
+async function importFile(file) {
+  if (!file) return;
+  try {
+    const j = JSON.parse(await file.text());
+    if (j.format !== 'cilgin-kurye-led-calibration' || !Array.isArray(j.strips) || j.strips.length !== 12) throw new Error('bu bir kalibrasyon dosyası değil');
+    const c = defaults();
+    c.strips = j.strips.map(s => ({ chain: s.chain, order: s.order, line: s.line, dir: s.dir, first: s.first, last: s.last, cross: s.cross }));
+    c.colorOrder = j.colorOrder || c.colorOrder;
+    c.pins = j.pins || c.pins;
+    if (j.chains) c.lengths = j.chains.map((ch, i) => Math.max(cfg.lengths[i], ch.leds || 0));
+    cfg = Object.assign(cfg, c);
+    log('Kalibrasyon yüklendi: ' + file.name);
+    render();
+  } catch (e) { log('Yüklenemedi: ' + e.message); }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea, select')) return;
+  const step = e.shiftKey ? 10 : 1;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { act('move', step, e); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { act('move', -step, e); e.preventDefault(); }
+  else if (e.key === 'Enter' && S.step === 1) { act('last', null, e); e.preventDefault(); }
+  else if (e.key === 'Enter' && S.step === 2) { act('xnext', null, e); e.preventDefault(); }
+});
+
+// ---------------------------------------------------------------------------------------
+// Connection
+// ---------------------------------------------------------------------------------------
+
+function status(text, cls) { const el = $('status'); el.textContent = text; el.className = cls || ''; }
+function connected(l) {
+  link = l;
+  lastSent = '';
+  $('connect').hidden = $('simulate').hidden = true;
+  $('disconnect').hidden = false;
+  status(l.name + ' bağlı', 'ok');
+  render();
+}
+function disconnected() {
+  link = null;
+  $('connect').hidden = $('simulate').hidden = false;
+  $('disconnect').hidden = true;
+  status('Bağlı değil');
+  drawBoard();
+}
+
+$('connect').addEventListener('click', async () => {
+  if (!('serial' in navigator)) { status('Bu tarayıcıda Web Serial yok: Chrome ya da Edge ile aç.', 'bad'); return; }
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // no port chosen
+  const l = new SerialLink(port);
+  try {
+    status('Bağlanıyor…');
+    await l.open();
+    const hello = await l.hello();
+    log('ESP32: ' + hello);
+    connected(l);
+  } catch (e) {
+    status('Bağlanamadı', 'bad');
+    log('Bağlanamadı: ' + e.message + (e.name === 'NetworkError' ? ' (Port başka bir programda açık olabilir: seri monitörü kapat.)' : ''));
+    try { await l.close(); } catch (e2) { /* closed */ }
+  }
+});
+$('simulate').addEventListener('click', () => { connected(new SimLink()); log('Simülasyon: sanal tahtada 12 şerit, bazıları 85 ya da 87 LED.'); });
+$('disconnect').addEventListener('click', async () => {
+  const l = link;
+  if (l) {
+    try { frame[0].fill(0); frame[1].fill(0); await l.frame(encode()); } catch (e) { /* gone */ }
+    await l.close();
+  }
+  disconnected();
+});
+$('viewMode').addEventListener('change', drawBoard);
+if ('serial' in navigator) navigator.serial.addEventListener('disconnect', () => { if (link instanceof SerialLink) { log('ESP32 çıkarıldı.'); disconnected(); } });
+
+pickStrip(0);
+render();
+</script>
+</body>
+</html>

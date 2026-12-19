@@ -95,3 +95,12 @@ export function mergeControls(
   for (const f of findMe) findMePlayers.add(f.player);
   return findMePlayers;
 }
+
+/** A new game: no old numbers, values or waiting controls. A phone that counts on is not affected. */
+export function clearControls(current: MergedControl[], queue?: ControlQueue): void {
+  for (const slot of current) {
+    slot.seq = 0;
+    slot.throttle = slot.brake = slot.steer = 0;
+  }
+  queue?.clear();
+}

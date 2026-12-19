@@ -1,7 +1,7 @@
 // M5-4 (#51): graph data, marks, CSV; no network.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CHARTS, chartData, chartOf, chartsInUse } from '../../src/graphs/charts.ts';
+import { CHARTS, chartData, chartOf, chartsInUse, onlyPlayer, shownAtStart, withAverage } from '../../src/graphs/charts.ts';
 import { CSV_HEADER, csvFileName, csvRows, field, toCsv } from '../../src/graphs/csv.ts';
 import { GraphModel, ServerClock, quakeLabel } from '../../src/graphs/model.ts';
 import type { MetricSample } from '../../src/comm/protocol.ts';
@@ -232,5 +232,40 @@ describe('contract additions (snapshot marks, quake source)', () => {
     m.apply(board([S('board.accel_g', 5000, 1)]));
     m.apply(board([S('board.accel_g', 9000, 1)], { mag: 5, zone: 6, source: 'admin' }));
     assert.deepEqual(m.allMarks().map((x) => x.label), ['M3.0 · kuzeydoğu · motor', 'M5.0 · güneybatı · yönetici']);
+  });
+});
+
+describe('average line and one player (#155 panel)', () => {
+  const chart = (id: string) => CHARTS.find((c) => c.id === id)!;
+  function model() {
+    const m = new GraphModel();
+    m.apply(metrics([S('net.0.ping_ms', 1000, 20), S('net.1.ping_ms', 1000, 60), S('net.2.ping_ms', 1000, 100)]));
+    m.apply(metrics([S('net.0.ping_ms', 1500, 40), S('net.1.ping_ms', 1500, 80)]));
+    return m;
+  }
+
+  it('adds "Ortalama", the mean of the players at each time, and opens only it', () => {
+    const d = withAverage(chart('ping'), chartData(model(), chart('ping'), 0, 2000));
+    assert.equal(d.lines[0]!.name, 'Ortalama');
+    assert.deepEqual(d.values[0], [60, 60]);
+    assert.equal(shownAtStart(d, 'Ortalama'), true);
+    assert.equal(shownAtStart(d, 'Oyuncu 1'), false);
+  });
+
+  it('team scores get an average too; dots of deliveries get none', () => {
+    const m = new GraphModel();
+    m.apply(metrics([S('score.0', 1000, 100), S('score.1', 1000, 300), S('delivery.time_s', 1000, 40), S('delivery.time_s', 1200, 50)]));
+    const scores = withAverage(chart('scores'), chartData(m, chart('scores'), 0, 2000));
+    assert.deepEqual(scores.lines.map((l) => l.name), ['Ortalama', 'Mavi', 'Yeşil']);
+    assert.deepEqual(scores.values[0], [200]);
+    const deliveries = withAverage(chart('delivery-time'), chartData(m, chart('delivery-time'), 0, 2000));
+    assert.equal(deliveries.lines.some((l) => l.name === 'Ortalama'), false);
+  });
+
+  it('one player alone: only that line, and it is open', () => {
+    const d = onlyPlayer(chartData(model(), chart('ping'), 0, 2000), 1);
+    assert.deepEqual(d.lines.map((l) => l.name), ['Oyuncu 2']);
+    assert.deepEqual(d.values, [[60, 80]]);
+    assert.equal(shownAtStart(d, 'Oyuncu 2'), true);
   });
 });

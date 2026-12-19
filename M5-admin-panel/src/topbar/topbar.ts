@@ -1,6 +1,8 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
+import { TEAM_TONES } from '../ui/format.ts';
+import { people, roster, teamName } from '../ui/roster.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
 
@@ -65,6 +67,37 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     qrStatus.textContent = 'QR yüklenemedi. Üstteki oyun koduyla katılabilirsin.';
   });
 
+  const lobbyCount = document.querySelector<HTMLElement>('#lobby-count')!;
+  const lobbyPlayers = document.querySelector<HTMLElement>('#lobby-players')!;
+  let lobbyKey = '';
+
+  /** How many people joined and who they are, in the card with the QR code. */
+  function updateLobby(state: AdminState) {
+    const joined = people(roster(state));
+    const key = joined.map((p) => `${p.id}:${p.team}:${p.name}:${p.connected}`).join('|');
+    if (key === lobbyKey) return;
+    lobbyKey = key;
+    const here = joined.filter((p) => p.connected).length;
+    lobbyCount.textContent = joined.length === 0 ? 'Henüz kimse bağlanmadı.'
+      : `${here} oyuncu bağlı${here < joined.length ? ` (${joined.length - here} bağlantısı koptu)` : ''} · en çok ${state.players.length || 8}`;
+    lobbyPlayers.replaceChildren(...joined.map((p) => {
+      const li = document.createElement('li');
+      li.className = p.connected ? 'lobby-player' : 'lobby-player is-lost';
+      li.style.setProperty('--team', TEAM_TONES[p.team] ?? '#94a3b8');
+      const dot = document.createElement('span');
+      dot.className = 'lobby-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('span');
+      name.className = 'lobby-name';
+      name.textContent = p.name;
+      const team = document.createElement('span');
+      team.className = 'lobby-team';
+      team.textContent = p.connected ? teamName(p.team) : `${teamName(p.team)} · koptu`;
+      li.append(dot, name, team);
+      return li;
+    }));
+  }
+
   function updateJoinCode(gameCode: string) {
     join.hidden = !connected || currentPhase !== 'lobby' || !/^\d{6}$/.test(gameCode);
     if (join.hidden) {
@@ -93,6 +126,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
 
   function updateState(state: AdminState) {
     currentPhase = state.phase;
+    updateLobby(state);
     phase.textContent = phaseLabels[state.phase];
     const seconds = Math.ceil(Math.max(0, state.timeLeftSeconds));
     remaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;

@@ -1,11 +1,15 @@
 // I10 (#165): the LED board in the game server, with M2-4's board emulator on real sockets.
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { BoardEmu } from "../../M2-network/test/fakes/boardEmu.js";
 import { startGameServer } from "../src/game-server.js";
+import { replayGame } from "../src/replay.js";
 
-async function setup(onTestFinished: (fn: () => void | Promise<void>) => void) {
-  const server = await startGameServer({ port: 0, boardPort: 0, boardHost: "127.0.0.1", seed: 1, match: { countdownTicks: 1 } });
+async function setup(onTestFinished: (fn: () => void | Promise<void>) => void, logDir: string | false = false) {
+  const server = await startGameServer({ port: 0, logDir, boardPort: 0, boardHost: "127.0.0.1", seed: 1, match: { countdownTicks: 1 } });
   onTestFinished(() => server.close());
   const emu = new BoardEmu({ host: "127.0.0.1", port: server.board!.listenPort });
   onTestFinished(() => emu.close());
@@ -69,7 +73,7 @@ it("the admin earthquake makes the board shake; with no board event M1 starts it
 
   expect(await command("quake", { mag: 5, zone: 8 })).toMatchObject({ ok: true });
   await waitFor(() => (emu.vibrates.length === 1 ? true : undefined));
-  expect(emu.vibrates[0]!.d).toMatchObject({ mask: 8, duty: 0.5, ms: 5000 });
+  expect(emu.vibrates[0]!.d).toMatchObject({ mask: 8, duty: 0.5, ms: 10_000 });
   expect(server.admin.hazards.quakes.active).toBeNull(); // waits for the board
   // The emulator sends no motor event: after 1.5 s of game time the quake starts anyway.
   await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000);
@@ -86,7 +90,7 @@ it("the admin's brightness goes to the board as a new config", async ({ onTestFi
 });
 
 it("without a board link there is no board and the M6 parameters are refused", async ({ onTestFinished }) => {
-  const server = await startGameServer({ port: 0, seed: 1 });
+  const server = await startGameServer({ port: 0, seed: 1, logDir: false });
   onTestFinished(() => server.close());
   expect(server.board).toBeNull();
   const panel = await TestLink.open(server.m2.port, "/ws/admin");
@@ -113,3 +117,34 @@ it("the board link follows the shared network settings, so the admin's board.* v
   await waitFor(() => (emu.configs.length > 0 ? true : undefined), 3000);
   expect(Date.now() - t0).toBeGreaterThanOrEqual(350);
 });
+
+it("the admin's board.* network values reach the board link of the game server", async ({ onTestFinished }) => {
+  const { emu, command } = await setup(onTestFinished);
+  expect(await command("param_set", { name: "board.down.delay_ms", value: 400 })).toMatchObject({ ok: true });
+  const t0 = Date.now();
+  expect(await command("param_set", { name: "board.brightness", value: 0.8 })).toMatchObject({ ok: true });
+  await waitFor(() => (emu.configs.length === 2 ? true : undefined), 3000);
+  expect(Date.now() - t0).toBeGreaterThanOrEqual(350);
+});
+
+it("a game with a board plays back without one to the same game: the wait for the board is in the recording", async ({ onTestFinished }) => {
+  const { server, emu, command } = await setup(onTestFinished, mkdtempSync(join(tmpdir(), "server-board-")));
+  await command("start");
+  await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+  expect(await command("quake", { mag: 6, zone: 4 })).toMatchObject({ ok: true });
+  await waitFor(() => (emu.vibrates.length === 1 ? true : undefined));
+  expect(server.admin.hazards.quakes.active).toBeNull(); // the live game waited (K11)
+  await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000);
+  const snapshot = (s: typeof server) => JSON.parse(JSON.stringify({
+    tick: s.world.tick, poses: s.world.poses, obstacles: s.world.obstacles, quake: s.world.quake,
+    scores: s.world.scores, active: s.admin.hazards.quakes.active,
+  }));
+  await server.close(); // writes the recording to its end
+  const before = snapshot(server);
+  expect(before.active).not.toBeNull();
+
+  const replay = await replayGame(readFileSync(server.log.file!, "utf8"), { match: { countdownTicks: 1 } });
+  onTestFinished(() => replay.close());
+  expect(replay.board).toBeNull();
+  expect(snapshot(replay)).toEqual(before);
+}, 30_000);

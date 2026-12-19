@@ -36,6 +36,7 @@ export class BikePredictor {
   private since = 0;
   private obstacleKey = '';
   private readonly presentation: boolean;
+  private speedFactor = 1;
 
   constructor(plan: WorldPlan, presentation = false) {
     this.plan = plan;
@@ -43,7 +44,7 @@ export class BikePredictor {
   }
 
   get topSpeed(): number {
-    return this.predictor?.world.params.topSpeed ?? 15;
+    return this.predictor?.world.params.topSpeed ?? 35;
   }
 
   get pending(): number {
@@ -87,12 +88,28 @@ export class BikePredictor {
     predictor.setScene({ npcCars: worldCars(scene.cars), quake: worldQuake(scene.quake) });
   }
 
+  /**
+   * The physics values of the server (admin parameters) and the own speed factor. Without them
+   * the phone would keep the start values, and above the start top speed it would slow down.
+   */
+  setPhysics(params: Partial<Record<'topSpeed' | 'grip' | 'gripPuddle' | 'gripQuake' | 'fallSpeed' | 'accidentSpeed', number>>, speedFactor: number): void {
+    this.speedFactor = speedFactor;
+    const predictor = this.predictor;
+    if (!predictor) return;
+    predictor.world.params = { ...predictor.world.params, ...params };
+  }
+
+  /** Top speed of the own motorcycle: the server's top speed times the own speed factor. */
+  get ownTopSpeed(): number {
+    return this.topSpeed * this.speedFactor;
+  }
+
   /** One server tick with the control just sent. */
   track(control: Control): void {
     const predictor = this.predictor;
     if (!predictor) return;
     this.previous = predictor.drawPose();
-    predictor.step(control);
+    predictor.step(control, this.speedFactor);
     this.since = 0;
   }
 

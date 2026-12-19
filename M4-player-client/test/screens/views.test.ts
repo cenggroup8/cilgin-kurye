@@ -160,3 +160,24 @@ test("lobby: destroy removes the screen", () => {
   l.view.destroy();
   assert.equal(l.root.children.length, 0);
 });
+
+test("lobby: the same state again changes nothing in the buttons (a press must not be lost)", () => {
+  const l = lobbySetup();
+  l.view.update([1, 0, 0, 0], null);
+  const writes: string[] = [];
+  l.buttons.forEach((b, i) => {
+    for (const prop of ["textContent", "disabled"] as const) {
+      let value = b[prop];
+      Object.defineProperty(b, prop, {
+        get: () => value,
+        set: (v) => { writes.push(`${i}.${prop}`); value = v; },
+      });
+    }
+    const set = b.setAttribute.bind(b);
+    b.setAttribute = (name, v) => { writes.push(`${i}.${name}`); set(name, v); };
+  });
+  for (let n = 0; n < 30; n++) l.view.update([1, 0, 0, 0], null);
+  assert.deepEqual(writes, []);
+  l.view.update([2, 0, 0, 0], null);
+  assert.deepEqual(writes, ["0.textContent", "0.disabled"]);
+});

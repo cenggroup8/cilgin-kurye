@@ -12,7 +12,11 @@ const server = await startGameServer({ port, seed, publicHost: process.env.PUBLI
 
 console.log(`Çılgın Kurye sunucusu: port ${server.m2.port}`);
 console.log(`  telefon: ${server.m2.joinUrl()}`);
-console.log(`  admin:   http://localhost:${server.m2.port}/admin`);
+// "localhost" opens the admin only on this computer. Another computer needs the address of the network,
+// the same host as the phone link (the LAN address, or PUBLIC_HOST).
+const lan = new URL(server.m2.joinUrl()).origin;
+console.log(`  admin:   http://localhost:${server.m2.port}/admin   (bu bilgisayarda)`);
+console.log(`  admin:   ${lan}/admin/   (başka bilgisayardan: aynı Wi-Fi'da olmalı)`);
 console.log(`  oyun kodu: ${server.m2.gameCode.value}`);
 console.log(`  LED tahta: ${server.board ? `port ${boardPort} (TCP ve UDP)` : "kapalı"}`);
 

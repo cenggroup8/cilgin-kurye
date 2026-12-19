@@ -177,6 +177,53 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
+.hud-speed {
+  position: absolute;
+  top: calc(34px + env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  min-width: 78px;
+  padding: 3px 9px 5px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.32);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-speed[data-hidden="true"] {
+  display: none;
+}
+
+.hud-speed-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: right;
+}
+
+.hud-speed-unit {
+  font-size: 0.65rem;
+  opacity: 0.8;
+}
+
+.hud-speed-track {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.hud-speed-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #5be37d, #f4d03f 60%, #ff6b4a);
+}
+
 .hud-scores {
   display: flex;
   gap: 6px;

@@ -8,7 +8,7 @@ export type { CityPlan, ObstacleType, SceneCar, SceneObstacle, ScenePlayer, Scen
 export { Gearbox, GEAR_TOPS, type Shift } from "./gearbox.ts";
 export { EngineAudio, SOUNDS } from "./engine-audio.ts";
 export { ObstacleLayer, placeObstacle, BARRIER_SPAN_M, PUDDLE_LENGTH_M, type Placement } from "./obstacles.ts";
-export { SnapshotBuffer, blendCar, blendPlayer, lerpHeading, RENDER_DELAY_S } from "./snapshots.ts";
+export { SnapshotBuffer, advance, blendCar, blendPlayer, lerpHeading, EXTRAPOLATE_S, RENDER_DELAY_S } from "./snapshots.ts";
 export { loadScooter, scooterTemplate, useScooterTemplate, SCOOTER_NODES, SCOOTER_URL, TEAM_PAINT } from "./scooter-model.ts";
 export { buildTown, Town } from "./town.ts";
 export { Props } from "./props.ts";

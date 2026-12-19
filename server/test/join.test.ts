@@ -25,6 +25,7 @@ beforeEach(async () => {
     port: 0,
     publicHost: "127.0.0.1",
     seed: 1,
+    logDir: false,
     paths: { modelsDir: join(dir, "models"), cityPlanFile: join(dir, "city_plan.json") },
   });
 });

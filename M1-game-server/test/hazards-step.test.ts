@@ -46,10 +46,12 @@ class ScriptedM3 implements M3Proxy {
   }
 }
 
-function setup(options: { rates?: number; seed?: number } = {}) {
+function setup(options: { rates?: number; seed?: number; fallAt?: number } = {}) {
   const params = new ParamRegistry(PARAMS);
   // No random obstacles unless a test asks for them.
   for (const t of ["heavy_traffic", "road_work", "accident", "puddle"]) params.set(`obstacles.${t}.rate_per_min`, options.rates ?? 0);
+  // These tests look at the fall at the start of the earthquake; the fall near the end has its own tests.
+  params.set("quake.fall_at", options.fallAt ?? 0);
   const board = new FakeBoard();
   board.connected = false;
   const hazards = createHazards({ params, plan: PLAN, board });
@@ -96,35 +98,47 @@ describe("earthquake in the loop", () => {
     expect(t.world.quake).toMatchObject({ active: true, centerX: 250, centerZ: 250, radius: 70, magnitude: 7 });
   });
 
-  it("M3 gets the earthquake area and the obstacles of the tick, and the roads close", () => {
+  it("M3 gets the earthquake area at once; the roads are hit later, a part of them, with different things", () => {
     const t = setup();
-    t.run(1, () => inputWith(quakeEvent()));
-    t.run(1);
+    expect(t.hazards.control.quake(8, -1)).toStrictEqual({ ok: true });
+    t.run(2);
     expect(t.m3.requests[0]!.quake).toBe(true);
     expect(t.m3.requests[1]!.quake).toBe(true);
-    // roads whose middle is inside the radius: h_2_2, h_3_2, v_2_2, v_2_3
-    expect(t.world.obstacles.map((o) => [o.segment, o.type, o.lane, o.source]).sort((a, b) => (a[0] as number) - (b[0] as number))).toStrictEqual(
-      [12, 17, 44, 45].map((s) => [s, "road_work", 0, "quake"]),
-    );
+    expect(t.world.obstacles).toHaveLength(0); // the board shakes first
+    expect(t.m3.requests[1]!.obstacles).toBe(0);
+    t.run(10 * TICK_RATE * 0.7); // past 65% of the 10 s of the earthquake: all the damage is there
+    const items = t.world.obstacles;
+    expect(items.length).toBeGreaterThan(5);
+    expect(items.length).toBeLessThan(60);
+    expect(items.every((o) => o.source === "quake")).toBe(true);
+    expect(new Set(items.map((o) => o.type)).size).toBeGreaterThan(2);
     expect(t.world.obstacleVersion).toBeGreaterThan(0);
-    expect(t.m3.requests[1]!.obstacles).toBe(4);
+    expect(t.world.quake).not.toBeNull(); // and the shaking goes on
+    expect(t.m3.requests[t.m3.requests.length - 1]!.obstacles).toBe(items.length);
   });
 
-  it("the earthquake ends after quake.duration_s and the road work after quake.road_close_s", () => {
+  it("the earthquake ends after quake.duration_s and its damage goes away one by one after quake.road_close_s", () => {
     const t = setup();
     t.params.set("quake.duration_s", 4);
     t.params.set("quake.road_close_s", 10);
-    t.run(1, () => inputWith(quakeEvent()));
+    t.hazards.control.quake(8, -1);
+    t.run(1);
     const startVersion = t.world.obstacleVersion;
     t.run(4 * TICK_RATE - 2);
     expect(t.world.quake).not.toBeNull();
     t.run(1);
     expect(t.world.quake).toBeNull();
-    expect(t.world.obstacles).toHaveLength(4);
-    t.run(6 * TICK_RATE - 1);
-    expect(t.world.obstacles).toHaveLength(4); // the road work of a 10 s closing is still there 1 tick before its end
-    t.run(1);
-    expect(t.world.obstacles).toHaveLength(0);
+    const atEnd = t.world.obstacles.length;
+    expect(atEnd).toBeGreaterThan(5);
+    // a damage stays 0.5 to 1.5 × 10 s from its own start (1 s to 2.6 s into the earthquake)
+    const counts: number[] = [atEnd];
+    for (let i = 0; i < 16 * TICK_RATE; i++) {
+      t.run(1);
+      counts.push(t.world.obstacles.length);
+    }
+    expect(counts[counts.length - 1]).toBe(0);
+    expect(new Set(counts).size).toBeGreaterThan(2); // gone in steps, not all together
+    for (let i = 1; i < counts.length; i++) expect(counts[i]!).toBeLessThanOrEqual(counts[i - 1]!);
     expect(t.world.obstacleVersion).toBeGreaterThan(startVersion);
   });
 
@@ -220,15 +234,16 @@ describe("penalties in the loop", () => {
 describe("ticks of the world", () => {
   it("endTick of an obstacle and the ticks of the earthquake are ticks of world.tick, counted from what is left", () => {
     const t = setup();
+    t.params.set("obstacles.puddle.duration_s", 30);
     t.world.tick = 1000; // the game has not started at tick 0 of the world
     t.place(0, { x: 250, z: 250 });
     t.hazards.control.addObstacle({ type: "puddle", segment: 5, lane: 1, pos: 0.5 }); // 30 s = 900 ticks
-    t.run(1, () => inputWith(quakeEvent())); // 5 s = 150 ticks
+    t.run(1, () => inputWith(quakeEvent())); // 10 s = 300 ticks
     const o = t.world.obstacles.find((x) => x.segment === 5)!;
     expect(o.endTick).toBe(1000 + 900 - 1); // written in tick 1000, after one tick of its time
     const q = t.world.quake!;
     expect(q.startTick).toBe(1000 - 1); // the earthquake has counted one tick when it is written
-    expect(q.endTick).toBe(1000 + 150 - 1);
+    expect(q.endTick).toBe(1000 + 300 - 1);
     t.run(10);
     expect(t.world.obstacles.find((x) => x.segment === 5)!.endTick).toBe(o.endTick); // the same end, tick after tick
     expect(t.world.quake!.endTick).toBe(q.endTick);
@@ -342,8 +357,20 @@ describe("obstacle ahead", () => {
     expect(t.hazards.control.obstacleAhead(1, "puddle")).toStrictEqual({ ok: false, error: "unknown_player" });
   });
 
-  it("answers unknown_road when no road is within 15 m of the place ahead", () => {
-    const { t, result } = ahead({ x: 50, z: 50, heading: 45 }); // the middle of a block, looking to its corner: 22 m from both roads
+  it("a player in the middle of a block still gets the obstacle: nearer and further places on the line are tried", () => {
+    const { t, result } = ahead({ x: 50, z: 50, heading: 45 }); // 40 m ahead is 22 m from both roads, 70 m ahead is on the corner
+    expect(result).toStrictEqual({ ok: true });
+    expect(t.hazards.obstacles.items).toHaveLength(1);
+  });
+
+  it("a player 20 m from every road, looking at the middle of a block, still gets it: the road beside the player is used", () => {
+    const { t, result } = ahead({ x: 118, z: 191, heading: 0 }); // north: 70 m ahead is 21 m from the road z = 100; the road z = 200 is 9 m away
+    expect(result).toStrictEqual({ ok: true });
+    expect(t.hazards.obstacles.items).toHaveLength(1);
+  });
+
+  it("answers unknown_road when no road is within 15 m of any place on the line ahead", () => {
+    const { t, result } = ahead({ x: 900, z: 900, heading: 90 }); // far outside the city
     expect(result).toStrictEqual({ ok: false, error: "unknown_road" });
     expect(t.hazards.obstacles.items).toHaveLength(0);
   });
@@ -400,3 +427,28 @@ describe("the loop with real hazards is deterministic", () => {
   });
 });
 
+
+describe("an obstacle the admin draws long", () => {
+  it("keeps its length (metres along the road) in the list and in the state of the world", () => {
+    const t = setup();
+    t.run(1);
+    expect(t.hazards.control.addObstacle({ type: "puddle", segment: 5, lane: 1, pos: 0.5, length: 31.26 })).toStrictEqual({ ok: true });
+    t.run(1);
+    expect(t.world.obstacles.find((o) => o.segment === 5)).toMatchObject({ type: "puddle", length: 31.3 });
+    expect(t.hazards.control.addObstacle({ type: "puddle", segment: 6, lane: 1, pos: 0.5 })).toStrictEqual({ ok: true });
+    t.run(1);
+    expect(t.world.obstacles.find((o) => o.segment === 6)).not.toHaveProperty("length"); // none: the usual size
+    expect(t.hazards.control.addObstacle({ type: "puddle", segment: 7, lane: 1, pos: 0.5, length: 0 })).toStrictEqual({ ok: true });
+    t.run(1);
+    expect(t.world.obstacles.find((o) => o.segment === 7)).not.toHaveProperty("length"); // 0 is none too
+  });
+
+  it("refuses a negative, endless or too long length", () => {
+    const t = setup();
+    t.run(1);
+    for (const length of [-1, Number.POSITIVE_INFINITY, Number.NaN, 91]) {
+      expect(t.hazards.control.addObstacle({ type: "puddle", segment: 5, lane: 1, pos: 0.5, length })).toStrictEqual({ ok: false, error: "bad_length" });
+    }
+    expect(t.hazards.obstacles.items).toHaveLength(0);
+  });
+});

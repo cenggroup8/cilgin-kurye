@@ -59,6 +59,25 @@ export interface PlayerDelivery {
   findMeActive: boolean;
 }
 
+/**
+ * The package queue of one team: packages wait at the store, a player takes the first one.
+ * A new package comes every `game.queue_every_s`; when the queue is full it is lost (`missed`).
+ */
+export interface TeamQueue {
+  team: number;
+  /** Packages waiting at the store. */
+  waiting: number;
+  /** Places in the queue (`game.queue_size`). */
+  size: number;
+  /** Seconds until the next package comes. */
+  nextIn_s: number;
+  delivered: number;
+  /** Packages that came while the queue was full. */
+  missed: number;
+  /** Packages of the whole game: the first ones and every one that comes until the end. */
+  total: number;
+}
+
 export type DeliveryEvent =
   | { type: "picked_up"; player: number; team: number; candidate: number; points: number; far: boolean }
   | { type: "delivered"; player: number; team: number; candidate: number; points: number; time_s: number }

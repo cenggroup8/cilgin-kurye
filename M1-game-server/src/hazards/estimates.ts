@@ -27,6 +27,9 @@ export const SEGMENT_COUNT = 60;
 /** Highest lane number (contracts/README.md, Lanes). 0 means the whole road. */
 export const LANE_MAX = 4;
 
+/** The longest obstacle the admin can draw, metres (a segment is 100 m long). */
+export const MAX_OBSTACLE_LENGTH_M = 90;
+
 export const OBSTACLE_TYPES = ["heavy_traffic", "road_work", "accident", "puddle"] as const;
 export type ObstacleType = (typeof OBSTACLE_TYPES)[number];
 
@@ -40,8 +43,13 @@ export interface Obstacle {
   /** Road segment 0-59. */
   readonly segment: number;
   readonly lane: number;
-  /** Position along the segment, 0-1. */
+  /** Position along the segment, 0-1. For an obstacle with a length: the middle of it. */
   readonly pos: number;
+  /**
+   * How far the obstacle reaches along the road, in metres, when the admin drew it long (a puddle that long,
+   * a road work zone, a line of crashed cars). Absent: the usual size of its type.
+   */
+  readonly length?: number;
   readonly source: ObstacleSource;
   /**
    * End time in obstacle ticks: ticks of the running game clock, so a pause is
@@ -115,6 +123,7 @@ export const QUAKE_PARAMS = {
   radiusPerMag: "quake.radius_per_mag_m",
   duration: "quake.duration_s",
   roadClose: "quake.road_close_s",
+  fallAt: "quake.fall_at",
 } as const;
 
 /** Where an earthquake came from. The first two are `source` of a board event. */
@@ -144,8 +153,22 @@ export interface ActiveQuake {
   readonly endTick: number;
   /** Players that fell because of it. */
   readonly falls: readonly number[];
-  /** Road segments inside the radius, closed with road work. */
+  /** Road segments that get something from this earthquake (a part of the roads inside the radius). */
   readonly roads: readonly number[];
+  /** What comes after the shaking has started: what, where and when (quake ticks, like `startTick`). */
+  readonly effects: readonly QuakeEffect[];
+}
+
+/** One thing the earthquake does to a road, some time after the shaking has started. */
+export interface QuakeEffect {
+  readonly type: ObstacleType;
+  readonly segment: number;
+  readonly lane: number;
+  readonly pos: number;
+  /** Quake tick in which it appears. */
+  readonly tick: number;
+  /** How long it stays after it appeared. */
+  readonly durationTicks: number;
 }
 
 /** What the earthquake needs to know about a player (index in the array = player number). */
@@ -180,6 +203,29 @@ export interface BoardPort {
 export const MOTOR_BIT_OF_ZONE: Readonly<Record<number, number>> = { 0: 1, 2: 2, 6: 4, 8: 8 };
 export const ALL_MOTORS = 15;
 
+// ---- what an earthquake does to the roads (TAHMİN) ----
+// First the board shakes and nothing else happens. From QUAKE_FIRST_AT to QUAKE_LAST_AT of the
+// length of the earthquake the damage shows up, one thing after the other. The shaking goes on
+// to the end. Not every road is hit: the chance is QUAKE_HIT_BASE at a light earthquake and
+// QUAKE_HIT_BASE + QUAKE_HIT_STRONG at the strongest one, and half of it at the edge of the area.
+export const QUAKE_FIRST_AT = 0.25;
+export const QUAKE_LAST_AT = 0.65;
+export const QUAKE_HIT_BASE = 0.35;
+export const QUAKE_HIT_STRONG = 0.45;
+/** A thing stays between these parts of `quake.road_close_s`, so they do not all end together. */
+export const QUAKE_STAY_MIN = 0.5;
+export const QUAKE_STAY_MAX = 1.5;
+/**
+ * What a hit road becomes, as cumulative chances in this order: road work (the road is closed),
+ * heavy traffic (a jam), a puddle (a broken pipe), an accident.
+ */
+export const QUAKE_DAMAGE: readonly { type: ObstacleType; upTo: number }[] = [
+  { type: "road_work", upTo: 0.3 },
+  { type: "heavy_traffic", upTo: 0.55 },
+  { type: "puddle", upTo: 0.85 },
+  { type: "accident", upTo: 1 },
+];
+
 /** TAHMİN: soft start of the motors, in milliseconds. */
 export const VIBRATE_RAMP_MS = 200;
 
@@ -198,6 +244,9 @@ export const SAFE_M = 40;
 
 /** "Obstacle ahead": the obstacle goes this far (metres) in front of the player. */
 export const AHEAD_M = 40;
+
+/** "Obstacle ahead": places on the line ahead that are tried in this order (metres): `AHEAD_M` first, the place of the player itself last. */
+export const AHEAD_TRIES_M: readonly number[] = [AHEAD_M, 25, 55, 15, 70, 8, 0];
 
 /** "Obstacle ahead": the nearest road segment must be at most this far (metres) from that point. */
 export const AHEAD_ROAD_MAX_M = 15;

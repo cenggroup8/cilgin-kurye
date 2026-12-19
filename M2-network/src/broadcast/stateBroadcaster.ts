@@ -47,7 +47,7 @@ export interface BroadcasterOptions {
   /**
    * A phone whose link still holds more than this many unsent bytes skips the state of this
    * tick (review of #84): on a bad Wi-Fi its queue would otherwise grow and it would see old
-   * states late. The phone sees the gap in `seq`. Default 64 KiB, about 20 states.
+   * states late. The phone sees the gap in `seq`. Default 16 KiB, about 4 states.
    */
   maxBacklogBytes?: number;
 }
@@ -91,7 +91,10 @@ export class StateBroadcaster {
     this.adminEvery = Math.max(1, Math.round(this.tickHz / adminHz));
     this.adminView = opts.adminView ?? ((game) => toAdminState(game));
     this.now = opts.now ?? Date.now;
-    this.maxBacklog = opts.maxBacklogBytes ?? 64 * 1024;
+    // What waits in the socket of a phone is also what a ping waits behind: 64 KB are about 15 states, half a
+    // second of delay on a slow link, for every phone at once. 16 KB (4 states) keeps the ping low; a phone that is
+    // behind by more skips states instead (it gets the newest one next).
+    this.maxBacklog = opts.maxBacklogBytes ?? 16 * 1024;
     this.windowStart = this.now();
   }
 
@@ -99,7 +102,9 @@ export class StateBroadcaster {
   publish(frozen: FrozenTick): void {
     this.s.ticks++;
     const t0 = performance.now();
-    const bytes = encode({ t: "state", seq: frozen.tick, s: frozen.game });
+    // Numbers as 32-bit floats (5 bytes, not 9): a place on a 500 m board is exact to a tenth of a millimetre,
+    // and a state is 13% smaller on a link that is shared by eight phones.
+    const bytes = encode({ t: "state", seq: frozen.tick, s: frozen.game }, { forceFloat32: true });
     this.s.encodeMs = performance.now() - t0;
     this.s.stateBytes = bytes.byteLength;
     for (const connId of this.links.players()) {

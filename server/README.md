@@ -22,17 +22,22 @@ npm start
 Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`,
 `BOARD_PORT` (LED tahta bağlantısı, TCP ve UDP, varsayılan 47100; `off` ile kapalı).
 
+## Oyun kaydı
+
+Sunucu her açılışta `M1-game-server/logs/game-<zaman>-seed<seed>.ndjson` dosyasına seed'i ve her tick'in girdisini (kontroller, katılmalar, admin komutları, tahta olayları, tahtanın bağlı olup olmadığı) yazar. Kayıt `replayGame` (`src/replay.ts`) ile ağsız bir sunucuda aynı oyunu yeniden oynatır. Döngü geride kalırsa tick atlamaz, biriken tick'leri sırayla işler ve olay günlüğüne not düşer. Panelin olay günlüğü (`event`, `log_get`) katılma, kopma, aşama, admin komutu ve tahta olaylarını Türkçe satırlarla gösterir.
+
 ## Neler gerçek, neler yer tutucu
 
 | Parça | Durum | Kim değiştirecek |
 |---|---|---|
 | M2 oturum, kontroller, girdi kuyruğu, yayın | gerçek | |
-| M1 döngü, M1-2 maç ve lobi | gerçek | |
-| M3 fizik ve trafik | `standStillM3`: motorlar durur, NPC yok | I3 #158, I4 #159 |
+| M1 döngü (tick başına bir kontrol), M1-2 maç ve lobi, oyun kaydı ve olay günlüğü | gerçek | |
+| M3 fizik ve trafik: motorlar, çarpışma ve düşme, NPC arabalar, botlar, rotalar ve seyahat süreleri (`src/m3-adapter.ts`) | gerçek. M3 parametreleri her tick M1 kayıt defterinden okunur | Telefondaki tahmin: I4 #159 |
+| Ağ emülatörü (M2-4): telefon bağlantılarında gecikme, jitter, kayıp | gerçek. Panelin Ağ sayfasından ya da `net.<p>.<up\|down>.*` parametreleriyle | |
 | M1-3 teslimat: paket, teslim noktası, pusula, "Find me", takım puanları, panelde teslimat süresi ve mesafesi | gerçek | I3 #158: M3'ün seyahat süresi tablosu (o gelene kadar mesafeden tahmin, 8 m/s) |
 | M1-4 engeller ve deprem, M1-5 admin komutları | gerçek | |
 | LED tahta bağlantısı (`src/board.ts`) | gerçek: tahta sunucuyu kendisi bulur, durum ve ayar alır, vuruşu deprem olarak gönderir | |
-| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. Ağ ölçümleri I7’de eklenecek. | I7 #162 |
+| Panel grafikleri | M1 skor, hız, düşme ve trafik verilerini gönderir. M2-3 her telefonun ping, jitter ve kare hızını saniyede iki kez ölçüp M1’e verir; M1 bunları kendi metrikleriyle birlikte panele gönderir. | |
 
 Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demoları onlarla çalışmaya devam ediyor.
 

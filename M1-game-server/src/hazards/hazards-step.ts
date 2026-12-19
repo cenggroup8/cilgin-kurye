@@ -24,7 +24,7 @@ import type { SeededRng } from "../loop/rng.js";
 import type { HazardsStep } from "../loop/tick.js";
 import type { ObstacleEntry, QuakeState, TickInput } from "../loop/types.js";
 import type { WorldState } from "../state/world.js";
-import { AHEAD_M, AHEAD_ROAD_MAX_M } from "./estimates.js";
+import { AHEAD_ROAD_MAX_M, AHEAD_TRIES_M } from "./estimates.js";
 import type { BoardPort, ClockSource, HazardPlan, ObstacleType, ParamSource, Result, Rng } from "./estimates.js";
 import { ObstacleList } from "./obstacles.js";
 import { Penalties } from "./penalties.js";
@@ -80,7 +80,13 @@ export function createHazards(deps: HazardsDeps): Hazards {
     board: deps.board,
     // The index is the player number.
     players: () => (current?.poses ?? []).map((p, no) => ({ x: p.x, z: p.z, fallen: down(no) })),
-    obstacles: { closeRoad: (segment, opts) => obstacles.closeRoad(segment, opts) },
+    obstacles: {
+      closeRoad: (segment, opts) => obstacles.closeRoad(segment, opts),
+      add: (o) => obstacles.add(o),
+      get items() {
+        return obstacles.items;
+      },
+    },
     penalties: { onFall: (no) => penalties.onFall(no) },
   });
   const spawner = new Spawner({
@@ -104,6 +110,7 @@ export function createHazards(deps: HazardsDeps): Hazards {
         segment: o.segment,
         lane: o.lane,
         pos: o.pos,
+        ...(o.length === undefined ? {} : { length: o.length }),
         endTick: world.tick + (o.endTick - obstacles.ticks),
         source: o.source,
       }),
@@ -132,7 +139,7 @@ export function createHazards(deps: HazardsDeps): Hazards {
     if (w) write(w);
   }
 
-  /** Admin: an obstacle in front of a player, on the road that is nearest to the place `AHEAD_M` ahead. */
+  /** Admin: an obstacle in front of a player, on the road that is nearest to the place `AHEAD_M` ahead (or to another place on the same line). */
   function obstacleAhead(player: number, type: ObstacleType): Result {
     const world = current;
     if (!world || !Number.isInteger(player) || player < 0 || player >= world.poses.length || down(player)) {
@@ -140,9 +147,19 @@ export function createHazards(deps: HazardsDeps): Hazards {
     }
     const pose = world.poses[player]!;
     const heading = (pose.heading * Math.PI) / 180; // clockwise from north; north is -z
-    const place = { x: pose.x + AHEAD_M * Math.sin(heading), z: pose.z - AHEAD_M * Math.cos(heading) };
-    const road = roads.nearest(place);
-    if (!road || road.distance > AHEAD_ROAD_MAX_M) return { ok: false, error: "unknown_road" };
+    // The place `AHEAD_M` ahead is on a road only when the player rides along a road. A player who is
+    // crossing a block or leaves a store would get "unknown_road" every time, so nearer and further places
+    // on the same line are tried too; the first one that is on a road wins.
+    let road: ReturnType<Roads["nearest"]>;
+    for (const ahead of AHEAD_TRIES_M) {
+      const place = { x: pose.x + ahead * Math.sin(heading), z: pose.z - ahead * Math.cos(heading) };
+      const found = roads.nearest(place);
+      if (found && found.distance <= AHEAD_ROAD_MAX_M) {
+        road = found;
+        break;
+      }
+    }
+    if (!road) return { ok: false, error: "unknown_road" };
     const lane = wholeRoad(type) ? 0 : roads.laneAt(road.side);
     return plain(obstacles.add({ type, segment: road.segment, lane, pos: road.pos, source: "admin" }));
   }

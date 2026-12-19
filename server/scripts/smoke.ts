@@ -40,6 +40,7 @@ const server = await startGameServer({
   boardHost: "127.0.0.1",
   seed: 7,
   run: true,
+  logDir: false,
   match: { countdownTicks: 15, lostWaitTicks: 300 },
 });
 
@@ -125,6 +126,7 @@ await step("admin paneli bağlandı, anlık görüntü geldi", async () => {
 });
 
 await step("başlat: geri sayım, oyun; botlar boş yerleri doldurdu", async () => {
+  await command("param_set", { name: "quake.duration_s", value: 3 }); // two earthquakes in a short run
   await command("start");
   await until("countdown on the board", () => (b().ph === 1 ? true : undefined));
   await until("game on the board", () => (b().ph === 2 ? true : undefined));

@@ -66,7 +66,10 @@ export class StreamRecorder implements PostTickHook {
   }
 }
 
-/** Parse an NDJSON recording back into header + entries. */
+/**
+ * Parse an NDJSON recording back into header + entries. The last line may be cut in the middle
+ * (a full disk, the server was killed): it is left out, and everything before it still plays.
+ */
 export function parseRecording(ndjson: string): { header: RecordHeader; entries: RecordEntry[] } {
   const lines = ndjson.trim().split("\n");
   if (lines.length === 0) throw new Error("empty recording");
@@ -76,8 +79,11 @@ export function parseRecording(ndjson: string): { header: RecordHeader; entries:
 
   const entries: RecordEntry[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const entry = JSON.parse(lines[i]!) as RecordEntry;
-    entries.push(entry);
+    try {
+      entries.push(JSON.parse(lines[i]!) as RecordEntry);
+    } catch (e) {
+      if (i < lines.length - 1) throw e;
+    }
   }
 
   return { header, entries };

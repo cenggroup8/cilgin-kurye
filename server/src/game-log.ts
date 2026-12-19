@@ -48,23 +48,28 @@ export interface GameLogOptions {
 export class GameLog {
   readonly file: string | null;
   private readonly events: LogEntry[] = [];
-  private readonly stream: WriteStream | null;
-  private readonly recorder: StreamRecorder | null;
+  private stream: WriteStream | null = null;
+  private recorder: StreamRecorder | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: GameLogOptions) {
     this.now = opts.now ?? Date.now;
     if (opts.dir === false) {
       this.file = null;
-      this.stream = null;
-      this.recorder = null;
       return;
     }
     const dir = opts.dir ?? DEFAULT_LOG_DIR;
-    mkdirSync(dir, { recursive: true });
     const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
     this.file = join(dir, `game-${stamp}-seed${opts.seed}.ndjson`);
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch (e) {
+      this.recordingLost(e);
+      return;
+    }
     const stream = createWriteStream(this.file, { flags: "a" });
+    // Without a listener Node throws the error and the whole server stops (a full disk, no rights).
+    stream.on("error", (e) => this.recordingLost(e));
     this.stream = stream;
     this.recorder = new StreamRecorder(opts.seed, (line) => stream.write(line));
   }
@@ -97,6 +102,14 @@ export class GameLog {
 
   close(): Promise<void> {
     return new Promise((ok) => (this.stream ? this.stream.end(() => ok()) : ok()));
+  }
+
+  /** The recording is not worth the game: go on without it and tell the admin once. */
+  private recordingLost(error: unknown): void {
+    this.stream = null;
+    this.recorder = null;
+    const { code, message } = error as NodeJS.ErrnoException;
+    this.add(`Oyun kaydı yazılamıyor (${code ?? message}), oyun kayıtsız sürüyor`);
   }
 
   private describe(world: Readonly<WorldState>, input: TickInput, events: readonly MatchEvent[]): void {

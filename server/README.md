@@ -21,7 +21,7 @@ Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, v
 
 ## Oyun kaydı
 
-Sunucu her açılışta `M1-game-server/logs/game-<zaman>-seed<seed>.ndjson` dosyasına seed'i ve her tick'in girdisini (kontroller, katılmalar, admin komutları, tahta olayları) yazar. Kayıt `replayGame` (`src/replay.ts`) ile ağsız bir sunucuda aynı oyunu yeniden oynatır. Döngü geride kalırsa tick atlamaz, biriken tick'leri sırayla işler ve olay günlüğüne not düşer. Panelin olay günlüğü (`event`, `log_get`) katılma, kopma, aşama, admin komutu ve tahta olaylarını Türkçe satırlarla gösterir.
+Sunucu her açılışta `M1-game-server/logs/game-<zaman>-seed<seed>.ndjson` dosyasına seed'i ve her tick'in girdisini (kontroller, katılmalar, admin komutları, tahta olayları) yazar. Kayıt `replayGame` (`src/replay.ts`) ile ağsız bir sunucuda aynı oyunu yeniden oynatır. Döngü geride kalırsa tick atlamaz, biriken tick'leri sırayla işler ve olay günlüğüne not düşer. Kayıt yazılamazsa (disk dolu, izin yok) oyun kayıtsız sürer, olay günlüğüne bir satır yazılır. Panelin olay günlüğü (`event`, `log_get`) katılma, kopma, aşama, admin komutu ve tahta olaylarını Türkçe satırlarla gösterir.
 
 ## Neler gerçek, neler yer tutucu
 

@@ -70,6 +70,20 @@ describe("parseRecording", () => {
   });
 });
 
+describe("a recording that was cut", () => {
+  const header = '{"type":"header","seed":1,"tickRate":30,"version":1}';
+  const line = (tick: number) => JSON.stringify({ type: "tick", tick, input: emptyTickInput() });
+
+  it("plays without its last line when that one is not whole", () => {
+    const cut = [header, line(1), line(2), line(3).slice(0, 20)].join("\n");
+    expect(parseRecording(cut).entries.map((e) => e.tick)).toEqual([1, 2]);
+  });
+
+  it("a broken line in the middle is still an error", () => {
+    expect(() => parseRecording([header, line(1).slice(0, 20), line(2)].join("\n"))).toThrow();
+  });
+});
+
 describe("StreamRecorder", () => {
   it("writes the same lines as GameRecorder, one at a time", () => {
     const world = createInitialWorld();

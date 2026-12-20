@@ -76,6 +76,28 @@ describe("joining", () => {
 });
 
 describe("two pages with the same key", () => {
+  it("the first page takes the player back without asking for the team again", async () => {
+    const store = memoryStore();
+    const first = client(store).c;
+    first.hello("a", server.code);
+    await connected(first);
+    first.join(2);
+    await waitFor(() => first.player?.team === 2);
+    const second = client(store).c;
+    second.hello("a", server.code);
+    await waitFor(() => first.connection === "replaced");
+    await connected(second);
+
+    const before = first.stats.statesIn;
+    first.hello("a", server.code);
+    await connected(first);
+    assert.equal(first.player?.returning, false, "the second page was still open");
+    first.sendControl({ seq: 1, throttle: 1, brake: 0, steer: 0 });
+    await waitFor(() => server.messages("control").length > 0 && first.stats.statesIn > before + 3);
+    assert.equal(first.player?.team, 2);
+    assert.equal(server.messages("join").length, 1, "only the join of the player itself");
+  });
+
   it("the first page drives again at once after it takes the player back", async () => {
     const store = memoryStore();
     const first = client(store).c;

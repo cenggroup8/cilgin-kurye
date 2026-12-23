@@ -352,13 +352,13 @@ export class NpcTraffic {
 
   /**
    * A car takes its intersection up to 30 m before the line. When the road it wants to turn into
-   * closes after that, it gives the turn back and picks another road (grantIntersections). Only a
+   * is shut after that, it gives the turn back and picks another road (grantIntersections). Only a
    * car that is too close to stop still drives in.
    */
   private releaseClosedTurns(): void {
     for (const c of this.cars) {
       if (!c.locked || c.inIntersection || c.removed || c.nextEdge < 0) continue;
-      if (!this.closedRoads.has(this.graph.edges[c.nextEdge].roadId)) continue;
+      if (!this.isShut(c.nextEdge, c.nextLane)) continue;
       const distToLine = this.frames[c.edge].length - c.s - c.length / 2;
       if (distToLine > (c.speed * c.speed) / (2 * HARD_BRAKE)) this.unlock(c);
     }
@@ -378,7 +378,7 @@ export class NpcTraffic {
       const distToLine = this.frames[c.edge].length - c.s - c.length / 2;
       const askDist = Math.max(6, (c.speed * c.speed) / (2 * this.idm.b) + 6);
       if (distToLine > askDist) continue;
-      if (c.nextEdge < 0 || this.closedRoads.has(this.graph.edges[c.nextEdge].roadId)) this.chooseNext(c);
+      if (c.nextEdge < 0 || this.isShut(c.nextEdge, c.nextLane)) this.chooseNext(c);
       if (!c.turn) continue;
       candidates.push(c);
     }
@@ -407,6 +407,16 @@ export class NpcTraffic {
     }
   }
 
+  /**
+   * No car can turn into this lane: road work closes the road, or a long accident starts so near
+   * the crossing that there is no room for a car in front of it.
+   */
+  private isShut(edge: number, lane: number): boolean {
+    if (this.closedRoads.has(this.graph.edges[edge].roadId)) return true;
+    const need = CAR_LENGTH + this.idm.s0 + 1; // the same room as exitHasRoom asks for
+    return (this.laneObstacles.get(this.laneKey(edge, lane)) ?? []).some(([from]) => from < need);
+  }
+
   /** The car may only enter if it can leave the intersection again (no blocking the box). */
   private exitHasRoom(c: Car): boolean {
     const key = this.laneKey(c.nextEdge, c.nextLane);
@@ -431,7 +441,7 @@ export class NpcTraffic {
     if (c.homeRoad >= 0 && e.roadId === c.homeRoad && !this.closedRoads.has(c.homeRoad)) {
       next = e.reverseId; // heavy traffic car: drive back and forth on its road
     } else {
-      const open = this.graph.outgoing(e.to).filter((o) => !this.closedRoads.has(o.roadId));
+      const open = this.graph.outgoing(e.to).filter((o) => !this.isShut(o.id, Math.min(c.lane, this.frames[o.id].lanes - 1)));
       const noU = open.filter((o) => o.id !== e.reverseId);
       const pool = noU.length > 0 ? noU : open;
       if (pool.length > 0) {

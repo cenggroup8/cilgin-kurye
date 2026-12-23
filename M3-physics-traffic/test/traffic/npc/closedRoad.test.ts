@@ -41,4 +41,17 @@ describe('a road that closes while cars are on their way to it (#159)', () => {
     }
     expect(onTheWay).toBeGreaterThan(15); // the case really happens
   });
+
+  it('a car does not wait at the crossing for a lane that a long accident fills: it takes another road', () => {
+    // 90 m of crashed cars, the longest the admin can draw: they start right at the crossing.
+    const obstacles: Obstacle[] = [8, 14, 20, 33, 40, 47].map((roadId, i) => ({
+      id: i + 1, type: 'accident', roadId, edgeId: graph.edges.find((e) => e.roadId === roadId)!.id, lane: 0, s: 43, length: 90,
+    }));
+    for (let seed = 1; seed <= 4; seed++) {
+      const t = new NpcTraffic(graph, { seed, params: { carCount: 60 } });
+      const out = run(t, 20 * 30, () => ({ obstacles }));
+      const early = out.metrics.stuckRemovals; // the cars that were already in front of it
+      expect(run(t, 60 * 30, () => ({ obstacles })).metrics.stuckRemovals - early, `seed ${seed}`).toBe(0);
+    }
+  });
 });

@@ -33,8 +33,8 @@ canvas.sehir.secilir { cursor: crosshair; }
 .ksatir { display: grid; grid-template-columns: 50px minmax(90px, 1fr) minmax(130px, 1.2fr) minmax(210px, 1.7fr) 62px 62px; gap: 12px; align-items: center; padding: 12px 0 12px 12px; border-top: 1px solid var(--cizgi); border-left: 6px solid var(--t); }
 .kbaslik { border: 0; padding: 0 0 8px 18px; font-size: 12px; font-weight: 700; color: var(--soluk); } .kad { font-weight: 700; }
 .ksatir small { display: block; color: var(--soluk); font-size: 13px; font-variant-numeric: tabular-nums; } .ksatir[data-hal=dolu] .kyerler + small, .ksatir[data-hal=bos] .kyerler + small { color: var(--sari); font-weight: 600; }
-.paket { width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(90deg, transparent 42%, rgba(255,255,255,.55) 42% 58%, transparent 58%) var(--t); display: inline-block; flex: none; }
-.paket.bosyer { background: none; border: 2px dashed #bcc4ce; } .paket.bosyer.dolu { border: 0; background: linear-gradient(90deg, transparent 42%, rgba(255,255,255,.55) 42% 58%, transparent 58%) var(--t); }
+.paket { width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(#fff, #fff) center / 19px 14px no-repeat var(--t); display: inline-block; flex: none; font: 700 11.5px/26px system-ui, sans-serif; color: #131a24; text-align: center; }
+.paket.bosyer { background: none; border: 2px dashed #bcc4ce; } .paket.bosyer.dolu { border: 0; background: linear-gradient(#fff, #fff) center / 19px 14px no-repeat var(--t); }
 .paket.kacan { background: none; border: 2px solid var(--kirmizi); } .paket.ucan { position: fixed; z-index: 9; pointer-events: none; }
 .kyol { position: relative; height: 26px; margin: 0 26px 4px 0; border-bottom: 3px dotted #c7cdd5; } .kyol .paket { position: absolute; top: 0; transition: left .12s linear; }
 .kyerler { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }

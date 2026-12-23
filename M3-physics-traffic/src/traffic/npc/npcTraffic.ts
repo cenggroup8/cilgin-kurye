@@ -32,6 +32,7 @@ import {
   type TrafficOutput,
   type TrafficParams,
 } from './types.js';
+import { obstacleHalfLength } from './obstacleSize.js';
 
 const CAR_LENGTH = 4.5;
 const CAR_WIDTH = 1.8;
@@ -47,6 +48,8 @@ const STAND_SPEED = 0.3;
 const STUCK_PLAYER_RADIUS = 25;
 /** Longest tick that is simulated in one go, s. */
 const MAX_DT = 0.1;
+/** Hardest braking of a car that has to give up a turn into a road that just closed, m/s². */
+const HARD_BRAKE = 6;
 const TURN_WEIGHTS = { straight: 3, right: 2, left: 1.5, uturn: 1 } as const;
 /**
  * A hard hit moves the car a little in the direction of the hit (#41): 0.1 m per m/s of the
@@ -125,7 +128,8 @@ export class NpcTraffic {
   private laneIndex = new Map<number, Car[]>();
   private incoming = new Map<number, Car[]>();
   private closedRoads = new Set<number>();
-  private laneObstacles = new Map<number, number[]>();
+  /** Solid stretches [from, to] of road work and accidents on each lane, along the edge. */
+  private laneObstacles = new Map<number, [from: number, to: number][]>();
   private accidentEdges = new Set<number>();
   private heavyRoads = new Map<number, number>();
 
@@ -160,6 +164,7 @@ export class NpcTraffic {
 
     this.applyObstacles(input.obstacles);
     this.applyHits(input.carHits);
+    this.releaseClosedTurns();
     this.buildIndex();
     this.grantIntersections();
     this.move();
@@ -210,13 +215,14 @@ export class NpcTraffic {
 
     for (const o of obstacles) {
       const ref = this.checkObstacle(o);
+      const half = obstacleHalfLength(o);
       switch (o.type) {
         case 'roadWork': {
           // The whole road is closed; a barrier stands across all its lanes.
           this.closedRoads.add(o.roadId);
           for (const e of this.roadEdges[o.roadId]) {
             const s = this.obstacleS(o, ref, e);
-            for (let l = 0; l < this.frames[e].lanes; l++) this.addLaneObstacle(e, l, s);
+            for (let l = 0; l < this.frames[e].lanes; l++) this.addLaneObstacle(e, l, s, half);
           }
           break;
         }
@@ -225,12 +231,12 @@ export class NpcTraffic {
             // Whole road: solid in every lane of both directions (but not closed for routes).
             for (const e of this.roadEdges[o.roadId]) {
               const s = this.obstacleS(o, ref, e);
-              for (let l = 0; l < this.frames[e].lanes; l++) this.addLaneObstacle(e, l, s);
+              for (let l = 0; l < this.frames[e].lanes; l++) this.addLaneObstacle(e, l, s, half);
               this.accidentEdges.add(e);
             }
           } else {
             // Solid in one lane.
-            this.addLaneObstacle(ref, o.lane, this.obstacleS(o, ref, ref));
+            this.addLaneObstacle(ref, o.lane, this.obstacleS(o, ref, ref), half);
             this.accidentEdges.add(ref);
           }
           break;
@@ -277,11 +283,11 @@ export class NpcTraffic {
     return edge === ref ? o.s : L - o.s; // the other direction of the same road
   }
 
-  private addLaneObstacle(edge: number, lane: number, s: number): void {
+  private addLaneObstacle(edge: number, lane: number, s: number, half: number): void {
     const key = this.laneKey(edge, lane);
     const list = this.laneObstacles.get(key);
-    if (list) list.push(s);
-    else this.laneObstacles.set(key, [s]);
+    if (list) list.push([s - half, s + half]);
+    else this.laneObstacles.set(key, [[s - half, s + half]]);
   }
 
   private applyHits(hits: readonly CarHit[]): void {
@@ -345,6 +351,20 @@ export class NpcTraffic {
   // ---------------------------------------------------------- intersections
 
   /**
+   * A car takes its intersection up to 30 m before the line. When the road it wants to turn into
+   * closes after that, it gives the turn back and picks another road (grantIntersections). Only a
+   * car that is too close to stop still drives in.
+   */
+  private releaseClosedTurns(): void {
+    for (const c of this.cars) {
+      if (!c.locked || c.inIntersection || c.removed || c.nextEdge < 0) continue;
+      if (!this.closedRoads.has(this.graph.edges[c.nextEdge].roadId)) continue;
+      const distToLine = this.frames[c.edge].length - c.s - c.length / 2;
+      if (distToLine > (c.speed * c.speed) / (2 * HARD_BRAKE)) this.unlock(c);
+    }
+  }
+
+  /**
    * Cars that wait longest go first. When a car cannot get its cells, the
    * cells are blocked for cars behind it in the queue for this tick, so a car
    * that turns left is not passed by others forever.
@@ -393,7 +413,7 @@ export class NpcTraffic {
     const first = this.laneIndex.get(key)?.[0];
     let free = first ? first.s - first.length / 2 : this.frames[c.nextEdge].length;
     for (const o of this.incoming.get(key) ?? []) free -= o.length + this.idm.s0;
-    for (const s of this.laneObstacles.get(key) ?? []) free = Math.min(free, s);
+    for (const [from] of this.laneObstacles.get(key) ?? []) free = Math.min(free, from);
     return free >= c.length + this.idm.s0 + 1;
   }
 
@@ -497,8 +517,9 @@ export class NpcTraffic {
         // Wait at the stop line (the extra s0 lets the car stand right at the line).
         consider(L - c.s - c.length / 2 + this.idm.s0 * 0.8, 0, false);
       }
-      for (const s of this.laneObstacles.get(key) ?? []) {
-        if (s > c.s) consider(s - c.s - c.length / 2 - 0.5, 0, true);
+      for (const [from, to] of this.laneObstacles.get(key) ?? []) {
+        // In front: stop before its near end. Under the car (it was put there): stay, never drive through.
+        if (to > c.s - c.length / 2) consider(Math.max(0, from - c.s - c.length / 2 - 0.5), 0, true);
       }
     } else if (c.turn) {
       const first = this.laneIndex.get(this.laneKey(c.nextEdge, c.nextLane))?.[0];
@@ -665,7 +686,7 @@ export class NpcTraffic {
       const list = this.laneIndex.get(key) ?? [];
       if (list.some((o) => Math.abs(o.s - s) < (o.length + len) / 2 + this.idm.s0 + 3)) continue;
       if (s < 15 && (this.incoming.get(key)?.length ?? 0) > 0) continue;
-      if ((this.laneObstacles.get(key) ?? []).some((o) => Math.abs(o - s) < 10)) continue;
+      if ((this.laneObstacles.get(key) ?? []).some(([from, to]) => s > from - 10 && s < to + 10)) continue;
 
       const ahead = list.find((o) => o.s > s);
       const freeAhead = ahead ? ahead.s - s : f.length - s;

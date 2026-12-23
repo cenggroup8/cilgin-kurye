@@ -78,12 +78,12 @@ Depo: `cenggroup8/cilgin-kurye`.
 
 | Dosya | Dal | Ne |
 |---|---|---|
-| `tools/make_led_map/uncut_board.json` | `feat/m6-uncut-board` | Ölçülen kalibrasyon (yukarıdaki tablo) |
-| `tools/make_led_map/make-led-map.mjs` | `feat/m6-uncut-board` | JSON'dan `led_map_data_uncut.h` üretir (ekibin kesik şerit haritasını da üretir) |
-| `M6-led-board/firmware/src/led/led_map_data_uncut.h` | `feat/m6-uncut-board` | Üretilmiş LED haritası: `kLeds[1050]`, `kSegments[60]`, `kChainLeds = {524, 526}` |
-| `M6-led-board/firmware/src/led/led_map.h` | `feat/m6-uncut-board` | `-DM6_UNCUT_BOARD` ile bu haritayı seçer |
-| `M6-led-board/firmware/platformio.ini` | `feat/m6-uncut-board` | Ortamlar: `esp32dev` (ekibin, varsayılan), `uncut`, `uncut-demo` |
-| `tools/courier_sim/` | `feat/m6-uncut-board` | **En son çalışan simülasyon**: teslimat yarışı |
+| `tools/make_led_map/uncut_board.json` | `main` | Ölçülen kalibrasyon (yukarıdaki tablo) |
+| `tools/make_led_map/make-led-map.mjs` | `main` | JSON'dan `led_map_data_uncut.h` üretir (ekibin kesik şerit haritasını da üretir) |
+| `M6-led-board/firmware/src/led/led_map_data_uncut.h` | `main` | Üretilmiş LED haritası: `kLeds[1050]`, `kSegments[60]`, `kChainLeds = {524, 526}` |
+| `M6-led-board/firmware/src/led/led_map.h` | `main` | `-DM6_UNCUT_BOARD` ile bu haritayı seçer |
+| `M6-led-board/firmware/platformio.ini` | `main` | Ortamlar: `esp32dev` (ekibin, varsayılan), `uncut`, `uncut-demo` |
+| `tools/courier_sim/` | `main` | **En son çalışan simülasyon**: teslimat yarışı |
 | `tools/led_calibration/` | `tools/led-grid-test` | Kalibrasyon aracı: `index.html` (Web Serial) + `firmware/` |
 
 Depo olmadan kullanmak için hazırlanan paket (`cilgin-kurye-led-paketi`):
@@ -122,8 +122,8 @@ monitörleri kapat (Arduino IDE, kalibrasyon sayfası): port aynı anda tek prog
 olabilir.
 
 ```
-git fetch origin
-git switch feat/m6-uncut-board
+git switch main
+git pull
 pio run -d tools/courier_sim -t upload --upload-port COM8
 pio device monitor -d tools/courier_sim -p COM8
 ```
@@ -196,9 +196,10 @@ node tools/make_led_map/make-led-map.mjs --check
 
 ## 9. Bilinen durumlar
 
-- `feat/m6-uncut-board` ve `tools/led-grid-test` için PR açılmadı (#130 taslak). Bu tahta,
-  ekibin kesik şerit planından (60 × 13 + 4 × 2 = 788 LED, `M6-led-board/hardware/strip_layout.json`)
-  farklıdır; ana koda girmeden önce M6 ekibiyle konuşulmalı.
+- Kurulu tahta budur ve `uncut` ile derlenir (M6 kararı, #54). Kesik şerit haritası da
+  kalıyor: `pio run` tek başına onu derler (60 × 13 + 4 × 2 = 788 LED,
+  `M6-led-board/hardware/strip_layout.json`).
+- Kalibrasyon aracı henüz `main`'de değil, `tools/led-grid-test` dalında (#130, taslak).
 - Oyun programında en uzun döngü bu tahtada yaklaşık 20 ms. Kesik tahtada 15,9 ms idi,
   daha fazla LED gönderildiği için uzadı.
 - Bu harita ile M6-4'ün `test_m64` testinde 2 kontrol tutmuyor: yollardaki LED sayısı çift

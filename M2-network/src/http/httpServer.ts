@@ -43,7 +43,7 @@ const TYPES: Record<string, string> = {
 };
 
 const ADMIN_PREFIX = "/admin/";
-const ADMIN_ASSETS = ["main.js", "main.css", "cilgin-kurye-192.png"];
+const ADMIN_ASSETS = ["main.js", "main.css", "cilgin-kurye.svg", "cilgin-kurye-192.png"];
 const PLAYER_ASSETS = [...ADMIN_ASSETS, "cilgin-kurye-512.png", "manifest.webmanifest"];
 
 const require = createRequire(import.meta.url);

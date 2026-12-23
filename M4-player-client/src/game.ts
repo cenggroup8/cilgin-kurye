@@ -1,19 +1,21 @@
 import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
-import { Predictor } from './predict/predictor.ts';
-import { MAX_SPEED } from './predict/stub-bike.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
-import { fromPredictorPose } from './screens/hud/compass-source.ts';
+import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
-import { createToastModel, scoreToast } from './screens/hud/toast-model.ts';
+import { TEAMS } from './screens/lobby-model.ts';
+import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
-export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement) {
+export function mountGame(
+  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { presentation }: { replay?: boolean; presentation: boolean },
+) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
-  const predictor = new Predictor();
+  let predictor: BikePredictor | null = null;
+  let selfId = -1;
   const frameRate = new FrameRate();
   const audio = new EngineAudio();
   audio.useGameSounds();
@@ -41,6 +43,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
   const cars = new SnapshotBuffer(blendCar);
   const rivals = new SnapshotBuffer(blendPlayer);
   let toast = createToastModel(performance, { durationMs: 1800 });
+  let toaster = createFrameToaster(toast);
   let frame: GameFrame | null = null;
   let self: ScenePlayer | undefined;
   let scene: CityScene | undefined;
@@ -54,10 +57,11 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
 
   const buttons = root.querySelectorAll<HTMLButtonElement>('button[data-control]');
   buttons.forEach((button) => { button.disabled = true; });
+  let tickTime = 0;
   const controls = new Controls((control) => {
     input = control;
-    if (client.sendControl(control) && ready) predictor.track(input);
-  });
+    if (client.sendControl(control) && ready) predictor?.track(input);
+  }, { ownClock: false });
 
   function setDriving(enabled: boolean) {
     if (enabled === Boolean(unbind)) return;
@@ -91,10 +95,12 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     try {
       const response = await fetch('./city_plan.json');
       if (!response.ok) throw new Error('City plan could not be loaded');
-      const plan: CityPlan = await response.json();
+      const plan: CityPlan & WorldPlan = await response.json();
+      predictor = new BikePredictor(plan, presentation);
+      ready = false;
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
-      scene.onShift = () => audio.shift();
+      scene.onShift = (kind) => audio.shift(kind);
       scene.onCrash = (strength) => audio.crash(strength);
       scene.onSplash = (strength) => audio.splash(strength);
       resize();
@@ -113,22 +119,30 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     frameRate.limit = client.fpsLimit;
     if (scene) {
       scene.targetFps = frameRate.limit ?? 60;
-      scene.topSpeed = MAX_SPEED;
+      scene.topSpeed = predictor?.ownTopSpeed ?? 35;
     }
     const drawDt = frameRate.frame(now, dt);
     if (!frame || drawDt === null) return;
     if (ready && frame.phase === 'playing' && client.connection === 'connected') {
-      predictor.advance(drawDt, input);
+      tickTime += drawDt;
+      let ticks = 0;
+      while (tickTime >= TICK_S && ticks < 4) {
+        controls.step(TICK_S);
+        tickTime -= TICK_S;
+        ticks++;
+      }
+      tickTime = Math.min(tickTime, TICK_S);
+      predictor?.advance(ticks > 0 ? tickTime : drawDt);
     }
-    const pose = self ? predictor.getDisplayState() : null;
-    const worldPose = pose && fromPredictorPose(pose);
-    const drawn = pose && worldPose && self
-      ? { ...self, x: worldPose.x, z: worldPose.z, heading: worldPose.headingDeg, speed: pose.speed }
-      : null;
+    const pose = self && ready ? predictor?.pose() ?? null : null;
+    const worldPose = pose && { x: pose.x, z: pose.z, headingDeg: pose.heading };
+    const drawn = pose && self ? { ...self, ...pose } : null;
     if (scene) {
-      const players = rivals.sample(now / 1000);
+      // Drawn where they are now, like the own motorcycle: see `advance`.
+      const players = advance(rivals.sample(now / 1000));
       if (drawn) players.unshift(drawn);
-      scene.update({ self: self?.id ?? null, players, cars: cars.sample(now / 1000), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
+      scene.update({ self: self?.id ?? null, players, cars: advance(cars.sample(now / 1000)), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
+      scene.setTarget(frame.phase === 'playing' ? frame.target : null, frame.hud.hasPackage, frame.hud.myTeam === null ? undefined : TEAMS[frame.hud.myTeam]?.color);
       scene.render();
       client.setFps(frameRate.fps);
       const live = frame.phase === 'playing' && !!drawn;
@@ -139,7 +153,8 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     hud.update({
       frame: frame.hud, selfPose: worldPose, target: frame.target, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
-      viewport: { width: innerWidth, height: innerHeight },
+      viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
+      ...(drawn ? { speed: Math.abs(drawn.speed) } : {}),
     });
   }
 
@@ -160,6 +175,7 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
       reset();
       frame = null;
       toast = createToastModel(performance, { durationMs: 1800 });
+      toaster = createFrameToaster(toast);
       cancelAnimationFrame(request);
       client.setFps(0);
       audio.update(0, 0, 0);
@@ -168,20 +184,21 @@ export function mountGame(root: HTMLElement, client: NetClient, soundButton: HTM
     },
     disconnected: reset,
     update(next: GameFrame, player: number, tick: number) {
-      const gained = scoreToast(frame?.hud.scores, next.hud.scores, next.hud.myTeam);
-      if (gained) toast.push(gained);
+      // The server sends no pickup or delivery event: the messages come from the changes of
+      // `hasPackage` and of the score of the own team (`frameToast`).
+      toaster.update({ phase: next.phase, ...next.hud });
       frame = next;
       self = next.players.find(({ id }) => id === player);
       const now = performance.now() / 1000;
       cars.push(tick / TICKS_PER_SECOND, next.cars, now);
       rivals.push(tick / TICKS_PER_SECOND, next.players.filter(({ id }) => id !== player), now);
-      if (self) {
-        const authority = {
-          x: self.x, z: self.z, angle: (180 - self.heading) * Math.PI / 180, speed: self.speed,
-          fallen: self.fallen, paused: next.phase === 'paused', lastSeq: client.toLocalSeq(next.lastControl),
-        };
-        if (!ready) predictor.reset(authority);
-        else predictor.onServerState(authority);
+      if (self && predictor) {
+        const lastSeq = client.toLocalSeq(next.lastControl);
+        if (!ready || selfId !== self.id) predictor.reset(self.id, self, lastSeq);
+        else predictor.onServerState(self, lastSeq);
+        if (next.physics) predictor.setPhysics(next.physics.params, next.physics.speedFactor);
+        predictor.setScene({ obstacles: next.obstacles, cars: next.cars, quake: next.quake && { centerX: next.quake.x, centerZ: next.quake.z, radius: next.quake.radius, magnitude: next.quake.magnitude } });
+        selfId = self.id;
         ready = true;
       } else {
         ready = false;

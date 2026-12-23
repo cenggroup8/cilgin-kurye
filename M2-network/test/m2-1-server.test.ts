@@ -69,6 +69,7 @@ describe("web server and join", () => {
       writeFileSync(join(out, "main.js"), `/* ${app} */`);
       writeFileSync(join(out, "main.css"), "body {}");
       writeFileSync(join(out, "cilgin-kurye-192.png"), app);
+      writeFileSync(join(out, "cilgin-kurye.svg"), `<svg><title>${app}</title></svg>`);
     }
     writeFileSync(join(dir, "player", "cilgin-kurye-512.png"), "large player icon");
     writeFileSync(join(dir, "player", "manifest.webmanifest"), '{"icons":[]}');
@@ -81,6 +82,11 @@ describe("web server and join", () => {
     expect((await get("/admin/main.css")).headers.get("content-type")).toMatch(/^text\/css/);
     expect(await (await get("/cilgin-kurye-192.png")).text()).toBe("player");
     expect(await (await get("/admin/cilgin-kurye-192.png")).text()).toBe("admin");
+    for (const [path, app] of [["/cilgin-kurye.svg", "player"], ["/admin/cilgin-kurye.svg", "admin"]]) {
+      const icon = await get(path);
+      expect(icon.headers.get("content-type")).toBe("image/svg+xml");
+      expect(await icon.text()).toBe(`<svg><title>${app}</title></svg>`);
+    }
     expect((await get("/cilgin-kurye-512.png")).headers.get("content-type")).toBe("image/png");
     expect((await get("/manifest.webmanifest")).headers.get("content-type")).toBe("application/manifest+json");
     expect((await get("/admin/..%2fcity_plan.json")).status).toBe(404);

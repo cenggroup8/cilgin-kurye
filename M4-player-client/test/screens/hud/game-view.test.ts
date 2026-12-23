@@ -52,12 +52,12 @@ test("all parts show their part of the state", () => {
   const g = setup();
   g.view.update(state({ frame: { ...FRAME, penaltySeconds: 2.2, findMeCooldownTicks: 31 }, toast: "+10", connection: "reconnecting" }));
   assert.equal(g.time.textContent, "2:05");
-  assert.deepEqual(g.scores.map((s) => s.textContent), ["Blue 10", "Green 25", "Purple 5", "Yellow 0"]);
+  assert.deepEqual(g.scores.map((s) => s.textContent), ["Mavi 10", "Yeşil 25", "Mor 5", "Sarı 0"]);
   assert.equal(g.scores[1]!.getAttribute("data-mine"), "true");
   assert.equal(g.arrow.getAttribute("data-hidden"), "false");
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(0.0deg)");
-  assert.equal(g.compassLabel.textContent, "Delivery point");
-  assert.equal(g.findMe.textContent, "Find me in 2 s");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(0.0deg)");
+  assert.equal(g.compassLabel.textContent, "Teslimat noktası");
+  assert.equal(g.findMe.textContent, "Beni bul 2 sn");
   assert.equal(g.findMe.disabled, true);
   assert.equal(g.rotate.getAttribute("data-hidden"), "true");
   assert.equal(g.penalty.getAttribute("data-hidden"), "false");
@@ -68,11 +68,11 @@ test("all parts show their part of the state", () => {
 test("the arrow turns to the target: east is 90, west is -90, south is -180", () => {
   const g = setup();
   g.view.update(state({ target: { x: 150, z: 100 } }));
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(90.0deg)");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(90.0deg)");
   g.view.update(state({ target: { x: 50, z: 100 } }));
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(-90.0deg)");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(-90.0deg)");
   g.view.update(state({ target: { x: 100, z: 150 } }));
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(-180.0deg)");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(-180.0deg)");
 });
 
 test("without a pose, without a target or too near the target there is no arrow", () => {
@@ -91,7 +91,7 @@ test("without a pose, without a target or too near the target there is no arrow"
 test("the label follows hasPackage of the frame", () => {
   const g = setup();
   g.view.update(state({ frame: { ...FRAME, hasPackage: false } }));
-  assert.equal(g.compassLabel.textContent, "Store: pick up a package");
+  assert.equal(g.compassLabel.textContent, "Mağaza");
 });
 
 test("the Find me button calls onFindMe when ready and not while waiting", () => {
@@ -141,7 +141,7 @@ test("end to end: a bike that looks north (M3 angle pi/2) and a target to the no
     }),
   );
   assert.equal(g.arrow.getAttribute("data-hidden"), "false");
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(0.0deg)");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(0.0deg)");
 });
 
 test("end to end: the same bike with a target to the east gives 90 degrees", () => {
@@ -152,5 +152,32 @@ test("end to end: the same bike with a target to the east gives 90 degrees", () 
       target: fromM3Target({ x: 100, y: 0 }),
     }),
   );
-  assert.equal(g.arrow.getAttribute("style"), "transform: rotate(90.0deg)");
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(90.0deg)");
+});
+
+test("with dt the arrow follows the real angle step by step; without dt it shows it at once", () => {
+  const smooth = setup();
+  smooth.view.update(state({ dt: 1 / 60 })); // target straight ahead: 0
+  assert.equal(smooth.arrow.getAttribute("style"), "transform: rotateZ(0.0deg)");
+  smooth.view.update(state({ dt: 1 / 60, target: { x: 150, z: 100 } })); // now due east: 90
+  const style = smooth.arrow.getAttribute("style")!;
+  const first = Number(/rotateZ\((-?[\d.]+)deg/.exec(style)![1]);
+  assert.ok(first > 0 && first < 90, style);
+  smooth.view.update(state({ dt: 1 / 60, target: { x: 150, z: 100 } }));
+  const second = Number(/rotateZ\((-?[\d.]+)deg/.exec(smooth.arrow.getAttribute("style")!)![1]);
+  assert.ok(second > first && second < 90);
+
+  const snap = setup();
+  snap.view.update(state());
+  snap.view.update(state({ target: { x: 150, z: 100 } }));
+  assert.equal(snap.arrow.getAttribute("style"), "transform: rotateZ(90.0deg)");
+});
+
+test("when the arrow goes away and comes back it starts at the real angle", () => {
+  const g = setup();
+  g.view.update(state({ dt: 1 / 60 }));
+  g.view.update(state({ dt: 1 / 60, target: null }));
+  assert.equal(g.arrow.getAttribute("data-hidden"), "true");
+  g.view.update(state({ dt: 1 / 60, target: { x: 150, z: 100 } }));
+  assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(90.0deg)");
 });

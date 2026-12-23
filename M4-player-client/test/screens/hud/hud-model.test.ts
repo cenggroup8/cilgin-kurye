@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTime, penaltyText, scoreRows } from "../../../src/screens/hud/hud-model.ts";
+import { formatTime, penaltyText, scoreRows, speedKmh } from "../../../src/screens/hud/hud-model.ts";
 
 test("formatTime shows minutes and two digits of seconds", () => {
   for (const [seconds, text] of [
@@ -33,10 +33,10 @@ test("scoreRows gives the four teams in the order of the lobby", () => {
   assert.deepEqual(
     rows.map((r) => [r.team, r.name, r.score]),
     [
-      [0, "Blue", 10],
-      [1, "Green", 25],
-      [2, "Purple", 5],
-      [3, "Yellow", 0],
+      [0, "Mavi", 10],
+      [1, "Yeşil", 25],
+      [2, "Mor", 5],
+      [3, "Sarı", 0],
     ],
   );
 });
@@ -67,8 +67,19 @@ test("penaltyText gives nothing when the player does not wait", () => {
 });
 
 test("penaltyText rounds the seconds up", () => {
-  assert.equal(penaltyText(3), "You fell. Wait 3 s");
-  assert.equal(penaltyText(2.01), "You fell. Wait 3 s");
-  assert.equal(penaltyText(0.2), "You fell. Wait 1 s");
-  assert.equal(penaltyText(1), "You fell. Wait 1 s");
+  assert.equal(penaltyText(3), "Düştün. 3 sn bekle");
+  assert.equal(penaltyText(2.01), "Düştün. 3 sn bekle");
+  assert.equal(penaltyText(0.2), "Düştün. 1 sn bekle");
+  assert.equal(penaltyText(1), "Düştün. 1 sn bekle");
+});
+
+test("speed meter: m/s to km/h, rounded; nothing made up for a missing or wrong value", () => {
+  assert.equal(speedKmh(10), 36);
+  assert.equal(speedKmh(15), 54);
+  assert.equal(speedKmh(60), 216);
+  assert.equal(speedKmh(0.1), 0);
+  assert.equal(speedKmh(undefined), 0);
+  assert.equal(speedKmh(-3), 0);
+  assert.equal(speedKmh(Number.NaN), 0);
+  assert.equal(speedKmh(Number.POSITIVE_INFINITY), 0);
 });

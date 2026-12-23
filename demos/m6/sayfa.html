@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>m6 demo</title><link rel="stylesheet" href="ortak.css">
+<style>
+.wifi { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.wifi > div { background: var(--zemin); border-radius: 12px; padding: 14px 16px; }
+.wifi b { font-size: 24px; }
+.liste { font-size: 18px; margin: 0; padding-left: 22px; } .liste li { margin: 4px 0; }
+.panelkat { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.panelkat > div { background: var(--zemin); border-radius: 12px; padding: 12px 16px; } .panelkat h4 { margin: 0 0 6px; } .panelkat p { margin: 3px 0; font-size: 15px; }
+</style></head>
+<body>
+<div id="gorunumler" hidden>
+<section class="kart" data-g="wifi"><div class="wifi"><div><div class="etiket">Wi-Fi ağı</div><b>CilginKurye-Tahta</b></div><div><div class="etiket">Şifre</div><b>kurye1234</b></div><div><div class="etiket">Panel adresi</div><b><a id="panel" target="_blank">192.168.4.1</a></b></div></div></section>
+<section class="kart" data-g="baglan" id="baglan"></section>
+<section class="kart" data-g="ozellik"><h3>Panelde yapılabilecek her şey</h3><div class="panelkat">
+  <div><h4>Gösterim sekmesi · Mod</h4><p>Sakin dolaşım</p><p>Teslimat yarışı</p><p>Söndür</p></div>
+  <div><h4>Gösterim sekmesi · Deprem</h4><p>Güç seç</p><p>Merkez için bölgeye dokun</p><p>Depremi durdur</p></div>
+  <div><h4>Oyun sekmesi</h4><p>Bekleme · Geri sayım · Oyun · Duraklat</p><p>Sunucu aranıyor</p><p>Bitir ya da kazananı seç</p></div>
+  <div><h4>Oyun sekmesi · Olaylar</h4><p>Engel koy / sil (haritaya dokun)</p><p>Beni bul</p><p>Motor düşür</p></div>
+  <div><h4>LED testleri sekmesi</h4><p>Test seç</p><p>İleri ▶ / ◀ Geri</p><p>Zincir ve LED numarası ile tek LED</p></div>
+  <div><h4>Ayarlar</h4><p>Parlaklık · Hız · Kurye sayısı</p><p>Durum: kare hızı, tahmini akım</p></div>
+</div><p style="color:var(--sari);font-weight:600;margin:0">Motorlar ve hareket sensörü henüz bağlı değil: paneldeki deprem yalnız LED animasyonudur.</p></section>
+</div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

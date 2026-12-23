@@ -63,6 +63,21 @@ function cleanScore(value: number | undefined): number {
 }
 
 /**
+ * How many points the team of this phone gained between two frames, or 0: no team,
+ * the first frame (no earlier scores), the same score, a lower score, or the
+ * points of another team.
+ */
+export function scoreGain(
+  previous: TeamScores | null | undefined,
+  next: TeamScores,
+  myTeam: TeamId | null,
+): number {
+  if (myTeam === null || previous === null || previous === undefined) return 0;
+  const gained = cleanScore(next[myTeam]) - cleanScore(previous[myTeam]);
+  return gained > 0 ? gained : 0;
+}
+
+/**
  * "+N" when the score of this phone's team went up, otherwise null: no team,
  * the first frame (no earlier scores), the same score, a lower score, or the
  * points of another team.
@@ -72,7 +87,62 @@ export function scoreToast(
   next: TeamScores,
   myTeam: TeamId | null,
 ): string | null {
-  if (myTeam === null || previous === null || previous === undefined) return null;
-  const gained = cleanScore(next[myTeam]) - cleanScore(previous[myTeam]);
+  const gained = scoreGain(previous, next, myTeam);
   return gained > 0 ? TEXT.hud.scoreToast(gained) : null;
+}
+
+/**
+ * The message for a change of the package of this player, or null. The server sends no
+ * event for it, only `hasPackage`: false -> true is a pickup, true -> false is a
+ * delivery (a fall never takes the package away). `gained` are the points of the own team
+ * in the same frame (`scoreGain`): then the delivery and the points are one message.
+ * The first frame (`previous` is null or undefined) and an unchanged package give null.
+ */
+export function packageToast(
+  previous: boolean | null | undefined,
+  next: boolean,
+  gained = 0,
+): string | null {
+  if (previous === null || previous === undefined || previous === next) return null;
+  if (next) return TEXT.hud.packagePicked;
+  return gained > 0 ? TEXT.hud.deliveredWith(gained) : TEXT.hud.delivered;
+}
+
+/** What the toast needs to know about one game frame. */
+export interface ToastFrame {
+  phase: string;
+  hasPackage: boolean;
+  scores: TeamScores;
+  myTeam: TeamId | null;
+}
+
+/**
+ * The one message for the change from the last frame to this one, or null. A pickup or a
+ * delivery counts only while the game is running in both frames (not in a pause, not at the
+ * end); it comes first and takes the points of a delivery into the same message. Without it,
+ * points of the own team (a team mate's delivery) give "+N".
+ */
+export function frameToast(previous: ToastFrame | null | undefined, next: ToastFrame): string | null {
+  const gained = scoreGain(previous?.scores, next.scores, next.myTeam);
+  const running = previous?.phase === "playing" && next.phase === "playing";
+  const message = running ? packageToast(previous.hasPackage, next.hasPackage, gained) : null;
+  return message ?? scoreToast(previous?.scores, next.scores, next.myTeam);
+}
+
+/**
+ * Keeps the last frame and pushes the message for each new one (`frameToast`) into a toast
+ * model. `reset()` forgets the last frame, so the first frame after it gives no message.
+ */
+export function createFrameToaster(toast: Pick<ToastModel, "push">) {
+  let last: ToastFrame | null = null;
+  return {
+    update(next: ToastFrame): void {
+      const message = frameToast(last, next);
+      last = next;
+      if (message !== null) toast.push(message);
+    },
+    reset(): void {
+      last = null;
+    },
+  };
 }

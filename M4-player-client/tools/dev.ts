@@ -27,6 +27,7 @@ const { values } = parseArgs({ options: {
   server: { type: "string", default: "http://localhost:8080" },
   fake: { type: "boolean", default: false },
   replay: { type: "boolean", default: false },
+  presentation: { type: "boolean", default: false },
   "delay-ms": { type: "string", default: "0" },
   loss: { type: "string", default: "0" },
   lan: { type: "string" },
@@ -34,6 +35,7 @@ const { values } = parseArgs({ options: {
 const port = Number(values.port);
 const delayMs = Number(values["delay-ms"]);
 const loss = Number(values.loss);
+const replayAttribute = values.presentation ? 'data-replay="presentation"' : "data-replay";
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("--port must be 1–65535");
 if (!Number.isFinite(delayMs) || delayMs < 0 || !Number.isFinite(loss) || loss < 0 || loss > 1) {
   throw new RangeError("Use --delay-ms >= 0 and --loss from 0 to 1");
@@ -50,7 +52,7 @@ async function rebuild(): Promise<void> {
   const r = await ctx.rebuild();
   const next = new Map<string, { type: string; body: Uint8Array | string }>();
   const page = await readFile(join(ROOT, "index.html"), "utf8");
-  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", "<html data-replay ") : page });
+  next.set("/", { type: "text/html; charset=utf-8", body: values.replay ? page.replace("<html ", `<html ${replayAttribute} `) : page });
   for (const f of r.outputFiles ?? []) {
     const name = "/" + f.path.split(/[\\/]/).pop();
     next.set(name, { type: name.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", body: f.contents });
@@ -60,10 +62,11 @@ async function rebuild(): Promise<void> {
 await rebuild();
 
 const assets = new Map([
-  ["/cilgin-kurye-192.png", { file: join(ROOT, "..", "assets", "branding", "cilgin-kurye-192.png"), type: "image/png" }],
-  ["/cilgin-kurye-512.png", { file: join(ROOT, "..", "assets", "branding", "cilgin-kurye-512.png"), type: "image/png" }],
+  ["/cilgin-kurye.svg", { file: join(ROOT, "assets", "cilgin-kurye.svg"), type: "image/svg+xml" }],
+  ["/cilgin-kurye-192.png", { file: join(ROOT, "assets", "cilgin-kurye-192.png"), type: "image/png" }],
+  ["/cilgin-kurye-512.png", { file: join(ROOT, "assets", "cilgin-kurye-512.png"), type: "image/png" }],
   ["/manifest.webmanifest", { file: join(ROOT, "manifest.webmanifest"), type: "application/manifest+json" }],
-  ["/city_plan.json", { file: join(ROOT, "..", "contracts", "city_plan.json"), type: "application/json" }],
+  ["/city_plan.json", { file: join(ROOT, "assets", "city_plan.json"), type: "application/json" }],
   ["/models/scooter.glb", { file: join(ROOT, "assets", "models", "scooter.glb"), type: "model/gltf-binary" }],
 ]);
 const server = createServer(async (req, res) => {
@@ -102,7 +105,7 @@ const server = createServer(async (req, res) => {
 
 // WebSocket: the upgrade request and then both directions go through unchanged.
 if (values.replay) {
-  attachFakePlayerServer(server, { delayMs, loss });
+  attachFakePlayerServer(server, { delayMs, loss, presentation: values.presentation });
 } else {
   server.on("upgrade", (req, socket, head) => {
     const up = connect(targetPort, target.hostname, () => {
@@ -118,7 +121,9 @@ if (values.replay) {
   });
 }
 
+if (process.send) process.once("disconnect", () => process.exit());
 server.listen(port, "0.0.0.0", async () => {
+  process.send?.("ready");
   console.log(`Phone page: http://localhost:${port}  (game server: ${values.replay ? "M4 replay" : fake ? "the small test server" : target.origin})`);
   // With a known game code the QR code also fills in the code on the join screen.
   const code = fake?.code ?? (values.replay ? demoCode : undefined);

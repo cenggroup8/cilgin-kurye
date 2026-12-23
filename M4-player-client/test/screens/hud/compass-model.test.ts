@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compassAngle, MIN_TARGET_DISTANCE_M } from "../../../src/screens/hud/compass-model.ts";
+import { compassAngle, MIN_TARGET_DISTANCE_M, smoothAngle, SMOOTH_RATE_PER_S } from "../../../src/screens/hud/compass-model.ts";
 
 function close(actual: number | null, expected: number, message = ""): void {
   assert.ok(actual !== null && Math.abs(actual - expected) < 1e-9, `${message} beklenen ${expected}, gelen ${actual}`);
@@ -86,4 +86,58 @@ test("a number that is not finite gives no arrow", () => {
 test("the answer is only a direction: a far target and a near one give the same angle", () => {
   const self = { ...ORIGIN, headingDeg: 30 };
   close(compassAngle(self, { x: 120, z: 60 }), compassAngle(self, { x: 140, z: 20 })!);
+});
+
+test("smoothAngle moves toward the target by the shortest way, also across -180 / 180", () => {
+  const up = smoothAngle(170, -170, 0.05); // the short way is +20, not -340
+  assert.ok(up > 170 || up < -170, String(up)); // went on through 180
+  assert.ok(Math.abs(up - 170) < 20 || Math.abs(up + 170) < 20);
+  const down = smoothAngle(-170, 170, 0.05);
+  assert.ok(down < -170 || down > 170, String(down));
+  const right = smoothAngle(10, 90, 0.05);
+  assert.ok(right > 10 && right < 90, String(right));
+  const left = smoothAngle(10, -90, 0.05);
+  assert.ok(left < 10 && left > -90, String(left));
+});
+
+test("smoothAngle never jumps: one step across the seam is small", () => {
+  for (const [from, to] of [[179, -179], [-179, 179], [180 - 1e-9, -180]] as const) {
+    const next = smoothAngle(from, to, 1 / 60);
+    const step = Math.abs(((next - from + 540) % 360) - 180);
+    assert.ok(step < 5, `${from} -> ${next}`);
+  }
+});
+
+test("smoothAngle depends on the time of the frame, not on the number of frames", () => {
+  const once = smoothAngle(0, 90, 0.1);
+  let twice = 0;
+  twice = smoothAngle(twice, 90, 0.05);
+  twice = smoothAngle(twice, 90, 0.05);
+  assert.ok(Math.abs(once - twice) < 1e-9, `${once} ${twice}`);
+  assert.ok(smoothAngle(0, 90, 0.2) > smoothAngle(0, 90, 0.05));
+  assert.ok(Math.abs(once - 90 * (1 - Math.exp(-SMOOTH_RATE_PER_S * 0.1))) < 1e-9);
+});
+
+test("smoothAngle does not move without time, and does not overshoot with a long frame", () => {
+  assert.equal(smoothAngle(30, 90, 0), 30);
+  assert.equal(smoothAngle(30, 90, -1), 30);
+  assert.equal(smoothAngle(30, 90, Number.NaN), 30);
+  const long = smoothAngle(30, 90, 100);
+  assert.ok(long <= 90 && long > 89.99, String(long));
+});
+
+test("smoothAngle reaches the target and keeps the result in [-180, 180)", () => {
+  let a = -170;
+  for (let i = 0; i < 300; i++) a = smoothAngle(a, 120, 1 / 60);
+  assert.equal(a, 120);
+  for (const [s, t] of [[0, 180], [0, -180], [179.9, -179.9], [-180, 180]] as const) {
+    const r = smoothAngle(s, t, 0.3);
+    assert.ok(r >= -180 && r < 180, `${s} ${t} ${r}`);
+  }
+});
+
+test("smoothAngle keeps the shown angle for a target that is not finite, and takes the target when the shown one is not", () => {
+  assert.equal(smoothAngle(40, Number.NaN, 0.1), 40);
+  assert.equal(smoothAngle(Number.NaN, 40, 0.1), 40);
+  assert.equal(smoothAngle(Infinity, -170, 0.1), -170);
 });

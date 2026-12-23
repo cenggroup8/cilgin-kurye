@@ -18,7 +18,7 @@ test("the number changes at every full second: 90..61 show 3, 60..31 show 2, 30.
 test("no tick left shows Go, also for a negative value", () => {
   assert.equal(countdownNumber(0), 0);
   assert.equal(countdownNumber(-4), 0);
-  assert.equal(countdownText(0), "Go!");
+  assert.equal(countdownText(0), "Başla!");
 });
 
 test("a value above 3 seconds is shown as 3", () => {

@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { AdminHandler } from "../../M1-game-server/src/admin/admin.js";
+import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
+import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
+import { createHazards, type ActiveQuake, type HazardPlan } from "../../M1-game-server/src/hazards/index.js";
+import type { AdminStep, PostTickHook } from "../../M1-game-server/src/loop/tick.js";
+import type { Match } from "../../M1-game-server/src/match/match.js";
+import { matchControl } from "../../M1-game-server/src/match/match-step.js";
+import type { DeliveryCityPlan } from "../../M1-game-server/src/delivery/types.js";
+import { MetricsCollector, type NetMetric } from "../../M1-game-server/src/state/metrics.js";
+import { MAX_PLAYERS, type WorldState } from "../../M1-game-server/src/state/world.js";
+import type { BroadcastHub } from "../../M2-network/src/broadcast/broadcastHub.js";
+import type { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
+import { DEFAULT_PATHS, type M2Server } from "../../M2-network/src/server.js";
+
+// One file for both parts of M1 that read the city plan: hazards (M1-4) and deliveries (M1-3).
+const plan: HazardPlan & DeliveryCityPlan = JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8"));
+
+/** How an accepted admin command reads in the event log. */
+function describeCommand(name: string, args: Record<string, unknown> | undefined): string {
+  const a = args ?? {};
+  switch (name) {
+    case "start": return "Admin oyunu başlattı";
+    case "pause": return "Admin oyunu duraklattı";
+    case "resume": return "Admin oyunu sürdürdü";
+    case "end": return "Admin oyunu bitirdi";
+    case "reset": return "Admin lobiye döndü";
+    case "new_code": return "Admin yeni oyun kodu aldı";
+    case "param_set": return `Parametre: ${String(a.name)} = ${String(a.value)}`;
+    case "param_reset": return "Parametreler başlangıç değerlerine döndü";
+    case "obstacle_add": return `Admin engel ekledi: ${String(a.type)}`;
+    case "obstacle_remove": return `Admin engeli kaldırdı (#${String(a.id)})`;
+    case "road_close": return `Admin yolu kapattı (yol ${String(a.segment)})`;
+    case "obstacle_ahead": return `Admin oyuncu ${Number(a.player) + 1} önüne engel koydu: ${String(a.type)}`;
+    case "quake": return `Admin depremi: güç ${String(a.mag)}, bölge ${a.zone === -1 ? "tüm tahta" : String(a.zone)}`;
+    default: return `Admin komutu: ${name}`;
+  }
+}
+
+export function createAdmin(
+  server: M2Server,
+  hub: BroadcastHub,
+  queue: InputQueue,
+  match: Match,
+  world: WorldState,
+  /** A line for the event log (I2). */
+  log: (message: string) => void = () => {},
+) {
+  const params = new ParamRegistry(PARAMS);
+  const hazards = createHazards({
+    params, plan,
+    // Until I10 connects BoardLink, M1 starts the quake directly.
+    board: { connected: false, vibrate: () => false },
+  });
+  const handler = new AdminHandler({
+    params,
+    match: matchControl(match, world),
+    hazards: hazards.control,
+    network: server,
+    // M3Adapter reads the registry every tick (readParams), so the sink only has to exist.
+    // M2: delay, jitter and loss of every phone link (M2-4 emulator inside M2-1, net.<p>.up/down.*).
+    // The board.* queue values land in the same settings (server.netem) for the board link (I10).
+    sinks: { M2: (name, value) => { server.setParam(name, value); }, M3: () => {}, M4: hub.netParam },
+  });
+  hub.params(params.list().map(row => ({ ...row })));
+
+  let metrics = new MetricsCollector(MAX_PLAYERS);
+  const step: AdminStep = {
+    apply(commands) {
+      for (const command of commands) {
+        const { reply, notice, params } = handler.apply(command);
+        const sender = queue.adminSender(command);
+        if (sender !== undefined) server.send(sender, reply);
+        if (!reply.ok) continue;
+        if (command.name === "reset") {
+          // A start can follow reset in the same tick, skipping the lobby hook.
+          hazards.clear(world);
+          const network = metrics.network;
+          metrics = new MetricsCollector(MAX_PLAYERS);
+          metrics.setNetwork(network);
+        }
+        hub.commandAccepted(command.name, command.args);
+        log(describeCommand(command.name, command.args));
+        if (notice) hub.paramChanged(notice.name, notice.value);
+        if (params) hub.params(params.list.map(row => ({ ...row })));
+      }
+    },
+  };
+
+  let previous: ActiveQuake | null = null;
+  const feed: PostTickHook = {
+    afterTick(w, input) {
+      const quake = hazards.quakes.active;
+      if (quake !== previous) {
+        hub.board({ quake: quake ? { mag: quake.magnitude, zone: quake.zone, source: quake.source } : null });
+        previous = quake;
+      }
+
+      if (w.phase === "playing") {
+        for (const fall of w.lastFalls) metrics.recordFall(fall.player);
+      }
+      metrics.afterTick(w, input);
+      const sample = metrics.latest();
+      if (sample?.tick !== w.tick) return;
+      const time = Date.now();
+      hub.metrics([
+        ...sample.scores.map((value, i) => ({ name: `score.${i}`, value, time })),
+        ...sample.speeds.map((value, i) => ({ name: `speed.${i}_mps`, value, time })),
+        ...sample.falls.map((value, i) => ({ name: `falls.${i}`, value, time })),
+        { name: "traffic.car_count", value: sample.npcCount, time },
+        { name: "traffic.npc_speed_mps", value: sample.meanNpcSpeed, time },
+        // Network metrics of the phones: M2 measured them, M1 adds them to the admin graphs (v2.1 M1 5.3).
+        ...sample.network.flatMap((m) => [
+          { name: `net.${m.player}.ping_ms`, value: m.pingMs, time },
+          { name: `net.${m.player}.jitter_ms`, value: m.jitterMs, time },
+          { name: `net.${m.player}.fps`, value: m.fps, time },
+        ]),
+      ]);
+    },
+  };
+  const network = (list: readonly NetMetric[]) => metrics.setNetwork(list);
+  return { handler, hazards, step, feed, network, params, plan };
+}

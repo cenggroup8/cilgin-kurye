@@ -2,12 +2,13 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#1f2933">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./cilgin-kurye-192.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./cilgin-kurye.svg">
   <link rel="apple-touch-icon" href="./cilgin-kurye-192.png">
   <title>Çılgın Kurye</title>
   <link rel="stylesheet" href="./main.css">
@@ -17,6 +18,28 @@
   <div id="session-actions">
     <button id="fullscreen" type="button" aria-controls="fullscreen-help" aria-expanded="false" hidden>Tam ekran</button>
     <button id="game-sound" type="button" hidden>Sesi aç</button>
+    <details id="game-menu" hidden>
+      <summary aria-label="Menü">☰</summary>
+      <div class="menu-panel">
+        <div class="menu-actions"></div>
+        <form id="replay-form" hidden>
+          <fieldset disabled>
+            <legend>Demo seçenekleri</legend>
+            <label><input name="keepObstacles" type="checkbox"> Kalıcı engeller</label>
+            <div class="replay-network">
+              <label>Gecikme (ms) <input name="delayMs" type="number" min="0" max="1000" step="any" value="0" required></label>
+              <label>Paket kaybı (%) <input name="lossPercent" type="number" min="0" max="100" step="any" value="0" required></label>
+              <p>Gecikme ve paket kaybı sadece bu oyuncuya uygulanır.</p>
+            </div>
+            <div>
+              <button type="submit">Uygula</button>
+              <button type="button" id="replay-reset-network">Ağı sıfırla</button>
+            </div>
+          </fieldset>
+          <p role="status"></p>
+        </form>
+      </div>
+    </details>
     <button id="leave-game" type="button" hidden>Çıkış</button>
     <p id="fullscreen-help" role="status" hidden></p>
   </div>

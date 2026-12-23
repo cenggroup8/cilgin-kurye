@@ -1,0 +1,14 @@
+{
+  "name": "cilgin-kurye",
+  "private": true,
+  "description": "Runs the existing tests of all modules: npm test, or npm run test:m1 ... test:m6",
+  "scripts": {
+    "test": "node tools/run-tests/run.mjs",
+    "test:m1": "node tools/run-tests/run.mjs m1",
+    "test:m2": "node tools/run-tests/run.mjs m2",
+    "test:m3": "node tools/run-tests/run.mjs m3",
+    "test:m4": "node tools/run-tests/run.mjs m4",
+    "test:m5": "node tools/run-tests/run.mjs m5",
+    "test:m6": "node tools/run-tests/run.mjs m6"
+  }
+}

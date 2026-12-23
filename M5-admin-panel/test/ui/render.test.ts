@@ -34,6 +34,7 @@ test('change marks: top bar labels first, then Turkish names, then the parameter
   const topbar = (name: string) => (name === 'start' ? 'Maçı başlat' : name);
   assert.equal(markLabel('start', topbar), 'Maçı başlat');
   assert.equal(markLabel('param_reset', topbar), 'Parametreler başlangıç değerlerine döndü');
-  assert.equal(markLabel('physics.npc_count', topbar), 'Parametre physics.npc_count');
+  assert.equal(markLabel('physics.npc_count', topbar), 'Trafikteki araç sayısı');
+  assert.equal(markLabel('physics.unknown', topbar), 'Parametre physics.unknown');
   assert.equal(markLabel('something', topbar), 'something');
 });

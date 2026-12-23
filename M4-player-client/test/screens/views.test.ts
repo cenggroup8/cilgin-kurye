@@ -52,8 +52,8 @@ test("join: an empty name or a short code is not sent and shows a message", () =
   const result = s.form.dispatch("submit");
   assert.equal(result.defaultPrevented, true);
   assert.deepEqual(s.submits, []);
-  assert.match(s.message.textContent, /name/i);
-  assert.match(s.message.textContent, /6 digits/);
+  assert.match(s.message.textContent, /Adını yaz/);
+  assert.match(s.message.textContent, /6 haneli/);
 });
 
 test("join: a good form is sent once with clean values and clears the message", () => {
@@ -70,9 +70,9 @@ test("join: a good form is sent once with clean values and clears the message", 
 test("join: a refusal shows its text and null clears it", () => {
   const s = joinSetup();
   s.view.setRefusal("bad_code");
-  assert.match(s.message.textContent, /Wrong game code/);
+  assert.match(s.message.textContent, /Oyun kodu yanlış/);
   s.view.setRefusal("full");
-  assert.match(s.message.textContent, /full/);
+  assert.match(s.message.textContent, /Oyun dolu/);
   s.view.setRefusal(null);
   assert.equal(s.message.textContent, "");
 });
@@ -110,17 +110,17 @@ test("lobby: four buttons, all open at the start", () => {
     l.buttons.map((b) => b.disabled),
     [false, false, false, false],
   );
-  assert.equal(l.buttons[0]!.textContent, "Blue · 0/2");
+  assert.equal(l.buttons[0]!.textContent, "Mavi · 0/2");
 });
 
 test("lobby: a full team is off, the own team is marked", () => {
   const l = lobbySetup();
   l.view.update([2, 1, 0, 0], 1);
   assert.equal(l.buttons[0]!.disabled, true);
-  assert.equal(l.buttons[0]!.textContent, "Blue · 2/2 · Full");
+  assert.equal(l.buttons[0]!.textContent, "Mavi · 2/2 · Dolu");
   assert.equal(l.buttons[1]!.disabled, true);
   assert.equal(l.buttons[1]!.getAttribute("aria-pressed"), "true");
-  assert.equal(l.buttons[1]!.textContent, "Green · 1/2 · Your team");
+  assert.equal(l.buttons[1]!.textContent, "Yeşil · 1/2 · Senin takımın");
   assert.equal(l.buttons[2]!.disabled, false);
   assert.equal(l.buttons[2]!.getAttribute("aria-pressed"), "false");
 });
@@ -159,4 +159,25 @@ test("lobby: destroy removes the screen", () => {
   const l = lobbySetup();
   l.view.destroy();
   assert.equal(l.root.children.length, 0);
+});
+
+test("lobby: the same state again changes nothing in the buttons (a press must not be lost)", () => {
+  const l = lobbySetup();
+  l.view.update([1, 0, 0, 0], null);
+  const writes: string[] = [];
+  l.buttons.forEach((b, i) => {
+    for (const prop of ["textContent", "disabled"] as const) {
+      let value = b[prop];
+      Object.defineProperty(b, prop, {
+        get: () => value,
+        set: (v) => { writes.push(`${i}.${prop}`); value = v; },
+      });
+    }
+    const set = b.setAttribute.bind(b);
+    b.setAttribute = (name, v) => { writes.push(`${i}.${name}`); set(name, v); };
+  });
+  for (let n = 0; n < 30; n++) l.view.update([1, 0, 0, 0], null);
+  assert.deepEqual(writes, []);
+  l.view.update([2, 0, 0, 0], null);
+  assert.deepEqual(writes, ["0.textContent", "0.disabled"]);
 });

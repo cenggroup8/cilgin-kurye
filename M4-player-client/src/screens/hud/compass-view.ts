@@ -1,9 +1,16 @@
-// The compass: an arrow that turns, and a short label for what it points to.
+// The compass: a small 3D arrow that turns, and a short label for what it points to.
 //
 // The view only shows the angle it is given (from `compassAngle`) and does not
 // compute anything. No angle (no target, no pose, a target too near) hides the
 // arrow. It shows no distance and no road. The DOM is written only when a value
 // changed.
+//
+// The arrow is made of CSS only (no canvas, no second WebGL context): a tilted plane
+// (`rotateX`), a turning layer (`rotateZ`) and three flat layers of the same shape at
+// different heights (`translateZ`), so it looks like a thin solid arrow. The shape is
+// cut with `clip-path` on the three leaf layers only: Safari draws a `clip-path` on an
+// element with `preserve-3d` flat. If the layers flicker on a phone, drop the middle
+// layer in screens.css (`.hud-compass-layer[data-layer="mid"]`) and use two.
 
 import { el } from "../dom.ts";
 import { TEXT } from "../texts.ts";
@@ -29,9 +36,14 @@ function fixed(degrees: number): string {
 export function createCompassView(root: HTMLElement): CompassView {
   const doc = root.ownerDocument;
   const box = el(doc, "div", { class: "hud-compass", role: "img" });
+  const stage = el(doc, "div", { class: "hud-compass-stage" });
+  const tilt = el(doc, "div", { class: "hud-compass-tilt" });
   const arrow = el(doc, "div", { class: "hud-compass-arrow", "data-hidden": "true" });
+  for (const layer of ["base", "mid", "top"]) arrow.append(el(doc, "div", { class: "hud-compass-layer", "data-layer": layer }));
+  tilt.append(arrow);
+  stage.append(tilt);
   const label = el(doc, "span", { class: "hud-compass-label" });
-  box.append(arrow, label);
+  box.append(stage, label);
   root.append(box);
 
   let arrowHidden: boolean | null = null;
@@ -48,7 +60,7 @@ export function createCompassView(root: HTMLElement): CompassView {
       arrow.setAttribute("data-hidden", arrowHidden ? "true" : "false");
     }
     if (angle !== null) {
-      const style = `transform: rotate(${fixed(angle)}deg)`;
+      const style = `transform: rotateZ(${fixed(angle)}deg)`;
       if (style !== arrowStyle) {
         arrowStyle = style;
         arrow.setAttribute("style", style);

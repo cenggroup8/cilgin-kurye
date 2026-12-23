@@ -38,6 +38,7 @@ src/
 test/
   fakes/         M3-1  fake M1
 debug/           M3-1  test page with keyboard driving
+demo/            five scenarios with terminal and web reports
 ```
 
 Shared by all M3 packages:
@@ -67,8 +68,33 @@ imports end in `.js` (`from './types.js'`), also in the files that run in the br
 npm install
 npm test            # all tests
 npm run typecheck
-npm run demo:npc    # two minutes of NPC traffic with fake data, prints metrics and a map
 ```
+
+## Module demo
+
+Use Node.js 24 or newer and run these commands from the M3 directory.
+
+```sh
+npm ci
+npm run demo:web                # open the web demo on 127.0.0.1:7003
+npm run demo                    # all five scenarios
+npm run demo -- --step          # press Enter between scenarios in the terminal
+npm run demo -- collisions      # one scenario
+```
+
+| Scenario | Input change and visible output |
+|---|---|
+| `drive` | Throttle, steering and brake change speed, heading and position. An authoritative position correction at 0 and 133 ms one-way delay shows the position error and replayed controls. |
+| `collisions` | A 4 vs 8 m/s impact shows collision and fall events. Roadwork adds a physical barrier, wet ground and quake increase lateral slip, and an accident limits speed. |
+| `routes` | Example road-speed inputs change the route and ETA. Closing and reopening the road shows how reachability updates in the travel-time table. |
+| `npc` | More requested cars, heavy traffic, a road closure and a standing motorcycle change counts, speeds and following distance. |
+| `bots` | A timeline compares the same order at skill 0 and 1. A third run closes a road after pickup and records the new route and completed delivery. |
+
+The terminal report compares inputs and measured outputs in Turkish with tables, bars, and a final summary. The command returns a nonzero exit code if a check fails. The city, seed and tick schedule are fixed. The demo runs without a server and uses only files inside M3. The bot scenario uses the local M1 pickup and delivery test fixture. The existing `demo:routes`, `demo:npc` and `demo:bots` scripts select their respective scenarios.
+
+From the repository, choose M3 in `demos/Demo.command` or `demos/Demo.bat` to open the web demo. **Tanıtım** opens first. **Demo Senaryoları** offers five editable A/B comparisons with measured outputs and logs for both runs (`demo/comparisons.ts`). Select a scenario with its button, the arrow keys, or Page Up / Page Down. **Demo** contains keyboard driving and the interactive city with traffic, bots, obstacles and route queries. The city simulation advances while its view is open.
+
+Use `Demo.command m3 --step` or `Demo.bat m3 --step` to present in the terminal. For standalone keyboard driving during development, use `npm run debug`.
 
 ## NPC traffic (M3-4)
 
@@ -81,6 +107,11 @@ npm run demo:npc    # two minutes of NPC traffic with fake data, prints metrics 
   of its path and its exit lane has room (`intersections.ts`).
 - The car count moves to the admin value a few cars per tick; new cars never appear near a player;
   stuck cars are removed and added again elsewhere; heavy traffic adds slow cars on its road.
+- Car hits (`CarHit` from M3-2): below `offroadImpactSpeed` (7 m/s) the car stops for
+  `hitStopTime`; above it the car is moved a little in the direction of the hit (0.1 m per m/s,
+  at most 1.5 m, over 0.4 s, slowing down) and removed after `offroadTime`. Until then the cars
+  behind stop for it. M3-2 gives the direction as `pushX, pushY` (the contact normal turned round);
+  without it the car moves to its right side.
 - Road speeds for the route planner (M3-3) and the bots (M3-5): `roadSpeeds(traffic.graph, cars)`
   gives the mean speed of the driving cars on each road (m/s, key = road id). Hit cars and cars off
   the road do not count, so one hit car does not make a road look blocked; a real queue still does.
@@ -160,7 +191,6 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
 - Skill 0–1 (`skillFromLevel`): top speed 7–16 m/s, reaction 0.6–0.05 s, steer noise 0.25–0.01.
 - Metric: `bot.routeChanges`, `fleet.routeChanges()`.
 
-`npm run demo:bots [city_plan.json]` runs it with a fake M1 and no server. `test/traffic/bots/m1Rules.ts`
-follows M1's pickup and delivery rules; its tests use `contracts/city_plan.json`: every team
-picks up and delivers, and the bot stops within 4 m at all 60 delivery points. Tests use a small
-kinematic motorcycle (`test/traffic/bots/helpers.ts`) until M3-1 is merged.
+`test/traffic/bots/m1Rules.ts` exercises M1's pickup and delivery rules with the module-local
+city plan in `test/fakes/city_plan.json`. Its tests use a small kinematic motorcycle
+(`test/traffic/bots/helpers.ts`) and cover all teams and all 60 delivery points.

@@ -17,6 +17,8 @@ export interface ChartDef {
   points?: boolean;
   /** Earthquake marks on this graph (the seismic graph). Change marks are on every graph. */
   quakes?: boolean;
+  /** One sentence under the title: what the graph shows and how to read it. */
+  hint?: string;
 }
 
 export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'];
@@ -37,21 +39,21 @@ const either = (...fs: Array<(n: string) => string | null>) => (name: string) =>
 };
 
 export const CHARTS: readonly ChartDef[] = [
-  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game',
+  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game', hint: 'Her takımın toplam puanı. Çizgi her teslimatta yukarı basamak yapar.',
     line: (n) => { const m = /^score\.(\d)$/.exec(n); return m ? TEAM_NAMES[Number(m[1])] ?? `Takım ${m[1]}` : null; } },
-  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', points: true, line: exact('delivery.time_s', 'Süre') },
-  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', points: true, line: exact('delivery.distance_m', 'Mesafe') },
-  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game',
+  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
+  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
+  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game', hint: 'Her oyuncunun anlık hızı. 10 m/s = 36 km/s.',
     line: either(exact('speed.mean_mps', 'Ortalama'), player(/^speed\.(\d)(?:_mps)?$/)) },
-  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
-  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'm/s', group: 'game', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
-  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', line: exact('traffic.car_count', 'Araç') },
-  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net',
+  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
+  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'm/s', group: 'game', hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
+  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', hint: 'Şehirde aynı anda dolaşan araba sayısı.', line: exact('traffic.car_count', 'Araç') },
+  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', hint: 'Mesajın sunucuya gidip dönme süresi. 60 ms altı iyi, 150 ms üstü oyunu bozar.',
     line: either(player(/^net\.(\d)\.ping_ms$/), exact('board.delay_ms', 'Tahta')) },
-  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', line: player(/^net\.(\d)\.jitter_ms$/) },
-  { id: 'loss', title: 'Kayıp', unit: '%', group: 'net', line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
-  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', line: player(/^net\.(\d)\.fps$/) },
-  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', quakes: true,
+  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', hint: 'Ping\'in ne kadar oynadığı. Yüksekse hareket takılır.', line: player(/^net\.(\d)\.jitter_ms$/) },
+  { id: 'loss', title: 'Paket kaybı', unit: '%', group: 'net', hint: 'Yolda kaybolan mesajların oranı.', line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
+  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', hint: 'Telefonun saniyede çizdiği kare. 30 altı akıcı görünmez.', line: player(/^net\.(\d)\.fps$/) },
+  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', quakes: true, hint: 'Tahtadaki ivme sensörü. Kırmızı çizgiler depremlerdir.',
     line: (n) => (/^board\.(accel|sensor|seismic)/.test(n) ? 'İvme' : null) },
 ];
 
@@ -153,4 +155,54 @@ export function chartData(model: GraphModel, chart: ChartDef, from: number, to: 
     values,
     marks,
   };
+}
+
+/** Lines that stand for one player or one team (the ones an average is made of). */
+export function isMemberLine(name: string): boolean {
+  return /^Oyuncu \d+$/.test(name) || TEAM_NAMES.includes(name);
+}
+
+/** Lines that already sum up the others. */
+export function isSummaryLine(name: string): boolean {
+  return name === AVERAGE || name === 'Toplam';
+}
+
+export const AVERAGE = 'Ortalama';
+const AVERAGE_COLOR = '#f8fafc';
+
+/**
+ * Adds an "Ortalama" line (the mean of the players or teams at each time) to a graph with two or
+ * more of them, unless the server already sends one. Event graphs (dots) get none.
+ */
+export function withAverage(chart: ChartDef, data: ChartData): ChartData {
+  if (chart.points || data.lines.some((l) => l.name === AVERAGE)) return data;
+  const members = data.lines.map((l, i) => (isMemberLine(l.name) ? i : -1)).filter((i) => i >= 0);
+  if (members.length < 2) return data;
+  const mean = data.times.map((_, t) => {
+    let sum = 0;
+    let n = 0;
+    for (const i of members) {
+      const v = data.values[i]![t];
+      if (v !== null && v !== undefined) { sum += v; n++; }
+    }
+    return n > 0 ? sum / n : null;
+  });
+  return {
+    ...data,
+    lines: [{ name: AVERAGE, metric: '', color: AVERAGE_COLOR }, ...data.lines],
+    values: [mean, ...data.values],
+  };
+}
+
+/** Only the line of one player (0-based place); empty when the graph has none for that player. */
+export function onlyPlayer(data: ChartData, player: number): ChartData {
+  const want = `Oyuncu ${player + 1}`;
+  const keep = data.lines.map((l, i) => (l.name === want ? i : -1)).filter((i) => i >= 0);
+  return { ...data, lines: keep.map((i) => data.lines[i]!), values: keep.map((i) => data.values[i]!) };
+}
+
+/** Shown when the graph opens: the summary lines; players and teams only when there is no summary. */
+export function shownAtStart(data: ChartData, line: string): boolean {
+  if (!isMemberLine(line)) return true;
+  return !data.lines.some((l) => isSummaryLine(l.name));
 }

@@ -15,7 +15,7 @@ function countdownSetup() {
 test("countdown: before the first state the number is not known", () => {
   const c = countdownSetup();
   assert.equal(c.digit.textContent, "…");
-  assert.equal(c.root.findAll((n) => n.tag === "h1")[0]!.textContent, "Get ready");
+  assert.equal(c.root.findAll((n) => n.tag === "h1")[0]!.textContent, "Hazır ol");
 });
 
 test("countdown: 3, 2, 1 and then Go", () => {
@@ -25,7 +25,7 @@ test("countdown: 3, 2, 1 and then Go", () => {
     c.view.update(ticks);
     shown.push(c.digit.textContent);
   }
-  assert.deepEqual(shown, ["3", "3", "2", "2", "1", "1", "1", "Go!"]);
+  assert.deepEqual(shown, ["3", "3", "2", "2", "1", "1", "1", "Başla!"]);
 });
 
 test("countdown: a state without the value does not show Go", () => {
@@ -58,18 +58,18 @@ function endSetup() {
 test("end: four rows from the start, and a neutral headline", () => {
   const e = endSetup();
   assert.equal(e.rows.length, 4);
-  assert.equal(e.headline.textContent, "Game over");
+  assert.equal(e.headline.textContent, "Oyun bitti");
   assert.equal(e.headline.getAttribute("data-result"), "none");
 });
 
 test("end: the winner and all scores are shown, best first", () => {
   const e = endSetup();
   e.view.update([10, 25, 5, 0], [1], null);
-  assert.equal(e.headline.textContent, "Green wins!");
+  assert.equal(e.headline.textContent, "Yeşil kazandı!");
   assert.equal(e.headline.getAttribute("data-result"), "win");
   assert.deepEqual(
     e.rows.map((r) => r.textContent),
-    ["Green · 25 · Winner", "Blue · 10", "Purple · 5", "Yellow · 0"],
+    ["Yeşil · 25 · Kazanan", "Mavi · 10", "Mor · 5", "Sarı · 0"],
   );
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("data-winner")),
@@ -81,7 +81,7 @@ test("end: the winner and all scores are shown, best first", () => {
 test("end: a draw names every winner and marks every winner row", () => {
   const e = endSetup();
   e.view.update([20, 5, 20, 0], [0, 2], null);
-  assert.equal(e.headline.textContent, "Draw: Blue and Purple");
+  assert.equal(e.headline.textContent, "Berabere: Mavi ve Mor");
   assert.equal(e.headline.getAttribute("data-result"), "draw");
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("data-winner")),
@@ -94,15 +94,15 @@ test("end: the own team is marked", () => {
   e.view.update([7, 1, 0, 2], [0], 3);
   const mine = e.rows.filter((r) => r.getAttribute("data-mine") === "true");
   assert.equal(mine.length, 1);
-  assert.equal(mine[0]!.textContent, "Yellow · 2 · Your team");
+  assert.equal(mine[0]!.textContent, "Sarı · 2 · Senin takımın");
 });
 
 test("end: a new update replaces the old result", () => {
   const e = endSetup();
   e.view.update([10, 25, 5, 0], [1], 1);
   e.view.update([3, 0, 9, 0], [2], null);
-  assert.equal(e.headline.textContent, "Purple wins!");
-  assert.equal(e.rows[0]!.textContent, "Purple · 9 · Winner");
+  assert.equal(e.headline.textContent, "Mor kazandı!");
+  assert.equal(e.rows[0]!.textContent, "Mor · 9 · Kazanan");
   assert.equal(e.rows.some((r) => r.getAttribute("data-mine") === "true"), false);
   assert.equal(e.rows.length, 4);
 });

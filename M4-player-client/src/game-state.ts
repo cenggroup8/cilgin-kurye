@@ -16,9 +16,28 @@ interface PhoneState extends GameStateGuess {
   countdownTicksLeft?: number;
   winners?: number[];
   players?: readonly PhonePlayer[];
-  npcCars?: readonly { id?: number; x?: number; z?: number; heading?: number; size?: number; offroad?: boolean }[];
+  npcCars?: readonly { id?: number; x?: number; z?: number; heading?: number; speed?: number; size?: number; offroad?: boolean }[];
   obstacles?: readonly Partial<SceneObstacle>[];
   quake?: { active?: boolean; centerX?: number; centerZ?: number; radius?: number; magnitude?: number } | null;
+  /** Physics values of the server (admin parameters) and the speed factor of each player. */
+  physics?: Partial<Record<PhysicsField, number>> & { speedFactors?: readonly number[] };
+}
+
+/** The physics values the phone's prediction must share with the server. */
+export interface FramePhysics {
+  params: Partial<Record<PhysicsField, number>>;
+  speedFactor: number;
+}
+
+type PhysicsField = 'topSpeed' | 'grip' | 'gripPuddle' | 'gripQuake' | 'fallSpeed' | 'accidentSpeed';
+const PHYSICS_FIELDS: readonly PhysicsField[] = ['topSpeed', 'grip', 'gripPuddle', 'gripQuake', 'fallSpeed', 'accidentSpeed'];
+
+function readPhysics(raw: PhoneState['physics'], self: number): FramePhysics | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const params: Partial<Record<PhysicsField, number>> = {};
+  for (const field of PHYSICS_FIELDS) if (numeric(raw[field]) && raw[field] > 0) params[field] = raw[field];
+  const factor = Array.isArray(raw.speedFactors) ? raw.speedFactors[self] : undefined;
+  return { params, speedFactor: numeric(factor) && factor > 0 ? factor : 1 };
 }
 
 function numeric(value: unknown): value is number {
@@ -58,6 +77,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     players.push({
       id: p.index, team, tone, x: pose.x, z: pose.z, heading: pose.heading,
       lean: numeric(pose.lean) ? pose.lean : 0, speed: numeric(pose.speed) ? pose.speed : 0,
+      ...(numeric(pose.slip) ? { slip: pose.slip } : {}),
       fallen: pose.fallen === true, sliding: pose.sliding === true,
     });
   }
@@ -67,12 +87,13 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     cars.push({
       id: car.id, x: car.x, z: car.z, heading: car.heading,
       length: numeric(car.size) ? car.size : 4.5, width: 2, offroad: car.offroad === true,
+      ...(numeric(car.speed) ? { speed: car.speed } : {}),
     });
   }
   const obstacles: SceneObstacle[] = [];
   for (const o of items(state.obstacles)) {
     if (numeric(o?.id) && o.type && obstacleTypes.has(o.type) && numeric(o.segment) && numeric(o.lane) && numeric(o.pos)) {
-      obstacles.push({ id: o.id, type: o.type, segment: o.segment, lane: o.lane, pos: o.pos });
+      obstacles.push({ id: o.id, type: o.type, segment: o.segment, lane: o.lane, pos: o.pos, ...(numeric(o.length) && o.length > 0 ? { length: o.length } : {}) });
     }
   }
   const q = state.quake;
@@ -84,6 +105,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   return {
     phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
+    physics: readPhysics(state.physics, self),
     winners: items(state.winners).filter(numeric),
   };
 }

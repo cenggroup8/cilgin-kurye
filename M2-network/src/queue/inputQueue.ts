@@ -18,6 +18,13 @@ const MAX_WAITING_CONTROLS = 2048;
  * M1 in the same tick input, in the order they came.
  */
 export class InputQueue implements PlayerEvents {
+  // Command IDs restart in each tab. Keep the reply address out of recorded tick inputs.
+  private readonly senders = new WeakMap<AdminCommand, number>();
+
+  adminSender(command: AdminCommand): number | undefined {
+    return this.senders.get(command);
+  }
+
   private pending: TickInput = emptyTickInput();
   /** Inputs taken by M1 so far, by kind (for the demo and the tests). */
   readonly totals = { controls: 0, controlsCut: 0, findMe: 0, joins: 0, lost: 0, returned: 0, adminCommands: 0, boardEvents: 0 };
@@ -51,6 +58,7 @@ export class InputQueue implements PlayerEvents {
       case "cmd": {
         const cmd: AdminCommand = { id: f.id as number, name: f.name as string };
         if (f.args && Object.keys(f.args as object).length > 0) cmd.args = f.args as Record<string, unknown>;
+        this.senders.set(cmd, msg.connId);
         this.pending.adminCommands.push(cmd);
         this.totals.adminCommands++;
         return true;

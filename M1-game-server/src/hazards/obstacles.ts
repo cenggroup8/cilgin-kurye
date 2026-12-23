@@ -5,12 +5,13 @@
 // numbers: time comes from `tick()`, which counts only while the game clock runs,
 // so a pause stops every end time. The outside face (`addObstacle`,
 // `removeObstacle`, `closeRoad`) fits `HazardControl` of PR #61; `obstacleAhead`
-// and `quake` of that interface come in the next steps.
+// comes in the next step, `quake` is in `quakes.ts`.
 
 import {
   durationParam,
   LANE_MAX,
   OBSTACLE_TYPES,
+  MAX_OBSTACLE_LENGTH_M,
   SEGMENT_COUNT,
   secondsToTicks,
 } from "./estimates.js";
@@ -35,6 +36,8 @@ export interface NewObstacle {
   segment: number;
   lane: number;
   pos: number;
+  /** Length along the road in metres (drawn by the admin). Without it the usual size of the type. */
+  length?: number;
   source?: ObstacleSource;
   /** How long it stays, in ticks. Without it, the parameter of its type is used. */
   durationTicks?: number;
@@ -78,8 +81,11 @@ export class ObstacleList {
 
   // ---- the face that PR #61 (`HazardControl`) calls ----
 
-  addObstacle(o: { type: ObstacleType; segment: number; lane: number; pos: number }): AddResult {
-    return this.add({ type: o.type, segment: o.segment, lane: o.lane, pos: o.pos, source: "admin" });
+  addObstacle(o: { type: ObstacleType; segment: number; lane: number; pos: number; length?: number }): AddResult {
+    return this.add({
+      type: o.type, segment: o.segment, lane: o.lane, pos: o.pos, source: "admin",
+      ...(o.length === undefined ? {} : { length: o.length }),
+    });
   }
 
   removeObstacle(id: number): Result {
@@ -93,12 +99,21 @@ export class ObstacleList {
   /**
    * Road work on a whole segment. A segment that is already closed this way
    * keeps its road work: the call answers with its id and changes nothing.
+   * The earthquake gives its own end time and `source`; without them the
+   * duration parameter of road work and `admin` are used, as before.
    */
-  closeRoad(segment: number): AddResult {
+  closeRoad(segment: number, opts: { durationTicks?: number; source?: ObstacleSource } = {}): AddResult {
     if (!validSegment(segment)) return { ok: false, error: "unknown_road" };
     const closed = this.list.find((x) => x.type === "road_work" && x.segment === segment && x.lane === 0);
     if (closed !== undefined) return { ok: true, id: closed.id };
-    return this.add({ type: "road_work", segment, lane: 0, pos: 0.5, source: "admin" });
+    return this.add({
+      type: "road_work",
+      segment,
+      lane: 0,
+      pos: 0.5,
+      source: opts.source ?? "admin",
+      durationTicks: opts.durationTicks,
+    });
   }
 
   // ---- for the random spawner and the earthquake (next steps) ----
@@ -111,6 +126,9 @@ export class ObstacleList {
     if (o.durationTicks !== undefined && !(Number.isFinite(o.durationTicks) && o.durationTicks > 0)) {
       return { ok: false, error: "bad_duration" };
     }
+    if (o.length !== undefined && !(Number.isFinite(o.length) && o.length >= 0 && o.length <= MAX_OBSTACLE_LENGTH_M)) {
+      return { ok: false, error: "bad_length" };
+    }
 
     const duration =
       o.durationTicks !== undefined
@@ -122,6 +140,8 @@ export class ObstacleList {
       segment: o.segment,
       lane: o.lane,
       pos: o.pos,
+      // A length of 0 is the same as none: the usual size.
+      ...(o.length !== undefined && o.length > 0 ? { length: Math.round(o.length * 10) / 10 } : {}),
       source: o.source ?? "admin",
       endTick: this.tickCount + Math.max(1, duration),
     });

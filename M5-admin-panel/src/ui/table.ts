@@ -57,6 +57,9 @@ export function createTable<Row>(options: {
   /** Text when there are no rows; a function, so it can say "still waiting" before the first data. */
   empty: string | (() => string);
   initialSort: string;
+  /** Rows can be chosen with a click (or Enter); the chosen one is marked. */
+  onSelect?: (row: Row) => void;
+  isSelected?: (row: Row) => boolean;
 }) {
   const { columns } = options;
   const view: TableView = { query: '', sortKey: options.initialSort, descending: false };
@@ -112,6 +115,16 @@ export function createTable<Row>(options: {
     body.replaceChildren(...shown.map((row) => {
       const tr = document.createElement('tr');
       tr.dataset.key = options.rowKey(row);
+      if (options.onSelect) {
+        const choose = options.onSelect;
+        tr.classList.add('is-selectable');
+        tr.tabIndex = 0;
+        const selected = options.isSelected?.(row) ?? false;
+        tr.classList.toggle('is-selected', selected);
+        tr.setAttribute('aria-selected', String(selected));
+        tr.addEventListener('click', () => choose(row));
+        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(row); } });
+      }
       for (const column of columns) {
         const td = tr.insertCell();
         if (column.numeric) td.classList.add('num');
@@ -136,6 +149,10 @@ export function createTable<Row>(options: {
     view,
     setRows(next: readonly Row[]) {
       rows = next;
+      render();
+    },
+    /** Draws the rows again (the chosen row changed). */
+    refresh() {
       render();
     },
     setQuery(query: string) {

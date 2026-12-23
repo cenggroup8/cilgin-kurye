@@ -1,15 +1,33 @@
-/* Graph engine (M5-4). Fits the dark admin page; uPlot's own styles come first. */
-.ck-graphs { display: flex; flex-direction: column; gap: .6rem; }
-.graphs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.graphs-bar select, .graphs-bar button { font: inherit; padding: .3rem .55rem; border-radius: .45rem; border: 1px solid var(--border, #334155); background: rgba(148, 163, 184, .08); color: inherit; }
+/* Graph engine (M5-4). Big, calm graphs on the dark admin page; uPlot's own styles come first. */
+.ck-graphs { display: flex; flex-direction: column; gap: 1rem; }
+.graphs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.graphs-bar select, .graphs-bar button { font: inherit; font-size: .9rem; padding: .4rem .7rem; border-radius: .5rem; border: 1px solid var(--border, #334155); background: rgba(148, 163, 184, .08); color: inherit; }
 .graphs-bar button { cursor: pointer; }
-.graphs-status { margin: 0; font-size: .8rem; opacity: .8; flex: 1 1 12rem; text-align: right; }
-.graphs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .6rem; }
-.graph-card { margin: 0; padding: .5rem .5rem .2rem; border: 1px solid var(--border, #334155); border-radius: .55rem; background: rgba(2, 6, 23, .25); min-width: 0; }
-.graph-card figcaption { font-size: .85rem; font-weight: 600; margin-bottom: .2rem; }
-.graph-unit { font-weight: 400; opacity: .7; }
-.graph-plot { width: 100%; min-width: 0; }
-.graph-empty, .graphs-waiting { font-size: .8rem; opacity: .7; margin: .4rem 0; }
-.ck-graphs .u-legend { font-size: .72rem; text-align: left; }
-.ck-graphs .u-legend .u-series th { font-weight: 400; }
-.ck-graphs .u-legend .u-series td { padding-inline: .2rem; }
+.graphs-status { margin: 0; font-size: .82rem; opacity: .75; flex: 1 1 12rem; text-align: right; }
+.graphs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 1.1rem; }
+.graph-card { margin: 0; padding: 1rem 1.1rem .7rem; border: 1px solid var(--border, #334155); border-radius: .8rem; background: rgba(2, 6, 23, .35); min-width: 0; }
+.graph-card figcaption { display: grid; gap: .2rem; margin-bottom: .7rem; }
+.graph-title { font-size: 1.02rem; font-weight: 650; }
+.graph-unit { font-weight: 400; opacity: .6; }
+.graph-hint { font-size: .8rem; line-height: 1.35; opacity: .7; }
+.graph-plot { position: relative; width: 100%; min-width: 0; }
+.graph-empty, .graphs-waiting { font-size: .88rem; opacity: .7; margin: 0; padding: 3rem 0; text-align: center; border: 1px dashed rgba(148, 163, 184, .25); border-radius: .6rem; }
+
+/* The legend: one chip per line, the value next to the name, wrapped under the graph. */
+.ck-graphs .u-legend { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin-top: .6rem; font-size: .82rem; text-align: left; }
+.ck-graphs .u-legend tbody, .ck-graphs .u-legend tr { display: contents; }
+.ck-graphs .u-legend .u-series { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .55rem; border-radius: 999px; background: rgba(148, 163, 184, .08); }
+.ck-graphs .u-legend .u-series:first-child { background: none; padding-inline: 0; opacity: .75; }
+.ck-graphs .u-legend .u-series th { font-weight: 500; padding: 0; }
+.ck-graphs .u-legend .u-series td { padding: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ck-graphs .u-legend .u-marker { width: .75rem; height: .75rem; border-radius: 50%; margin-right: .3rem; }
+.ck-graphs .u-legend .u-off { opacity: .35; }
+
+/* The names of the marks under the pointer. */
+.graph-tip { position: absolute; top: 18px; z-index: 2; display: grid; gap: 2px; max-width: 250px; padding: .45rem .6rem; border-radius: .5rem; font-size: .78rem; line-height: 1.35; background: rgba(15, 23, 42, .96); border: 1px solid rgba(56, 189, 248, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); pointer-events: none; }
+.graph-tip strong { font-size: .74rem; opacity: .8; }
+.graph-note { margin: .45rem 0 0; font-size: .78rem; opacity: .65; }
+.ck-graphs .u-legend .u-series { cursor: pointer; }
+.ck-graphs .u-legend .u-series:first-child { cursor: default; }
+.ck-graphs .u-legend .u-series:not(:first-child) * { cursor: pointer; }
+.ck-graphs .u-legend .u-series:not(:first-child):focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }

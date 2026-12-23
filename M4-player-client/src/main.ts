@@ -1,29 +1,48 @@
+import './app.css';
 import './screens/screens.css';
 import './game.css';
 import { mountGame } from './game.ts';
+import { lockPageGestures } from './page-gestures.ts';
 import { readGameState, teamId } from './game-state.ts';
 import { browserStore, NetClient } from './net/index.ts';
 import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
 import { createEndView, type EndView } from './screens/end-view.ts';
-import { bindFullscreen } from './screens/fullscreen.ts';
+import { bindFullscreen, homeScreenHelp } from './screens/fullscreen.ts';
 import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
+import { bindMenu } from './screens/menu.ts';
+import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
+lockPageGestures();
 const storage = browserStore();
 const client = new NetClient({ store: storage });
 const screens = new ScreenManager();
+const replayMode = document.documentElement.getAttribute('data-replay');
+const replay = replayMode !== null;
+const presentation = replayMode === 'presentation';
 const app = document.querySelector<HTMLElement>('#app')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#game-sound')!;
-const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton);
+const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, { replay, presentation });
 const status = document.querySelector<HTMLElement>('#phone-status')!;
 const actions = document.querySelector<HTMLElement>('#session-actions')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
 const fullscreenHelp = document.querySelector<HTMLElement>('#fullscreen-help')!;
 const closeFullscreenHelp = bindFullscreen(fullscreenButton, fullscreenHelp);
 const leaveButton = document.querySelector<HTMLButtonElement>('#leave-game')!;
-const replay = document.documentElement.hasAttribute('data-replay');
+const menu = document.querySelector<HTMLDetailsElement>('#game-menu')!;
+const replayForm = menu.querySelector<HTMLFormElement>('#replay-form')!;
+replayForm.hidden = !replay;
+if (replay) bindReplayOptions(menu, client, !presentation);
+// One ☰ for the whole page: it holds the buttons of the session on the game screen (see `screens/menu.ts`).
+const showMenu = bindMenu({
+  menu, replay, document,
+  inside: menu.querySelector<HTMLElement>('.menu-actions')!,
+  beforeMenu: [fullscreenButton, soundButton],
+  afterMenu: [leaveButton, fullscreenHelp],
+});
+const installHelp = homeScreenHelp();
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
 let join: JoinView | undefined;
 let lobby: LobbyView | undefined;
@@ -42,7 +61,7 @@ function hello(name: string, code: string) {
 }
 
 function showJoin() {
-  join = createJoinView(app, { initialName: joinValues.name, initialCode: joinValues.code, onSubmit: hello });
+  join = createJoinView(app, { initialName: joinValues.name, initialCode: joinValues.code, onSubmit: hello, installHelp });
   join.setRefusal(screens.joinRefusal);
 }
 showJoin();
@@ -57,6 +76,7 @@ screens.subscribe((screen, previous) => {
   status.hidden = screen === 'game';
   leaveButton.hidden = screen === 'join';
   actions.toggleAttribute('data-playing', screen === 'game');
+  showMenu(screen);
   closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;

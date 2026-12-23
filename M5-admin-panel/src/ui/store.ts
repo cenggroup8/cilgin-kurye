@@ -1,5 +1,6 @@
 import type { AdminUpdate, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminState, BoardData, ChangeMark, LogEntry, MetricSample } from '../comm/protocol.ts';
+import { roster, type RosterPlayer } from './roster.ts';
 
 // What the admin page knows, built only from the messages of the communication manager (M5-1).
 // Pages read from here and redraw when it changes; nothing here is made up: a value that the
@@ -161,16 +162,19 @@ export interface TeamRow {
   score?: number;
   players: number;
   fallen: number;
+  /** The people and bots of the team, by place number. */
+  members: RosterPlayer[];
 }
 
 export function teamRows(store: AdminStore): TeamRow[] {
   const rows: TeamRow[] = Array.from({ length: TEAMS }, (_, team) => ({
-    team, score: store.value(`score.${team}`), players: 0, fallen: 0,
+    team, score: store.value(`score.${team}`), players: 0, fallen: 0, members: [],
   }));
-  for (const p of store.state?.players ?? []) {
+  for (const p of roster(store.state)) {
     const row = rows[p.team];
     if (!row) continue;
     row.players++;
+    row.members.push(p);
     if (p.fallen) row.fallen++;
   }
   return rows;
@@ -235,10 +239,11 @@ export interface Couriers {
 export function couriers(store: AdminStore): Couriers | undefined {
   const state = store.state;
   if (!state) return undefined;
-  const fallen = state.players.filter((p) => p.fallen).length;
+  const present = roster(state);
+  const fallen = present.filter((p) => p.fallen).length;
   const obstacles = new Map<string, number>();
   for (const o of state.obstacles) obstacles.set(o.type, (obstacles.get(o.type) ?? 0) + 1);
-  return { total: state.players.length, riding: state.players.length - fallen, fallen, points: state.deliveryPoints.length, obstacles };
+  return { total: present.length, riding: present.length - fallen, fallen, points: state.deliveryPoints.length, obstacles };
 }
 
 /**

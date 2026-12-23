@@ -47,6 +47,7 @@ Node.js 20 or newer.
 npm install
 npm test            # all tests
 npm run demo:match  # M1-2: a scripted match with the real times, printed second by second
+npm run demo:quake  # M1-4: an earthquake in zone 4, who falls, which roads are hit and when, second by second
 ```
 
 ## M1-2: match and lobby (`src/match/match.ts`)
@@ -77,6 +78,44 @@ Open points for the team:
   `Match.join`, so the phone and M1 always mean the same player. M1 numbers only the bots.
 - The document does not say what happens to a player who leaves in the lobby. Here the place
   stays until reset and the 30 s wait starts with the countdown.
+
+## M1-4: obstacles, penalties and earthquake in the loop (`src/hazards/`)
+
+**The earthquake in time (TAHMİN).** It starts with the shaking: the board shakes and the players inside the radius fall, but no road is touched. Between 25% and 65% of `quake.duration_s` the damage shows up one road after the other, on a part of the roads whose middle is inside the radius (the chance is higher for a stronger earthquake and near the centre): road work (the road is closed), heavy traffic, a puddle (a broken pipe) or an accident. The shaking goes on to the end. Each damage stays 0.5 to 1.5 × `quake.road_close_s` from the moment it appeared, so after the earthquake they go away one by one. The choice is random but seeded by the earthquake itself, so a replay gives the same damage.
+
+`createHazards({ params, plan, board })` (`hazards-step.ts`) builds the parts of M1-4 (`ObstacleList`,
+`Penalties`, `Quakes`, the random obstacles in `spawner.ts`) and gives the loop what it needs:
+
+```ts
+const hazards = createHazards({ params, plan, board });   // plan: contracts/city_plan.json, board: M2-4 BoardLink
+const deps: TickDeps = { ..., hazards: hazards.step };     // the HazardsStep of loop/tick.ts
+new AdminHandler({ ..., hazards: hazards.control });       // admin: obstacles, "obstacle ahead", earthquake
+```
+
+Hooks of `HazardsStep` (`loop/tick.ts`). Both are optional; without them (`noopHazards`) the loop works as before.
+
+| Hook | When | What |
+|---|---|---|
+| `beforePhysics(world, input, rng)` | every tick of the running game, before the M3 traffic and physics | board events start an earthquake; returns `falls` (players dropped by the earthquake, one penalty each) and `standUp` (penalty over) for the request to M3; writes `world.obstacles`, `world.quake`, `world.penaltyTicks` |
+| `update(world, input, rng)` | step 6, after the physics | falls that M3 reported start penalties; the earthquake, the obstacle list, the random obstacles and the penalties count one tick |
+| `clear(world)` | the game goes back to the lobby | no obstacles, penalties or earthquake |
+
+Nothing counts in a pause: the loop does not call the hooks and the lists of M1-4 read the clock (the phase
+of the world is "playing" unless the caller gives a clock, for example the real `Match`).
+Board events outside of the running game are dropped. The ticks in `world.obstacles[].endTick` and
+`world.quake` are ticks of `world.tick`, counted from the time that is left.
+
+TAHMİN (guesses, all in `hazards/estimates.ts` unless said): `SAFE_M` 40 m (a random obstacle is never closer to a
+player who rides), `AHEAD_M` 40 m and `AHEAD_ROAD_MAX_M` 15 m ("obstacle ahead": distance in front of the player and
+the longest distance to the nearest road), `SPAWN_TRIES` 10, a random obstacle sits between 15 % and 85 % of its
+segment, accident and puddle get a random lane 1–4 (road work and heavy traffic fill the whole road, lane 0), the
+lane of "obstacle ahead" comes from the side of the road (`roads.ts`, `laneAt`), the earthquake formulas
+(`quakes.ts`: radius, whole board, vibrate command).
+
+```
+npm run demo:quake  # an earthquake: who falls, which roads close
+npm run demo:loop   # the loop with a replay check
+```
 
 ## Team
 

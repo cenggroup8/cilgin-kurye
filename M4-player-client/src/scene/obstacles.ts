@@ -5,7 +5,19 @@ import type { CityPlan, SceneObstacle } from "./types.ts";
 
 export const BARRIER_SPAN_M = 20;
 export const PUDDLE_LENGTH_M = 8;
-const CAPACITY = { cone: 320, band: 320, board: 320, leg: 160, body: 48, cabin: 48, puddle: 48, sign: 48 };
+/** An obstacle that appears while the player watches grows in during this time, seconds. */
+export const APPEAR_S = 0.9;
+
+/** 0 → 1 with a small overshoot (ease out back): the barrier pops up and settles. */
+export function appearScale(age: number): number {
+  const t = Math.min(1, Math.max(0, age / APPEAR_S));
+  const c = 1.9;
+  return Math.max(0.001, 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2));
+}
+// Enough for an earthquake that breaks many roads at once, and for long road work zones.
+const CAPACITY = { cone: 1600, band: 1600, board: 3200, leg: 1000, body: 200, cabin: 200, puddle: 200, sign: 200 };
+/** The same spacing as the crashed cars of M3 (`ACCIDENT_CAR_SPACING_M`). */
+const CAR_SPACING_M = 6;
 
 export interface Placement {
   x: number;
@@ -59,6 +71,10 @@ export class ObstacleLayer {
   private readonly plan: CityPlan;
   private readonly meshes: Record<keyof typeof CAPACITY, THREE.InstancedMesh>;
   private key = "";
+  /** When each obstacle was first seen, in seconds. Those that were there at the first list do not grow in. */
+  private readonly seen = new Map<number, number>();
+  private first = true;
+  private growing = false;
   private puddles: Placement[] = [];
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -93,32 +109,41 @@ export class ObstacleLayer {
     return Object.fromEntries(Object.entries(this.meshes).map(([k, v]) => [k, v.count]));
   }
 
-  update(list: readonly SceneObstacle[]): void {
-    const key = list.map((o) => `${o.id}:${o.type}:${o.segment}:${o.lane}:${o.pos}`).join("|");
-    if (key === this.key) return;
+  update(list: readonly SceneObstacle[], now = performance.now() / 1000): void {
+    const key = list.map((o) => `${o.id}:${o.type}:${o.segment}:${o.lane}:${o.pos}:${o.length ?? 0}`).join("|");
+    if (key === this.key && !this.growing) return;
     this.key = key;
+    // New obstacles grow in (an earthquake breaks the road while you watch); the first list does not.
+    const ids = new Set(list.map((o) => o.id));
+    for (const o of list) if (!this.seen.has(o.id)) this.seen.set(o.id, this.first ? -Infinity : now);
+    for (const id of [...this.seen.keys()]) if (!ids.has(id)) this.seen.delete(id);
+    this.first = false;
+    this.growing = false;
     const parts: Record<keyof typeof CAPACITY, Part[]> = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
-    const placed: { p: Placement; parts: typeof parts }[] = [];
+    const placed: { p: Placement; parts: typeof parts; f: number }[] = [];
     this.puddles = [];
     for (const o of list) {
       const p = placeObstacle(this.plan, o);
       if (!p) continue;
       const own: typeof parts = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
-      if (o.type === "road_work") this.roadWork(own);
+      if (o.type === "road_work") this.roadWork(own, o.length ?? 0);
       else if (o.type === "accident") this.accident(own, o, p);
       else if (o.type === "puddle") {
         this.puddles.push(p);
-        own.puddle.push({ along: 0, side: 0, y: 0.03, sx: PUDDLE_LENGTH_M, sy: 1, sz: p.width * 0.95 });
+        own.puddle.push({ along: 0, side: 0, y: 0.03, sx: o.length ?? PUDDLE_LENGTH_M, sy: 1, sz: p.width * 0.95 });
       }
-      placed.push({ p, parts: own });
+      const age = now - (this.seen.get(o.id) ?? -Infinity);
+      const f = age >= APPEAR_S ? 1 : appearScale(age);
+      if (age < APPEAR_S) this.growing = true;
+      placed.push({ p, parts: own, f });
     }
     for (const key of Object.keys(parts) as (keyof typeof CAPACITY)[]) {
       const mesh = this.meshes[key];
       let n = 0;
-      for (const { p, parts: own } of placed) {
+      for (const { p, parts: own, f } of placed) {
         for (const part of own[key]) {
           if (n >= CAPACITY[key]) break;
-          this.write(mesh, n++, p, part);
+          this.write(mesh, n++, p, part, f);
         }
       }
       mesh.count = n;
@@ -137,30 +162,56 @@ export class ObstacleLayer {
     });
   }
 
-  private roadWork(out: Record<keyof typeof CAPACITY, Part[]>): void {
+  /** One barrier across the road: boards, legs and the cones in front of and behind it. */
+  private barrier(out: Record<keyof typeof CAPACITY, Part[]>, at: number): void {
     const half = BARRIER_SPAN_M / 2;
     for (let s = -half, i = 0; s < half; s += 1, i++) {
-      out.board.push({ along: 0, side: s + 0.5, y: 0.95, sx: 0.12, sy: 0.32, sz: 1, color: i % 2 ? "#e8322a" : "#f5f5f0" });
-      out.board.push({ along: 0, side: s + 0.5, y: 0.45, sx: 0.12, sy: 0.22, sz: 1, color: i % 2 ? "#f5f5f0" : "#e8322a" });
+      out.board.push({ along: at, side: s + 0.5, y: 0.95, sx: 0.12, sy: 0.32, sz: 1, color: i % 2 ? "#e8322a" : "#f5f5f0" });
+      out.board.push({ along: at, side: s + 0.5, y: 0.45, sx: 0.12, sy: 0.22, sz: 1, color: i % 2 ? "#f5f5f0" : "#e8322a" });
     }
-    for (let s = -half + 0.5; s <= half - 0.5; s += 2.4) out.leg.push({ along: 0, side: s, y: 0.55, sx: 0.36, sy: 1.1, sz: 0.08 });
-    for (const along of [-3.2, 3.2]) {
+    for (let s = -half + 0.5; s <= half - 0.5; s += 2.4) out.leg.push({ along: at, side: s, y: 0.55, sx: 0.36, sy: 1.1, sz: 0.08 });
+    for (const along of [at - 3.2, at + 3.2]) {
       for (let s = -half + 3; s <= half - 3; s += 2.2) this.cone(out, along, s);
     }
+  }
+
+  /** Road work: one barrier, or for a zone the admin drew long a barrier at each end and cones along the edges. */
+  private roadWork(out: Record<keyof typeof CAPACITY, Part[]>, length: number): void {
+    const half = BARRIER_SPAN_M / 2;
+    if (length > 1.5) {
+      const reach = length / 2;
+      this.barrier(out, -reach);
+      this.barrier(out, reach);
+      for (let along = -reach + 4; along < reach - 3; along += 4) {
+        this.cone(out, along, -half + 1);
+        this.cone(out, along, half - 1);
+      }
+      out.sign.push({ along: -reach - 6, side: -4, y: 0, sx: 1, sy: 1, sz: 1, turn: Math.PI / 2 });
+      out.sign.push({ along: reach + 6, side: 4, y: 0, sx: 1, sy: 1, sz: 1, turn: -Math.PI / 2 });
+      return;
+    }
+    this.barrier(out, 0);
     out.sign.push({ along: -6, side: -4, y: 0, sx: 1, sy: 1, sz: 1, turn: Math.PI / 2 });
     out.sign.push({ along: 6, side: 4, y: 0, sx: 1, sy: 1, sz: 1, turn: -Math.PI / 2 });
   }
 
+  /** An accident: a crashed car, or a row of them along the length the admin drew. */
   private accident(out: Record<keyof typeof CAPACITY, Part[]>, o: SceneObstacle, p: Placement): void {
-    const paint = ["#d0533f", "#3f6fb5", "#e4e6ea", "#2e333b", "#5c9a7f"][Math.floor(hash(o.id, 5) * 5)];
-    const turn = (o.lane === 0 ? 1.15 : 0.6) * (hash(o.id, 9) > 0.5 ? 1 : -1);
-    out.body.push({ along: 0, side: 0, y: 0.62, sx: 4.4, sy: 0.8, sz: 1.85, turn, color: paint });
-    out.cabin.push({ along: -0.25, side: 0, y: 1.3, sx: 2.1, sy: 0.6, sz: 1.6, turn });
+    const cars = o.length === undefined ? 1 : Math.max(1, Math.round(o.length / CAR_SPACING_M));
     const reach = p.width / 2 - 0.4;
-    for (const along of [-3.4, 3.4]) {
+    for (let i = 0; i < cars; i++) {
+      const at = (i - (cars - 1) / 2) * CAR_SPACING_M;
+      const paint = ["#d0533f", "#3f6fb5", "#e4e6ea", "#2e333b", "#5c9a7f"][Math.floor(hash(o.id * 31 + i, 5) * 5)];
+      const turn = (o.lane === 0 ? 1.15 : 0.6) * (hash(o.id * 31 + i, 9) > 0.5 ? 1 : -1);
+      out.body.push({ along: at, side: 0, y: 0.62, sx: 4.4, sy: 0.8, sz: 1.85, turn, color: paint });
+      out.cabin.push({ along: at - 0.25, side: 0, y: 1.3, sx: 2.1, sy: 0.6, sz: 1.6, turn });
+    }
+    const first = -((cars - 1) / 2) * CAR_SPACING_M;
+    const last = ((cars - 1) / 2) * CAR_SPACING_M;
+    for (const along of [first - 3.4, last + 3.4]) {
       for (let s = -reach; s <= reach + 0.01; s += Math.max(1.1, (2 * reach) / 3)) this.cone(out, along, s);
     }
-    out.sign.push({ along: -8, side: 0, y: 0, sx: 1, sy: 1, sz: 1, turn: Math.PI / 2 });
+    out.sign.push({ along: first - 8, side: 0, y: 0, sx: 1, sy: 1, sz: 1, turn: Math.PI / 2 });
   }
 
   private cone(out: Record<keyof typeof CAPACITY, Part[]>, along: number, side: number): void {
@@ -168,12 +219,17 @@ export class ObstacleLayer {
     out.band.push({ along, side, y: 0.32, sx: 1, sy: 1, sz: 1 });
   }
 
-  private write(mesh: THREE.InstancedMesh, i: number, p: Placement, part: Part): void {
+  private write(mesh: THREE.InstancedMesh, i: number, p: Placement, part: Part, f = 1): void {
     const rx = -p.uz;
     const rz = p.ux;
-    const pos = new THREE.Vector3(p.x + p.ux * part.along + rx * part.side, part.y, p.z + p.uz * part.along + rz * part.side);
+    // While it grows in, a part also drops from a little above and keeps its centre (the whole obstacle shrinks to its middle).
+    const pos = new THREE.Vector3(
+      p.x + (p.ux * part.along + rx * part.side) * f,
+      part.y * f + (1 - Math.min(1, f)) * 1.5,
+      p.z + (p.uz * part.along + rz * part.side) * f,
+    );
     this.q.setFromAxisAngle(this.up, p.yaw + (part.turn ?? 0));
-    this.m.compose(pos, this.q, new THREE.Vector3(part.sx, part.sy, part.sz));
+    this.m.compose(pos, this.q, new THREE.Vector3(part.sx * f, part.sy * f, part.sz * f));
     mesh.setMatrixAt(i, this.m);
     if (part.color) mesh.setColorAt(i, this.color.set(part.color));
   }

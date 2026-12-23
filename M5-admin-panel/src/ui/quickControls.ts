@@ -1,15 +1,19 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
-import { checkValue, formatValue, serverError, stepOf } from '../params/paramModel.ts';
+import { checkValue, fieldLabel, formatValue, serverError, stepOf } from '../params/paramModel.ts';
 
 // Quick controls on the dashboard: three parameters of M1-5 that change the game the most
 // visibly, as sliders. They use the same `param_set` command and the same checks as the
 // parameter forms (M5-2); a slider appears only when the server's list has that parameter.
 
-export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string }> = [
-  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s' },
-  { name: 'physics.npc_count', label: 'Trafik yoğunluğu', unit: 'araç' },
+// `slider` is where the slider ends. The limits of the server are much wider than a slider can
+// show; a value above it is typed on the parameter page and the slider keeps it at the end.
+export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string; slider?: number }> = [
+  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s', slider: 60 },
+  { name: 'physics.npc_count', label: fieldLabel('physics.npc_count'), unit: 'araç', slider: 60 },
   { name: 'board.brightness', label: 'LED parlaklığı', unit: '' },
+  { name: 'game.queue_size', label: 'Kuyruk boyu', unit: 'paket', slider: 10 },
+  { name: 'game.queue_every_s', label: 'Yeni paket aralığı', unit: 's', slider: 90 },
 ];
 
 interface Slider {
@@ -26,7 +30,8 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
 
   function show(s: Slider, v: number) {
     s.value.textContent = formatValue(s.param, v);
-    s.input.style.setProperty('--fill', `${((v - s.param.min) / (s.param.max - s.param.min || 1)) * 100}%`);
+    const top = Number(s.input.max);
+    s.input.style.setProperty('--fill', `${Math.min(100, Math.max(0, ((v - s.param.min) / (top - s.param.min || 1)) * 100))}%`);
   }
 
   async function send(s: Slider) {
@@ -55,7 +60,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
   function build(list: readonly Parameter[]) {
     sliders.clear();
     const byName = new Map(list.map((p) => [p.name, p]));
-    const items = QUICK_PARAMS.flatMap(({ name, label, unit }) => {
+    const items = QUICK_PARAMS.flatMap(({ name, label, unit, slider }) => {
       const param = byName.get(name);
       if (!param) return [];
       const wrap = document.createElement('div');
@@ -79,7 +84,8 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
       input.type = 'range';
       input.id = id;
       input.min = String(param.min);
-      input.max = String(param.max);
+      const top = Math.min(param.max, slider ?? param.max);
+      input.max = String(top);
       input.step = String(stepOf(param));
       input.value = String(param.value);
       input.disabled = !connected;
@@ -88,7 +94,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
       const min = document.createElement('span');
       min.textContent = formatValue(param, param.min);
       const max = document.createElement('span');
-      max.textContent = formatValue(param, param.max);
+      max.textContent = formatValue(param, top);
       range.append(min, max);
       const note = document.createElement('small');
       note.className = 'quick-note';

@@ -13,7 +13,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './graphs.css';
 import type { AdminUpdate } from '../comm/connection.ts';
-import { chartData, chartsInUse, type ChartData, type ChartDef } from './charts.ts';
+import { chartData, chartsInUse, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
 import { csvFileName, csvRows, toCsv } from './csv.ts';
 import { GraphModel, type Mark } from './model.ts';
 
@@ -25,9 +25,19 @@ export interface GraphsOptions {
   /** The communication manager of M5-1 (`AdminConnection`). */
   connection: { subscribe(listener: (e: AdminUpdate) => void): () => void };
   model?: GraphModel;
+  /** The name of the player in a place, for the legends "Oyuncu 1" …; `undefined`: the place is empty or unknown. */
+  playerName?: (index: number) => string | undefined;
+  /** Only the graphs of this group, without the group menu (the network page shows only `net`). */
+  group?: string;
+  /** One player (0-based place) to show alone, or null for all of them with their average (the network page). */
+  focus?: () => number | null;
+  /** Readable text of a change mark (`net.0.up.delay_ms` → "Oyuncu 1 · giden gecikme"). Default: the name. */
+  markText?: (label: string) => string;
 }
 
 export interface Graphs {
+  /** The names of the players changed: the legends are written again. */
+  refresh(): void;
   readonly model: GraphModel;
   /** Draw now (tests and the demo). */
   render(): void;
@@ -50,6 +60,12 @@ interface Card {
   chart: ChartDef;
   figure: HTMLElement;
   plotBox: HTMLElement;
+  /** The box that names the marks under the pointer. */
+  tip: HTMLElement;
+  /** Under the graph: how to open the hidden lines. */
+  note: HTMLElement;
+  /** Lines the admin opened or closed in the legend; they keep that state when the graph is built again. */
+  shown: Map<string, boolean>;
   empty: HTMLElement;
   plot?: uPlot;
   /** Line names of the current plot; a new line builds the plot again. */
@@ -72,6 +88,10 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   const groupSelect = el('select');
   groupSelect.setAttribute('aria-label', 'Grafik grubu');
   for (const [value, label] of GROUPS) groupSelect.append(new Option(label, value));
+  if (opts.group !== undefined) {
+    groupSelect.value = opts.group;
+    groupSelect.hidden = true;
+  }
   const csvButton = el('button', 'graphs-csv', 'CSV indir');
   csvButton.type = 'button';
   const status = el('p', 'graphs-status');
@@ -97,12 +117,20 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   function makeCard(chart: ChartDef): Card {
     const figure = el('figure', `graph-card graph-${chart.group}`);
     figure.dataset.chart = chart.id;
-    const caption = el('figcaption', '', chart.title);
-    if (chart.unit) caption.append(el('span', 'graph-unit', ` (${chart.unit})`));
+    const caption = el('figcaption');
+    const title = el('span', 'graph-title', chart.title);
+    if (chart.unit) title.append(el('span', 'graph-unit', ` · ${chart.unit}`));
+    caption.append(title);
+    if (chart.hint) caption.append(el('span', 'graph-hint', chart.hint));
     const plotBox = el('div', 'graph-plot');
+    const tip = el('div', 'graph-tip');
+    tip.hidden = true;
+    plotBox.append(tip);
     const empty = el('p', 'graph-empty', 'Bu aralıkta değer yok.');
-    figure.append(caption, plotBox, empty);
-    const card: Card = { chart, figure, plotBox, empty, lineKey: '' };
+    const note = el('p', 'graph-note', 'Oyuncuları ya da takımları tek tek görmek için alttaki adlara tıklayın.');
+    note.hidden = true;
+    figure.append(caption, plotBox, note, empty);
+    const card: Card = { chart, figure, plotBox, tip, note, shown: new Map(), empty, lineKey: '' };
     const target = chart.id === 'seismic' && opts.seismicRoot ? opts.seismicRoot : grid;
     target.append(figure);
     if (typeof ResizeObserver !== 'undefined') {
@@ -112,13 +140,45 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
     return card;
   }
 
+  /** "Oyuncu 3" → the name of player 2 when it is known; other lines keep their label. */
+  function labelOf(line: string): string {
+    const m = /^Oyuncu (\d+)$/.exec(line);
+    return m ? opts.playerName?.(Number(m[1]) - 1) ?? line : line;
+  }
+  /** The lines of a plot with their labels: a new name builds the plot again. */
+  function lineKeyOf(data: ChartData): string {
+    return data.lines.map((l) => `${l.metric}=${labelOf(l.name)}`).join('|');
+  }
+
   function size(card: Card): { width: number; height: number } {
-    return { width: Math.max(240, card.plotBox.clientWidth), height: card.chart.id === 'seismic' ? 200 : 170 };
+    return { width: Math.max(280, card.plotBox.clientWidth), height: card.chart.id === 'seismic' ? 260 : 290 };
+  }
+
+  /** Under the pointer: the names of the marks of the nearest group, at most five. */
+  function showTip(u: uPlot, card: Card): void {
+    const left = u.cursor.left ?? -1;
+    const marks = card.data?.marks ?? [];
+    const group = left < 0 ? undefined : markGroups(u, marks).find((g) => Math.abs(g.x - left) <= MARK_GROUP_PX);
+    if (!group) {
+      card.tip.hidden = true;
+      return;
+    }
+    const text = (m: Mark) => (m.kind === 'quake' ? m.label : opts.markText?.(m.label) ?? m.label);
+    const names = [...new Set(group.marks.map(text))];
+    const lines = names.slice(0, 5);
+    if (names.length > 5) lines.push(`ve ${names.length - 5} değişiklik daha`);
+    card.tip.replaceChildren(el('strong', '', clock(group.marks[0]!.time / 1000)), ...lines.map((l) => el('span', '', l)));
+    card.tip.hidden = false;
+    const plotLeft = u.bbox.left / (devicePixelRatio || 1);
+    const x = plotLeft + group.x;
+    const room = card.plotBox.clientWidth;
+    card.tip.style.left = `${Math.min(Math.max(0, x + 10), Math.max(0, room - 260))}px`;
   }
 
   function buildPlot(card: Card, data: ChartData): void {
     card.plot?.destroy();
     const unit = card.chart.unit;
+    const lineShown = (name: string) => card.shown.get(name) ?? shownAtStart(data, name);
     const options: uPlot.Options = {
       ...size(card),
       // The window is chosen by the bar, not by the data.
@@ -126,11 +186,14 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       series: [
         { label: 'Saat', value: (_u: uPlot, v: number | null) => (v === null ? '—' : clock(v)) },
         ...data.lines.map((l) => ({
-          label: l.name,
+          label: labelOf(l.name),
           stroke: l.color,
-          width: 1.5,
+          width: isSummaryLine(l.name) ? 3 : 2.25,
+          show: lineShown(l.name),
           spanGaps: true,
-          points: { show: card.chart.points ?? false, size: 5 },
+          points: { show: card.chart.points ?? false, size: 8, width: 2, fill: l.color },
+          // A delivery is one event: its dots stand alone, no line joins two deliveries.
+          ...(card.chart.points ? { paths: () => null } : {}),
           // Without the pointer over the graph the legend shows the newest value of each line.
           value: (u: uPlot, v: number | null, sidx: number, idx: number | null) => {
             const shown = idx === null ? lastValue(u.data[sidx] as Array<number | null>) : v;
@@ -139,20 +202,59 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
         })),
       ],
       axes: [
-        { stroke: '#94a3b8', grid: { stroke: 'rgba(148,163,184,.12)' }, values: (_u: uPlot, splits: number[]) => splits.map(clock) },
-        { stroke: '#94a3b8', grid: { stroke: 'rgba(148,163,184,.12)' }, size: 52 },
+        {
+          stroke: '#cbd5e1', font: AXIS_FONT, size: 34, space: 90, gap: 6,
+          grid: { stroke: 'rgba(148,163,184,.10)', width: 1 }, ticks: { show: false },
+          values: (_u: uPlot, splits: number[]) => splits.map(clock),
+        },
+        {
+          stroke: '#cbd5e1', font: AXIS_FONT, size: 62, space: 44, gap: 6,
+          grid: { stroke: 'rgba(148,163,184,.10)', width: 1 }, ticks: { show: false },
+          values: (_u: uPlot, splits: number[]) => axisNumbers(splits),
+        },
       ],
       legend: { live: true },
-      cursor: { drag: { x: false, y: false } },
-      hooks: { draw: [(u: uPlot) => drawMarks(u, card.data?.marks ?? [])] },
+      cursor: { drag: { x: false, y: false }, points: { size: 9 } },
+      hooks: {
+        draw: [(u: uPlot) => drawMarks(u, card.data?.marks ?? [])],
+        setCursor: [(u: uPlot) => showTip(u, card)],
+        // A click on a name in the legend opens or closes that line; remember it for the next build.
+        setSeries: [(_u: uPlot, sidx: number | null, o: uPlot.Series) => {
+          const line = sidx === null ? undefined : card.data?.lines[sidx - 1];
+          if (line && o.show !== undefined) card.shown.set(line.name, o.show);
+          card.note.hidden = !card.data?.lines.some((l) => !(card.shown.get(l.name) ?? shownAtStart(card.data!, l.name)));
+        }],
+      },
     };
     card.plot = new uPlot(options, toAligned(data), card.plotBox);
-    card.lineKey = data.lines.map((l) => l.metric).join('|');
+    card.lineKey = lineKeyOf(data);
+    // uPlot opens and closes a line only on a click on its name; the whole chip (name and value) acts as one button here.
+    card.plotBox.querySelectorAll<HTMLTableRowElement>('.u-legend .u-series').forEach((row, i) => {
+      if (i === 0) return;
+      const name = row.querySelector('th');
+      if (!name) return;
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.addEventListener('click', (e) => {
+        if (!name.contains(e.target as Node)) name.click();
+      });
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          name.click();
+        }
+      });
+    });
   }
+
+  /** The graphs are on pages that are hidden most of the time: nothing is drawn for a page nobody sees. */
+  const offScreen = () =>
+    typeof document !== 'undefined' &&
+    (document.hidden || (!!root.closest('[hidden]') && !(opts.seismicRoot && !opts.seismicRoot.closest('[hidden]'))));
 
   function render(): void {
     frame = 0;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (offScreen()) return;
     drawnVersion = model.version;
     const [from, to] = windowRange();
     const group = groupSelect.value;
@@ -161,16 +263,20 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
     for (const chart of charts) {
       let card = cards.get(chart.id);
       if (!card) cards.set(chart.id, (card = makeCard(chart)));
-      const shown = !group || chart.group === group || chart.id === 'seismic';
+      const shown = !group || chart.group === group || (chart.id === 'seismic' && opts.group === undefined);
       card.figure.hidden = !shown;
       if (!shown) continue;
-      const data = chartData(model, chart, from, to);
+      const focus = opts.focus?.() ?? null;
+      const raw = chartData(model, chart, from, to);
+      const data = focus !== null ? onlyPlayer(raw, focus) : withAverage(chart, raw);
       card.data = data;
-      const hasValues = data.times.length > 0;
+      card.note.hidden = focus !== null || !data.lines.some((l) => !(card.shown.get(l.name) ?? shownAtStart(data, l.name)));
+      const hasValues = data.times.length > 0 && data.lines.length > 0;
       card.empty.hidden = hasValues;
+      card.empty.textContent = focus !== null && raw.lines.length > 0 ? 'Bu oyuncunun bu grafikte değeri yok.' : 'Bu aralıkta değer yok.';
       card.plotBox.hidden = !hasValues;
       if (!hasValues) continue;
-      const key = data.lines.map((l) => l.metric).join('|');
+      const key = lineKeyOf(data);
       if (!card.plot || key !== card.lineKey) buildPlot(card, data);
       else card.plot.setData(toAligned(data), true);
     }
@@ -187,7 +293,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   }
 
   function schedule(): void {
-    if (frame || model.version === drawnVersion) return;
+    if (frame || model.version === drawnVersion || offScreen()) return;
     frame = requestAnimationFrame(render);
   }
 
@@ -198,6 +304,8 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   windowSelect.addEventListener('change', redraw);
   groupSelect.addEventListener('change', redraw);
   document.addEventListener('visibilitychange', redraw);
+  // The router tells when a page is shown: the graphs that were skipped are drawn then.
+  window.addEventListener('ck-page-shown', redraw);
   csvButton.addEventListener('click', () => {
     const rows = csvRows(model);
     const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
@@ -212,10 +320,15 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   return {
     model,
     render,
+    refresh() {
+      drawnVersion = -1;
+      schedule();
+    },
     destroy() {
       stop();
       if (frame) cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', redraw);
+      window.removeEventListener('ck-page-shown', redraw);
       for (const c of cards.values()) {
         c.observer?.disconnect();
         c.plot?.destroy();
@@ -243,50 +356,76 @@ function lastValue(values: ReadonlyArray<number | null> | undefined): number | n
   return null;
 }
 
+/** Numbers of the value axis with as many decimals as the step needs: 0, 50, 100 or 0.5, 1.0, 1.5. */
+function axisNumbers(splits: number[]): string[] {
+  const step = splits.length > 1 ? Math.abs(splits[1]! - splits[0]!) : 1;
+  const decimals = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+  return splits.map((v) => v.toLocaleString('tr-TR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+}
+
 function round(v: number): string {
+  if (Number.isInteger(v)) return v.toLocaleString('tr-TR');
   const a = Math.abs(v);
-  return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2);
+  const decimals = a >= 100 ? 0 : a >= 10 ? 1 : 2;
+  return v.toLocaleString('tr-TR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+const AXIS_FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+/** Marks closer than this (CSS pixels) are one group: one line, one count, one tip. */
+const MARK_GROUP_PX = 26;
+
+interface MarkGroup { x: number; marks: Mark[] }
+
+/** The marks in the plot area, joined when they are closer than MARK_GROUP_PX. x is in CSS pixels. */
+function markGroups(u: uPlot, marks: readonly Mark[]): MarkGroup[] {
+  const groups: MarkGroup[] = [];
+  const width = u.bbox.width / (devicePixelRatio || 1);
+  for (const m of [...marks].sort((a, b) => a.time - b.time)) {
+    const x = u.valToPos(m.time / 1000, 'x');
+    if (x < 0 || x > width) continue;
+    const last = groups[groups.length - 1];
+    if (last && x - last.x < MARK_GROUP_PX) last.marks.push(m);
+    else groups.push({ x, marks: [m] });
+  }
+  return groups;
 }
 
 /**
- * The thin vertical line of each mark, with its name at the top. A name that would leave the
- * graph on the right goes to the left of its line, and names that would overlap go a row down.
+ * A thin vertical line for every group of marks, with a small flag on top (red for an earthquake)
+ * and the number of changes when there is more than one. No names on the graph: they are in the
+ * tip under the pointer, so nothing is written over the lines.
  */
 function drawMarks(u: uPlot, marks: readonly Mark[]): void {
   if (marks.length === 0) return;
   const ctx = u.ctx;
-  const { left, top, width, height } = u.bbox;
   const dpr = devicePixelRatio || 1;
-  const rowH = 13 * dpr;
-  const rows = Math.max(1, Math.min(4, Math.floor(height / rowH / 2)));
-  const rowEnds: number[] = new Array(rows).fill(-Infinity);
+  const { left, top, height } = u.bbox;
   ctx.save();
-  ctx.font = `${10 * dpr}px system-ui, sans-serif`;
-  // uPlot leaves the alignment of its axis labels on the context.
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  for (const m of marks) {
-    const x = Math.round(u.valToPos(m.time / 1000, 'x', true));
-    if (x < left || x > left + width) continue;
-    const color = m.kind === 'quake' ? QUAKE_COLOR : CHANGE_COLOR;
+  ctx.font = `600 ${10 * dpr}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const g of markGroups(u, marks)) {
+    const quake = g.marks.some((m) => m.kind === 'quake');
+    const color = quake ? QUAKE_COLOR : CHANGE_COLOR;
+    const x = Math.round(left + g.x * dpr) + 0.5;
     ctx.strokeStyle = color;
-    ctx.lineWidth = (m.kind === 'quake' ? 2 : 1) * dpr;
-    ctx.setLineDash(m.kind === 'quake' ? [] : [4 * dpr, 3 * dpr]);
+    ctx.globalAlpha = quake ? 0.9 : 0.45;
+    ctx.lineWidth = (quake ? 2 : 1) * dpr;
+    ctx.setLineDash(quake ? [] : [3 * dpr, 4 * dpr]);
     ctx.beginPath();
-    ctx.moveTo(x + 0.5, top);
-    ctx.lineTo(x + 0.5, top + height);
+    ctx.moveTo(x, top + 8 * dpr);
+    ctx.lineTo(x, top + height);
     ctx.stroke();
-    const w = ctx.measureText(m.label).width + 6 * dpr;
-    const toLeft = x + 2 * dpr + w > left + width;
-    const x0 = toLeft ? x - 2 * dpr - w : x + 2 * dpr;
-    let row = rowEnds.findIndex((end) => end < x0);
-    if (row < 0) row = rows - 1;
-    rowEnds[row] = x0 + w;
-    const y = top + 2 * dpr + row * rowH;
-    ctx.fillStyle = 'rgba(15,23,42,.88)';
-    ctx.fillRect(x0, y - dpr, w, 12 * dpr);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
     ctx.fillStyle = color;
-    ctx.fillText(m.label, x0 + 3 * dpr, y);
+    ctx.beginPath();
+    ctx.arc(x, top + 6 * dpr, (g.marks.length > 1 ? 7 : 4) * dpr, 0, Math.PI * 2);
+    ctx.fill();
+    if (g.marks.length > 1) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(g.marks.length > 99 ? '99+' : String(g.marks.length), x, top + 6.5 * dpr);
+    }
   }
   ctx.restore();
 }

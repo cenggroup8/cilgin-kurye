@@ -39,17 +39,31 @@ export function fullscreenHelpText(userAgent: string, appleMobile: boolean): str
   return `${browser ?? 'Bu tarayıcı'} tam ekrana geçemedi. Bağlantıyı ayrı bir tarayıcı sekmesinde açıp tekrar dene.`;
 }
 
-export function bindFullscreen(button: HTMLButtonElement, help: HTMLElement): () => void {
+function device() {
   const { userAgent, platform, maxTouchPoints, standalone } = navigator as Navigator & { standalone?: boolean };
   const appleMobile = /\bi(?:Phone|Pad|Pod)\b/.test(userAgent) ||
     (platform === 'MacIntel' && maxTouchPoints > 1) || standalone !== undefined;
+  return { userAgent, appleMobile, installed: standalone === true || matchMedia('(display-mode: standalone)').matches };
+}
+
+export function homeScreenHelp(): string | undefined {
+  const { userAgent, appleMobile, installed } = device();
+  if (installed) return undefined;
+  if (appleMobile) return fullscreenHelpText(userAgent, true).replace(/^.*tam ekrana geçemedi\. /, '');
+  if (/\bAndroid\b/.test(userAgent)) {
+    return 'Oyunu Chrome’da aç. ⋮ → Ana ekrana ekle bölümünden yükle, sonra ana ekrandaki oyun simgesine dokun.';
+  }
+}
+
+export function bindFullscreen(button: HTMLButtonElement, help: HTMLElement): () => void {
+  const { userAgent, appleMobile, installed } = device();
 
   function showHelp(visible: boolean) {
     help.hidden = !visible;
     button.setAttribute('aria-expanded', String(visible));
   }
 
-  button.hidden = standalone === true || matchMedia('(display-mode: standalone)').matches;
+  button.hidden = installed;
   button.addEventListener('click', async () => {
     if (!help.hidden) {
       showHelp(false);

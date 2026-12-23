@@ -12,21 +12,16 @@
  * Kept in M3 so the M3 tests stay on their own; if M1 changes these rules,
  * change this file too.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import type { Vec2 } from '../../../src/common/types.js';
 import { fromContractPoint } from '../../../src/common/coords.js';
-import type { BotCityPlan, BotControl, BotDriver, BotNeighbour } from '../../../src/traffic/bots/index.js';
-import type { SimBike } from './helpers.js';
+import type { BotCityPlan, BotControl, BotDriver, BotNeighbour, BotPose } from '../../../src/traffic/bots/index.js';
 
 export const DELIVERY_RADIUS_M = 4;
 export const STOP_SPEED_MPS = 0.5;
 
-/** contracts/city_plan.json of the repository. */
-export function contractPlan(): BotCityPlan & { stores: { team: number; node: number; pickup: { x: number; z: number; radius_m: number } }[] } {
-  const file = fileURLToPath(new URL('../../../../contracts/city_plan.json', import.meta.url));
-  return JSON.parse(readFileSync(file, 'utf8'));
-}
+type CityPlanWithPickup = BotCityPlan & {
+  stores: readonly { team: number; node: number; pickup: { x: number; z: number; radius_m: number } }[];
+};
 
 /** Delivery points in M3 coordinates, as M1's candidatePositions() puts them. */
 export function candidatePoints(plan: BotCityPlan): Map<number, Vec2> {
@@ -58,12 +53,16 @@ export interface M1Result {
 
 /** Drives one bot through `orders` with M1's rules. */
 export function runWithM1(
-  plan: ReturnType<typeof contractPlan>,
+  plan: CityPlanWithPickup,
   bot: BotDriver,
-  bike: SimBike,
+  bike: BotPose & { step(control: BotControl, dt: number): void },
   team: number,
   orders: number[],
-  opts: { maxSeconds?: number; neighbours?: (t: number) => BotNeighbour[] } = {},
+  opts: {
+    maxSeconds?: number;
+    neighbours?: (t: number) => BotNeighbour[];
+    onOrderEvent?: (event: 'pickup' | 'delivery', seconds: number) => void;
+  } = {},
 ): M1Result {
   const dt = 1 / 30;
   const points = candidatePoints(plan);
@@ -86,6 +85,7 @@ export function runWithM1(
       if (Math.hypot(bike.x - pickupAt.x, bike.y - pickupAt.y) <= pickup.radius_m) {
         carrying = true;
         pickups++;
+        opts.onOrderEvent?.('pickup', t);
       }
     } else {
       const p = points.get(orders[next])!;
@@ -94,6 +94,7 @@ export function runWithM1(
       if (d <= DELIVERY_RADIUS_M && bike.speed < STOP_SPEED_MPS) {
         carrying = false;
         deliveries++;
+        opts.onOrderEvent?.('delivery', t);
         next++;
       }
     }

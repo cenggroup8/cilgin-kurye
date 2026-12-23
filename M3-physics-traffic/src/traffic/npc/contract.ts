@@ -29,8 +29,10 @@ export interface ContractObstacle {
   segment: number;
   /** 0 = whole road, 1-4 = one lane. */
   lane: number;
-  /** 0-1 along the segment, from node a to node b. */
+  /** 0-1 along the segment, from node a to node b. The middle of the obstacle when it has a length. */
   pos: number;
+  /** Metres along the road when the admin drew it long (M1 `ObstacleEntry.length`). Missing: the usual size. */
+  length?: number;
 }
 
 export interface ContractNpcCar {
@@ -89,9 +91,10 @@ export function fromContractObstacle(o: ContractObstacle, g: RoadGraph): Obstacl
   const h = g.intersectionHalfSize;
   const along = (fromA: number) => Math.min(Math.max(fromA * full - h, 0), full - 2 * h);
 
-  if (o.lane === 0) return { id: o.id, type, roadId: o.segment, edgeId: forward.id, s: along(o.pos) };
-  if (o.lane <= n) return { id: o.id, type, roadId: o.segment, edgeId: forward.id, lane: o.lane - 1, s: along(o.pos) };
-  return { id: o.id, type, roadId: o.segment, edgeId: reverse.id, lane: o.lane - n - 1, s: along(1 - o.pos) };
+  const size = typeof o.length === 'number' && Number.isFinite(o.length) && o.length > 0 ? { length: o.length } : {};
+  if (o.lane === 0) return { id: o.id, type, roadId: o.segment, edgeId: forward.id, s: along(o.pos), ...size };
+  if (o.lane <= n) return { id: o.id, type, roadId: o.segment, edgeId: forward.id, lane: o.lane - 1, s: along(o.pos), ...size };
+  return { id: o.id, type, roadId: o.segment, edgeId: reverse.id, lane: o.lane - n - 1, s: along(1 - o.pos), ...size };
 }
 
 export function fromContractObstacles(list: readonly ContractObstacle[], g: RoadGraph): Obstacle[] {

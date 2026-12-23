@@ -64,26 +64,31 @@ export function playerKey(store: KeyValueStore): string {
  * point 2). So the wire number is `base + local number`, where `base` is the highest number
  * this key ever sent. The page itself keeps using the local numbers of M4-2: `toLocal()`
  * turns a number from the server back, so the prediction of M4-4 compares the same numbers.
+ *
+ * Another page of the same phone can send with the same key while this one waits, so the client
+ * calls `refresh()` on every new link: the base goes above the numbers of the other page.
  */
 export class SeqOffset {
-  readonly base: number;
+  private base = 0;
   private readonly store: KeyValueStore;
   private readonly storeKey: string;
   /** The value in storage. Always bigger than every number sent so far. */
-  private saved: number;
+  private saved = 0;
 
   constructor(store: KeyValueStore, key: string) {
     this.store = store;
     this.storeKey = `ck.seq.${key}`;
-    let base = 0;
+    this.refresh();
+  }
+
+  /** Reads the storage again: a bigger number than ours is from another page, so go on above it. */
+  refresh(): void {
     try {
-      const v = Number(store.getItem(this.storeKey));
-      if (Number.isSafeInteger(v) && v > 0) base = v;
+      const v = Number(this.store.getItem(this.storeKey));
+      if (Number.isSafeInteger(v) && v > this.saved) this.base = this.saved = v;
     } catch {
-      // start at 0
+      // keep the numbers of this page
     }
-    this.base = base;
-    this.saved = base;
   }
 
   /** Local number of M4-2 → number on the wire. */

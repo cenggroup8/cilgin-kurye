@@ -48,9 +48,9 @@ class FakeMatch implements MatchControl {
 /** Fake M1-4: segments 0–59 exist, players 0–7. */
 class FakeHazards implements HazardControl {
   calls: string[] = [];
-  addObstacle(o: { type: string; segment: number; lane: number; pos: number }): Result {
+  addObstacle(o: { type: string; segment: number; lane: number; pos: number; length?: number }): Result {
     if (o.segment >= 60) return { ok: false, error: "unknown_road" };
-    this.calls.push(`add ${o.type} ${o.segment} ${o.lane} ${o.pos}`);
+    this.calls.push(`add ${o.type} ${o.segment} ${o.lane} ${o.pos}${o.length === undefined ? "" : ` length ${o.length}`}`);
     return OK;
   }
   removeObstacle(id: number): Result {
@@ -135,7 +135,8 @@ describe("parameter registry", () => {
 
   it("keeps the old value after a wrong value", () => {
     const p = new ParamRegistry(PARAMS);
-    expect(p.set("physics.grip", 5)).toEqual({ ok: false, error: "out_of_range" });
+    expect(p.set("physics.grip", 5.01)).toEqual({ ok: false, error: "out_of_range" });
+    expect(p.set("physics.grip", -0.1)).toEqual({ ok: false, error: "out_of_range" });
     expect(p.set("physics.grip", "0.8")).toEqual({ ok: false, error: "bad_value" });
     expect(p.set("physics.grip", Number.NaN)).toEqual({ ok: false, error: "bad_value" });
     expect(p.set("game.bots", 2.5)).toEqual({ ok: false, error: "bad_value" });
@@ -282,8 +283,8 @@ describe("sending all values", () => {
     const params = new ParamRegistry(PARAMS);
     const speed = params.list().find((p) => p.name === "physics.npc_speed_mps");
     const stop = params.list().find((p) => p.name === "physics.npc_hit_stop_s");
-    expect(speed).toMatchObject({ min: 5, max: 20, value: 11, owner: "M3" });
-    expect(stop).toMatchObject({ min: 0, max: 10, value: 2.5, owner: "M3" });
+    expect(speed).toMatchObject({ min: 5, max: 30, value: 11, owner: "M3" });
+    expect(stop).toMatchObject({ min: 0, max: 120, value: 2.5, owner: "M3" });
   });
 });
 
@@ -292,7 +293,7 @@ describe("earthquake parameters", () => {
     const p = new ParamRegistry(PARAMS);
     for (const [name, start] of [
       ["quake.radius_per_mag_m", 10],
-      ["quake.duration_s", 5],
+      ["quake.duration_s", 10],
       ["quake.road_close_s", 30],
     ] as const) {
       expect(p.get(name)).toBe(start);
@@ -357,6 +358,17 @@ describe("obstacles and earthquake", () => {
       "add puddle 40 4 0",
       "add accident 41 0 1",
     ]);
+  });
+
+  it("an obstacle drawn long carries its length to M1-4; a wrong length is bad_args", () => {
+    const { admin, hazards } = setup("playing");
+    const ok = admin.apply(cmd("obstacle_add", { type: "puddle", segment: 12, lane: 1, pos: 0.5, length: 31.5 }));
+    expect(ok.reply.ok).toBe(true);
+    expect(hazards.calls).toEqual(["add puddle 12 1 0.5 length 31.5"]);
+    for (const length of [-1, 91, "9", Number.NaN]) {
+      expect(admin.apply(cmd("obstacle_add", { type: "puddle", segment: 12, lane: 1, pos: 0.5, length })).reply).toMatchObject({ ok: false, error: "bad_args" });
+    }
+    expect(hazards.calls).toHaveLength(1);
   });
 
   it("wrong arguments get bad_args and do not reach M1-4", () => {
@@ -452,5 +464,44 @@ describe("timing", () => {
       return JSON.stringify({ outs, list: params.list() });
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("obstacle parameters (#80)", () => {
+  const byName = new Map(PARAMS.map((p) => [p.name, p]));
+  it("no vague effect for obstacles that have their own parameter", () => {
+    for (const t of ["road_work", "accident", "puddle"]) expect(byName.has(`obstacles.${t}.effect`)).toBe(false);
+  });
+  it("the accident has a speed limit for M3, heavy traffic keeps its strength for M3-4", () => {
+    expect(byName.get("obstacles.accident.speed_mps")).toMatchObject({ min: 2, max: 60, start: 5, owner: "M3" });
+    expect(byName.get("obstacles.heavy_traffic.effect")).toMatchObject({ min: 0, max: 1, owner: "M3" });
+  });
+});
+
+describe("the limits are generous: the minimum is sensible, the maximum is far above a normal game", () => {
+  const byName = new Map(PARAMS.map((d) => [d.name, d]));
+  it("nothing can be set below zero, and the values a game starts with are inside", () => {
+    for (const d of PARAMS) {
+      expect(d.min, d.name).toBeGreaterThanOrEqual(0);
+      expect(d.start, d.name).toBeGreaterThanOrEqual(d.min);
+      expect(d.start, d.name).toBeLessThanOrEqual(d.max);
+    }
+  });
+  it("a big value is accepted where it makes sense (100, 500 …)", () => {
+    const p = new ParamRegistry(PARAMS);
+    for (const [name, value] of [
+      ["game.delivery_base", 50000], ["game.penalty_s", 120], ["obstacles.puddle.rate_per_min", 600], ["obstacles.road_work.duration_s", 3600],
+      ["physics.top_speed_mps", 60], ["physics.grip", 5], ["physics.fall_speed_mps", 100], ["physics.npc_count", 200], ["physics.npc_hit_stop_s", 100],
+      ["quake.strength", 10], ["quake.radius_per_mag_m", 100], ["quake.duration_s", 60], ["quake.road_close_s", 3600],
+      ["net.0.up.delay_ms", 10000], ["board.down.jitter_ms", 5000], ["board.max_ma", 40000], ["players.3.speed_factor", 3],
+    ] as const) {
+      expect(p.set(name, value), `${name} ${value}`).toMatchObject({ ok: true });
+    }
+  });
+  it("what has a real ceiling keeps it: shares and levels stay at 1 (or 100 %), players at 8", () => {
+    for (const name of ["obstacles.heavy_traffic.effect", "players.0.far_chance", "physics.bot_skill", "board.brightness"]) expect(byName.get(name)!.max, name).toBe(1);
+    expect(byName.get("net.0.up.loss_pct")!.max).toBe(100);
+    expect(byName.get("game.bots")!.max).toBe(8);
+    expect(byName.get("physics.top_speed_mps")!.max).toBeLessThanOrEqual(60); // faster than this a motorcycle can pass a barrier
   });
 });

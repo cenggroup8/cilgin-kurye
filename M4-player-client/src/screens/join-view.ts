@@ -13,6 +13,7 @@ export interface JoinViewOptions {
   /** From `initialJoinValues`. */
   initialName: string;
   initialCode: string;
+  installHelp?: string;
   onSubmit: (name: string, code: string) => void;
 }
 
@@ -28,7 +29,7 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
   const brand = el(doc, "header", { class: "join-brand" });
-  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye-192.png", width: "48", height: "48" });
+  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye.svg", width: "60", height: "60" });
   const wordmark = el(doc, "div");
   wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"), el(doc, "small", {}, "Board&Byte Games"));
   brand.append(mark, wordmark);
@@ -61,6 +62,11 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const button = el(doc, "button", { type: "submit", class: "primary" }, TEXT.join.button) as HTMLButtonElement;
 
   form.append(brand, title, nameLabel, nameInput, codeLabel, codeInput, message, button);
+  if (options.installHelp) {
+    const tip = el(doc, 'details', { class: 'install-tip' });
+    tip.append(el(doc, 'summary', {}, 'En iyi deneyim için oyunu ana ekrana ekle.'), el(doc, 'p', {}, options.installHelp));
+    form.append(tip);
+  }
   root.append(form);
 
   codeInput.addEventListener("input", () => {

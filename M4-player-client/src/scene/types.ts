@@ -21,6 +21,8 @@ export interface ScenePlayer {
   heading: number;
   lean: number;
   speed: number;
+  /** Side speed, m/s, positive to the rider's left; missing when the server does not send it. */
+  slip?: number;
   sliding: boolean;
   fallen: boolean;
 }
@@ -33,6 +35,8 @@ export interface SceneCar {
   length: number;
   width: number;
   offroad: boolean;
+  /** m/s, to draw the car where it is now and not where it was (see `advance` in snapshots.ts). Missing: 0. */
+  speed?: number;
 }
 
 export type ObstacleType = "heavy_traffic" | "road_work" | "accident" | "puddle";
@@ -43,6 +47,8 @@ export interface SceneObstacle {
   segment: number;
   lane: number;
   pos: number;
+  /** Metres along the road when the admin drew the obstacle long (`pos` is then its middle). */
+  length?: number;
 }
 
 export interface SceneQuake {

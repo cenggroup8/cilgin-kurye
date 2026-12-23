@@ -7,7 +7,7 @@ export const PLAYER_TONES = [
   ["#ffe650", "#d28c00"],
 ] as const;
 
-export const TEAM_NAMES = ["Blue", "Green", "Purple", "Yellow"] as const;
+export const TEAM_NAMES = ["Mavi", "Yeşil", "Mor", "Sarı"] as const;
 
 export function playerColor(team: number, tone: number): string {
   return PLAYER_TONES[team]?.[tone === 1 ? 1 : 0] ?? "#d0d4dc";

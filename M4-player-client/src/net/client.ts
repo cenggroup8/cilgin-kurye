@@ -14,7 +14,7 @@ import { decodeServerMessage, encodePhoneMessage } from "./decode.ts";
 import { SeqOffset, browserStore, playerKey, type KeyValueStore } from "./storage.ts";
 import {
   CLOSE, TEAM_COLORS,
-  type ConnectionState, type Control, type GameStateUpdate, type PhoneMessage, type PlayerInfo, type Refusal, type ServerMessage,
+  type ConnectionState, type Control, type DemoOptions, type GameStateUpdate, type PhoneMessage, type PlayerInfo, type Refusal, type ServerMessage,
 } from "./types.ts";
 
 /** What the client tells the other parts. */
@@ -25,6 +25,7 @@ export type NetEvent =
   | { t: "refused"; reason: Refusal }
   | { t: "state"; update: GameStateUpdate }
   | { t: "net"; fpsLimit: number }
+  | { t: "demo_options"; options: DemoOptions }
   | { t: "error"; reason: string; ref?: string };
 
 export type NetListener = (e: NetEvent) => void;
@@ -57,6 +58,11 @@ export interface NetClientOptions {
   timers?: Timers;
   /** A link that brings nothing (no state, no ping) for this long is taken as lost. */
   silenceMs?: number;
+  /**
+   * How long the first message of an open link may take. Longer than the biggest delay and
+   * jitter the admin can set for a phone (10 s + 5 s), because the welcome waits for it too.
+   */
+  firstMessageMs?: number;
   /** Waiting time before the next try: starts at `min`, doubles up to `max`. */
   retryMinMs?: number;
   retryMaxMs?: number;
@@ -80,6 +86,7 @@ export class NetClient {
   private readonly now: () => number;
   private readonly timers: Timers;
   private readonly silenceMs: number;
+  private readonly firstMessageMs: number;
   private readonly retryMinMs: number;
   private readonly retryMaxMs: number;
   private readonly seq: SeqOffset;
@@ -92,7 +99,13 @@ export class NetClient {
   private me: PlayerInfo | null = null;
   private refusal: Refusal | null = null;
   private lastState = -1;
+  /** The team to ask for again when the server does not tell it before its first state. */
+  private teamToAsk: number | null = null;
   private lastHeard = 0;
+  /** When the socket opened; null while it is still opening. */
+  private openedAt: number | null = null;
+  /** The first message of this link: not here yet, in time, or later than `silenceMs`. */
+  private firstMessage: "waiting" | "fast" | "slow" = "waiting";
   private fps = 0;
   private limit = 0;
   private retryMs: number;
@@ -110,6 +123,7 @@ export class NetClient {
     this.now = opts.now ?? (() => Date.now());
     this.timers = opts.timers ?? (globalThis as unknown as Timers);
     this.silenceMs = opts.silenceMs ?? 3000;
+    this.firstMessageMs = opts.firstMessageMs ?? 17_000;
     this.retryMinMs = opts.retryMinMs ?? 500;
     this.retryMaxMs = opts.retryMaxMs ?? 5000;
     this.retryMs = this.retryMinMs;
@@ -178,6 +192,10 @@ export class NetClient {
     this.findMeWaiting = true;
   }
 
+  demoOptions(options?: DemoOptions): boolean {
+    return this.state === 'connected' && this.send({ t: 'demo_options', ...options });
+  }
+
   /** The frame rate the scene (M4-5) measured; it goes into the next pong. */
   setFps(fps: number): void {
     if (Number.isFinite(fps)) this.fps = Math.min(1000, Math.max(0, fps));
@@ -187,6 +205,7 @@ export class NetClient {
   wake(): void {
     if (this.state !== "reconnecting") return;
     this.clearRetry();
+    this.dropSocket(); // a try that still waits for its first message
     this.open();
   }
 
@@ -213,15 +232,19 @@ export class NetClient {
     this.socket = socket;
     socket.binaryType = "arraybuffer";
     this.lastHeard = this.now();
+    this.openedAt = null;
+    this.firstMessage = "waiting";
     this.startWatchdog();
     socket.onopen = () => {
       if (socket !== this.socket) return;
-      this.lastHeard = this.now();
+      this.lastHeard = this.openedAt = this.now();
       this.send({ t: "hello", key: this.key, name: this.name, code: this.code });
     };
     socket.onmessage = (ev) => {
       if (socket !== this.socket) return;
-      this.lastHeard = this.now();
+      const now = this.now();
+      if (this.firstMessage === "waiting") this.firstMessage = now - this.lastHeard < this.silenceMs ? "fast" : "slow";
+      this.lastHeard = now;
       const m = decodeServerMessage(ev.data);
       if (!m) {
         this.stats.badMessages++;
@@ -249,19 +272,28 @@ export class NetClient {
         this.retryMs = this.retryMinMs;
         // A new link: the server may have restarted, so the tick numbers can start again.
         this.lastState = -1;
+        // Another page with the same key may have driven since the last link.
+        this.seq.refresh();
         this.setState("connected");
         this.emit({ t: "welcome", player: { ...this.me } });
-        // A server that does not know this player any more (it restarted) does not know its
-        // team either: ask for it again. A server that knows it sends `joined` by itself (#94).
-        if (!m.returning && knownTeam !== null) this.join(knownTeam);
+        // A server that does not know this player any more (it restarted) does not know its team
+        // either. A server that knows it sends `joined` right after the welcome (#94), also with
+        // `returning: false` when this page takes the player back from another tab. So ask only
+        // when the first state comes without it: in a game a second join is refused.
+        this.teamToAsk = m.returning ? null : knownTeam;
         if (this.findMeWaiting && this.send({ t: "find_me" })) this.findMeWaiting = false;
         return;
       }
       case "joined":
+        this.teamToAsk = null;
         this.me = { player: m.player, returning: this.me?.returning ?? false, team: m.team, color: m.color || TEAM_COLORS[m.team] };
         this.emit({ t: "joined", player: { ...this.me } });
         return;
       case "state":
+        if (this.teamToAsk !== null) {
+          this.join(this.teamToAsk);
+          this.teamToAsk = null;
+        }
         if (this.state !== "connected" || m.seq <= this.lastState) return;
         this.lastState = m.seq;
         this.stats.statesIn++;
@@ -273,6 +305,9 @@ export class NetClient {
       case "net":
         this.limit = m.fps_limit;
         this.emit({ t: "net", fpsLimit: m.fps_limit });
+        return;
+      case "demo_options":
+        this.emit({ t: "demo_options", options: m });
         return;
       case "error":
         if (REFUSALS.includes(m.reason) && this.state !== "connected") this.refusal = m.reason as Refusal;
@@ -315,11 +350,18 @@ export class NetClient {
   /**
    * On a dead Wi-Fi the browser may not close the socket for a long time. The server sends
    * states 30 times and pings twice per second, so 3 s of silence means the link is gone.
+   *
+   * A delay holds the messages back only once, then they come as often as before. So a link
+   * that opened may be silent for longer at its start: without this a phone with more than
+   * 3 s of delay gives up before every welcome and never comes back.
    */
   private startWatchdog(): void {
     this.stopWatchdog();
     this.watchdog = this.timers.setInterval(() => {
-      if (this.now() - this.lastHeard < this.silenceMs) return;
+      const now = this.now();
+      if (now - this.lastHeard < this.silenceMs) return;
+      // Jitter can leave a second gap after a late first message, so "slow" waits too.
+      if (this.openedAt !== null && this.firstMessage !== "fast" && now - this.openedAt < this.firstMessageMs) return;
       this.dropSocket();
       this.lost();
     }, Math.max(100, Math.floor(this.silenceMs / 3)));

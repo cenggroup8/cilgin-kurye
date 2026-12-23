@@ -52,3 +52,62 @@ test("slowing down shifts down, and a small wobble at a shift point does not fli
   const flips = [5.3, 5.4, 5.25, 5.4, 5.3].map((v) => wobble.update(v, 0, 15, 1 / 60)).filter(Boolean);
   assert.equal(flips.length, 0);
 });
+
+import { BLIP_S, SHIFT_S } from "../../src/scene/gearbox.ts";
+
+test("a shift takes SHIFT_S: the power is cut while the clutch is in, and it comes back", () => {
+  const box = new Gearbox();
+  const dt = 1 / 60;
+  let v = 0;
+  let at = -1;
+  const loads: number[] = [];
+  for (let t = 0; t < 4; t += dt) {
+    const accel = 5;
+    v += accel * dt;
+    const s = box.update(v, accel, 15, dt);
+    if (s === "up" && at < 0) at = t;
+    if (at >= 0 && t - at < SHIFT_S + 0.5) loads.push(box.load);
+  }
+  assert.ok(at > 0);
+  assert.ok(loads[Math.round(0.2 / dt)]! < 0.25, "the load is gone in the middle of the shift");
+  assert.ok(loads[loads.length - 1]! > 0.7, "and it is back after it");
+  assert.equal(box.shiftLeft, 0);
+  assert.equal(box.shiftProgress, 1);
+});
+
+test("the revs fall softly after an upshift: no frame moves them more than a few percent", () => {
+  const box = new Gearbox();
+  const dt = 1 / 60;
+  let v = 0;
+  let last = box.rpm;
+  let biggestStep = 0;
+  let shifting = false;
+  for (let t = 0; t < 4; t += dt) {
+    v += 5 * dt;
+    const s = box.update(v, 5, 15, dt);
+    if (s === "up") shifting = true;
+    if (shifting && box.shiftLeft > 0) biggestStep = Math.max(biggestStep, Math.abs(box.rpm - last));
+    last = box.rpm;
+  }
+  assert.ok(biggestStep > 0, "it did move");
+  assert.ok(biggestStep < 0.045, `the step of the revs was ${biggestStep}`);
+});
+
+test("a downshift blips the revs: they go above the new gear for a moment and then settle", () => {
+  const box = new Gearbox();
+  const dt = 1 / 60;
+  for (let v = 0; v < 14.9; v += 0.1) box.update(v, 1.5, 15, dt); // up to gear 5
+  let speed = 9.4;
+  let blip = 0;
+  let steady = 0;
+  let downAt = -1;
+  for (let i = 0; i < 90; i++) {
+    speed -= 3 * dt;
+    const s = box.update(speed, -3, 15, dt);
+    if (s === "down" && downAt < 0) downAt = i;
+    if (downAt >= 0 && i - downAt < BLIP_S / dt) blip = Math.max(blip, box.rpm);
+    if (downAt >= 0 && i - downAt > (SHIFT_S + 0.2) / dt) steady = box.rpm;
+  }
+  assert.ok(downAt >= 0, "it shifted down");
+  assert.ok(blip > steady + 0.02, `blip ${blip} steady ${steady}`);
+});

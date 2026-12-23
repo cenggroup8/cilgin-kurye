@@ -8,6 +8,11 @@
 // time, fixed when the point is chosen. When the player stops inside the
 // delivery area, the package is delivered automatically.
 //
+// Packages come in a queue for each team: the game starts with `game.queue_start`
+// packages, a new one comes every `game.queue_every_s`, and the queue holds
+// `game.queue_size`. A player takes a package only when one waits; a package that
+// comes to a full queue is lost. The four teams get their packages at the same times.
+//
 // Time comes only from the tick number given by the game loop (M1-1), and
 // random numbers only from the shared seeded generator. The loop gives the
 // tick of the game clock, so a pause stops the "Find me" waiting time too.
@@ -21,6 +26,7 @@ import type {
   PlayerView,
   Point,
   RandomSource,
+  TeamQueue,
   TravelTimeTable,
 } from "./types.js";
 
@@ -42,11 +48,21 @@ interface Rider {
   findMeReadyAtTick: number;
 }
 
+interface Queue {
+  waiting: number;
+  nextAtTick: number;
+  delivered: number;
+  missed: number;
+  arrived: number;
+}
+
 export interface DeliveryDeps {
   plan: DeliveryCityPlan;
   params: ParamSource;
   rng: RandomSource;
   ticksPerSecond?: number;
+  /** Length of a game on the game clock, ticks (for the package count of the whole game). Default 5 min. */
+  gameTicks?: number;
 }
 
 export class Deliveries {
@@ -56,13 +72,18 @@ export class Deliveries {
   private readonly tps: number;
   private readonly positions: Map<number, Point>;
   private readonly riders = new Map<number, Rider>();
+  private readonly gameTicks: number;
   private teamScores = [0, 0, 0, 0];
+  /** The queue of each team; empty until the first update of a game. */
+  private queues: Queue[] = [];
+  private queueStart = 0;
 
   constructor(deps: DeliveryDeps) {
     this.plan = deps.plan;
     this.params = deps.params;
     this.rng = deps.rng;
     this.tps = deps.ticksPerSecond ?? 30;
+    this.gameTicks = deps.gameTicks ?? 300 * this.tps;
     this.positions = candidatePositions(deps.plan);
   }
 
@@ -87,6 +108,7 @@ export class Deliveries {
   /** New game: no packages, no points. Players stay. */
   reset(): void {
     this.teamScores = [0, 0, 0, 0];
+    this.queues = [];
     for (const r of this.riders.values()) {
       r.candidate = null;
       r.points = 0;
@@ -109,6 +131,7 @@ export class Deliveries {
   /** Pickups and deliveries of one tick. `travel` gives the travel time table of a team. */
   update(tick: number, players: readonly PlayerView[], travel: (team: number) => TravelTimeTable): DeliveryEvent[] {
     const events: DeliveryEvent[] = [];
+    this.fillQueues(tick);
     const ordered = [...players].sort((a, b) => a.id - b.id);
     for (const p of ordered) {
       const r = this.riders.get(p.id);
@@ -117,8 +140,11 @@ export class Deliveries {
       if (r.candidate === null) {
         const store = this.plan.stores[r.team].pickup;
         if (Math.hypot(p.x - store.x, p.z - store.z) > store.radius_m) continue;
+        const queue = this.queues[r.team];
+        if (!queue || queue.waiting === 0) continue; // the queue is empty; the player waits for the next package
         const choice = this.choosePoint(r, travel(r.team));
         if (!choice) continue; // no free point now; the player waits at the store
+        queue.waiting--;
         r.candidate = choice.candidate;
         r.points = choice.points;
         r.expectedTime_s = choice.time;
@@ -131,6 +157,8 @@ export class Deliveries {
       const radius = this.params.get("game.delivery_radius_m");
       if (Math.hypot(p.x - point.x, p.z - point.z) <= radius && Math.abs(p.speed) < STOP_SPEED_MPS) {
         this.teamScores[r.team] += r.points;
+        const queue = this.queues[r.team];
+        if (queue) queue.delivered++;
         events.push({
           type: "delivered",
           player: r.id,
@@ -164,6 +192,29 @@ export class Deliveries {
     };
   }
 
+  /** The package queues of the four teams. */
+  teamQueues(tick: number): TeamQueue[] {
+    const size = this.params.get("game.queue_size");
+    const every = this.everyTicks();
+    return [0, 1, 2, 3].map((team) => {
+      const q = this.queues[team];
+      if (!q) {
+        const start = Math.min(size, this.params.get("game.queue_start"));
+        return { team, waiting: start, size, nextIn_s: every / this.tps, delivered: 0, missed: 0, total: start + Math.floor(this.gameTicks / every) };
+      }
+      const left = q.nextAtTick <= this.gameTicks ? Math.floor((this.gameTicks - q.nextAtTick) / every) + 1 : 0;
+      return {
+        team,
+        waiting: q.waiting,
+        size,
+        nextIn_s: Math.max(0, (q.nextAtTick - tick) / this.tps),
+        delivered: q.delivered,
+        missed: q.missed,
+        total: this.queueStart + q.arrived + left,
+      };
+    });
+  }
+
   /** Points of the four teams. */
   scores(): number[] {
     return [...this.teamScores];
@@ -174,6 +225,30 @@ export class Deliveries {
     const p = this.positions.get(candidate);
     if (!p) throw new Error(`unknown delivery candidate ${candidate}`);
     return p;
+  }
+
+  private everyTicks(): number {
+    return Math.max(1, Math.round(this.params.get("game.queue_every_s") * this.tps));
+  }
+
+  /** Starts the queues at the first tick of a game, then brings a new package to every team on time. */
+  private fillQueues(tick: number): void {
+    const size = this.params.get("game.queue_size");
+    const every = this.everyTicks();
+    if (this.queues.length === 0) {
+      this.queueStart = Math.min(size, this.params.get("game.queue_start"));
+      this.queues = [0, 1, 2, 3].map(() => ({ waiting: this.queueStart, nextAtTick: tick + every, delivered: 0, missed: 0, arrived: 0 }));
+    }
+    for (const q of this.queues) {
+      // The admin made the queue smaller: the packages that do not fit any more are gone.
+      if (q.waiting > size) q.waiting = size;
+      while (tick >= q.nextAtTick) {
+        if (q.waiting < size) q.waiting++;
+        else q.missed++;
+        q.arrived++;
+        q.nextAtTick += every;
+      }
+    }
   }
 
   private choosePoint(r: Rider, table: TravelTimeTable): { candidate: number; points: number; time: number; far: boolean } | null {

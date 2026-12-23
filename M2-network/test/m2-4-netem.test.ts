@@ -84,6 +84,25 @@ describe("network emulator queue", () => {
     expect(stats.dropped).toBe(0);
   });
 
+  it("an ordered queue keeps the order when timers for the same moment fire in any order (Node)", () => {
+    // Node promises no order between timers of different lengths that end at the same moment.
+    const timers: { at: number; fn: () => void }[] = [];
+    let now = 0;
+    const got: number[] = [];
+    const q = new NetemQueue<number>((id) => got.push(id), {
+      scheduler: { now: () => now, after: (ms, fn) => void timers.push({ at: now + ms, fn }) },
+      random: seededRandom(42),
+      ordered: true,
+    });
+    q.settings = { delayMs: 50, jitterMs: 45, lossPct: 0 };
+    for (let i = 0; i < 100; i++, now += 5) q.push(i, false);
+    // Same moment: the newest timer first.
+    const order = timers.map((t, n) => ({ ...t, n })).sort((x, y) => x.at - y.at || y.n - x.n);
+    expect(order.some((t, i) => i > 0 && t.n < order[i - 1]!.n)).toBe(true);
+    for (const t of order) t.fn();
+    expect(got).toEqual(Array.from({ length: 100 }, (_, i) => i));
+  });
+
   it("an ordered queue (TCP) keeps the order under jitter, an unordered one (UDP) may not", () => {
     const ordered = measure({ delayMs: 50, jitterMs: 45, lossPct: 0 }, 500, false, true).got.map((g) => g.id);
     expect(ordered).toEqual([...ordered].sort((a, b) => a - b));

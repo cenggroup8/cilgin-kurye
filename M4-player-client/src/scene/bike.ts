@@ -140,7 +140,14 @@ export class BikeModel {
     chassis.add(rider);
   }
 
-  update(p: ScenePlayer, dt: number, ground = 0): void {
+  /** Time of the earthquake shaking, for its wobble. */
+  private shakeTime = 0;
+
+  /**
+   * `shake` 0–1: the earthquake around this motorcycle (`quakeShake`). The motorcycle and the rider
+   * wobble while it shakes; the fall itself comes from the server near the end of the earthquake.
+   */
+  update(p: ScenePlayer, dt: number, ground = 0, shake = 0): void {
     const yaw = yawOf(p.heading);
     if (!this.started) {
       this.started = true;
@@ -178,8 +185,16 @@ export class BikeModel {
     }
     this.nod.step(0, dt);
 
-    this.body.rotation.z = this.roll.value;
-    this.body.position.y = Math.min(1, Math.abs(this.roll.value) / FALLEN_ROLL) * 0.26;
+    // Earthquake: a quick, uneven wobble side to side and a little up and down (two sines, so it never looks regular).
+    const quake = p.fallen ? 0 : Math.max(0, Math.min(1, shake));
+    this.shakeTime = quake > 0 ? this.shakeTime + dt : 0;
+    const t = this.shakeTime;
+    const wobble = quake * (0.6 * Math.sin(t * 17) + 0.4 * Math.sin(t * 29 + 1.3));
+    const bounce = quake * Math.abs(Math.sin(t * 23 + 0.7)) * 0.07;
+
+    this.body.rotation.z = this.roll.value + wobble * 0.2;
+    this.body.position.y = Math.min(1, Math.abs(this.roll.value) / FALLEN_ROLL) * 0.26 + bounce;
+    this.root.rotation.y = this.yaw + wobble * 0.05;
     this.chassis.rotation.x = this.pitch.value;
     this.fork.rotation.y = this.steer.value;
     this.front.rotation.x = -this.spin;
@@ -188,7 +203,7 @@ export class BikeModel {
     const fast = Math.min(1, Math.abs(p.speed) / 14);
     const surge = Math.max(-0.14, Math.min(0.1, this.accel * 0.025));
     const look = Math.max(-0.7, Math.min(0.7, this.steer.value * 0.9 + this.yawRate * 0.25));
-    this.rider.rotation.set(-fast * 0.3 + surge - this.nod.value * 0.12, this.steer.value * 0.35, this.roll.value * 0.3);
+    this.rider.rotation.set(-fast * 0.3 + surge - this.nod.value * 0.12 + bounce, this.steer.value * 0.35, this.roll.value * 0.3 - wobble * 0.35);
     this.head.rotation.set(fast * 0.22 - surge * 0.5 + this.nod.value * 0.06, look, -this.roll.value * 0.35);
 
     this.braking = damp(this.braking, this.accel < -2.5 ? 1 : 0, 14, dt);
@@ -197,8 +212,8 @@ export class BikeModel {
   }
 
   kick(shift: "up" | "down"): void {
-    this.pitch.velocity += shift === "up" ? -0.3 : 0.2;
-    this.nod.velocity += shift === "up" ? 0.6 : -0.4;
+    this.pitch.velocity += shift === "up" ? -0.22 : 0.16;
+    this.nod.velocity += shift === "up" ? 0.45 : -0.3;
   }
 
   dispose(): void {

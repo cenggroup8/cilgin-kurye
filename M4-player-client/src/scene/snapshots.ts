@@ -73,9 +73,29 @@ export const blendPlayer: Blend<ScenePlayer> = (a, b, k) => ({
   speed: lerp(a.speed, b.speed, k),
 });
 
+/**
+ * The other cars and riders are drawn a little in the past (RENDER_DELAY_S) so they move smoothly,
+ * but the own motorcycle is drawn where the prediction says it is NOW. Between a car and the own
+ * motorcycle that is a gap of delay + latency times their speeds: at 15 m/s against a car that
+ * comes at 11 m/s it is 4 or 5 metres. The server decides with the real places, so the player
+ * falls "without touching anything". `advance` moves each thing forward along its heading by
+ * the time it was held back, so the picture and the server meet at the same place.
+ */
+export const EXTRAPOLATE_S = RENDER_DELAY_S + 0.04;
+
+export function advance<T extends { x: number; z: number; heading: number; speed?: number }>(items: readonly T[], seconds = EXTRAPOLATE_S): T[] {
+  return items.map((item) => {
+    const speed = item.speed ?? 0;
+    if (!(speed > 0.2)) return item;
+    const rad = (item.heading * Math.PI) / 180; // clockwise from north; north is -z
+    return { ...item, x: item.x + Math.sin(rad) * speed * seconds, z: item.z - Math.cos(rad) * speed * seconds };
+  });
+}
+
 export const blendCar: Blend<SceneCar> = (a, b, k) => ({
   ...b,
   x: lerp(a.x, b.x, k),
   z: lerp(a.z, b.z, k),
   heading: lerpHeading(a.heading, b.heading, k),
+  ...(a.speed !== undefined && b.speed !== undefined ? { speed: lerp(a.speed, b.speed, k) } : {}),
 });

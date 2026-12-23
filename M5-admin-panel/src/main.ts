@@ -2,14 +2,17 @@ import './admin.css';
 import { AdminConnection } from './comm/connection.ts';
 import { mountGraphs } from './graphs/index.ts';
 import { initMapManager } from './map/map-manager.ts';
-import { bindParams } from './params/paramManager.ts';
+import { bindParams, isNetworkParam } from './params/paramManager.ts';
 import { serverError } from './params/paramModel.ts';
 import { bindTopbar, commandLabel } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
 import { bindDashboard } from './ui/dashboard.ts';
+import { bindJoinToasts } from './ui/joinToasts.ts';
+import { playerNames } from './ui/roster.ts';
 import { formatTime, markLabel } from './ui/format.ts';
 import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
+import { bindQuakePreview } from './ui/quakePreview.ts';
 import { bindQuickControls } from './ui/quickControls.ts';
 import { startRouter, type Page } from './ui/router.ts';
 import { AdminStore } from './ui/store.ts';
@@ -27,15 +30,23 @@ connection.subscribe((update) => store.apply(update));
 
 const page = (name: Page) => document.querySelector<HTMLElement>(`[data-page="${name}"]`)!;
 
+// One map moves between the dashboard and the map page, keeping its tools and state.
+const map = document.querySelector<HTMLElement>('#map')!;
+const mapManager = initMapManager(map, connection);
+const showQuake = bindQuakePreview(connection, mapManager.showQuake);
+
 bindTopbar(connection, (entry) => store.log(entry), {
   confirmEnd: () => confirmAction({
     title: 'Maç bitirilsin mi?',
     text: 'Süre dolmadan maç biter ve en çok puanı olan takım kazanır. Bu geri alınamaz.',
     confirm: 'Maçı bitir',
   }),
+  onQuakeAccepted: showQuake,
 });
 
-const params = bindParams(connection, document.querySelector<HTMLElement>('#params')!);
+// The network parameters are on the network page, next to their measurements and graphs.
+const params = bindParams(connection, document.querySelector<HTMLElement>('#params')!, { include: (p) => !isNetworkParam(p) });
+const netParams = bindParams(connection, document.querySelector<HTMLElement>('#net-params')!, { include: isNetworkParam, open: ['net', 'board'] });
 const paramSearch = document.querySelector<HTMLInputElement>('#param-search')!;
 const paramCount = document.querySelector<HTMLElement>('#param-count')!;
 paramSearch.addEventListener('input', () => {
@@ -53,18 +64,39 @@ document.querySelector<HTMLButtonElement>('#param-reset')!.addEventListener('cli
   store.log({ time: Date.now(), message: result.ok ? 'Parametreler başlangıç değerlerine döndü' : `Parametreler sıfırlanamadı: ${serverError(result.error)}` });
 });
 
-// One map: it moves between the dashboard and the map page, so it keeps its tools and state.
-const map = document.querySelector<HTMLElement>('#map')!;
-initMapManager(map, connection);
 function placeMap(name: Page) {
   const slot = document.querySelector<HTMLElement>(`[data-map-slot="${name === 'harita' ? 'harita' : 'panel'}"]`)!;
   if (map.parentElement !== slot) slot.append(map);
 }
 
-mountGraphs({
+/** "net.0.up.delay_ms" → "Deneme · giden gecikme"; other names as in the top bar. */
+function markText(name: string): string {
+  const net = /^net\.(\d)\.(up|down)\.(delay_ms|jitter_ms|loss_pct)$/.exec(name);
+  if (net) {
+    const who = playerNames(store.state).get(Number(net[1])) ?? `Oyuncu ${Number(net[1]) + 1}`;
+    const what = { delay_ms: 'gecikme', jitter_ms: 'jitter', loss_pct: 'kayıp' }[net[3] as 'delay_ms'];
+    return `${who} · ${net[2] === 'up' ? 'giden' : 'gelen'} ${what}`;
+  }
+  return markLabel(name, commandLabel);
+}
+
+const graphs = mountGraphs({
+  markText,
   root: document.querySelector<HTMLElement>('#graphs')!,
+  playerName: (index) => playerNames(store.state).get(index),
   seismicRoot: document.querySelector<HTMLElement>('#seismic')!,
   connection,
+});
+
+/** The player chosen on the network page (0-based), or null for everybody. */
+let netPlayer: number | null = null;
+const netGraphs = mountGraphs({
+  focus: () => netPlayer,
+  root: document.querySelector<HTMLElement>('#net-graphs')!,
+  playerName: (index) => playerNames(store.state).get(index),
+  connection,
+  group: 'net',
+  markText,
 });
 
 bindQuickControls(connection, document.querySelector<HTMLElement>('#quick-controls')!);
@@ -79,7 +111,7 @@ const SERVER_TEXT = {
 const lastMark = document.querySelector<HTMLElement>('#last-mark')!;
 const views: Partial<Record<Page, { render(): void }>> = {
   panel: bindDashboard(store, page('panel')),
-  ag: bindNetworkPage(store, page('ag')),
+  ag: bindNetworkPage(store, page('ag'), connection, (player) => { netPlayer = player; netGraphs.refresh(); }),
   metrikler: bindMetricsPage(store, page('metrikler')),
   deprem: bindQuakePage(store, page('deprem')),
   olaylar: bindEventsPage(store, page('olaylar')),
@@ -88,6 +120,7 @@ const views: Partial<Record<Page, { render(): void }>> = {
 const router = startRouter((name) => {
   placeMap(name);
   views[name]?.render();
+  window.dispatchEvent(new Event('ck-page-shown'));
 });
 
 // Live regions are written only when their text really changes; writing the same text again
@@ -96,7 +129,18 @@ function setLive(element: HTMLElement, text: string) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+let namesKey = '';
 store.subscribe(() => {
+  // The names of the players are in the legends of the graphs and in the rows of the parameter tables.
+  const names = playerNames(store.state);
+  const key = [...names].join(',');
+  if (key !== namesKey) {
+    namesKey = key;
+    params.setPlayerNames(names);
+    netParams.setPlayerNames(names);
+    graphs.refresh();
+    netGraphs.refresh();
+  }
   // After a drop the numbers on the page are the last known ones, not live: they are dimmed
   // until the snapshot of the new link comes (the banner of M5-1 says why).
   document.body.classList.toggle('is-stale', store.synced && store.status !== 'connected');
@@ -107,5 +151,7 @@ store.subscribe(() => {
   // Only the page on screen is drawn.
   views[router.current()]?.render();
 });
+
+bindJoinToasts(store);
 
 connection.start();

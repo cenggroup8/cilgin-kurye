@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BotFleet } from '../../../src/traffic/bots/index.js';
 import { fromContractPoint } from '../../../src/common/coords.js';
 import { NpcTraffic } from '../../../src/traffic/npc/index.js';
+import { CITY_PLAN as plan } from '../../fakes/cityPlan.js';
 import { SimBike } from './helpers.js';
-import { contractPlan, runWithM1 } from './m1Rules.js';
-
-// Bots with the real city plan and M1's pickup and delivery rules (see m1Rules.ts).
-const plan = contractPlan();
+import { runWithM1 } from './m1Rules.js';
 
 function storeBike(team: number): SimBike {
   const n = plan.nodes[plan.stores[team].node];
@@ -14,7 +12,7 @@ function storeBike(team: number): SimBike {
   return new SimBike(p.x, p.y, team % 2 ? Math.PI : 0);
 }
 
-describe('bot drivers with M1 rules and contracts/city_plan.json', () => {
+describe('bot drivers with M1 rules and the M3 city plan fixture', () => {
   it('every team picks up in its store pickup area and finishes four deliveries', () => {
     for (const team of [0, 1, 2, 3]) {
       const fleet = new BotFleet(plan);

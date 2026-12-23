@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -17,6 +17,6 @@
     "noEmit": true
   },
   "include": [
-    "src", "tools", "test/net", "test/scene", "test/predict.test.ts"
+    "src", "tools", "dev", "test/net", "test/scene", "test/*.test.ts", "test/fake-server/physics.ts"
   ]
 }

@@ -1,4 +1,5 @@
 import type { Phase } from '../comm/protocol.ts';
+import { fieldLabel } from '../params/paramModel.ts';
 
 // Words and numbers on the page, in one place.
 
@@ -14,10 +15,6 @@ export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'] as const;
  * name and score as text next to it.
  */
 export const TEAM_TONES = ['#3498db', '#2ecc71', '#9b59b6', '#f1c40f'] as const;
-
-export const OBSTACLE_LABELS: Readonly<Record<string, string>> = {
-  heavy_traffic: 'Yoğun trafik', road_work: 'Yol çalışması', accident: 'Kaza', puddle: 'Su birikintisi',
-};
 
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 
@@ -121,12 +118,11 @@ const MARK_LABELS: Readonly<Record<string, string>> = {
 
 /**
  * Text for a change mark. The match commands keep the labels of the M5-1 top bar
- * (`commandLabel`); other commands get a Turkish name here, and a changed parameter is shown
- * by its name, as the parameter list calls it.
+ * (`commandLabel`); known fields use the same label as the parameter form.
  */
 export function markLabel(name: string, commandLabel: (name: string) => string): string {
   const fromTopbar = commandLabel(name);
   if (fromTopbar !== name) return fromTopbar;
   if (Object.hasOwn(MARK_LABELS, name)) return MARK_LABELS[name]!;
-  return name.includes('.') ? `Parametre ${name}` : name;
+  return name.includes('.') ? fieldLabel(name, `Parametre ${name}`) : name;
 }

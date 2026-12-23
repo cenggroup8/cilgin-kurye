@@ -1,6 +1,6 @@
 import {
   Activity, CarFront, ChartNoAxesColumnIncreasing, CircuitBoard, LayoutDashboard, List,
-  Map as MapIcon, MapPin, Package, Scooter, SlidersHorizontal, Wifi, ZoomIn, createElement, createIcons,
+  Map as MapIcon, MapPin, Package, QrCode, Scooter, SlidersHorizontal, Wifi, ZoomIn, createElement, createIcons,
 } from 'lucide';
 
 const metricIcons = {
@@ -20,7 +20,7 @@ export function icon(name: IconName): SVGElement {
 
 export function mountPageIcons(): void {
   createIcons({
-    icons: { Activity, ChartNoAxesColumnIncreasing, LayoutDashboard, List, Map: MapIcon, Package, SlidersHorizontal, Wifi, ZoomIn },
+    icons: { Activity, ChartNoAxesColumnIncreasing, LayoutDashboard, List, Map: MapIcon, Package, QrCode, SlidersHorizontal, Wifi, ZoomIn },
     attrs: { 'aria-hidden': 'true' },
   });
 }

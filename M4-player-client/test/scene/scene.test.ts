@@ -7,7 +7,7 @@ import { CarLayer } from "../../src/scene/cars.ts";
 import { buildCity } from "../../src/scene/city.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
 import type { CityPlan, ScenePlayer } from "../../src/scene/types.ts";
-import planJson from "./city_plan.json" with { type: "json" };
+import planJson from "../../assets/city_plan.json" with { type: "json" };
 
 const plan = planJson as unknown as CityPlan;
 const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -181,4 +181,22 @@ test("eight liveries: a light and a dark tone for each team, from the board cont
     const dark = new THREE.Color(playerColor(team, 1)).getHSL({ h: 0, s: 0, l: 0 }).l;
     assert.ok(light > dark);
   }
+});
+
+test("the camera zooms out a little with speed, and does not trail far behind at speed", () => {
+  const settled = (speed: number) => {
+    const cam = new ChaseCamera(2);
+    let x = 100;
+    for (let i = 0; i < 300; i++) {
+      x += speed / 60;
+      cam.follow({ x, z: 50, heading: 90, speed }, 1 / 60);
+    }
+    return Math.hypot(cam.camera.position.x - x, cam.camera.position.z - 50);
+  };
+  const rest = settled(0);
+  const fast = settled(20);
+  assert.ok(Math.abs(rest - 3.6) < 0.01);
+  assert.ok(fast > rest + 0.5, "the zoom out is still there");
+  assert.ok(fast < rest + 1.4, `20 m/s: ${fast} m behind, at rest ${rest}`);
+  assert.ok(settled(45) < fast + 0.3, "and it does not go on growing above 20 m/s");
 });

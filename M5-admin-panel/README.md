@@ -71,10 +71,8 @@ The build writes the admin page to `dist/`.
 | Fake server: plays a recorded game with metrics, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
 | Recorded game (one seed, always the same game) | `test/fake-server/recording.ts` |
 
-The forms are built only from the parameter list. A new parameter in
-`M1-game-server/src/admin/param-list.ts` (M1-5) shows up in the fake server and in the
-forms with no change here. The fake server reads that file, so both use the same names
-and limits.
+The forms use the parameter list received from the server. The M5 demo server
+uses the fixed example names, defaults and limits in `test/fake-server/demoParams.ts`.
 
 One command for every M5 package:
 
@@ -84,7 +82,22 @@ npm run fake-server              # http://localhost:5175, the game is already ru
 npm run fake-server -- --lobby   # start in the lobby instead
 curl -X POST http://localhost:5175/fake/disconnect   # drop the admin link
 curl -X POST "http://localhost:5175/fake/board?on=0" # board link lost (on=1: back)
+npm run demo:params              # M5-2 in the terminal: each input and its output
 ```
+
+`npm run fake-server` serves **Demo Senaryosu** at `http://localhost:5175/demo`.
+Each comparison runs against fresh fake-server state. **Tanıtım** shows M5’s
+inputs and outputs. **Yönetim paneli** opens the full admin page with its controls,
+live map, logs and graphs.
+
+`npm run demo:params` runs the parameter manager against the fake server step by step: a wrong
+value in the form is not sent, a good value comes back to every admin page, the server refuses
+a value out of range or an unknown name, a broken message gets an error, the new value is in
+the snapshot after a reconnect, and `param_reset` brings the start values back.
+
+Couriers ride in the lane next to the centre line, cars in the outer lane. A `heavy_traffic`
+obstacle slows the riders on its road and direction (`obstacles.heavy_traffic.effect`), and
+`obstacle_ahead` puts the obstacle 30 m in front of the chosen courier.
 
 In a test, `attachFakeServer(server, { autoplay: false })` gives the same server with no
 timers; `step(ms)` moves the game forward. The fake server sends the state 10 times and the

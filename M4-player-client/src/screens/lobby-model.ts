@@ -9,10 +9,10 @@ import { TEXT } from "./texts.ts";
  * our choice for the phone screen; the contract gives only the colour names.
  */
 export const TEAMS: ReadonlyArray<{ id: TeamId; name: string; color: string }> = [
-  { id: 0, name: "Blue", color: "#2f6fdb" },
-  { id: 1, name: "Green", color: "#2e9e55" },
-  { id: 2, name: "Purple", color: "#8a4fd0" },
-  { id: 3, name: "Yellow", color: "#e0b020" },
+  { id: 0, name: "Mavi", color: "#2f6fdb" },
+  { id: 1, name: "Yeşil", color: "#2e9e55" },
+  { id: 2, name: "Mor", color: "#8a4fd0" },
+  { id: 3, name: "Sarı", color: "#e0b020" },
 ];
 
 export interface TeamSlot {

@@ -9,13 +9,25 @@ export interface Follow {
   speed: number;
 }
 
+/** How fast the camera follows (1/s). The follow is a smoothing, so at a steady speed it trails by speed / rate. */
+export const EYE_RATE = 11;
+export const LOOK_RATE = 8;
+
+/**
+ * Where the camera wants to be. The zoom out with speed is kept but small (a metre at 20 m/s, and no more above that). The smoothing of the
+ * follow used to add the rest: the camera trailed the motorcycle by speed / 11 m, so at 20 m/s it was 6 m behind
+ * and not 4. `lead` moves the wanted place ahead by exactly that, so only the chosen zoom is left.
+ */
 export function chaseSpot(t: Follow): { eye: THREE.Vector3; look: THREE.Vector3 } {
   const f = forwardOf(t.heading);
-  const back = 3.6 + Math.min(Math.abs(t.speed), 20) * 0.04;
-  const height = 1.95 + Math.min(Math.abs(t.speed), 20) * 0.015;
+  const v = Math.min(Math.abs(t.speed), 20);
+  const back = 3.6 + v * 0.055;
+  const height = 1.95 + v * 0.012;
+  const eyeLead = t.speed / EYE_RATE;
+  const lookLead = t.speed / LOOK_RATE;
   return {
-    eye: new THREE.Vector3(t.x - f.x * back, height, t.z - f.z * back),
-    look: new THREE.Vector3(t.x + f.x * 3, 1.05, t.z + f.z * 3),
+    eye: new THREE.Vector3(t.x - f.x * back + f.x * eyeLead, height, t.z - f.z * back + f.z * eyeLead),
+    look: new THREE.Vector3(t.x + f.x * (3 + lookLead), 1.05, t.z + f.z * (3 + lookLead)),
   };
 }
 
@@ -40,8 +52,8 @@ export class ChaseCamera {
       this.look.copy(spot.look);
       this.placed = true;
     } else {
-      this.base.lerp(spot.eye, smoothing(11, dt));
-      this.look.lerp(spot.look, smoothing(8, dt));
+      this.base.lerp(spot.eye, smoothing(EYE_RATE, dt));
+      this.look.lerp(spot.look, smoothing(LOOK_RATE, dt));
     }
     const f = forwardOf(target.heading);
     const shake = this.push.step(0, dt);
@@ -54,11 +66,12 @@ export class ChaseCamera {
     this.camera.position.set(this.base.x - f.x * shake + jx, this.base.y + jy, this.base.z - f.z * shake + jz);
     this.camera.lookAt(this.look.x + jx * 0.4, this.look.y + jy * 0.4, this.look.z + jz * 0.4);
     this.camera.rotateZ((Math.sin(t * 17.3) * 0.6 + Math.sin(t * 27.9 + 0.9) * 0.4) * 0.025 * q);
-    this.setFov(60 + Math.min(Math.abs(target.speed), 22) * 0.12 + shake * 2, dt);
+    this.setFov(60 + Math.min(Math.abs(target.speed), 22) * 0.1 + shake * 2, dt);
   }
 
   kick(shift: "up" | "down"): void {
-    this.push.velocity += shift === "up" ? 2.6 : -1.2;
+    // Softer than a jolt: the body moves back a little on an upshift, forward a little on a downshift.
+    this.push.velocity += shift === "up" ? 1.7 : -0.8;
   }
 
   private setFov(target: number, dt: number): void {

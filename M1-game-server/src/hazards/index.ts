@@ -13,3 +13,20 @@ export type {
   Rng,
   StandUpRequest,
 } from "./estimates.js";
+export { Quakes, zoneCenter } from "./quakes.js";
+export type { QuakesDeps } from "./quakes.js";
+export type {
+  ActiveQuake,
+  BoardPort,
+  BoardQuakeEvent,
+  QuakeCityPlan,
+  QuakePlayer,
+  QuakeSource,
+  VibrateCommand,
+} from "./estimates.js";
+export { createHazards } from "./hazards-step.js";
+export type { Hazards, HazardsDeps } from "./hazards-step.js";
+export { Spawner } from "./spawner.js";
+export { Roads } from "./roads.js";
+export { AHEAD_M, SAFE_M } from "./estimates.js";
+export type { HazardPlan } from "./estimates.js";

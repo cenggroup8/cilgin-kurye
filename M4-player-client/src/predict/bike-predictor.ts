@@ -18,6 +18,8 @@ export interface BikePose {
   z: number;
   heading: number;
   speed: number;
+  /** Side speed, m/s, positive to the rider's left; missing when the server does not send it. */
+  slip?: number;
   lean: number;
   sliding: boolean;
   fallen: boolean;
@@ -69,7 +71,7 @@ export class BikePredictor {
     const p = fromContractPoint(server.x, server.z);
     const bike: BikeState = {
       id: predictor.player, x: p.x, y: p.y, heading: fromContractHeading(server.heading),
-      speed: server.speed, slip: server.sliding ? predictor.bike.slip : 0, lean: server.lean,
+      speed: server.speed, slip: server.slip ?? (server.sliding ? predictor.bike.slip : 0), lean: server.lean,
       sliding: server.sliding, fallen: server.fallen, lastSeq,
     };
     predictor.onServerState(bike, lastSeq);

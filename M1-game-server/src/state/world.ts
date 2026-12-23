@@ -68,7 +68,7 @@ export interface WorldState {
 }
 
 export function defaultPose(): Pose {
-  return { x: 0, z: 0, heading: 0, speed: 0, lean: 0, sliding: false, fallen: false };
+  return { x: 0, z: 0, heading: 0, speed: 0, slip: 0, lean: 0, sliding: false, fallen: false };
 }
 
 export function defaultControl(player: number): MergedControl {

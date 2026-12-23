@@ -77,6 +77,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     players.push({
       id: p.index, team, tone, x: pose.x, z: pose.z, heading: pose.heading,
       lean: numeric(pose.lean) ? pose.lean : 0, speed: numeric(pose.speed) ? pose.speed : 0,
+      ...(numeric(pose.slip) ? { slip: pose.slip } : {}),
       fallen: pose.fallen === true, sliding: pose.sliding === true,
     });
   }

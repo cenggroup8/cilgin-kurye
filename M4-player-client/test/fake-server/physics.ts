@@ -96,7 +96,7 @@ export class DemoPhysics {
     if (!b) return null;
     const p = { x: b.x, z: -b.y };
     return {
-      x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, lean: b.lean,
+      x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, slip: b.slip, lean: b.lean,
       sliding: b.sliding, fallen: b.fallen,
     };
   }

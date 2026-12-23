@@ -8,7 +8,7 @@ import { AdminHandler } from "../../M1-game-server/src/admin/admin.js";
 import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { ParamRegistry } from "../../M1-game-server/src/admin/params.js";
 import { candidatePositions, Deliveries } from "../../M1-game-server/src/delivery/index.js";
-import type { PlayerView, Point } from "../../M1-game-server/src/delivery/index.js";
+import type { PlayerView, Point, TeamQueue } from "../../M1-game-server/src/delivery/index.js";
 import { createHazards, type Hazards } from "../../M1-game-server/src/hazards/hazards-step.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import { emptyTickInput } from "../../M1-game-server/src/loop/types.js";
@@ -215,6 +215,7 @@ function tik(): void {
   if (tikNo % 30 === 0) {
     demo?.say("g-fizik", gorus[0]);
   }
+  const kuyrukOnce = deliveries.teamQueues(match.gameTimeTicks);
   for (const e of deliveries.update(match.gameTimeTicks, gorus, (t) => {
     const tablo = yolculuk(t);
     demo?.say("g-trafik", { team: t, nokta: Object.keys(tablo.times_s).length });
@@ -224,6 +225,19 @@ function tik(): void {
     if (e.type === "picked_up") olay("paket", `${isim(e.player)} depodan paket aldı (${e.far ? "uzak" : "yakın"} adres, ${e.points} puan)`);
     else if (e.type === "delivered") olay("teslim", `${isim(e.player)} teslim etti: takım ${e.team} +${e.points} puan`, "iyi");
   }
+  kuyrukRaporu(kuyrukOnce, deliveries.teamQueues(match.gameTimeTicks));
+}
+
+/** Bu tikte kuyruklara paket geldiyse yazar. Paket gelince “sonraki paket” süresi yeniden büyür. */
+function kuyrukRaporu(once: readonly TeamQueue[], sonra: readonly TeamQueue[]): void {
+  const gelen = sonra.filter((q, i) => q.nextIn_s > once[i]!.nextIn_s);
+  if (!gelen.length) return;
+  demo?.say("o-olay", gelen);
+  const kacan = gelen.filter((q) => q.missed > once[q.team]!.missed);
+  const giren = gelen.filter((q) => !kacan.includes(q));
+  const adlar = (x: readonly TeamQueue[]) => x.map((q) => TAKIM_ADI[q.team]).join(", ");
+  if (giren.length) olay("kuyruk", `Kuyruğa yeni paket geldi: ${adlar(giren)} takım`);
+  if (kacan.length) olay("kuyrukKacti", `Kuyruk dolu, gelen paket kaçtı: ${adlar(kacan)} takım`, "hata");
 }
 
 function durum() {
@@ -235,14 +249,18 @@ function durum() {
     puan: deliveries.scores(),
     kazanan: match.winners,
     hizKati,
+    kuyruk: deliveries.teamQueues(t),
+    kuyrukAraligi: params.get("game.queue_every_s"),
     oyuncular: match.roster.map((p) => {
       const m = motorlar.get(p.playerNo);
       const d = m ? deliveries.player(p.playerNo, t) : undefined;
+      const depo = plan.stores[p.team].pickup;
       return {
         no: p.playerNo, takim: p.team, ad: p.name, insan: p.human, bagli: p.connected, bot: p.botControlled,
         bekleme: p.lostTicks === null || p.botControlled ? null : Math.ceil((match.config.lostWaitTicks - p.lostTicks) / TICKS_PER_SECOND),
         x: m?.x, z: m?.z, ceza: penalties.remainingTicks(p.playerNo) / TICKS_PER_SECOND,
         paket: d?.hasPackage, hedef: d?.compassTarget, puan: d?.points, bulBekle: d?.findMeWait_s, bulYaniyor: d?.findMeActive,
+        depoda: !!m && Math.hypot(m.x - depo.x, m.z - depo.z) <= depo.radius_m,
       };
     }),
     deprem: quakes.active

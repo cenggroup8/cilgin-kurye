@@ -1,6 +1,7 @@
 import { $, el, eylem, dinle, bilgiAl, akisEkle, sunumKur, sunum, dugme, grup } from "./ortak.js";
 import { grafik, canliGrafik } from "./grafik.js";
 import { haritaKur, X } from "./harita.js";
+import { kuyrukKur } from "./kuyruk.js";
 import { GRUPLAR, acikla } from "./ayarlar.js";
 
 const bilgi = await bilgiAl();
@@ -129,6 +130,12 @@ $("depremEk").append(
   dugme("Admin: deprem başlat", "quake komutu", () => komut(`Deprem, güç ${guc}, ${bolgeYazi()}`, "quake", { mag: guc, zone: bolge }), "ana"),
   dugme("Tahtaya el vur", "M6 yerine taklit olay", () => { sunum.girdi(`Tahtaya el vurma, güç ${guc}, ${bolgeYazi()}`); eylem("elvur", { mag: guc, zone: bolge }); }));
 
+/** Her aşamadan maça geçer: gerekirse lobiye döner, oyuncu yoksa iki oyuncu katar. */
+async function macBaslat() {
+  if (durum.asama === "ended") await komut("Lobiye dön", "reset");
+  if (!durum.oyuncular.some((p) => p.insan)) { await katil("Ali", 0); await katil("Veli", 1); }
+  await komut("Maçı başlat", "start");
+}
 let sonUyari = "";
 function engelUyari() {
   const a = durum.asama;
@@ -139,12 +146,7 @@ function engelUyari() {
     $(id).hidden = !gerek;
     if (!gerek) continue;
     $(id).replaceChildren(`M1 ${ne} yalnız oyun sürerken ya da duraklatılmışken kabul eder. Şu an: ${ASAMA[a]}.`,
-      a === "countdown" ? "" : el("button", { class: "buyukdugme ana", onclick: async () => {
-        sunum.girdi("Maçı başlat");
-        if (durum.asama === "ended") await komut("Lobiye dön", "reset");
-        if (!durum.oyuncular.some((p) => p.insan)) { await katil("Ali", 0); await katil("Veli", 1); }
-        await komut("Maçı başlat", "start");
-      } }, "Maçı başlat"));
+      a === "countdown" ? "" : el("button", { class: "buyukdugme ana", onclick: () => { sunum.girdi("Maçı başlat"); macBaslat(); } }, "Maçı başlat"));
   }
 }
 
@@ -190,8 +192,10 @@ function tablolar(d) {
       el("td", {}, el("button", { onclick: () => { sunum.girdi(`${ENGEL_ADI[e.type]} kaldır (yol ${e.segment})`); komut(`${ENGEL_ADI[e.type]} kaldır`, "obstacle_remove", { id: e.id }); } }, "kaldır")))) : ozet ? [] : [el("tr", {}, el("td", {}, "Yolda engel yok."))]));
   }
 }
+const kuyrukCiz = kuyrukKur($("kuyruk"), TAKIM, RENK);
 dinle("durum", (d) => {
   durum = d;
+  kuyrukCiz(d);
   tablolar(d);
   engelUyari();
   $("asama").textContent = ASAMA[d.asama] + (d.asama === "countdown" ? ` ${d.gerisayim}` : "");
@@ -300,6 +304,14 @@ $("fMac").append(
     kmt("Başlat", "start", "start", undefined, "ana"), kmt("Duraklat", "pause", "pause"), kmt("Devam et", "resume", "resume"),
     kmt("Bitir", "end", "end"), kmt("Lobiye dön", "reset", "reset"), kmt("Yeni oyun kodu", "new_code", "new_code"), kmt("Bütün ayarları başlangıca döndür", "param_reset", "param_reset")));
 
+const ayarDugmesi = (ad, name, value, yazi) => kmt(`${ad}: ${yazi}`, "", "param_set", { name, value });
+$("fKuyruk").append(
+  grup("Maç", dugme("Maçı başlat", "oyuncu yoksa Ali ve Veli katılır, boş yerlere bot gelir", macBaslat, "ana"), kmt("Bitir", "end", "end")),
+  grup("Kuyruk ayarları (hemen uygulanır)",
+    ...[5, 10, 30].map((v) => ayarDugmesi("Yeni paket", "game.queue_every_s", v, `${v} s'de bir`)),
+    ...[2, 5, 10].map((v) => ayarDugmesi("Kuyruk boyu", "game.queue_size", v, String(v))),
+    el("span", { class: "ipucu" }, "Yeni aralık, yoldaki paket geldikten sonra başlar. Paketi kaçırmayı görmek için kuyruk boyunu 2, aralığı 5 saniye yapın.")));
+
 for (const b of document.querySelectorAll("[data-hiz]")) b.onclick = () => { sunum.girdi(`Oyun saati: ${b.textContent}`); sunum.cikti("Demo saati değişti"); eylem("hiz", { kat: +b.dataset.hiz }); };
 $("sifirla").onclick = async () => { sunum.girdi("Demoyu sıfırla"); const r = await eylem("sifirla"); params = r.params; listeCiz(); ayarSec(secili); olaylar.length = 0; $("olaylar").replaceChildren(); };
 
@@ -307,6 +319,7 @@ sunumKur(bilgi, [
   { ad: "Oyuncular ve lobi", aciklama: "Oyuncu katın; her oyuncunun bağlantısını koparıp geri döndürebilirsiniz.", goster: ["durum", "fKatil", "oyuncular", "takimlar", "akis"] },
   { ad: "Maç akışı", aciklama: "Başlat, duraklat, devam et, bitir, sıfırla.", goster: ["durum", "fMac", "takimlar", "harita"] },
   { ad: "Teslimat, düşme ve bot", aciklama: "Haritada paket ve teslimatı izleyin; oyunculara düşme ve bağlantı olayı verin.", goster: ["durum", "oyuncular", "harita", "puanGrafik"] },
+  { ad: "Paket kuyruğu", aciklama: "Depoya gelen, bekleyen, kuryenin aldığı, teslim edilen ve kaçan paketleri takım takım izleyin.", goster: ["durum", "kuyruk", "fKuyruk", "harita"] },
   { ad: "Engeller", aciklama: "Aracı seçip haritada yola tıklayın.", goster: ["durum", "fEngel", "harita"] },
   { ad: "Deprem", aciklama: "Bölgeyi ve gücü seçin; admin düğmesiyle ya da tahtaya el vurarak depremi başlatın.", goster: ["fDeprem", "harita"] },
   { ad: "Ayarlar", aciklama: "Bir ayar seçin: ne işe yaradığını okuyun, kaydırıcıyla değeri değiştirip etkisini görün, sonra uygulayın.", goster: ["ayar"] },

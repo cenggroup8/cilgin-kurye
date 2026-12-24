@@ -1,4 +1,4 @@
-﻿// Acceptance test for I5 (#160): bots in the real game.
+// Acceptance test for I5 (#160): bots in the real game.
 // The real game server, the real M3, one real phone link (it stands still) and 7 bots that fill the teams.
 // A full game of game.duration runs to the end; every bot picks up and delivers packages.
 import { afterEach, describe, expect, it } from "vitest";

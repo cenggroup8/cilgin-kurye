@@ -159,15 +159,6 @@ export class AdminHandler {
     return [...missing];
   }
 
-  /** Owners that have parameters but no sink. */
-  private missingOwners(): Owner[] {
-    const missing = new Set<Owner>();
-    for (const p of this.deps.params.list()) {
-      if (p.owner !== "M1" && !this.deps.sinks[p.owner]) missing.add(p.owner);
-    }
-    return [...missing];
-  }
-
   /** Step 2 of the tick: all admin commands of this tick, in the order they came. */
   applyAll(cmds: readonly AdminCommand[]): AdminOutput[] {
     return cmds.map((c) => this.apply(c));
@@ -202,8 +193,8 @@ export class AdminHandler {
         // `param_reset` brings the start values back.
         return done(match.reset());
       case "param_reset": {
-        // Same rule as param_set: if an owner cannot be reached, nothing is changed.
-        if (this.missingOwners().length > 0) return fail("owner_not_connected");
+        // An owner without a sink (no LED board) does not block the others, like in `start`.
+        // It gets the start values with the next `start` after it is connected.
         this.deps.params.resetAll();
         this.pushAll();
         return { reply: { t: "reply", id: cmd.id, ok: true }, params: this.paramsMessage() };

@@ -50,7 +50,7 @@ Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demola
 2. **Başlat** düğmesine bas. Geri sayım bitince **Tüm tahta** seçiliyken **Deprem başlat** düğmesine bas. Haritada deprem bölgesi görünür ve telefondaki kamera sallanır.
 3. Haritadan bir engel ekle. Paneli yenilediğinde engel, son ölçümler ve kabul edilen komutların grafikteki işaretleri geri gelir.
 
-M5, `/ws/admin` üzerinden bağlanır. M2 komutları sıraya koyar. M1-5 her komutu bir sonraki tick içinde işler ve yanıtı komutu gönderen sekmeye iletir. Parametreler aynı oturumda maç sıfırlanınca korunur. Henüz bağlanmamış modüllerin parametreleri ve toplu parametre sıfırlama işlemi `owner_not_connected` döndürür.
+M5, `/ws/admin` üzerinden bağlanır. M2 komutları sıraya koyar. M1-5 her komutu bir sonraki tick içinde işler ve yanıtı komutu gönderen sekmeye iletir. Parametreler aynı oturumda maç sıfırlanınca korunur. Henüz bağlanmamış modüllerin parametrelerini değiştirmek `owner_not_connected` döndürür; "Başlangıç değerlerine dön" (`param_reset`) ise onlar bağlı olmasa da çalışır.
 
 ## LED tahta
 

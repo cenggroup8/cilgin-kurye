@@ -236,7 +236,7 @@ describe("sending all values", () => {
     expect(out.params?.list.find((p) => p.name === "physics.grip")?.value).toBe(1);
   });
 
-  it("param_reset is refused and changes nothing when an owner has no sink", () => {
+  it("param_reset works without the board: every value goes back, and the connected owners get theirs", () => {
     const params = new ParamRegistry(PARAMS);
     const sent: string[] = [];
     const admin = new AdminHandler({
@@ -250,11 +250,12 @@ describe("sending all values", () => {
     admin.apply(cmd("param_set", { name: "physics.grip", value: 0.8 }));
     sent.length = 0;
     const out = admin.apply(cmd("param_reset"));
-    expect(out.reply).toMatchObject({ ok: false, error: "owner_not_connected" });
-    expect(out.params).toBeUndefined();
-    expect(params.get("game.penalty_s")).toBe(9);
-    expect(params.get("physics.grip")).toBe(0.8);
-    expect(sent).toEqual([]);
+    expect(out.reply.ok).toBe(true);
+    expect(params.get("game.penalty_s")).toBe(3);
+    expect(params.get("physics.grip")).toBe(1);
+    expect(out.params?.list.every((p) => p.value === PARAMS.find((d) => d.name === p.name)!.start)).toBe(true);
+    expect(sent).toContain("M3 physics.grip=1");
+    expect(sent.every((s) => s.startsWith("M3 "))).toBe(true);
   });
 
   it("start sends every value to its owner before the match starts", () => {

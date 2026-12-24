@@ -9,7 +9,7 @@ import { COMMAND_ARGS, checkFields, isMap, tableFor, type FieldSpec, type Reason
  *
  * - type and fields: `schema.ts`
  * - every value in its range (for example steer between −1 and 1); out of range is refused
- * - a session controls only its own player
+ * - a session controls only its own player, and only after M1 accepted its team
  * - a control with an old or repeated `seq` is dropped
  */
 
@@ -78,6 +78,10 @@ export class Checker {
       // hello and join are taken by M2-1 before the checker; here they are not allowed.
       if (t === "hello" || t === "join") return { ok: false, reason: "unexpected", ref: t };
       if (session.playerNo === undefined) return { ok: false, reason: "unexpected", ref: t };
+      // The number is given with the hello. Without a team a bot may ride with it.
+      if ((t === "control" || t === "find_me") && session.team === undefined) {
+        return { ok: false, reason: "unexpected", ref: t };
+      }
       if (t === "control") {
         if (fields.player !== undefined && fields.player !== session.playerNo) {
           return { ok: false, reason: "not_your_player", ref: t };

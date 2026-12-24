@@ -62,6 +62,8 @@ export async function startCheckedStack(opts: { port?: number; readable?: boolea
   function takeInputs(): TickInput {
     const input = queue.take();
     taken.push(input);
+    // Like M1: without an accepted team a phone cannot drive.
+    for (const j of input.joins) s.answerJoin({ playerKey: j.playerKey, ok: true, team: j.team });
     for (const c of input.adminCommands) log.push({ time: Date.now(), message: `cmd ${c.name}` });
     return input;
   }

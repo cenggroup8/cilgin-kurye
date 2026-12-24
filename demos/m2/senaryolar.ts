@@ -26,7 +26,7 @@ const arada = (v: number, lo: number, hi: number, ad: string) => {
   if (v < lo || v > hi) throw new Red(`${ad} ${lo}–${hi} arası olmalı`);
   return v;
 };
-const oturum = (playerNo: number): Session => ({ connId: 1, role: "player", playerKey: "tel-0", playerNo, lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 });
+const oturum = (playerNo: number): Session => ({ connId: 1, role: "player", playerKey: "tel-0", playerNo, team: 0, lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 });
 
 /** M2-2'nin gelen hattı: sınır → kontrol → giriş kuyruğu. Telefona giden cevaplar toplanır. */
 function hat(simdi: () => number = () => 0) {

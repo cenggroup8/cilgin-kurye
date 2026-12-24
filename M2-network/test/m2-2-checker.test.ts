@@ -5,7 +5,7 @@ import { isDroppable } from "../src/codec/schema.js";
 import type { Session } from "../src/session/types.js";
 
 function phone(playerNo = 2): Session {
-  return { connId: 10 + playerNo, role: "player", playerKey: `key-${playerNo}`, playerNo, name: "p", lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 };
+  return { connId: 10 + playerNo, role: "player", playerKey: `key-${playerNo}`, playerNo, team: 1, name: "p", lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 };
 }
 function admin(): Session {
   return { connId: 99, role: "admin", lastSeq: -1, msgsIn: 0, bytesIn: 0, openedAt: 0 };
@@ -83,6 +83,16 @@ describe("broken messages are refused", () => {
   it("a control for another player is refused, even with good values", () => {
     const r = new Checker().check(phone(2), control(1, { player: 3 }));
     expect(!r.ok && "reason" in r && r.reason).toBe("not_your_player");
+  });
+
+  it("a phone without an accepted team cannot drive or press Find me: its number may be a bot's", () => {
+    const c = new Checker();
+    const s: Session = { ...phone(0), team: undefined };
+    expect(c.check(s, control(Number.MAX_SAFE_INTEGER))).toMatchObject({ ok: false, reason: "unexpected", ref: "control" });
+    expect(c.check(s, { t: "find_me" })).toMatchObject({ ok: false, reason: "unexpected", ref: "find_me" });
+    expect(c.check(s, { t: "pong", id: 1, ct: 1, fps: 60, last: -1 }).ok).toBe(true);
+    s.team = 0;
+    expect(c.check(s, control(1)).ok).toBe(true);
   });
 
   it("a refused control does not move the order number", () => {

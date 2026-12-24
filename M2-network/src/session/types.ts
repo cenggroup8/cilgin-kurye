@@ -9,6 +9,8 @@ export interface Session {
   playerKey?: string;
   /** Players only: 0 to 7. */
   playerNo?: number;
+  /** Players only: the team M1 accepted. Without it the number may be a bot's (M2-2 checks it). */
+  team?: number;
   name?: string;
   /** Last order number seen from this link (M2-2 checks it). */
   lastSeq: number;

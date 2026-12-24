@@ -215,6 +215,72 @@ describe("lost players", () => {
     expect(m.roster[0]).toMatchObject({ connected: true, botControlled: false, playerNo: 0, team: 0 });
   });
 
+  it("in the lobby the place becomes free after the wait, so another phone can have it", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 1);
+    m.join("human-b", 1, "Berk", 1);
+    m.lost("human-a");
+    expect(run(m, 4)).toEqual([]);
+    expect(m.roster).toHaveLength(2);
+    expect(run(m, 1)).toEqual([{ type: "player_removed", playerNo: 0, playerKey: "human-a", name: "Ayşe" }]);
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["human-b"]);
+    expect(m.join("human-c", 0, "Can", 1)).toEqual({ ok: true });
+  });
+
+  it("back in the lobby before the wait is over: the place and the team stay", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 1);
+    m.lost("human-a");
+    run(m, 4);
+    m.returned("human-a");
+    run(m, 50);
+    expect(m.roster).toMatchObject([{ playerKey: "human-a", team: 1, connected: true }]);
+  });
+
+  it("reset frees the places of the players that are away", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.join("human-b", 1, "Berk", 1);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-b");
+    run(m, 2);
+    expect(m.roster).toHaveLength(2); // in the game the place is kept
+    m.reset();
+    expect(run(m, 1)).toContainEqual({ type: "player_removed", playerNo: 1, playerKey: "human-b", name: "Berk" });
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["human-a"]);
+  });
+
+  it("a player that comes back in the tick of the reset keeps the place", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-a");
+    run(m, 1);
+    m.reset(); // step 2 of the tick
+    m.returned("human-a"); // step 3
+    run(m, 50);
+    expect(m.roster).toMatchObject([{ playerKey: "human-a", connected: true, lostTicks: null }]);
+  });
+
+  it("reset and start in one tick: the player that is away is in the new game", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.join("human-b", 1, "Berk", 1);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-b");
+    run(m, 1);
+    m.reset();
+    m.start(0);
+    run(m, 2);
+    expect(m.roster).toHaveLength(2);
+    m.returned("human-b");
+    run(m, 1);
+    expect(m.roster[1]).toMatchObject({ connected: true, botControlled: false });
+  });
+
   it("an unknown key coming back changes nothing", () => {
     const m = started();
     m.returned("stranger");

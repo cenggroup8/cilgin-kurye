@@ -185,6 +185,12 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
       for (const a of w.joinAnswers) server.answerJoin(a);
     },
   };
+  // A place that M1 freed in the lobby is free in M2 too, in the same tick, so a new phone can have it.
+  const freePlaces: PostTickHook = {
+    afterTick() {
+      for (const e of matchStep.lastEvents) if (e.type === "player_removed") server.registry.release(e.playerKey);
+    },
+  };
   // The phones predict their own motorcycle with the same M3 rules, so they need the same
   // physics values as the server: the admin's top speed, grip, ... and each player's speed factor.
   // Without them a phone keeps the start values and, above them, slows its motorcycle down
@@ -238,7 +244,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     delivery,
     hazards: admin.hazards.step,
     m3,
-    hooks: [delivery, deliveryMetrics, answerJoins, admin.feed, log.hook(() => matchStep.lastEvents), publish, lagNote, ...(board ? [board.hook] : [])],
+    hooks: [delivery, deliveryMetrics, answerJoins, freePlaces, admin.feed, log.hook(() => matchStep.lastEvents), publish, lagNote, ...(board ? [board.hook] : [])],
     // One control per player per tick, oldest first: the phone predicts with the same steps (M4-4).
     controlQueue: new ControlQueue(MAX_PLAYERS),
   };

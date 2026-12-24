@@ -205,11 +205,14 @@ describe("sessions and access", () => {
     await (await phone()).hello("key-a", code);
     const b = await phone();
     await b.hello("key-b", code);
+    b.send({ t: "join", team: 1 });
+    await waitFor(() => m1.events.find((e) => e.type === "join"));
+    server.answerJoin({ playerKey: "key-b", ok: true, team: 1 });
     b.close();
     await waitFor(() => m1.events.find((e) => e.type === "lost"));
     const b2 = await phone();
     expect(await b2.hello("key-b", code)).toEqual({ t: "welcome", player: 1, returning: true });
-    expect(m1.events.map((e) => e.type)).toEqual(["lost", "returned"]);
+    expect(m1.events.map((e) => e.type)).toEqual(["join", "lost", "returned"]);
   });
 
   it("the 9th player is rejected", async () => {

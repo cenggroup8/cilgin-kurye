@@ -86,8 +86,9 @@ Open points for the team:
 
 - `contracts/` is not on `main` since the restart. `/city_plan.json` reads
   `contracts/city_plan.json` and gives 404 until the file is back.
-- A player place stays with its key until M1 frees it (`registry.release`). The document
-  does not say when a lobby place is freed; M1 decides.
+- The document does not say when a lobby place is freed. Here a place without a team is free when
+  its link closes. A place with a team stays with its key until M1 frees it (`registry.release`):
+  after 30 s away in the lobby, or at a reset. In a game it is always kept.
 - Ten wrong game codes from one address: it waits until a minute after the first one, also with
   the right code (`too_many_codes`). Players that already joined are not stopped.
 - A key that already joined can come back after the admin makes a new game code.

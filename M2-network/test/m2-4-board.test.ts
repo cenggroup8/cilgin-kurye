@@ -1,8 +1,11 @@
 // Board link against the board emulator, on real sockets on this computer.
 
 import { createSocket } from "node:dgram";
+import { connect, type Socket } from "node:net";
+import { networkInterfaces } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 import { BoardLink, type QuakeEvent } from "../src/board/boardLink.js";
+import { type BoardMsg, type MsgType, encode, frame } from "../src/board/codec.js";
 import { NetemSettings } from "../src/netem/netem.js";
 import { BoardEmu } from "./fakes/boardEmu.js";
 
@@ -31,14 +34,14 @@ afterEach(async () => {
   for (const x of open.splice(0)) await x.close();
 });
 
-async function setup(opts: { netem?: NetemSettings; port?: number; sid?: number; emu?: Partial<ConstructorParameters<typeof BoardEmu>[0]> } = {}) {
+async function setup(opts: { host?: string; netem?: NetemSettings; port?: number; sid?: number; emu?: Partial<ConstructorParameters<typeof BoardEmu>[0]> } = {}) {
   const quakes: QuakeEvent[] = [];
   const sensors: number[] = [];
   const statuses: unknown[] = [];
   const links: boolean[] = [];
   const link = new BoardLink({
     port: opts.port ?? 0,
-    host: "127.0.0.1",
+    host: opts.host ?? "127.0.0.1",
     sid: opts.sid,
     netem: opts.netem,
     resendMs: 300,
@@ -225,4 +228,125 @@ describe("hard cases", () => {
     expect(emu.oldStatesDropped).toBe(0);
     expect(m.statesSent).toBeGreaterThan(100);
   }, Number(process.env.LONG_RUN_MS ?? 5000) + 10_000);
+});
+
+/** A second address of this computer, so a test can be another computer for the server. */
+const OTHER_ADDRESS =
+  process.platform === "linux"
+    ? "127.0.0.2"
+    : Object.values(networkInterfaces()).flat().find((a) => a && a.family === "IPv4" && !a.internal)?.address;
+
+describe("other programs on the board port", () => {
+  const msg = (t: MsgType, seq: number, d: Record<string, unknown>): BoardMsg => ({ t, v: 1, seq, ts: 1, d });
+  const HELLO = msg("H", 1, { fw: "x", plan: "0.3.0", board: "x" });
+  const HIT = msg("Q", 1, { id: 1, src: "hit", mag: 10, zone: 4, conf: 1, u: 0.5, v: 0.5, peak_g: 9 });
+
+  async function dial(port: number, address = "127.0.0.1"): Promise<{ s: Socket; closed: () => boolean }> {
+    const s = connect({ port, host: address, localAddress: address });
+    let closed = false;
+    s.on("error", () => undefined);
+    s.on("close", () => (closed = true));
+    s.resume();
+    open.push({ close: async () => void s.destroy() });
+    await until(() => !s.connecting);
+    return { s, closed: () => closed };
+  }
+
+  it("an open connection without a Hello does not take the place of the board, and is closed", async () => {
+    const { link, emu, port, links } = await setup();
+    await until(() => emu.states.length > 0);
+    const x = await dial(port);
+    await until(x.closed);
+    expect(links).toEqual([true]);
+    expect(emu.connects).toBe(1);
+    expect(link.metrics().connected).toBe(true);
+  });
+
+  it("an earthquake before the Hello is not used, with and without a board", async () => {
+    const { link, emu, port, quakes, links } = await setup();
+    await until(() => emu.states.length > 0);
+    const x = await dial(port);
+    x.s.write(Buffer.concat([frame(encode(HIT)), frame(encode(HELLO)), frame(encode({ ...HIT, seq: 2 }))]));
+    await until(x.closed);
+    expect(links).toEqual([true]);
+    await emu.close();
+    await until(() => !link.metrics().connected);
+    const y = await dial(port);
+    y.s.write(frame(encode(HIT)));
+    await until(y.closed);
+    expect(quakes).toEqual([]);
+    expect(links).toEqual([true, false]);
+  });
+
+  it("the same board that starts again takes its old place at once", async () => {
+    const { emu, port, links } = await setup();
+    await until(() => emu.states.length > 0);
+    const again = new BoardEmu({ host: "127.0.0.1", port });
+    open.push(again);
+    await again.start();
+    await until(() => again.states.length > 0, 1500);
+    expect(links.slice(0, 3)).toEqual([true, false, true]);
+  });
+
+  it("a server without a host, as in the game, sends the states and measures the delay", async () => {
+    // It listens on IPv6 too, so TCP and UDP write the address of the board in two ways.
+    const link = new BoardLink({ port: 0, host: undefined });
+    const port = await link.start();
+    open.push(link);
+    link.setState(STATE);
+    const emu = new BoardEmu({ host: "127.0.0.1", port });
+    open.push(emu);
+    await emu.start();
+    await until(() => emu.states.length >= 10 && link.metrics().delayMs !== null);
+    expect(emu.connects).toBe(1);
+  });
+
+  it("a long delay of the network emulator does not close a board that said Hello", async () => {
+    const netem = new NetemSettings();
+    netem.set("board", "up", { delayMs: 900 });
+    const link = new BoardLink({ port: 0, host: "127.0.0.1", lostAfterMs: 500, netem });
+    const port = await link.start();
+    open.push(link);
+    const x = await dial(port);
+    x.s.write(frame(encode(HELLO)));
+    await until(() => link.metrics().connected, 2000);
+    expect(x.closed()).toBe(false);
+  });
+
+  it("UDP messages from another port do not change the delay, the loss or the way of the states", async () => {
+    const { link, emu, port, links, sensors } = await setup();
+    await until(() => link.metrics().delayMs !== null && sensors.length > 0);
+    const stranger = createSocket("udp4");
+    let got = 0;
+    stranger.on("message", () => got++);
+    for (const m of [msg("O", 0xffffffff, { ping_ts: -1e6 }), msg("N", 0xffffffff, { hz: 10, a: [999] }), HELLO, HELLO]) {
+      stranger.send(encode(m), port, "127.0.0.1");
+    }
+    await until(() => got === 2); // each search gets one probe, and nothing else
+    const states = emu.states.length;
+    const samples = sensors.length;
+    await wait(1200);
+    stranger.close();
+    expect(got).toBe(2);
+    expect(emu.states.length - states).toBeGreaterThan(25);
+    expect(sensors.length).toBeGreaterThan(samples);
+    expect(link.metrics().delayMs).toBeLessThan(1000);
+    expect(link.metrics().lossPct).toBe(0);
+    expect(links).toEqual([true]);
+  });
+
+  it.skipIf(!OTHER_ADDRESS)("a Hello from another address waits until the board is lost", async () => {
+    const { link, emu, port, quakes, links } = await setup({ host: "0.0.0.0" });
+    await until(() => emu.states.length > 0);
+    const x = await dial(port, OTHER_ADDRESS);
+    x.s.write(Buffer.concat([frame(encode(HELLO)), frame(encode(HIT))]));
+    await until(x.closed);
+    expect(links).toEqual([true]);
+    await emu.close();
+    await until(() => !link.metrics().connected);
+    const y = await dial(port, OTHER_ADDRESS);
+    y.s.write(Buffer.concat([frame(encode(HELLO)), frame(encode(HIT))]));
+    await until(() => quakes.length === 1);
+    expect(links).toEqual([true, false, true]);
+  });
 });

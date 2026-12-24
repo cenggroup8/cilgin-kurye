@@ -274,6 +274,15 @@ Proposal:
 6. If no answer comes to the broadcast for 5 s, the board tries the backup address
    in the same way from step 3.
 
+The server checks who is the board:
+
+- A TCP connection is the board only after its Hello. Another first message, or no message for
+  3 s, closes the connection. Nothing before the Hello is used.
+- While a board is connected, only a Hello from the same IP address takes its place (the board
+  started again). A Hello from another address is closed; that board can connect when the first
+  one is lost (section 8).
+- `O` and `N` are used only from the IP address and UDP port of the connected board.
+
 ## 8. Lost link
 
 | Rule | Source |

@@ -52,6 +52,8 @@ export interface HazardsStep {
   beforePhysics?(world: WorldState, input: TickInput, rng: SeededRng): { falls: number[]; standUp: number[] };
   /** Optional. Called when the game goes back to the lobby: no obstacles, penalties or earthquake. */
   clear?(world: WorldState): void;
+  /** Optional. Called when the game ends: an earthquake that goes on ends with it. */
+  gameOver?(world: WorldState): void;
 }
 
 /** M3 proxy: traffic + physics. */
@@ -152,6 +154,7 @@ export function runTick(
   deps.match.update(world, input, rng);
   // Back to the lobby by any way (reset, end of a test game): a new game starts clean.
   if (phaseBefore !== "lobby" && world.phase === "lobby") deps.hazards.clear?.(world);
+  if (phaseBefore !== "ended" && world.phase === "ended") deps.hazards.gameOver?.(world);
   // A number may belong to another phone or bot now, and its `seq` starts again: with the old one
   // the controls of a new phone would be dropped until they pass it.
   if (deps.match.newGame ?? (phaseBefore === "lobby" && world.phase === "countdown")) {

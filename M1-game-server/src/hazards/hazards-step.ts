@@ -194,6 +194,12 @@ export function createHazards(deps: HazardsDeps): Hazards {
     },
 
     clear,
+
+    // The clock stands still after the end, so the earthquake would stay on the board and the panel.
+    gameOver(world: WorldState) {
+      quakes.clear();
+      write(world);
+    },
   };
 
   return { step, control, clear, obstacles, penalties, quakes };

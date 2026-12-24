@@ -206,7 +206,7 @@ export class M3Adapter implements M3Proxy {
     const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => defaultPose());
     for (const b of out.bikes) {
       const p = toContractPoint(b);
-      poses[b.id] = { x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, lean: b.lean, sliding: b.sliding, fallen: b.fallen };
+      poses[b.id] = { x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, slip: b.slip, lean: b.lean, sliding: b.sliding, fallen: b.fallen };
     }
     const collisions: M1Collision[] = [];
     const falls: M1Fall[] = [];

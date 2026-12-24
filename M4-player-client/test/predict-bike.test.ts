@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BikePredictor, TICK_S } from '../src/predict/bike-predictor.ts';
+import { BikePredictor, TICK_S, type BikePose } from '../src/predict/bike-predictor.ts';
 import cityPlan from '../assets/city_plan.json' with { type: 'json' };
 import { DemoPhysics } from './fake-server/physics.ts';
 
@@ -63,6 +63,31 @@ test('a late server state keeps the drawn pose and replays the newer controls', 
   const after = phone.pose()!;
   assert.equal(phone.pending, 10);
   assert.ok(Math.hypot(after.x - before.x, after.z - before.z) < 1e-6);
+});
+
+test('a late server state during a slide does not move the motorcycle sideways', () => {
+  const server = new DemoPhysics();
+  server.spawn(0, start);
+  const phone = new BikePredictor(cityPlan);
+  phone.reset(0, start, 0);
+  const late = 6; // 100 ms up + 100 ms down, in ticks
+  const drawn: { x: number; z: number }[] = [];
+  const real: BikePose[] = [];
+  let slides = 0;
+  for (let seq = 1; seq <= 150; seq++) {
+    const control = gas(seq, seq % 75 > 45 ? 1 : 0);
+    phone.track(control);
+    phone.advance(TICK_S);
+    drawn.push(phone.pose()!);
+    server.step(seq, [{ id: 0, control }], calm, false);
+    real.push(server.pose(0)!);
+    if (real.at(-1)!.fallen) break;
+    if (real.at(-1)!.sliding) slides++;
+    if (seq > late) phone.onServerState(real[seq - late - 1]!, seq - late);
+  }
+  const worst = Math.max(...real.filter((r) => !r.fallen).map((r, i) => Math.hypot(drawn[i]!.x - r.x, drawn[i]!.z - r.z)));
+  assert.ok(slides > 10, `slides (${slides} ticks)`);
+  assert.ok(worst < 0.01, `largest difference ${worst.toFixed(2)} m`);
 });
 
 test('the drawn pose slides between two ticks', () => {

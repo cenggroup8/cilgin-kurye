@@ -74,6 +74,7 @@ export interface Pose {
   z: number;
   heading: number;  // derece, kuzeyden saat yönü (0 = kuzey, 90 = doğu)
   speed: number;    // m/s (negatif olabilir: geri)
+  slip: number;     // m/s, kayarken yana hız (sürücünün soluna doğru artı); telefon tahmini buradan devam eder
   lean: number;
   sliding: boolean;
   fallen: boolean;

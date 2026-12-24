@@ -24,6 +24,8 @@ export function collision(speed: number) {
 
 function surface(obstacles: Obstacle[], quake: QuakeArea | null, steer: number, y = -1.75) {
   const world = cityWorld(CITY_PLAN);
+  // Its own top speed: the short ride (0.8 s) must not depend on the start value of the game.
+  world.params = { ...world.params, topSpeed: 15 };
   const bike = addBike(world, 0, { x: 47, y, heading: 0 });
   bike.speed = 10;
   const ground = world.surfaceAt(bike.x, bike.y, world.params, { obstacles, quake });

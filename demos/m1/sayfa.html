@@ -30,6 +30,17 @@ canvas.sehir.secilir { cursor: crosshair; }
 .surebar { display: grid; grid-template-columns: 110px 1fr 64px; gap: 10px; align-items: center; margin: 10px 0; }
 .surebar .iz { background: var(--zemin); border-radius: 6px; height: 22px; } .surebar .iz div { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; transition: width .2s; }
 .grafiknotu { font-size: 13px; color: var(--soluk); margin: 8px 0 0; }
+.ksatir { display: grid; grid-template-columns: 50px minmax(90px, 1fr) minmax(130px, 1.2fr) minmax(210px, 1.7fr) 62px 62px; gap: 12px; align-items: center; padding: 12px 0 12px 12px; border-top: 1px solid var(--cizgi); border-left: 6px solid var(--t); }
+.kbaslik { border: 0; padding: 0 0 8px 18px; font-size: 12px; font-weight: 700; color: var(--soluk); } .kad { font-weight: 700; }
+.ksatir small { display: block; color: var(--soluk); font-size: 13px; font-variant-numeric: tabular-nums; } .ksatir[data-hal=dolu] .kyerler + small, .ksatir[data-hal=bos] .kyerler + small { color: var(--sari); font-weight: 600; }
+.paket { width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(#fff, #fff) center / 19px 14px no-repeat var(--t); display: inline-block; flex: none; font: 700 11.5px/26px system-ui, sans-serif; color: #131a24; text-align: center; }
+.paket.bosyer { background: none; border: 2px dashed #bcc4ce; } .paket.bosyer.dolu { border: 0; background: linear-gradient(#fff, #fff) center / 19px 14px no-repeat var(--t); }
+.paket.kacan { background: none; border: 2px solid var(--kirmizi); } .paket.ucan { position: fixed; z-index: 9; pointer-events: none; }
+.kyol { position: relative; height: 26px; margin: 0 26px 4px 0; border-bottom: 3px dotted #c7cdd5; } .kyol .paket { position: absolute; top: 0; transition: left .12s linear; }
+.kyerler { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+.kkuryeler { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .kkurye { display: flex; gap: 8px; align-items: center; background: var(--zemin); border-radius: 10px; padding: 7px 9px; min-width: 0; line-height: 1.25; } .kkurye.bekliyor { box-shadow: inset 0 0 0 2px var(--sari); }
+.ksayi { display: flex; gap: 8px; align-items: center; font-size: 22px; font-variant-numeric: tabular-nums; } .ksayi.kacti { opacity: .4; } .ksayi.kacti.var { opacity: 1; color: var(--kirmizi); }
+@media (max-width: 800px) { .kbaslik { display: none; } .ksatir { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .kkuryeler { grid-template-columns: 1fr; } .ksayi::after { content: attr(data-ad); font-size: 13px; color: var(--soluk); } }
 </style></head>
 <body>
 <div id="gorunumler" hidden>
@@ -70,6 +81,8 @@ canvas.sehir.secilir { cursor: crosshair; }
     <div id="aGrafik" style="margin-top:12px"></div>
   </div>
 </section>
+<section class="kart" data-g="kuyruk"><h3>Paket kuyruğu</h3><div id="kuyruk"></div></section>
+<section class="kart" data-g="fKuyruk" id="fKuyruk"></section>
 <section class="kart" data-g="oyuncular"><h3>Oyuncular — her oyuncuya ayrı girdi verilebilir</h3><table class="tablo"><thead><tr><th>No</th><th>İsim</th><th>Takım</th><th>Durum</th><th>Paket</th><th>Girdi ver</th></tr></thead><tbody id="oyuncuSatir"></tbody></table></section>
 <section class="kart" data-g="takimlar"><h3>Takımlar</h3><div class="takimlar" id="takimlar"></div></section>
 <div class="haritali" data-g="harita">

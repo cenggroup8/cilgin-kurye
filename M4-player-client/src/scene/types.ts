@@ -21,6 +21,8 @@ export interface ScenePlayer {
   heading: number;
   lean: number;
   speed: number;
+  /** Side speed, m/s, positive to the rider's left; missing when the server does not send it. */
+  slip?: number;
   sliding: boolean;
   fallen: boolean;
 }

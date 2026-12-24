@@ -72,6 +72,7 @@ oyun, M5’in yönetim panelinde admin komutları ve grafikler bulunur.
   gerçek M1 koduyla çalışır; motorların yeri ve yönü sahte hareketten gelir. Deprem gerçek M1
   koduyla çalışır; tahta bağlı sayılmaz (titreşim yok), el vurma olayını sayfadaki düğme taklit
   eder. Ayar grafikleri gerçek M1 sınıflarının ayrı bir kopyasıyla çizilir.
+  “Paket kuyruğu” sekmesindeki sayılar gerçek teslimat kodundan gelir; paket numaraları ve uçan kutular yalnız çizimdir (ilk gelen paket ilk çıkar).
 - **M2:** oyunun yerinde `M2-network/test/fakes/fakeM1.ts` var; ağ kötüleştirme yalnız tahta
   bağlantısında.
 - **M3:** şehir planı modülün test verisidir. Bot senaryosu mevcut paket verme ve teslimat

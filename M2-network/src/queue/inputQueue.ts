@@ -76,6 +76,9 @@ export class InputQueue implements PlayerEvents {
   }
 
   lost(e: { playerKey: string; playerNo: number }): void {
+    // M1 takes the lost players of a tick before the returning ones. A player that came back and
+    // was lost again in the same tick must stay lost, so its return does not count any more.
+    this.pending.reconnects = this.pending.reconnects.filter((r) => r.playerKey !== e.playerKey);
     this.pending.disconnects.push({ playerKey: e.playerKey, playerNo: e.playerNo });
     this.totals.lost++;
   }

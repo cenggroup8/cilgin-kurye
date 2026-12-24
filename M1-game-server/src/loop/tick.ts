@@ -14,7 +14,7 @@ import type {
 } from "./types.js";
 import type { WorldState } from "../state/world.js";
 import { MATCH_DURATION_TICKS, COUNTDOWN_TICKS } from "../state/world.js";
-import { clearControls, mergeControls, ControlQueue } from "./merge-controls.js";
+import { clearControls, mergeControls, ControlQueue, releaseControl } from "./merge-controls.js";
 export { ControlQueue } from "./merge-controls.js";
 
 // ── Paket arayüzleri (M1-2, M1-3, M1-4, M1-5 bağlanana kadar stub) ──
@@ -156,6 +156,14 @@ export function runTick(
   // the controls of a new phone would be dropped until they pass it.
   if (deps.match.newGame ?? (phaseBefore === "lobby" && world.phase === "countdown")) {
     clearControls(world.controls, deps.controlQueue);
+  }
+
+  // A lost player: the last throttle must not drive the motorcycle on until a bot takes it.
+  for (const p of world.players) {
+    if (p.isBot || p.connected || p.playerKey === "") continue;
+    const slot = world.controls[p.index]!;
+    if (deps.controlQueue) deps.controlQueue.release(slot);
+    else releaseControl(slot);
   }
 
   // Only advance game logic when playing

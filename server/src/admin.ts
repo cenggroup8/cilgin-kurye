@@ -38,6 +38,9 @@ function describeCommand(name: string, args: Record<string, unknown> | undefined
   }
 }
 
+/** How often the panel hears of an earthquake that goes on (`quake.duration_s` is up to 60 s, a pause adds to it). */
+const QUAKE_AGAIN_MS = 5000;
+
 export function createAdmin(
   server: M2Server,
   hub: BroadcastHub,
@@ -100,10 +103,13 @@ export function createAdmin(
   };
 
   let previous: ActiveQuake | null = null;
+  let quakeSentAt = 0;
   const feed: PostTickHook = {
     afterTick(w, input) {
       const quake = hazards.quakes.active;
-      if (quake !== previous) {
+      // Sent again while it goes on: M2-3 forgets an earthquake that it does not hear of for 20 s.
+      if (quake !== previous || (quake && Date.now() - quakeSentAt >= QUAKE_AGAIN_MS)) {
+        quakeSentAt = Date.now();
         hub.board({ quake: quake ? { mag: quake.magnitude, zone: quake.zone, source: quake.source } : null });
         previous = quake;
       }

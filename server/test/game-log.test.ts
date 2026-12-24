@@ -1,5 +1,6 @@
 // I2 (#157): the game recording on disk and the event log of the admin.
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import type { WriteStream } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -9,6 +10,7 @@ import { Match } from "../../M1-game-server/src/match/match.js";
 import { RealMatchStep } from "../../M1-game-server/src/match/match-step.js";
 import { parseRecording } from "../../M1-game-server/src/state/recorder.js";
 import { replayFromNdjson } from "../../M1-game-server/src/state/replayer.js";
+import { GameLog, type LogEntry } from "../src/game-log.js";
 import { startGameServer, standStillM3 } from "../src/game-server.js";
 
 it("writes every tick to disk, and the recording plays back to the same lobby", async ({ onTestFinished }) => {
@@ -101,4 +103,42 @@ it("tells the admin what happened, live and again for log_get", async ({ onTestF
   panel.send({ t: "log_get", since: cut });
   const later = await panel.next("log");
   expect(later.entries.every((e: { time: number }) => e.time > cut)).toBe(true);
+});
+
+const LOST = /^Oyun kaydı yazılamıyor \(.+\), oyun kayıtsız sürüyor$/;
+
+it("a full disk stops only the recording: the game goes on, the admin hears it once, the file still plays", async ({ onTestFinished }) => {
+  const dir = mkdtempSync(join(tmpdir(), "server-log-full-"));
+  const server = await startGameServer({ port: 0, seed: 7, logDir: dir, run: false });
+  onTestFinished(() => server.close());
+  for (let i = 0; i < 20; i++) server.tick();
+  const stream = (server.log as unknown as { stream: WriteStream }).stream;
+  await new Promise<void>((ok) => stream.write('{"type":"tick","tick":21,"inp', () => ok())); // cut in the middle of a line
+  stream.destroy(Object.assign(new Error("no space left on device"), { code: "ENOSPC" }));
+  await waitFor(() => (server.log.since().some((e) => LOST.test(e.message)) ? true : undefined));
+
+  for (let i = 0; i < 20; i++) server.tick();
+  expect(server.world.tick).toBe(40);
+  expect(server.log.since().filter((e) => LOST.test(e.message)).map((e) => e.message)).toEqual([
+    "Oyun kaydı yazılamıyor (ENOSPC), oyun kayıtsız sürüyor",
+  ]);
+  const { entries } = parseRecording(readFileSync(join(dir, readdirSync(dir)[0]!), "utf8"));
+  expect(entries).toHaveLength(20);
+});
+
+it("a folder that cannot be made or a file that cannot be opened does not stop the server", async ({ onTestFinished }) => {
+  const dir = mkdtempSync(join(tmpdir(), "server-log-bad-"));
+  writeFileSync(join(dir, "file"), "");
+  const server = await startGameServer({ port: 0, seed: 7, logDir: join(dir, "file", "logs"), run: false });
+  onTestFinished(() => server.close());
+  server.tick();
+  expect(server.log.since().map((e) => e.message)).toEqual([expect.stringMatching(LOST)]);
+
+  // A folder already has the name of the recording.
+  mkdirSync(join(dir, "game-1970-01-01T00-00-00-000Z-seed7.ndjson"));
+  const lines: LogEntry[] = [];
+  const log = new GameLog({ seed: 7, dir, now: () => 0, onEvent: (e) => lines.push(e) });
+  await waitFor(() => lines[0]);
+  expect(lines[0]!.message).toMatch(LOST);
+  await log.close();
 });

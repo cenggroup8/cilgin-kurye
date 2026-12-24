@@ -32,6 +32,36 @@ describe("M2-4 BoardFeed", () => {
     }]);
   });
 
+  it("sensor messages that come late and together do not go back in time and keep every sample", () => {
+    const { sink, calls } = recorder();
+    let now = 10_000;
+    const feed = new BoardFeed(sink, { now: () => now });
+    const times = () => calls.flatMap((c) => c.samples ?? []).map((s) => s.time);
+    const a = [1, 2, 3, 4, 5];
+    feed.sensor({ hz: 50, a });
+    // Two messages in the same millisecond, then one 30 ms later instead of 100 ms.
+    feed.sensor({ hz: 50, a });
+    now = 10_030;
+    feed.sensor({ hz: 50, a });
+    expect(times()).toHaveLength(15);
+    expect(times().every((t, i, all) => i === 0 || t > all[i - 1]!)).toBe(true);
+    expect(times().at(-1)).toBe(10_030);
+    // On time again: the usual distance.
+    now = 10_130;
+    feed.sensor({ hz: 50, a });
+    expect(times().slice(-5)).toEqual([10_050, 10_070, 10_090, 10_110, 10_130]);
+  });
+
+  it("when the server clock is set back, the samples follow the new clock", () => {
+    const { sink, calls } = recorder();
+    let now = 100_000;
+    const feed = new BoardFeed(sink, { now: () => now });
+    feed.sensor({ hz: 50, a: [1] });
+    now = 40_000;
+    feed.sensor({ hz: 50, a: [1, 2] });
+    expect(calls.at(-1)?.samples?.map((s) => s.time)).toEqual([39_980, 40_000]);
+  });
+
   it("a broken sensor message gives nothing, a broken value is left out", () => {
     const { sink, calls } = recorder();
     const feed = new BoardFeed(sink, { now: () => 1_000 });

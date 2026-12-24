@@ -42,6 +42,8 @@ export interface GameServerOptions {
   port?: number;
   /** Address in the QR code. Default: the LAN address. */
   publicHost?: string;
+  /** PIN of the admin page (M2-1). Default: none, every admin page is let in (tests). */
+  adminPin?: string;
   /** Seed of the game's random numbers. Same seed and inputs, same game. */
   seed?: number;
   /** Static file places of M2 (tests point them to a temp folder). */
@@ -119,6 +121,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   m2 = await startM2Server({
     port: opts.port ?? 8080,
     publicHost: opts.publicHost,
+    adminPin: opts.adminPin,
     paths: opts.paths,
     events: queue,
     // The M2-4 network emulator of the phone links runs inside M2-1 (net.<p>.<up|down>.*, I8).

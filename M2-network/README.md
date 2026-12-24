@@ -61,7 +61,7 @@ and the admin panel at `/admin/`. M2 falls back to its demo pages for builds tha
 |---|---|
 | Six digit game code, new code on request | `src/http/gameCode.ts` |
 | QR code with the address of the main computer and the game code | `src/http/joinInfo.ts` |
-| Pages, 3D models (`/models/`), city plan (`/city_plan.json`), `/join`, `/qr.svg` | `src/http/httpServer.ts` |
+| Pages, 3D models (`/models/`), city plan (`/city_plan.json`), `/qr.svg?code=` (only with the right game code) | `src/http/httpServer.ts` |
 | Fallback phone and admin demo pages | `src/http/pages/` |
 | Session record, player key, 8 places, one admin | `src/session/registry.ts` |
 | WebSocket links: `/ws` for phones, `/ws/admin` for the admin | `src/session/wsServer.ts` |
@@ -80,7 +80,7 @@ Messages of M2-1 (now in `contracts/messages.md`):
 | Server → phone | `{t:"welcome", player, returning}` or `{t:"error", reason}` |
 
 Close codes: 4001 another admin logged in, 4002 the same player opened on another page,
-4003 the hello was rejected (`bad_code`, `full`, `bad_hello`).
+4003 the hello was rejected (`bad_code`, `too_many_codes`, `full`, `bad_hello`).
 
 Open points for the team:
 
@@ -88,6 +88,8 @@ Open points for the team:
   `contracts/city_plan.json` and gives 404 until the file is back.
 - A player place stays with its key until M1 frees it (`registry.release`). The document
   does not say when a lobby place is freed; M1 decides.
+- Ten wrong game codes from one address: it waits until a minute after the first one, also with
+  the right code (`too_many_codes`). Players that already joined are not stopped.
 - A key that already joined can come back after the admin makes a new game code.
 - The session number that changes on every server start (document 6.5) belongs to the
   board link and is not part of M2-1.

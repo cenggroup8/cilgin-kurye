@@ -21,6 +21,9 @@ npm start
 
 Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`,
 `BOARD_PORT` (LED tahta bağlantısı, TCP ve UDP, varsayılan 47100; `off` ile kapalı).
+Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`, `ADMIN_PIN` (panel PIN'i; verilmezse her açılışta yeni bir PIN üretilir).
+
+Panel PIN ister. Terminaldeki `admin` bağlantısında PIN hazırdır; adresi elle açarsan panel PIN'i bir kez sorar. Sunucu yeniden açılınca PIN değişir; demo boyunca aynı kalsın istersen `ADMIN_PIN=... npm start` kullan.
 
 ## Oyun kaydı
 
@@ -43,7 +46,7 @@ Her modülün kendi sahte komşuları yerinde duruyor; modül testleri ve demola
 
 ## Panelden deneme
 
-1. Telefonda QR kodunu açıp bir takım seç. Bilgisayarda `http://localhost:8080/admin/` adresini aç.
+1. Telefonda QR kodunu açıp bir takım seç. Bilgisayarda terminaldeki `admin` bağlantısını aç.
 2. **Başlat** düğmesine bas. Geri sayım bitince **Tüm tahta** seçiliyken **Deprem başlat** düğmesine bas. Haritada deprem bölgesi görünür ve telefondaki kamera sallanır.
 3. Haritadan bir engel ekle. Paneli yenilediğinde engel, son ölçümler ve kabul edilen komutların grafikteki işaretleri geri gelir.
 

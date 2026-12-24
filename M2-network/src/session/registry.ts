@@ -3,7 +3,7 @@ import { MAX_PLAYERS, type PlayerEvents, type Session } from "./types.js";
 
 export type HelloResult =
   | { ok: true; playerNo: number; returning: boolean; replacedConnId?: number; team?: number }
-  | { ok: false; reason: "bad_code" | "full" | "bad_hello" };
+  | { ok: false; reason: "bad_code" | "too_many_codes" | "full" | "bad_hello" };
 
 /** A player place. It stays with the player key while the link is down. */
 interface Slot {
@@ -52,8 +52,8 @@ export class SessionRegistry {
     return { replacedAdmin: old };
   }
 
-  /** Hello from a phone: player key, name and game code. */
-  hello(connId: number, msg: { playerKey?: unknown; name?: unknown; code?: unknown }): HelloResult {
+  /** Hello from a phone: player key, name and game code. `from` is its address, to limit wrong codes. */
+  hello(connId: number, msg: { playerKey?: unknown; name?: unknown; code?: unknown }, from = ""): HelloResult {
     const session = this.sessions.get(connId);
     const key = msg.playerKey;
     if (!session || session.role !== "player" || session.playerKey !== undefined) {
@@ -66,7 +66,10 @@ export class SessionRegistry {
 
     const known = this.slots.get(key);
     // A known key was already let in, so it may come back without the new code.
-    if (!known && !this.gameCode.matches(msg.code)) return { ok: false, reason: "bad_code" };
+    if (!known) {
+      const code = this.gameCode.check(msg.code, from);
+      if (code !== "ok") return { ok: false, reason: code === "wait" ? "too_many_codes" : "bad_code" };
+    }
 
     if (known) {
       const replacedConnId = known.connId ?? undefined;

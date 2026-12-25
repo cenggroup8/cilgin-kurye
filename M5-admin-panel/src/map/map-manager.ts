@@ -219,6 +219,8 @@ export function initMapManager(
   window.addEventListener('blur', clearHover);
   // The page moves under a mouse that does not: the road it showed is not under it any more.
   window.addEventListener('scroll', clearHover, { passive: true });
+  // Another page opened with the keyboard or the back button: the mouse never left the map.
+  window.addEventListener('hashchange', clearHover);
 
   /** Sends a command and tells the admin what came of it, in the line under the tools. */
   async function send(command: AdminCommand, done: string): Promise<void> {
@@ -271,6 +273,7 @@ export function initMapManager(
       loupe.remove();
       window.removeEventListener('blur', clearHover);
       window.removeEventListener('scroll', clearHover);
+      window.removeEventListener('hashchange', clearHover);
       unsub();
       container.innerHTML = '';
     },

@@ -3,6 +3,8 @@
 // Positions follow the city plan of contracts/: a 6 × 6 grid of intersections, 100 m apart,
 // x to the east and z to the south. Obstacles use the segment and lane numbers of contracts/README.md.
 
+import type { TeamQueue } from '../../src/comm/protocol.ts';
+
 export const GAME_SECONDS = 300;
 export const TEAMS = 4;
 export const PLAYER_COUNT = 8;
@@ -82,6 +84,41 @@ export function makeRecording(seed = 396): Recording {
   events.push({ t: 150, kind: 'quake', mag: 6.5, zone: 4 });
   events.sort((a, b) => a.t - b.t);
   return { seed, seconds: GAME_SECONDS, players, npcCars, events };
+}
+
+// The package queue of a team (M1-3): the places and the packages at the start are those of M1.
+// M1 brings a package every 30 s; the recorded couriers deliver faster, so here it is 15 s.
+const QUEUE_SIZE = 5;
+const QUEUE_START = 3;
+const QUEUE_EVERY_S = 15;
+
+/** The package queues of the four teams at a time of the recorded game. */
+export function queuesAt(recording: Recording, seconds: number): TeamQueue[] {
+  const arrived = Math.floor(seconds / QUEUE_EVERY_S);
+  return Array.from({ length: TEAMS }, (_, team) => {
+    const deliveries = recording.events.filter((e) => e.kind === 'delivery')
+      .filter((e) => recording.players[e.player].team === team);
+    // A package leaves the queue when the courier picks it up, `timeS` before the delivery.
+    const changes = [
+      ...Array.from({ length: arrived }, (_, k) => ({ t: (k + 1) * QUEUE_EVERY_S, step: 1 })),
+      ...deliveries.map((e) => ({ t: Math.max(0, e.t - e.timeS), step: -1 })),
+    ].filter((c) => c.t <= seconds).sort((a, b) => a.t - b.t || b.step - a.step);
+    let waiting = QUEUE_START;
+    let missed = 0;
+    for (const { step } of changes) {
+      if (step > 0 && waiting >= QUEUE_SIZE) missed++;
+      else waiting += step; // below 0: a courier waits at the store for the next package
+    }
+    return {
+      team,
+      waiting: Math.max(0, waiting),
+      size: QUEUE_SIZE,
+      nextInSeconds: Math.ceil((arrived + 1) * QUEUE_EVERY_S - seconds),
+      delivered: deliveries.filter((e) => e.t <= seconds).length,
+      missed,
+      total: QUEUE_START + Math.floor(recording.seconds / QUEUE_EVERY_S),
+    };
+  });
 }
 
 const LANE_M = 3.5;

@@ -68,7 +68,7 @@ The build writes the admin page to `dist/`.
 |---|---|
 | Form layout and checks: groups in page order, one table per group for names like `obstacles.<type>.<field>`, a network table with one row per player and one for the board | `src/params/paramModel.ts` |
 | Forms on the page: a wrong value is shown and not sent, the server's error is shown and the old value stays, a value changed elsewhere updates the form | `src/params/paramManager.ts`, `src/params/params.css` |
-| Fake server: plays a recorded game with metrics, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
+| Fake server: plays a recorded game with metrics, the package queues, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
 | Recorded game (one seed, always the same game) | `test/fake-server/recording.ts` |
 
 The forms use the parameter list received from the server. The M5 demo server

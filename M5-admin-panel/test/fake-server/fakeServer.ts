@@ -5,7 +5,7 @@ import type {
   AdminMessage, AdminState, BoardData, LogEntry, MetricSample, Parameter, Phase, Snapshot,
 } from '../../src/comm/protocol.ts';
 import { DEMO_PARAMS } from './demoParams.ts';
-import { makeRecording, OBSTACLE_TYPES, placeAt, PLAYER_COUNT, random, TEAMS, type RecordedPlayer, type Recording } from './recording.ts';
+import { makeRecording, OBSTACLE_TYPES, placeAt, PLAYER_COUNT, queuesAt, random, TEAMS, type RecordedPlayer, type Recording } from './recording.ts';
 
 // Fake server for the admin page (M5-2, #49). It stands in for M2 and plays a recorded game
 // with metrics, the parameter list and board data. It answers every command with "ok" or an
@@ -177,6 +177,8 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
       npcCars,
       obstacles: [...obstacles.values()],
       deliveryPoints: phase === 'lobby' ? [] : deliveryPoints,
+      // As in M1, the queues start with the game.
+      ...(phase === 'lobby' || phase === 'countdown' ? {} : { queues: queuesAt(recording, seconds) }),
     };
   }
 

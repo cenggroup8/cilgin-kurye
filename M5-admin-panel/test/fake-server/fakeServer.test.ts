@@ -8,7 +8,7 @@ import { AdminConnection, type AdminUpdate } from '../../src/comm/connection.ts'
 import { segmentToWorld } from '../../src/map/city.ts';
 import { DEMO_PARAMS } from './demoParams.ts';
 import { attachFakeServer, METRICS_MS, STATE_MS, type FakeServerOptions } from './fakeServer.ts';
-import { makeRecording } from './recording.ts';
+import { makeRecording, queuesAt } from './recording.ts';
 
 test('the snapshot has the fixed demo parameter list, the state, metrics, board data and the log', { timeout: 5000 }, async (t) => {
   const { connection, fake } = await setup(t, { phase: 'playing' });
@@ -201,6 +201,44 @@ test('the recording is the same for the same seed', () => {
   for (const rider of makeRecording().players) {
     for (const [r, c] of rider.loop) assert.ok(r >= 0 && r <= 5 && c >= 0 && c <= 5, `rider ${rider.id} leaves the city`);
   }
+});
+
+test('the state has the package queue of each team once the game runs (#155)', { timeout: 5000 }, async (t) => {
+  const { connection, fake } = await setup(t);
+  await connected(connection);
+  assert.equal(fake.snapshot().state.queues, undefined, 'no queues in the lobby');
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
+  for (let i = 0; i < 3000 / STATE_MS; i++) fake.step(STATE_MS);
+  // The page reads the queues from a state message, so they pass its check of the message.
+  const update = await next(connection, (e) => e.t === 'state' && e.state.phase === 'playing', () => fake.step(STATE_MS));
+  assert.ok(update.t === 'state');
+  assert.deepEqual(update.state.queues?.map((q) => q.team), [0, 1, 2, 3]);
+  assert.ok(update.state.queues?.every((q) => q.size === 5 && q.waiting <= 3 && q.delivered === 0 && q.nextInSeconds === 15));
+
+  await connection.command({ name: 'pause' });
+  const paused = fake.snapshot().state.queues;
+  for (let i = 0; i < 50; i++) fake.step(STATE_MS);
+  assert.deepEqual(fake.snapshot().state.queues, paused, 'the queue waits in a pause');
+  await connection.command({ name: 'reset' });
+  assert.equal(fake.snapshot().state.queues, undefined, 'a new game starts without the old queues');
+});
+
+test('the queues agree with the recorded deliveries and show an empty and a full queue', () => {
+  const recording = makeRecording();
+  const waiting = new Set<number>();
+  for (let s = 0; s <= recording.seconds; s++) {
+    for (const q of queuesAt(recording, s)) {
+      const delivered = recording.events.filter((e) => e.kind === 'delivery' && e.t <= s &&
+        recording.players[e.player].team === q.team).length;
+      assert.equal(q.delivered, delivered, `team ${q.team} at ${s} s`);
+      assert.ok(q.waiting >= 0 && q.waiting <= q.size, `team ${q.team} at ${s} s: ${q.waiting}`);
+      assert.ok(q.nextInSeconds > 0 && q.nextInSeconds <= 15);
+      assert.ok(q.delivered + q.waiting + q.missed <= q.total);
+      waiting.add(q.waiting);
+    }
+  }
+  assert.ok(waiting.has(0) && waiting.has(5), `seen: ${[...waiting]}`);
+  assert.ok(queuesAt(recording, recording.seconds).some((q) => q.missed > 0));
 });
 
 // The demo riders ride in lanes, heavy traffic slows them, and `obstacle_ahead`

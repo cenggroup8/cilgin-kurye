@@ -85,14 +85,14 @@ akımını veremez.
 
 Gösterim sekmesi, "Motorlar" bölümü:
 - **Motorlar: açık / kapalı** (açılışta kapalı). Açıkken her deprem (panelden, seri porttan ya da
-  vuruştan) motorları da çalıştırır: 250 ms'de yumuşakça açılır, güç 1'de en yüksek gücün %45'i,
-  10'da tamamı, deprem bitince durur.
+  vuruştan) motorları da çalıştırır: yumuşakça açılır, ilk 0,5 sn tam güçle kalkar, sonra depremin
+  gücüne göre en yüksek gücün %70-100'ü arasında döner, deprem bitince durur.
 - **Motoru test et (3 sn):** anahtardan bağımsız, en yüksek güçte; tekrar basınca durur.
 - **Motor gücü:** %20-100, en yüksek güç.
 
 Motorlar dönerken ve durduktan sonra 1 sn vuruş aranmaz ve oda gürültüsü öğrenilmez; grafik
 titreşimi göstermeye devam eder. Böylece motorların salladığı tahta yeni bir deprem başlatmaz.
-Seri port: `motor ac`, `motor kapa`, `motor test`.
+Seri port: `motor ac`, `motor kapa`, `motor test`, `motor guc <20-100>`.
 
 Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module", kütüphane
 "Adafruit NeoPixel". Kod `src/` altındadır, IDE onu kendisi derler.

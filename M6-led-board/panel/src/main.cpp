@@ -554,6 +554,8 @@ void command(String line) {
   else if (cmd == "parlaklik" && value >= 5 && value <= 100) brightness = value / 100.0f;
   else if (cmd == "motor" && (arg == "ac" || arg == "kapa")) shaker::setEnabled(arg == "ac");
   else if (cmd == "motor" && arg == "test") shaker::test(millis(), 3000);
+  else if (cmd == "motor" && arg.startsWith("guc ") && arg.substring(4).toInt() >= 20 && arg.substring(4).toInt() <= 100)
+    shaker::setPower(arg.substring(4).toInt() / 100.0f);
   else if (cmd == "vurus") {
     hits::SensorView sv[hits::kSensors];
     float hz;
@@ -567,7 +569,7 @@ void command(String line) {
   }
   else if (cmd != "durum") {
     Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, "
-                   "motor ac|kapa|test, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>");
+                   "motor ac|kapa|test, motor guc <20-100>, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>");
     return;
   }
   {
@@ -575,7 +577,7 @@ void command(String line) {
     serverlink::statusJson(sv, sizeof(sv));
     Serial.printf("sunucu %s\n", sv);
   }
-  Serial.printf("motorlar %s | ", shaker::enabled() ? "acik" : "kapali");
+  Serial.printf("motorlar %s, guc %%%d | ", shaker::enabled() ? "acik" : "kapali", int(shaker::power() * 100 + 0.5f));
   Serial.printf("mod %s, kurye %d, hiz %d, parlaklik %d | mavi %d  yesil %d  mor %d  sari %d\n",
                 race ? "yaris" : "serbest", courierCount, int(speedScale * 100 + 0.5f),
                 int(brightness * 100 + 0.5f), score[0], score[1], score[2], score[3]);

@@ -2,13 +2,15 @@ import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
 import { checkValue, fieldLabel, formatValue, serverError, stepOf } from '../params/paramModel.ts';
 
-// Quick controls on the dashboard: three parameters of M1-5 that change the game the most
+// Quick controls on the dashboard: the parameters of M1-5 that change the game the most
 // visibly, as sliders. They use the same `param_set` command and the same checks as the
 // parameter forms (M5-2); a slider appears only when the server's list has that parameter.
 
 // `slider` is where the slider ends. The limits of the server are much wider than a slider can
 // show; a value above it is typed on the parameter page and the slider keeps it at the end.
-export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string; slider?: number }> = [
+// `onOff`: the parameter is a switch (0 or 1) and is shown as "Kapalı" or "Açık".
+export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string; slider?: number; onOff?: boolean }> = [
+  { name: 'game.compass', label: 'Telefonda yön oku', unit: '', onOff: true },
   { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s', slider: 60 },
   { name: 'physics.npc_count', label: fieldLabel('physics.npc_count'), unit: 'araç', slider: 60 },
   { name: 'board.brightness', label: 'LED parlaklığı', unit: '' },
@@ -18,10 +20,15 @@ export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: st
 
 interface Slider {
   param: Parameter;
+  onOff: boolean;
   input: HTMLInputElement;
   value: HTMLOutputElement;
   note: HTMLElement;
   busy: boolean;
+}
+
+function valueText(param: Parameter, value: number, onOff: boolean): string {
+  return onOff ? (value >= 1 ? 'Açık' : 'Kapalı') : formatValue(param, value);
 }
 
 export function bindQuickControls(connection: AdminConnection, root: HTMLElement) {
@@ -29,7 +36,9 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
   let connected = false;
 
   function show(s: Slider, v: number) {
-    s.value.textContent = formatValue(s.param, v);
+    const text = valueText(s.param, v, s.onOff);
+    s.value.textContent = text;
+    if (s.onOff) s.input.setAttribute('aria-valuetext', text);
     const top = Number(s.input.max);
     s.input.style.setProperty('--fill', `${Math.min(100, Math.max(0, ((v - s.param.min) / (top - s.param.min || 1)) * 100))}%`);
   }
@@ -60,7 +69,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
   function build(list: readonly Parameter[]) {
     sliders.clear();
     const byName = new Map(list.map((p) => [p.name, p]));
-    const items = QUICK_PARAMS.flatMap(({ name, label, unit, slider }) => {
+    const items = QUICK_PARAMS.flatMap(({ name, label, unit, slider, onOff = false }) => {
       const param = byName.get(name);
       if (!param) return [];
       const wrap = document.createElement('div');
@@ -92,15 +101,15 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
       const range = document.createElement('div');
       range.className = 'quick-range';
       const min = document.createElement('span');
-      min.textContent = formatValue(param, param.min);
+      min.textContent = valueText(param, param.min, onOff);
       const max = document.createElement('span');
-      max.textContent = formatValue(param, top);
+      max.textContent = valueText(param, top, onOff);
       range.append(min, max);
       const note = document.createElement('small');
       note.className = 'quick-note';
       note.setAttribute('role', 'status');
       wrap.append(head, input, range, note);
-      const s: Slider = { param, input, value, note, busy: false };
+      const s: Slider = { param, onOff, input, value, note, busy: false };
       show(s, param.value);
       // The value follows the thumb at once; the command goes when the thumb is let go.
       input.addEventListener('input', () => show(s, Number(input.value)));

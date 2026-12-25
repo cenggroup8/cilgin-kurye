@@ -34,6 +34,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'game.queue_size': 'Bir takımın kuyruğunda bekleyebilecek paket sayısı',
   'game.queue_start': 'Oyun başında kuyruktaki paket sayısı',
   'game.queue_every_s': 'Her kuyruğa yeni paket gelme aralığı (s)',
+  'game.compass': 'Telefonda hedefi gösteren yön oku (0 kapalı, 1 açık)',
   'physics.top_speed_mps': 'Motosikletin azami hızı (m/s)',
   'physics.grip': 'Normal yolda tutuş',
   'physics.grip_puddle': 'Su birikintisinde tutuş',

@@ -33,6 +33,13 @@ it("shares admin commands, hazards and live metrics with the panel and the joine
   expect(await panel.next("param")).toMatchObject({ name: "game.bots", value: 0 });
   await command("start");
   expect(server.match.roster).toHaveLength(1);
+  // The arrow to the target: off in a new game, only the admin turns it on, and off again.
+  const arrow = (on: boolean) => waitFor(() => phone.messages.filter(m => m.t === "state").at(-1)?.s.compass === on || undefined);
+  await arrow(false);
+  await command("param_set", { name: "game.compass", value: 1 });
+  await arrow(true);
+  await command("param_set", { name: "game.compass", value: 0 });
+  await arrow(false);
   await command("pause");
   expect(server.world.phase).toBe("paused");
   await command("resume");

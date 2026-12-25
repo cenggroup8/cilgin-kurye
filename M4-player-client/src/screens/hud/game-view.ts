@@ -23,6 +23,8 @@ export interface GameViewState extends HudViewState {
   selfPose: CompassSelf | null;
   /** Where the compass points to (delivery point or store), or null. */
   target: CompassTarget | null;
+  /** False: the whole compass is hidden (the admin did not turn it on). Default true. */
+  compass?: boolean;
   /** The size of the page in pixels. */
   viewport: { width: number; height: number };
   /**
@@ -51,7 +53,7 @@ export function createGameView(root: HTMLElement, options: GameViewOptions): Gam
       hud.update({ frame: state.frame, toast: state.toast, connection: state.connection, ...(state.speed === undefined ? {} : { speed: state.speed }) });
       const real = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
       shown = real === null ? null : shown === null || state.dt === undefined ? real : smoothAngle(shown, real, state.dt);
-      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage });
+      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage, visible: state.compass ?? true });
       findMe.update({ cooldownTicks: state.frame.findMeCooldownTicks });
       orientation.update(state.viewport);
     },

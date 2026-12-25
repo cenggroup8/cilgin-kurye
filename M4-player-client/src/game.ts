@@ -151,7 +151,7 @@ export function mountGame(
       audio.quake(scene.quakeLevel);
     }
     hud.update({
-      frame: frame.hud, selfPose: worldPose, target: frame.target, toast: toast.pull(),
+      frame: frame.hud, selfPose: worldPose, target: frame.target, compass: frame.compass, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
       viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
       ...(drawn ? { speed: Math.abs(drawn.speed) } : {}),

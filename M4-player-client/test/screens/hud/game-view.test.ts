@@ -65,6 +65,16 @@ test("all parts show their part of the state", () => {
   assert.equal(g.connection.getAttribute("data-hidden"), "false");
 });
 
+test("the compass is hidden while the admin has it off, and comes back when it is on", () => {
+  const g = setup();
+  const box = g.root.byClass("hud-compass")[0]!;
+  g.view.update(state({ compass: false }));
+  assert.equal(box.getAttribute("data-hidden"), "true");
+  g.view.update(state({ compass: true }));
+  assert.equal(box.getAttribute("data-hidden"), "false");
+  assert.equal(g.arrow.getAttribute("data-hidden"), "false");
+});
+
 test("the arrow turns to the target: east is 90, west is -90, south is -180", () => {
   const g = setup();
   g.view.update(state({ target: { x: 150, z: 100 } }));

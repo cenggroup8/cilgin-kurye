@@ -155,7 +155,9 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   };
   const publish: PostTickHook = {
     afterTick(w) {
-      h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics() } });
+      // `compass`: whether the phones show the arrow to the target (admin parameter, off at the start).
+      const compass = registry.get("game.compass") === 1;
+      h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics(), compass } });
     },
   };
   // A line in the event log when the loop was more than a few ticks late (I2): none is dropped.

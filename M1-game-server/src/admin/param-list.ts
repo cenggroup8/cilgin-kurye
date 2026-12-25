@@ -41,6 +41,8 @@ function game(): ParamDef[] {
     { name: "game.queue_size", group: "game", min: 1, max: 20, start: 5, integer: true, owner: "M1", label: "Packages that can wait in the queue of a team" },
     { name: "game.queue_start", group: "game", min: 0, max: 20, start: 3, integer: true, owner: "M1", label: "Packages in the queue at the start" },
     { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 30, owner: "M1", label: "A new package comes to every queue after this time (s)" },
+    // The arrow makes finding the way too easy, so a game starts without it. The phone (M4-1) only draws it.
+    { name: "game.compass", group: "game", min: 0, max: 1, start: 0, integer: true, owner: "M1", label: "Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)" },
   ];
 }
 

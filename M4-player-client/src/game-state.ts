@@ -21,6 +21,8 @@ interface PhoneState extends GameStateGuess {
   quake?: { active?: boolean; centerX?: number; centerZ?: number; radius?: number; magnitude?: number } | null;
   /** Physics values of the server (admin parameters) and the speed factor of each player. */
   physics?: Partial<Record<PhysicsField, number>> & { speedFactors?: readonly number[] };
+  /** The admin turned the arrow to the target on (parameter `game.compass`). Missing = off. */
+  compass?: boolean;
 }
 
 /** The physics values the phone's prediction must share with the server. */
@@ -106,6 +108,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
     physics: readPhysics(state.physics, self),
+    compass: state.compass === true,
     winners: items(state.winners).filter(numeric),
   };
 }

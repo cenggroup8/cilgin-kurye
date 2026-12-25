@@ -59,6 +59,12 @@ it("a hit on the board starts the earthquake in M1 and reaches the admin and the
   expect(await command("start")).toMatchObject({ ok: true });
   await waitFor(() => (server.world.phase === "playing" ? true : undefined));
 
+  // The sensor is off at the start: this hit does not count.
+  emu.hit(9, 4);
+  await new Promise((r) => setTimeout(r, 300));
+  expect(server.world.quake).toBeNull();
+  expect(await command("param_set", { name: "board.hit_sensor", value: 1 })).toMatchObject({ ok: true });
+
   emu.hit(6, 2);
   await waitFor(() => (server.world.quake ? true : undefined));
   expect(server.world.quake).toMatchObject({ magnitude: 6 });

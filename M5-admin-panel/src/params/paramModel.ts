@@ -50,6 +50,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'board.state_hz': 'Tahtaya saniyede gönderilen durum sayısı',
   'board.brightness': 'LED parlaklığı',
   'board.max_ma': 'LED akım sınırı (mA)',
+  'board.hit_sensor': 'Tahta sensörü (0 kapalı, 1 açık)',
 };
 
 export function fieldLabel(name: string, fallback = name): string {

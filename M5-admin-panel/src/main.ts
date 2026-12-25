@@ -10,6 +10,7 @@ import { bindDashboard } from './ui/dashboard.ts';
 import { bindJoinToasts } from './ui/joinToasts.ts';
 import { playerNames } from './ui/roster.ts';
 import { formatTime, markLabel } from './ui/format.ts';
+import { bindHitSensor } from './ui/hitSensor.ts';
 import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
 import { askPin, takePin } from './ui/pin.ts';
@@ -117,6 +118,8 @@ const netGraphs = mountGraphs({
 });
 
 bindQuickControls(connection, document.querySelector<HTMLElement>('#quick-controls')!);
+bindHitSensor(connection, [...document.querySelectorAll<HTMLButtonElement>('[data-hit-sensor]')],
+  (message) => store.log({ time: Date.now(), message }));
 
 // The server pill shows the real state of the admin link, never "online" before the snapshot.
 const serverPill = document.querySelector<HTMLElement>('#server-pill')!;

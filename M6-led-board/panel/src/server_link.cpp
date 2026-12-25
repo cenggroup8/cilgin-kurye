@@ -114,6 +114,7 @@ void setWifi(const String& s, const String& p) {
 
 void setBackupHost(const String& host) {
   backup = host;
+  backup.trim();  // seri port: `sunucu yedek <ip>` başta boşluk bırakıyor
   prefs.putString("host", backup);
   makeLink();
 }

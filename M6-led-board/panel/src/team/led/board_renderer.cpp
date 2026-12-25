@@ -132,10 +132,20 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
   drawEffects(f, now);
 }
 
+// The LED of a strip at a crossing: on no road, but next to a road LED of its strip. (The LEDs
+// after the last crossing of a strip have no road next to them and stay dark.) Both LEDs of a
+// crossing are lit: one strip lies on the other, and the one on top is seen.
+static bool atCrossing(uint16_t i) {
+  const auto* l = mapdata::kLeds;
+  if (l[i].segment >= 0 || l[i].store >= 0) return false;
+  return (i > 0 && l[i - 1].chain == l[i].chain && l[i - 1].segment >= 0) ||
+         (i + 1 < kLedCount && l[i + 1].chain == l[i].chain && l[i + 1].segment >= 0);
+}
+
 void BoardRenderer::drawRoads(Frame& f, Rgb road, float storeLevel) {
   for (uint16_t i = 0; i < kLedCount; i++) {
     const auto& l = mapdata::kLeds[i];
-    if (l.segment >= 0) f[i] = road;
+    if (l.segment >= 0 || atCrossing(i)) f[i] = road;
     else if (l.store >= 0) f[i] = scale(kTeamColours[l.store & 3], storeLevel);
   }
 }
@@ -286,6 +296,8 @@ void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
       const uint16_t k = static_cast<uint16_t>(i - row.first);
       const uint16_t along = row.reversed ? row.count - 1 - k : k;
       f[i] = ((along + now / 220) % 6 < 2) ? c : scale(c, 0.1f);
+    } else if (atCrossing(i)) {
+      f[i] = scale(c, 0.3f);
     }
   }
 }

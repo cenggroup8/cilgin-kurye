@@ -143,6 +143,10 @@ await step("admin engeli tahtaya ve telefona gitti", async () => {
 });
 
 await step("tahtaya vuruş: M1 depremi, telefon ve admin gördü", async () => {
+  emu.hit(4, 9);
+  await new Promise((r) => setTimeout(r, 200));
+  check(!quake(), "a hit with the sensor off started an earthquake");
+  await command("param_set", { name: "board.hit_sensor", value: 1 });
   emu.hit(2, 6);
   await until("quake in M1", () => quake() ?? undefined);
   check(quake()!.source === "hand" && quake()!.zone === 2, JSON.stringify(quake()));

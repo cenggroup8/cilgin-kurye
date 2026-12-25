@@ -116,6 +116,7 @@ function board(): ParamDef[] {
     { name: "board.state_hz", group: "board", min: 10, max: 30, start: 30, integer: true, owner: "M2", label: "Board states per second" },
     { name: "board.brightness", group: "board", min: 0.1, max: 1, start: 0.5, owner: "M6", label: "LED brightness" },
     { name: "board.max_ma", group: "board", min: 1000, max: 40000, start: 8000, integer: true, owner: "M6", label: "LED power limit (mA)" },
+    { name: "board.hit_sensor", group: "board", min: 0, max: 1, start: 0, integer: true, owner: "M6", label: "Hits on the board start an earthquake (0 = off, 1 = on)" },
   ];
 }
 

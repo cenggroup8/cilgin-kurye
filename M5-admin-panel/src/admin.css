@@ -652,3 +652,6 @@
 .ck-admin .net-preset-rows > div { display: grid; gap: var(--s2); }
 .ck-admin .net-preset-group { font-size: .78rem; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-3); }
 .ck-admin .net-fps { min-width: 7rem; }
+
+/* On/off button of the board's hit sensor: green while hits count. */
+.ck-admin [data-hit-sensor][aria-pressed="true"] { border-color: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, .45); }

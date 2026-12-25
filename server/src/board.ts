@@ -67,19 +67,27 @@ export interface Board {
   readonly port: BoardPort;
   /** After each tick: the board state from M1's world. */
   readonly hook: PostTickHook;
-  /** M1-5 sink for `board.brightness` and `board.max_ma` (owner M6) and `board.state_hz` (owner M2). */
+  /** M1-5 sink for `board.brightness`, `board.max_ma` and `board.hit_sensor` (owner M6) and `board.state_hz` (owner M2). */
   readonly sink: ParamSink;
   close(): Promise<void>;
 }
 
 export async function startBoard(sink: BoardSink, queue: InputQueue, match: Match, opts: BoardOptions): Promise<Board> {
   const feed = new BoardFeed(sink);
+  // `board.hit_sensor`: off at the start. A sensor with a bad cable sends hits that nobody made.
+  let hitsOn = false;
+  // A hit or the motors: one earthquake event for M1, in the next tick.
+  const events = feed.events({ quake: (e) => queue.boardEvent(toBoardEvent(e)) });
   const link = new BoardLink({
     port: opts.port,
     host: opts.host,
     netem: opts.netem,
-    // A hit or the motors: one earthquake event for M1, in the next tick.
-    events: feed.events({ quake: (e) => queue.boardEvent(toBoardEvent(e)) }),
+    events: {
+      ...events,
+      quake: (e) => {
+        if (e.src !== "hit" || hitsOn) events.quake?.(e); // the answer of the motors always counts
+      },
+    },
   });
   const listenPort = await link.start();
   feed.start(link);
@@ -125,6 +133,7 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
   // M1-5 pushes every value at each start; the board gets a new config only on a change.
   const paramSink: ParamSink = (name, value) => {
     if (name === "board.brightness" && value !== config.bright) config.bright = value;
+    else if (name === "board.hit_sensor") return void (hitsOn = value >= 0.5);
     else if (name === "board.state_hz") return void link.setParam(name, value);
     else if (name === "board.max_ma" && value !== config.max_ma) config.max_ma = value;
     else return;

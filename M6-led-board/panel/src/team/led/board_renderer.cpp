@@ -33,7 +33,6 @@ constexpr Rgb kQuake{255, 140, 40};
 // "Find me". The flag of the server is on for 1 s; the eye needs longer to go from the phone to the board.
 constexpr uint32_t kFindMeMs = 2500;
 constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3 is bad for some people)
-constexpr float kFindMeDim = 0.3f;        // the rest of the picture meanwhile
 }  // namespace
 
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
@@ -240,45 +239,33 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
 }
 
 void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
-  struct Spot {
-    float u, v;
-    Rgb colour;
-  };
-  Spot spots[kMaxPlayers * 2];
-  uint8_t n = 0;
-  for (const auto& p : state_.players) {
-    if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || n + 2 > kMaxPlayers * 2) continue;
-    if (now - findMeStart_[p.id] >= kFindMeMs) continue;
-    const SmoothDot& d = smoother_.dot(p.id);
-    if (d.active && d.trailCount > 0) spots[n++] = {ledUf(d.trail[0]), ledVf(d.trail[0]), kWhite};
-    // Where to go: the own delivery point; without a package there is none, then the store.
-    const Rgb team = kTeamColours[p.team & 3];
-    bool point = false;
-    for (const auto& dp : state_.points) {
-      if (dp.owner != p.id || dp.delivered) continue;
-      spots[n++] = {dp.u, dp.v, team};
-      point = true;
-      break;
-    }
-    uint16_t store[1];
-    if (!point && storeLeds(p.team & 3, store, 1) == 1) spots[n++] = {ledUf(store[0]), ledVf(store[0]), team};
-  }
-  if (n == 0) return;
-  finding_ = true;
   highlight_.fill(false);
-  // A flash: at once at full light and wide, then dark.
-  const bool lit = now % kFindMePulseMs < kFindMePulseMs * 6 / 10;
-  constexpr float kRadius = 0.045f;  // about 3 LEDs to each side
-  for (uint16_t i = 0; i < kLedCount; i++) {
-    f[i] = scale(f[i], kFindMeDim);
-    for (uint8_t s = 0; s < n; s++) {
-      const float d = std::hypot(ledUf(i) - spots[s].u, ledVf(i) - spots[s].v);
-      if (d > kRadius) continue;
-      // The middle of a place to go is white too, so that it is as bright as the player.
-      f[i] = !lit ? Rgb{} : d < 0.008f ? kWhite : spots[s].colour;
+  // Between two flashes the normal picture is seen, and the other LEDs never change: the rest play on.
+  if (now % kFindMePulseMs >= kFindMePulseMs * 6 / 10) return;
+  // At most 3 LEDs: the one of the place and its neighbours on the strip.
+  auto flash = [&](uint16_t led, Rgb side) {
+    if (led >= kLedCount) return;
+    for (int k = -1; k <= 1; k++) {
+      const int i = led + k;
+      if (i < 0 || i >= kLedCount || mapdata::kLeds[i].chain != mapdata::kLeds[led].chain) continue;
+      // The next index can be on the next strip, far away.
+      if (std::hypot(ledUf(i) - ledUf(led), ledVf(i) - ledVf(led)) > 0.03f) continue;
+      f[i] = k == 0 ? kWhite : side;
       highlight_[i] = true;
-      break;  // the player comes before the place to go
     }
+    finding_ = true;
+  };
+  for (const auto& p : state_.players) {
+    if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || now - findMeStart_[p.id] >= kFindMeMs) continue;
+    // Where to go: the own delivery point; without a package there is none, then the store.
+    uint16_t goal = kNoLed;
+    for (const auto& dp : state_.points) {
+      if (dp.owner == p.id && !dp.delivered) goal = nearestRoadLed(dp.u, dp.v);
+    }
+    if (goal == kNoLed) storeLeds(p.team & 3, &goal, 1);
+    flash(goal, kTeamColours[p.team & 3]);
+    const SmoothDot& d = smoother_.dot(p.id);
+    if (d.active && d.trailCount > 0) flash(d.trail[0], kWhite);  // last: the player is on top
   }
 }
 

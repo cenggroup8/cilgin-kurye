@@ -47,7 +47,7 @@ class BoardRenderer {
 
   /**
    * "Find me" is flashing: the player and where the player must go (the delivery point, or the store
-   * without a package). The rest of the picture is dim; the LEDs of the flash should get full brightness.
+   * without a package), at most 3 LEDs each. They should get full brightness; the others stay as they are.
    */
   bool finding() const { return finding_; }
   bool highlighted(uint16_t led) const { return led < kLedCount && highlight_[led]; }

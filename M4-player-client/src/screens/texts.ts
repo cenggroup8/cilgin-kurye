@@ -33,6 +33,10 @@ export const TEXT = {
     and: "ve",
     winner: "Kazanan",
     yours: "Senin takımın",
+    youWon: "Tebrikler, senin takımın!",
+    youShare: "Senin takımın da birinci!",
+    yourRank: (rank: number) => `Senin takımın ${rank}. oldu`,
+    replay: "Tekrar oyna",
   },
   hud: {
     timeLabel: "Süre",

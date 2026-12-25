@@ -11,10 +11,11 @@
 // `data-hidden` attribute ("true" or "false"); screens.css does the rest, like
 // the other views do with `data-winner` and `data-mine`.
 
-import { el } from "../dom.ts";
+import { el, setAttribute, setText } from "../dom.ts";
 import type { ConnectionState, HudFrame } from "../placeholder-types.ts";
 import { TEXT } from "../texts.ts";
-import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "./hud-model.ts";
+import { createCounter } from "./counter-view.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings } from "./hud-model.ts";
 
 export interface HudViewState {
   frame: HudFrame;
@@ -43,42 +44,8 @@ const EMPTY_FRAME: HudFrame = {
 /** The thin bar of the speed meter is full at this speed (km/h). */
 const SPEED_FULL_KMH = 100;
 
-function setText(node: HTMLElement, text: string): void {
-  if (node.textContent !== text) node.textContent = text;
-}
-
 function setHidden(node: HTMLElement, hidden: boolean): void {
   node.setAttribute("data-hidden", hidden ? "true" : "false");
-}
-
-/** Writes only a change, so the page is not laid out again 60 times a second. */
-function setAttribute(node: HTMLElement, name: string, value: string): void {
-  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
-}
-
-const WHEELS = 5;
-
-/** A number whose digits roll like the counter of a petrol pump. Only CSS moves them. */
-function createCounter(doc: Document): { node: HTMLElement; show(value: number): void } {
-  const node = el(doc, "span", { class: "hud-counter", "aria-hidden": "true" });
-  const wheels = Array.from({ length: WHEELS }, () => {
-    const wheel = el(doc, "span", { class: "hud-wheel" });
-    const strip = el(doc, "span", { class: "hud-wheel-strip" }, "0\n1\n2\n3\n4\n5\n6\n7\n8\n9");
-    wheel.append(strip);
-    node.append(wheel);
-    return { wheel, strip };
-  });
-  return {
-    node,
-    show(value) {
-      setAttribute(node, "data-long", value >= 10 ** (WHEELS - 1) ? "true" : "false");
-      wheelDigits(value, WHEELS).forEach((digit, place) => {
-        const { wheel, strip } = wheels[place]!;
-        setAttribute(wheel, "data-used", digit === null ? "false" : "true");
-        setAttribute(strip, "style", `--digit:${digit ?? 0}`);
-      });
-    },
-  };
 }
 
 /** The time in big digits; every digit has the same width, so the clock does not shake. */

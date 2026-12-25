@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ConnectionState, HudFrame } from "../../../src/screens/placeholder-types.ts";
 import { createHudView, type HudViewState } from "../../../src/screens/hud/hud-view.ts";
-import { fakeRoot } from "../fake-dom.ts";
+import { digitDots } from "../../../src/screens/hud/hud-model.ts";
+import { fakeRoot, type FakeElement } from "../fake-dom.ts";
 
 const FRAME: HudFrame = {
   remainingSeconds: 125,
@@ -38,12 +39,15 @@ function setup() {
   };
 }
 
+/** What is written on a number plate. */
+const plate = (node: FakeElement) => `${node.byClass("hud-score-name")[0]!.textContent} ${node.byClass("hud-score-points")[0]!.textContent}`;
+
 const hidden = (node: { getAttribute(name: string): string | null }) => node.getAttribute("data-hidden");
 
 test("before the first update nothing but the zero time is shown", () => {
   const h = setup();
   assert.equal(h.time.textContent, "0:00");
-  assert.deepEqual(h.scores.map((s) => s.textContent), ["Mavi 0", "Yeşil 0", "Mor 0", "Sarı 0"]);
+  assert.deepEqual(h.scores.map(plate), ["Mavi 0", "Yeşil 0", "Mor 0", "Sarı 0"]);
   assert.equal(hidden(h.penalty), "true");
   assert.equal(hidden(h.toast), "true");
   assert.equal(hidden(h.connection), "true");
@@ -62,7 +66,7 @@ test("the time is shown as m:ss", () => {
 test("the four scores come in the order of the lobby and show the own team", () => {
   const h = setup();
   h.view.update(state());
-  assert.deepEqual(h.scores.map((s) => s.textContent), ["Mavi 10", "Yeşil 25", "Mor 5", "Sarı 0"]);
+  assert.deepEqual(h.scores.map(plate), ["Mavi 10", "Yeşil 25", "Mor 5", "Sarı 0"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-mine")), ["false", "false", "true", "false"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-team")), ["0", "1", "2", "3"]);
   assert.match(h.scores[3]!.getAttribute("style") ?? "", /--team-color:#e0b020/);
@@ -164,4 +168,48 @@ test("the speed meter is hidden without a speed and shows km/h with one", () => 
   assert.match(meter.getAttribute("aria-label") ?? "", /Hız 45 km\/sa/);
   h.view.update({ ...state(), speed: 0 });
   assert.equal(value.textContent, "0");
+});
+
+test("a screen reader hears the team, the points and which plate is the own one", () => {
+  const h = setup();
+  h.view.update(state());
+  assert.deepEqual(h.scores.map((s) => s.getAttribute("aria-label")), ["Mavi 10", "Yeşil 25", "Mor 5, Senin takımın", "Sarı 0"]);
+});
+
+test("the leader has the chequered plate, nobody before the first point", () => {
+  const h = setup();
+  const lead = () => h.scores.map((s) => s.getAttribute("data-leader") === "true");
+  h.view.update(state({ frame: { scores: [0, 0, 0, 0] } }));
+  assert.deepEqual(lead(), [false, false, false, false]);
+  h.view.update(state());
+  assert.deepEqual(lead(), [false, true, false, false]);
+  h.view.update(state({ frame: { scores: [25, 25, 5, 0] } }));
+  assert.deepEqual(lead(), [true, true, false, false]);
+});
+
+test("new points shake only the plate of that team, every time", () => {
+  const h = setup();
+  const beats = () => h.scores.map((s) => s.getAttribute("data-beat"));
+  h.view.update(state({ frame: { scores: [0, 0, 0, 0] } }));
+  assert.deepEqual(beats(), ["0", "0", "0", "0"]);
+  h.view.update(state({ frame: { scores: [0, 120, 0, 0] } }));
+  h.view.update(state({ frame: { scores: [0, 120, 0, 0] } }));
+  assert.deepEqual(beats(), ["0", "1", "0", "0"]);
+  h.view.update(state({ frame: { scores: [0, 240, 0, 0] } }));
+  assert.deepEqual(beats(), ["0", "2", "0", "0"]);
+  h.view.update(state({ frame: { scores: [0, 0, 0, 0] } })); // a new game
+  assert.deepEqual(beats(), ["0", "0", "0", "0"]);
+});
+
+test("the lamps of the clock show the same time as the text", () => {
+  const h = setup();
+  const read = () => h.root.byClass("hud-digit").filter((d) => hidden(d) === "false")
+    .map((d) => d.byClass("hud-dot").map((dot) => dot.getAttribute("data-on") === "true"));
+  h.view.update(state());
+  assert.deepEqual(read(), ["2", "0", "5"].map(digitDots));
+  h.view.update(state({ frame: { remainingSeconds: 754 } }));
+  assert.deepEqual(read(), ["1", "2", "3", "4"].map(digitDots));
+  assert.equal(h.root.byClass("hud-clock")[0]!.getAttribute("data-light"), "green");
+  h.view.update(state({ frame: { remainingSeconds: 9 } }));
+  assert.equal(h.root.byClass("hud-clock")[0]!.getAttribute("data-light"), "red");
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatTime, penaltyText, scoreRows, speedKmh } from "../../../src/screens/hud/hud-model.ts";
+import { clockLight, digitDots, formatTime, penaltyText, scoreRows, speedKmh } from "../../../src/screens/hud/hud-model.ts";
 
 test("formatTime shows minutes and two digits of seconds", () => {
   for (const [seconds, text] of [
@@ -82,4 +82,15 @@ test("speed meter: m/s to km/h, rounded; nothing made up for a missing or wrong 
   assert.equal(speedKmh(-3), 0);
   assert.equal(speedKmh(Number.NaN), 0);
   assert.equal(speedKmh(Number.POSITIVE_INFINITY), 0);
+});
+
+test("the clock is green, yellow in the last minute and red in the last 15 seconds", () => {
+  assert.deepEqual([300, 61, 60, 16, 15, 0, Number.NaN].map(clockLight), ["green", "green", "yellow", "yellow", "red", "red", "red"]);
+});
+
+test("every digit has 35 lamps and its own shape; anything else is dark", () => {
+  const shapes = Array.from("0123456789", (d) => digitDots(d));
+  assert.ok(shapes.every((s) => s.length === 35));
+  assert.equal(new Set(shapes.map((s) => s.join())).size, 10);
+  for (const other of ["", " ", "x", "12"]) assert.ok(digitDots(other).every((on) => !on));
 });

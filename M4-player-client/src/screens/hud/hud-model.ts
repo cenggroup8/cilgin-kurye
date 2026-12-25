@@ -48,3 +48,38 @@ export function penaltyText(seconds: number): string | null {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
   return TEXT.hud.penalty(Math.ceil(seconds));
 }
+
+/** The teams with the most points. Nobody leads before the first point; teams with the same points lead together. */
+export function leaders(rows: readonly HudScoreRow[]): ReadonlySet<TeamId> {
+  const best = Math.max(0, ...rows.map((row) => row.score));
+  return new Set(best === 0 ? [] : rows.filter((row) => row.score === best).map((row) => row.team));
+}
+
+/** The colour of the clock, like a traffic light: green, yellow in the last minute, red in the last 15 seconds. */
+export function clockLight(seconds: number): "green" | "yellow" | "red" {
+  const left = Number.isFinite(seconds) ? seconds : 0;
+  return left > 60 ? "green" : left > 15 ? "yellow" : "red";
+}
+
+export const DOT_ROWS = 7;
+export const DOT_COLUMNS = 5;
+
+/** The digits of the clock as 5 × 7 lamps, row by row from the top; "#" is a lamp that is on. */
+const DIGITS: readonly string[] = [
+  ".###.#...##...##...##...##...#.###.",
+  "..#...##....#....#....#....#...###.",
+  ".###.#...#....#...#...#...#...#####",
+  ".###.#...#....#..##.....##...#.###.",
+  "...#...##..#.#.#..#.#####...#....#.",
+  "######....####.....#....##...#.###.",
+  ".###.#....#....####.#...##...#.###.",
+  "#####....#...#...#...#....#....#...",
+  ".###.#...##...#.###.#...##...#.###.",
+  ".###.#...##...#.####....#....#.###.",
+];
+
+/** Which of the 35 lamps of one digit are on. Anything that is not a digit leaves them all off. */
+export function digitDots(digit: string): boolean[] {
+  const shape = /^[0-9]$/.test(digit) ? DIGITS[Number(digit)]! : ".".repeat(DOT_ROWS * DOT_COLUMNS);
+  return Array.from(shape, (lamp) => lamp === "#");
+}

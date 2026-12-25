@@ -229,6 +229,12 @@ export const QUAKE_DAMAGE: readonly { type: ObstacleType; upTo: number }[] = [
 /** TAHMİN: soft start of the motors, in milliseconds. */
 export const VIBRATE_RAMP_MS = 200;
 
+/**
+ * TAHMİN (K11, #22): after the board took the vibrate command of the admin button, M1 waits
+ * this long for the board's event. When none comes, the earthquake starts in the game anyway.
+ */
+export const BOARD_WAIT_S = 1.5;
+
 // ---- random obstacles and "obstacle ahead" (M1-4) ----
 // TAHMİN: the document says only that a new obstacle never appears right next to a player or
 // right in front of one, and that the admin can put one in front of a player.

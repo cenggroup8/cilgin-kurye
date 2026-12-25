@@ -18,6 +18,8 @@ export type Result = { ok: true } | { ok: false; error: string };
 export interface MatchControl {
   readonly phase: Phase;
   start(botCount: number): Result;
+  /** `game.team_size`: refused outside the lobby and while a team has more people. */
+  setPerTeam(places: number): Result;
   pause(): Result;
   resume(): Result;
   end(): Result;
@@ -118,6 +120,7 @@ export interface AdminDeps {
 }
 
 const BAD_ARGS = "bad_args";
+const TEAM_SIZE = "game.team_size";
 
 function isCommand(name: string): name is CommandName {
   return Object.prototype.hasOwnProperty.call(ALLOWED, name);
@@ -159,15 +162,6 @@ export class AdminHandler {
     return [...missing];
   }
 
-  /** Owners that have parameters but no sink. */
-  private missingOwners(): Owner[] {
-    const missing = new Set<Owner>();
-    for (const p of this.deps.params.list()) {
-      if (p.owner !== "M1" && !this.deps.sinks[p.owner]) missing.add(p.owner);
-    }
-    return [...missing];
-  }
-
   /** Step 2 of the tick: all admin commands of this tick, in the order they came. */
   applyAll(cmds: readonly AdminCommand[]): AdminOutput[] {
     return cmds.map((c) => this.apply(c));
@@ -202,9 +196,12 @@ export class AdminHandler {
         // `param_reset` brings the start values back.
         return done(match.reset());
       case "param_reset": {
-        // Same rule as param_set: if an owner cannot be reached, nothing is changed.
-        if (this.missingOwners().length > 0) return fail("owner_not_connected");
+        // An owner without a sink (no LED board) does not block the others, like in `start`.
+        // It gets the start values with the next `start` after it is connected.
+        // The size of the teams can stay behind (not in the lobby): the list shows what is true.
+        const size = this.deps.params.get(TEAM_SIZE);
         this.deps.params.resetAll();
+        if (!match.setPerTeam(this.deps.params.get(TEAM_SIZE)).ok) this.deps.params.set(TEAM_SIZE, size);
         this.pushAll();
         return { reply: { t: "reply", id: cmd.id, ok: true }, params: this.paramsMessage() };
       }
@@ -255,6 +252,10 @@ export class AdminHandler {
     // A value that cannot reach its module is not saved, so the admin never sees a false "ok".
     const sink = r.owner === "M1" ? undefined : this.deps.sinks[r.owner];
     if (r.owner !== "M1" && !sink) return { reply: { t: "reply", id, ok: false, error: "owner_not_connected" } };
+    if (r.name === TEAM_SIZE) {
+      const size = this.deps.match.setPerTeam(r.value);
+      if (!size.ok) return { reply: { t: "reply", id, ok: false, error: size.error } };
+    }
     this.deps.params.set(r.name, r.value);
     sink?.(r.name, r.value);
     return {

@@ -38,10 +38,10 @@ export type ServerMessage = WelcomeMessage | JoinedMessage | ErrorMessage | Stat
   ({ t: 'demo_options' } & DemoOptions);
 
 /** Reasons of a refused hello; the link is then closed with 4003 (contract, M2-1). */
-export type Refusal = "bad_code" | "full" | "bad_hello";
+export type Refusal = "bad_code" | "too_many_codes" | "full" | "bad_hello";
 
 /** WebSocket close codes of M2-1 (`wsServer.ts`). */
-export const CLOSE = { adminReplaced: 4001, playerReplaced: 4002, rejected: 4003 } as const;
+export const CLOSE = { adminReplaced: 4001, playerReplaced: 4002, rejected: 4003, left: 4004 } as const;
 
 // ---- data for the other M4 parts (plan #26 section 3.2) ----
 

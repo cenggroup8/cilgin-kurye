@@ -87,7 +87,7 @@ export function makeRecording(seed = 396): Recording {
 }
 
 // The package queue of a team (M1-3): the places and the packages at the start are those of M1.
-// M1 brings a package every 30 s; the recorded couriers deliver faster, so here it is 15 s.
+// M1 brings a package every 60 s; the recorded couriers deliver faster, so here it is 15 s.
 const QUEUE_SIZE = 5;
 const QUEUE_START = 3;
 const QUEUE_EVERY_S = 15;

@@ -1,11 +1,10 @@
 import * as THREE from "three";
 import { hash, LAWN_TOP, SIDEWALK_TOP } from "./city.ts";
 import { roadWidth, teamColor } from "./pose.ts";
-import { texture, type TextureName } from "./textures.ts";
+import { SKINS, type Skin } from "./textures.ts";
 import type { CityPlan } from "./types.ts";
 
-type V = [number, number, number];
-type Skin = TextureName | "plain";
+export type V = [number, number, number];
 
 const HOUSE_WALLS = ["#f6eedd", "#f3e2c4", "#e9efe6", "#f1ddd3", "#e6ebf2", "#f5e9b9"];
 const ROOF_TILES = ["#c4543c", "#b5473a", "#cf6a46", "#9e4636", "#a95a3f"];
@@ -44,23 +43,34 @@ class Batch {
   get triangles(): number {
     return this.pos.length / 9;
   }
+}
 
-  geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
-    g.computeBoundingSphere();
-    return g;
-  }
+/** Side of a part of the city that is one draw call, metres: one block with half of the streets around it. */
+export const CHUNK_M = 100;
+
+const WHITE = new THREE.Color("#ffffff");
+
+/** Shapes of a small model: three corners for each triangle. No colour: the tint that `Town.add` gets. */
+export interface ModelPart {
+  points: Float32Array;
+  color?: THREE.Color;
+}
+
+export function modelPart(geometry: THREE.BufferGeometry, color?: string): ModelPart {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  return { points: new Float32Array(flat.getAttribute("position").array), ...(color ? { color: new THREE.Color(color) } : {}) };
 }
 
 export class Town {
-  private readonly batches = new Map<Skin, Batch>();
+  readonly batches = new Map<Skin, Batch>();
+  private readonly size: number;
   readonly trees: { x: number; z: number; s: number; tint: number }[] = [];
   readonly benches: { x: number; z: number; yaw: number }[] = [];
   private readonly c = new THREE.Color();
+
+  constructor(size: number) {
+    this.size = size;
+  }
 
   batch(skin: Skin): Batch {
     let b = this.batches.get(skin);
@@ -131,22 +141,91 @@ export class Town {
     if (side === "w") d.quad([x - e, y0, z - h], [x - e, y0, z + h], [x - e, y0 + height, z + h], [x - e, y0 + height, z - h], [0, 0, 1, 1], c);
   }
 
-  meshes(): THREE.Mesh[] {
+  /** A flat face that looks along `towards`, whatever the order of its corners is. */
+  face(corners: [V, V, V] | [V, V, V, V], towards: V, color: THREE.Color, skin: Skin = "plain", uv: (p: V) => [number, number] = () => [0, 0]): void {
+    const [a, b, c] = corners;
+    const n = [
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ];
+    const list = n[0]! * towards[0] + n[1]! * towards[1] + n[2]! * towards[2] < 0 ? [...corners].reverse() : corners;
+    const batch = this.batch(skin);
+    for (let i = 1; i + 1 < list.length; i++) batch.tri(list[0]!, list[i]!, list[i + 1]!, uv(list[0]!), uv(list[i]!), uv(list[i + 1]!), color);
+  }
+
+  /** Puts a small model in the city. `parts` are its shapes with their colours; `tint` replaces the colour "". */
+  add(parts: readonly ModelPart[], at: THREE.Matrix4, tint?: THREE.Color): void {
+    const batch = this.batch("plain");
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (const { points, color } of parts) {
+      const paint = color ?? tint ?? WHITE;
+      for (let i = 0; i < points.length; i += 9) {
+        a.fromArray(points, i).applyMatrix4(at);
+        b.fromArray(points, i + 3).applyMatrix4(at);
+        c.fromArray(points, i + 6).applyMatrix4(at);
+        batch.tri([a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z], [0, 0], [0, 0], [0, 0], paint);
+      }
+    }
+  }
+
+  /**
+   * Cut into parts of one block each, so only the blocks in the view are drawn, the near ones first.
+   * `userData.x` and `userData.z` are the middle of the block.
+   */
+  meshes(name: string, material: THREE.Material): THREE.Mesh[] {
+    const last = Math.ceil(this.size / CHUNK_M);
+    const cell = (v: number) => Math.min(last, Math.max(-1, Math.floor(v / CHUNK_M)));
+    const parts = new Map<string, { batch: Batch; layer: number; from: number }[]>();
+    for (const [skin, batch] of this.batches) {
+      const layer = SKINS.indexOf(skin);
+      for (let i = 0; i < batch.pos.length; i += 9) {
+        const x = (batch.pos[i]! + batch.pos[i + 3]! + batch.pos[i + 6]!) / 3;
+        const z = (batch.pos[i + 2]! + batch.pos[i + 5]! + batch.pos[i + 8]!) / 3;
+        const key = `${cell(x)}_${cell(z)}`;
+        let list = parts.get(key);
+        if (!list) parts.set(key, (list = []));
+        list.push({ batch, layer, from: i / 3 });
+      }
+    }
     const out: THREE.Mesh[] = [];
-    for (const [skin, b] of this.batches) {
-      if (!b.pos.length) continue;
-      const map = skin === "plain" ? null : texture(skin);
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        map,
-        roughness: skin === "glass" ? 0.2 : skin === "metal" ? 0.5 : 0.85,
-        metalness: skin === "glass" ? 0.3 : 0,
-        side: skin === "metal" ? THREE.DoubleSide : THREE.FrontSide,
-      });
-      const m = new THREE.Mesh(b.geometry(), mat);
-      m.name = `town-${skin}`;
-      m.castShadow = skin !== "grass" && skin !== "plaza" && skin !== "sidewalk";
+    for (const [key, list] of parts) {
+      const n = list.length * 3;
+      const pos = new Float32Array(n * 3);
+      const nor = new Int8Array(n * 4);
+      const uv = new Float32Array(n * 2);
+      const col = new Uint16Array(n * 4);
+      const layers = new Uint8Array(n * 4);
+      let v = 0;
+      for (const { batch, layer, from } of list) {
+        for (let k = from; k < from + 3; k++, v++) {
+          for (let j = 0; j < 3; j++) {
+            pos[v * 3 + j] = batch.pos[k * 3 + j]!;
+            nor[v * 4 + j] = Math.round(batch.nor[k * 3 + j]! * 127);
+            col[v * 4 + j] = Math.round(Math.min(1, batch.col[k * 3 + j]!) * 65535);
+          }
+          uv[v * 2] = batch.uv[k * 2]!;
+          uv[v * 2 + 1] = batch.uv[k * 2 + 1]!;
+          layers[v * 4] = layer;
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      // Four values each for the small types: the graphics chip reads them in steps of four bytes.
+      const small = (array: THREE.TypedArray, size: number, normalized: boolean) =>
+        new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(array, 4), size, 0, normalized);
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setAttribute("normal", small(nor, 3, true));
+      g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      g.setAttribute("color", small(col, 3, true));
+      g.setAttribute("layer", small(layers, 1, true)); // a part of 255: whole numbers would be converted by iPhones
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, material);
+      m.name = `${name}-${key}`;
+      const [i, j] = key.split("_").map(Number) as [number, number];
+      m.userData = { x: (i + 0.5) * CHUNK_M, z: (j + 0.5) * CHUNK_M };
+      m.castShadow = true; // the flat ground has no back side, so it does not get into the shadow map
       m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
       out.push(m);
     }
     return out;
@@ -240,7 +319,7 @@ function slab(t: Town, id: number, k: number, x0: number, z0: number, x1: number
   const roofY = LAWN_TOP + shop + floors * FLOOR_M;
   t.walls("aptWall", x0, z0, x1, z1, LAWN_TOP + shop, roofY, tint, 4, FLOOR_M);
   t.box("plain", x0 - 0.3, z0 - 0.3, x1 + 0.3, z1 + 0.3, LAWN_TOP + shop - 0.1, LAWN_TOP + shop + 0.35, t.color(TRIM), 4);
-  t.box("plain", x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, roofY, roofY + 0.9, t.color("#d4cdc0"), 4);
+  t.box("plain", x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, roofY - 0.35, roofY + 0.9, t.color("#d4cdc0"), 4);
   t.top("roofFlat", x0 + 0.2, z0 + 0.2, x1 - 0.2, z1 - 0.2, roofY + 0.2, t.color("#ffffff"), 6);
   const units = 2 + Math.floor(hash(id, k, 32) * 3);
   for (let i = 0; i < units; i++) {
@@ -327,7 +406,11 @@ function depot(t: Town, store: CityPlan["stores"][number], size: number): void {
     west ? ["e", [x1, z1], [x1, z0]] : ["w", [x0, z0], [x0, z1]],
     north ? ["s", [x0, z1], [x1, z1]] : ["n", [x1, z0], [x0, z0]],
   ];
-  for (const [, a, c] of back) t.wall("metal", a, c, SIDEWALK_TOP, eave, white, 4, eave);
+  // Seen from both sides, and there is one material for the whole city: a wall for each side.
+  for (const [, a, c] of back) {
+    t.wall("metal", a, c, SIDEWALK_TOP, eave, white, 4, eave);
+    t.wall("metal", c, a, SIDEWALK_TOP, eave, white, 4, eave);
+  }
   for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, west ? z0 : z1], [west ? x0 : x1, (z0 + z1) / 2]]) {
     t.box("plain", x - 0.35, z - 0.35, x + 0.35, z + 0.35, SIDEWALK_TOP, eave, t.color("#d7d7d7"), 4);
   }
@@ -337,6 +420,9 @@ function depot(t: Town, store: CityPlan["stores"][number], size: number): void {
   const o = 0.8;
   roof.quad([x1 + o, eave, z1 + o], [x1 + o, eave, z0 - o], [xm, top, z0 - o], [xm, top, z1 + o], [0, 0, (z1 - z0) / 4, 6], team);
   roof.quad([x0 - o, eave, z0 - o], [x0 - o, eave, z1 + o], [xm, top, z1 + o], [xm, top, z0 - o], [0, 0, (z1 - z0) / 4, 6], team);
+  const inner = team.clone().multiplyScalar(0.8);
+  roof.quad([x1 + o, eave, z0 - o], [x1 + o, eave, z1 + o], [xm, top, z1 + o], [xm, top, z0 - o], [0, 0, (z1 - z0) / 4, 6], inner);
+  roof.quad([x0 - o, eave, z1 + o], [x0 - o, eave, z0 - o], [xm, top, z0 - o], [xm, top, z1 + o], [0, 0, (z1 - z0) / 4, 6], inner);
   t.box("plain", x0 - o, z0 - o, x1 + o, z0 - o + 0.3, eave - 0.6, eave, white, 4);
   t.box("plain", x0 - o, z1 + o - 0.3, x1 + o, z1 + o, eave - 0.6, eave, white, 4);
 }
@@ -370,7 +456,7 @@ function ground(t: Town, plan: CityPlan): void {
 }
 
 export function buildTown(plan: CityPlan): Town {
-  const t = new Town();
+  const t = new Town(plan.world.size_m);
   ground(t, plan);
   for (const b of plan.buildings) {
     const xs = b.footprint.map((p) => p[0]);

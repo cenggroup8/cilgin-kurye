@@ -7,8 +7,8 @@
  * on the phone, which run the same stages with the same scene, get the same ground.
  *
  * All sizes are TAHMİN, see constants.ts:
- * - puddle: with a lane, a rectangle of one lane wide (`graph.laneWidth`) and PUDDLE_LENGTH_M long
- *   in the middle of that lane; without a lane, the road itself (PUDDLE_ROAD_WIDTH_M) across.
+ * - puddle: with a lane, a rectangle PUDDLE_LANE_WIDTH_M wide and PUDDLE_LENGTH_M long around that lane,
+ *   moved in when it would lie on the sidewalk (obstacles.ts); without a lane, the road itself (PUDDLE_ROAD_WIDTH_M) across.
  *   grip = min(base, params.gripPuddle): a puddle never gives more grip than the road.
  * - accident: a circle of ACCIDENT_SLOW_RADIUS_M around the centre of the accident (the same
  *   centre as its solid shape), for all lanes and both directions; speed limit
@@ -25,7 +25,7 @@
  * Without a graph (`world.graph` null) the obstacles have no effect and nothing is thrown; the
  * earthquake does not need the graph. Without a scene (the old three argument call) only `base`.
  */
-import { ACCIDENT_SLOW_RADIUS_M, PUDDLE_LENGTH_M, PUDDLE_ROAD_WIDTH_M } from './constants.ts';
+import { ACCIDENT_SLOW_RADIUS_M, PUDDLE_LANE_WIDTH_M, PUDDLE_LENGTH_M, PUDDLE_ROAD_WIDTH_M } from './constants.ts';
 import { obstacleSites, type ObstacleSite } from './obstacles.ts';
 import { normalRoad, type PhysicsWorld, type SurfaceProvider } from '../world.ts';
 
@@ -56,7 +56,7 @@ export function colliderSurface(world: PhysicsWorld, base: SurfaceProvider = nor
     if (graph) {
       for (const site of obstacleSites(scene.obstacles, graph)) {
         if (site.type === 'puddle') {
-          const width = site.wholeRoad ? PUDDLE_ROAD_WIDTH_M : graph.laneWidth;
+          const width = site.wholeRoad ? PUDDLE_ROAD_WIDTH_M : PUDDLE_LANE_WIDTH_M;
           if (inRectangle(x, y, site, site.length ?? PUDDLE_LENGTH_M, width)) grip = Math.min(grip, params.gripPuddle);
         } else if (site.type === 'accident') {
           if (Math.hypot(x - site.x, y - site.y) <= ACCIDENT_SLOW_RADIUS_M) {

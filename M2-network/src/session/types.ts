@@ -9,6 +9,8 @@ export interface Session {
   playerKey?: string;
   /** Players only: 0 to 7. */
   playerNo?: number;
+  /** Players only: the team M1 accepted. Without it the number may be a bot's (M2-2 checks it). */
+  team?: number;
   name?: string;
   /** Last order number seen from this link (M2-2 checks it). */
   lastSeq: number;
@@ -27,8 +29,8 @@ export interface Session {
 export interface PlayerEvents {
   /** The phone chose a team in the lobby. */
   join(e: { playerKey: string; playerNo: number; name: string; team: number }): void;
-  /** The link of a player was lost. */
-  lost(e: { playerKey: string; playerNo: number }): void;
+  /** The link of a player was lost. `left`: the player pressed "leave". */
+  lost(e: { playerKey: string; playerNo: number; left?: true }): void;
   /** A lost player came back with the same key. */
   returned(e: { playerKey: string; playerNo: number }): void;
 }

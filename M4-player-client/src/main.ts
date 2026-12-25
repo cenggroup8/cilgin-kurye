@@ -6,6 +6,7 @@ import './game.css';
 import { mountGame } from './game.ts';
 import { lockPageGestures } from './page-gestures.ts';
 import { readGameState, teamId } from './game-state.ts';
+import { qualityChoice } from './scene/quality.ts';
 import { browserStore, NetClient } from './net/index.ts';
 import { createCountdownView, type CountdownView } from './screens/countdown-view.ts';
 import { createEndView, type EndView } from './screens/end-view.ts';
@@ -14,6 +15,7 @@ import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
 import { bindMenu } from './screens/menu.ts';
+import { bindQualityOptions } from './screens/quality-options.ts';
 import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
@@ -26,7 +28,20 @@ const replay = replayMode !== null;
 const presentation = replayMode === 'presentation';
 const app = document.querySelector<HTMLElement>('#app')!;
 const soundButton = document.querySelector<HTMLButtonElement>('#game-sound')!;
-const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, { replay, presentation });
+const quality = qualityChoice(storage.getItem('ck.quality'));
+const showQuality = bindQualityOptions(document.querySelector<HTMLElement>('#quality-options')!, (choice) => {
+  storage.setItem('ck.quality', choice);
+  game.setQuality(choice);
+});
+showQuality(quality, quality === 'auto' ? 'medium' : quality);
+const showFps = document.querySelector<HTMLInputElement>('#show-fps')!;
+showFps.checked = storage.getItem('ck.fps') === '1';
+const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, { replay, presentation, quality, onQuality: showQuality });
+game.showFps(showFps.checked);
+showFps.addEventListener('change', () => {
+  storage.setItem('ck.fps', showFps.checked ? '1' : '0');
+  game.showFps(showFps.checked);
+});
 const status = document.querySelector<HTMLElement>('#phone-status')!;
 const actions = document.querySelector<HTMLElement>('#session-actions')!;
 const fullscreenButton = document.querySelector<HTMLButtonElement>('#fullscreen')!;
@@ -82,7 +97,7 @@ screens.subscribe((screen, previous) => {
   closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;
-    case 'lobby': lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
+    case 'lobby': game.prepare(); lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
     case 'countdown': countdown = createCountdownView(app); break;
     case 'game': game.show(); break;
     case 'end':
@@ -130,7 +145,7 @@ client.subscribe((event) => {
       const frame = readGameState(event.update.state, player.player, team);
       if (!frame) break;
       screens.onPhase(team === null ? 'lobby' : frame.phase);
-      lobby?.update(frame.teamCounts, team);
+      lobby?.update(frame.teamCounts, team, frame.teamSize);
       countdown?.update(frame.countdown);
       end?.update(frame.hud.scores, frame.winners, team);
       if (screens.sceneWanted) game.update(frame, player.player, event.update.seq);
@@ -142,7 +157,7 @@ client.subscribe((event) => {
 leaveButton.addEventListener('click', () => {
   storage.setItem('ck.left', '1');
   screens.onSessionLost();
-  client.close();
+  client.leave();
 });
 
 addEventListener('online', () => client.wake());

@@ -30,6 +30,36 @@ describe("lobby", () => {
     expect(m.join("x", 0, "X", 4)).toEqual({ ok: false, error: "bad_team" });
   });
 
+  it("a game for 4: one place in a team, and one bot for each empty team", () => {
+    const m = new Match(SHORT);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    expect(m.join("a", 0, "A", 0)).toEqual({ ok: true });
+    expect(m.join("b", 1, "B", 0)).toEqual({ ok: false, error: "team_full" });
+    expect(m.join("b", 1, "B", 2)).toEqual({ ok: true });
+    m.start(8);
+    expect(m.roster.map((p) => [p.team, p.human]).sort()).toEqual([[0, true], [1, false], [2, true], [3, false]]);
+    // It stays for the next game, and with 2 places the bots fill up to 8.
+    expect(m.setPerTeam(2)).toEqual({ ok: false, error: "not_in_lobby" });
+    m.reset();
+    expect(m.perTeam).toBe(1);
+    expect(m.setPerTeam(2)).toEqual({ ok: true });
+    expect(m.join("c", 2, "C", 0)).toEqual({ ok: true });
+    m.start(8);
+    expect(m.roster).toHaveLength(8);
+    for (let t = 0; t < 4; t++) expect(m.roster.filter((p) => p.team === t)).toHaveLength(2);
+  });
+
+  it("a team with two people keeps the game at 8: nobody is thrown out", () => {
+    const m = new Match(SHORT);
+    m.join("a", 0, "A", 0);
+    m.join("b", 1, "B", 0);
+    expect(m.setPerTeam(1)).toEqual({ ok: false, error: "team_too_big" });
+    expect(m.perTeam).toBe(2);
+    m.join("b", 1, "B", 1);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    for (const bad of [0, 3, 1.5, Number.NaN]) expect(m.setPerTeam(bad)).toEqual({ ok: false, error: "bad_team_size" });
+  });
+
   it("a player can change team while there is room", () => {
     const m = new Match(SHORT);
     m.join("a", 0, "A", 0);
@@ -190,6 +220,50 @@ describe("pause", () => {
   });
 });
 
+describe("a player that is not here in the lobby", () => {
+  function five(): Match {
+    const m = new Match(SHORT);
+    ["a", "b", "c", "d"].forEach((k, i) => m.join(k, i, k, i));
+    m.join("e", 4, "e", 0);
+    return m;
+  }
+  const gone = { type: "player_removed", playerNo: 4, playerKey: "e", name: "e" };
+
+  it("pressed leave: the place is free in the same tick, and the game can go to 4", () => {
+    const m = five();
+    expect(m.setPerTeam(1)).toEqual({ ok: false, error: "team_too_big" });
+    m.lost("e", true);
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+  });
+
+  it("pressed leave in a game: the place stays, like a lost link", () => {
+    const m = started();
+    run(m, 4);
+    m.lost("human-a", true);
+    run(m, 1);
+    expect(m.roster[0]).toMatchObject({ connected: false, botControlled: false });
+  });
+
+  it("only lost the link: going to 4 frees that place at once, but not one that is needed by nobody", () => {
+    const m = five();
+    m.lost("e");
+    m.lost("d");
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("a new player gets the place of one that is away in a full team, but not of one that comes back now", () => {
+    const m = five();
+    m.lost("e");
+    expect(m.join("f", 5, "f", 0, new Set(["e"]))).toEqual({ ok: false, error: "team_full" });
+    expect(m.join("f", 5, "f", 0)).toEqual({ ok: true });
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.roster.filter((p) => p.team === 0).map((p) => p.playerKey)).toEqual(["a", "f"]);
+  });
+});
+
 describe("lost players", () => {
   it("back before 30 s: the player rides on, no bot took over", () => {
     const m = started();
@@ -213,6 +287,72 @@ describe("lost players", () => {
     m.returned("human-a");
     expect(run(m, 1)).toContainEqual({ type: "player_back", playerNo: 0, fromBot: true });
     expect(m.roster[0]).toMatchObject({ connected: true, botControlled: false, playerNo: 0, team: 0 });
+  });
+
+  it("in the lobby the place becomes free after the wait, so another phone can have it", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 1);
+    m.join("human-b", 1, "Berk", 1);
+    m.lost("human-a");
+    expect(run(m, 4)).toEqual([]);
+    expect(m.roster).toHaveLength(2);
+    expect(run(m, 1)).toEqual([{ type: "player_removed", playerNo: 0, playerKey: "human-a", name: "Ayşe" }]);
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["human-b"]);
+    expect(m.join("human-c", 0, "Can", 1)).toEqual({ ok: true });
+  });
+
+  it("back in the lobby before the wait is over: the place and the team stay", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 1);
+    m.lost("human-a");
+    run(m, 4);
+    m.returned("human-a");
+    run(m, 50);
+    expect(m.roster).toMatchObject([{ playerKey: "human-a", team: 1, connected: true }]);
+  });
+
+  it("reset frees the places of the players that are away", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.join("human-b", 1, "Berk", 1);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-b");
+    run(m, 2);
+    expect(m.roster).toHaveLength(2); // in the game the place is kept
+    m.reset();
+    expect(run(m, 1)).toContainEqual({ type: "player_removed", playerNo: 1, playerKey: "human-b", name: "Berk" });
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["human-a"]);
+  });
+
+  it("a player that comes back in the tick of the reset keeps the place", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-a");
+    run(m, 1);
+    m.reset(); // step 2 of the tick
+    m.returned("human-a"); // step 3
+    run(m, 50);
+    expect(m.roster).toMatchObject([{ playerKey: "human-a", connected: true, lostTicks: null }]);
+  });
+
+  it("reset and start in one tick: the player that is away is in the new game", () => {
+    const m = new Match(SHORT);
+    m.join("human-a", 0, "Ayşe", 0);
+    m.join("human-b", 1, "Berk", 1);
+    m.start(0);
+    run(m, 3);
+    m.lost("human-b");
+    run(m, 1);
+    m.reset();
+    m.start(0);
+    run(m, 2);
+    expect(m.roster).toHaveLength(2);
+    m.returned("human-b");
+    run(m, 1);
+    expect(m.roster[1]).toMatchObject({ connected: true, botControlled: false });
   });
 
   it("an unknown key coming back changes nothing", () => {

@@ -59,11 +59,16 @@ export const BOARD_SAMPLE = {
   accel: "board.accel_g",
 } as const;
 
+/** The last sample time is this far ahead of the clock only when the clock was set back (ms). */
+const CLOCK_SET_BACK_MS = 1000;
+
 export class BoardFeed {
   private readonly now: () => number;
   private readonly everyMs: number;
   private readonly onError: (err: unknown, where: string) => void;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Time of the newest sensor sample (ms), null before the first one. */
+  private lastSampleAt: number | null = null;
 
   constructor(
     private readonly sink: BoardSink,
@@ -105,15 +110,26 @@ export class BoardFeed {
   /**
    * `N {hz, a}`: the samples were measured one after the other at `hz`, the last one
    * just now, so each gets its own time `1000 / hz` ms before the next one.
+   *
+   * Messages that waited in the network come together. Their samples would then go back in
+   * time over the ones before, so they are spread between the last sample and now instead,
+   * at least 1 ms apart: the admin graph keeps only one sample per time.
    */
   sensor(e: { hz: number; a: readonly number[] }): void {
     if (!(e.hz > 0) || e.a.length === 0) return;
     const now = this.now();
-    const step = 1000 / e.hz;
     const last = e.a.length - 1;
+    const before = this.lastSampleAt;
+    let step = 1000 / e.hz;
+    let end = now;
+    if (before !== null && before - now < CLOCK_SET_BACK_MS && Math.round(now - last * step) <= before) {
+      step = Math.max(1, (now - before) / e.a.length);
+      end = Math.max(now, before + e.a.length * step);
+    }
+    this.lastSampleAt = Math.round(end);
     const samples: BoardSample[] = [];
     e.a.forEach((value, i) => {
-      if (Number.isFinite(value)) samples.push({ name: BOARD_SAMPLE.accel, time: Math.round(now - (last - i) * step), value });
+      if (Number.isFinite(value)) samples.push({ name: BOARD_SAMPLE.accel, time: Math.round(end - (last - i) * step), value });
     });
     if (samples.length > 0) this.sink.board({ samples });
   }

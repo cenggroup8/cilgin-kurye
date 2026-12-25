@@ -62,7 +62,7 @@ test("checkJoinForm lists every error", () => {
 });
 
 test("every refusal of M2 has a text", () => {
-  for (const reason of ["bad_code", "full", "bad_hello"] as const) {
+  for (const reason of ["bad_code", "too_many_codes", "full", "bad_hello"] as const) {
     assert.ok(refusalText(reason).length > 0, reason);
   }
 });

@@ -12,6 +12,7 @@ export const TEXT = {
   },
   refusal: {
     bad_code: "Oyun kodu yanlış. Ekrandaki numarayı kontrol et.",
+    too_many_codes: "Çok fazla yanlış kod girildi. Bir dakika bekleyip tekrar dene.",
     full: "Oyun dolu.",
     bad_hello: "Katılınamadı. Sayfayı yenileyip tekrar dene.",
   },
@@ -19,6 +20,7 @@ export const TEXT = {
     title: "Takımını seç",
     waiting: "Oyunun başlaması bekleniyor…",
     full: "Dolu",
+    allFull: "Bütün takımlar dolu. Yer açılınca takım seçebilirsin.",
     yours: "Senin takımın",
   },
   countdown: {
@@ -49,8 +51,10 @@ export const TEXT = {
     findMeWait: (seconds: number) => `Beni bul ${seconds} sn`,
     rotateWarning: "Telefonu yan çevir",
     // The arrow points to the store while the player has no package, and to the delivery point with one.
-    compassPackage: "Mağaza",
-    compassDelivery: "Teslimat noktası",
+    compassPackage: "Mağazaya git",
+    compassDelivery: "Teslimat noktasına git",
+    // At the store while the queue of the team is empty; 0 s = no package comes before the end.
+    packageWait: (seconds: number) => seconds > 0 ? `Şu anda paket yok, ${seconds} saniye bekle` : "Bu oyunda başka paket gelmeyecek",
     packageYes: "Paket sende",
     packageNo: "Paket yok",
     yourTeam: "Takımın",

@@ -14,8 +14,8 @@ export interface LobbyViewOptions {
 }
 
 export interface LobbyView {
-  /** Call it on every new state. `myTeam` is null until the player has picked one. */
-  update(counts: TeamCounts, myTeam: TeamId | null): void;
+  /** Call it on every new state. `myTeam` is null until the player has picked one; `places`: places in a team. */
+  update(counts: TeamCounts, myTeam: TeamId | null, places?: number): void;
   destroy(): void;
 }
 
@@ -72,9 +72,11 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
   render();
 
   return {
-    update(counts, myTeam) {
-      slots = teamSlots(counts, myTeam);
+    update(counts, myTeam, places) {
+      slots = teamSlots(counts, myTeam, places);
       render();
+      const text = myTeam === null && slots.every((slot) => slot.full) ? TEXT.lobby.allFull : TEXT.lobby.waiting;
+      if (waiting.textContent !== text) waiting.textContent = text;
     },
     destroy() {
       screen.remove();

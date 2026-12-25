@@ -34,13 +34,13 @@ function cleanCount(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-/** One slot for each of the four teams. A missing or wrong count is read as 0. */
-export function teamSlots(counts: TeamCounts, myTeam: TeamId | null): TeamSlot[] {
+/** One slot for each of the four teams, with `places` places in a team (the admin chooses 1 or 2). A missing or wrong count is read as 0. */
+export function teamSlots(counts: TeamCounts, myTeam: TeamId | null, places = MAX_PLAYERS_PER_TEAM): TeamSlot[] {
   return TEAMS.map(({ id, name, color }) => {
     const count = cleanCount(counts[id]);
     const mine = myTeam === id;
-    const full = count >= MAX_PLAYERS_PER_TEAM;
-    let label = `${name} · ${Math.min(count, MAX_PLAYERS_PER_TEAM)}/${MAX_PLAYERS_PER_TEAM}`;
+    const full = count >= places;
+    let label = `${name} · ${Math.min(count, places)}/${places}`;
     if (mine) label += ` · ${TEXT.lobby.yours}`;
     else if (full) label += ` · ${TEXT.lobby.full}`;
     return { team: id, name, color, count, full, mine, selectable: !mine && !full, label };

@@ -90,9 +90,30 @@ test('returns a finished match to the lobby and can start again', { timeout: 250
   assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
 });
 
-async function setup(t: TestContext, waitForFirstState = false) {
+test('a wrong PIN locks the page without retries, the right one opens it', { timeout: 5000 }, async (t) => {
+  const { connection, fixture } = await setup(t, false, 'K7PM42XR');
+  const updates: AdminUpdate[] = [];
+  connection.subscribe((event) => updates.push(event));
+  const locked = () => next(connection, (e) => e.t === 'connection' && e.status === 'locked');
+  connection.start();
+  await locked();
+  connection.start(); // locked: nothing happens before a new PIN
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: false, error: 'not_connected' });
+  connection.unlock('AAAAAAAA');
+  await locked();
+  assert.deepEqual(updates.flatMap((e) => e.t === 'connection' ? [e.status] : []), ['connecting', 'locked', 'connecting', 'locked']);
+
+  await next(connection, (e) => e.t === 'connection' && e.status === 'connected', () => connection.unlock('K7PM42XR'));
+  assert.deepEqual(await connection.command({ name: 'start' }), { ok: true });
+  // The page sends the PIN again by itself after a drop.
+  await next(connection, (e) => e.t === 'connection' && e.status === 'reconnecting', () => fixture.drop());
+  await next(connection, (e) => e.t === 'snapshot');
+  assert.equal(updates.some((e) => e.t === 'event'), false);
+});
+
+async function setup(t: TestContext, waitForFirstState = false, pin?: string) {
   const server = createServer();
-  const fixture = attachAdminFixture(server, waitForFirstState);
+  const fixture = attachAdminFixture(server, waitForFirstState, pin);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();

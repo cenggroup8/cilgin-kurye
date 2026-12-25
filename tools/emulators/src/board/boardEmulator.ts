@@ -365,7 +365,8 @@ export class BoardEmulator {
         return;
       }
       this.stats.vibrates++;
-      this.motor = { ...cmd, start: this.msg.now(), eventSent: false };
+      if (cmd.duty <= 0 || cmd.ms <= 0) this.stopMotors();
+      else this.motor = { ...cmd, start: this.msg.now(), eventSent: false };
       this.events.vibrate?.(cmd);
     }
   }
@@ -391,6 +392,13 @@ export class BoardEmulator {
       }
     }
     if (t >= m.ms) this.motor = undefined;
+  }
+
+  /** A vibrate command without strength or time: the shaking ends now, and there is no event. */
+  private stopMotors(): void {
+    this.motor = undefined;
+    const now = this.msg.now();
+    for (const s of this.shakes) if (s.until !== undefined) s.until = Math.min(s.until, now);
   }
 
   private peakForMag(mag: number): number {

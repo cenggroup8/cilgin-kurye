@@ -1,7 +1,7 @@
 import { encode } from '@msgpack/msgpack';
 import { decodeAdminMessage, type AdminCommand, type AdminMessage, type ChangeMark, type CommandResult } from './protocol.ts';
 
-export type ConnectionStatus = 'connecting' | 'reconnecting' | 'connected' | 'replaced';
+export type ConnectionStatus = 'connecting' | 'reconnecting' | 'connected' | 'replaced' | 'locked';
 
 export type AdminUpdate =
   | { t: 'connection'; status: ConnectionStatus }
@@ -16,6 +16,7 @@ interface Pending {
 
 export class AdminConnection {
   private readonly url: string;
+  private pin?: string;
   private readonly subscribers = new Set<(event: AdminUpdate) => void>();
   private readonly pending = new Map<number, Pending>();
   private socket?: WebSocket;
@@ -25,8 +26,18 @@ export class AdminConnection {
   private nextId = 1;
   private retryDelay = 750;
 
-  constructor(url: string) {
+  /** `pin`: the PIN of the admin page, when it is known already. */
+  constructor(url: string, pin?: string) {
     this.url = url;
+    this.pin = pin;
+  }
+
+  /** The server refused the PIN (status `locked`): try again with this one. */
+  unlock(pin: string): void {
+    if (this.status !== 'locked') return;
+    this.pin = pin;
+    this.setStatus('connecting');
+    this.start();
   }
 
   subscribe(listener: (event: AdminUpdate) => void): () => void {
@@ -36,7 +47,7 @@ export class AdminConnection {
   }
 
   start(): void {
-    if (this.socket || this.retry !== undefined || this.status === 'replaced') return;
+    if (this.socket || this.retry !== undefined || this.status === 'replaced' || this.status === 'locked') return;
     const socket = new WebSocket(this.url);
     this.socket = socket;
     let requestedAfterState = false;
@@ -44,7 +55,10 @@ export class AdminConnection {
     socket.binaryType = 'arraybuffer';
     this.syncDeadline = setTimeout(() => socket.close(), 5000);
     socket.addEventListener('open', () => {
-      if (socket === this.socket) requestSnapshot();
+      if (socket !== this.socket) return;
+      // The PIN must be the first message; a server without a PIN ignores it.
+      if (this.pin !== undefined) socket.send(encode({ t: 'login', pin: this.pin }));
+      requestSnapshot();
     });
     socket.addEventListener('message', ({ data }) => {
       if (socket !== this.socket) return;
@@ -57,6 +71,7 @@ export class AdminConnection {
         this.setStatus('connected');
       } else if (message.t === 'error') {
         const { ref, reason } = message;
+        if (reason === 'bad_pin') return; // the link closes with 4003 now
         this.emit({ t: 'event', entry: { time: Date.now(), message: ref ? `${ref} · ${reason}` : reason } });
       } else if (this.status === 'connected') {
         if (message.t === 'reply') this.reply(message);
@@ -77,6 +92,11 @@ export class AdminConnection {
       // M2-1 (#58) closes the old tab with this code when a second admin joins.
       if (code === 4001) {
         this.setStatus('replaced');
+        return;
+      }
+      // No or a wrong PIN: trying again would not help, the page asks for it.
+      if (code === 4003) {
+        this.setStatus('locked');
         return;
       }
       this.setStatus('reconnecting');

@@ -99,8 +99,8 @@
 .ck-admin .server-pill::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 .ck-admin .server-pill[data-state="connected"] { border-color: rgba(16, 185, 129, .5); background: rgba(16, 185, 129, .12); color: #a7f3d0; }
 .ck-admin .server-pill[data-state="connected"]::before { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); animation: ck-pulse 2.4s ease-in-out infinite; }
-.ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"]) { border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .12); color: var(--red-ink); }
-.ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"])::before { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"], [data-state="locked"]) { border-color: rgba(239, 68, 68, .55); background: rgba(239, 68, 68, .12); color: var(--red-ink); }
+.ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"], [data-state="locked"])::before { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 @keyframes ck-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 
 .ck-admin .match-controls { display: flex; flex-wrap: wrap; gap: var(--s2); }
@@ -108,6 +108,11 @@
   display: block; width: min(100%, 224px); height: auto; aspect-ratio: 1;
   margin: var(--s3) auto; padding: 6px; border-radius: var(--r-s); background: white;
 }
+.ck-admin .team-size { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: var(--s2); }
+.ck-admin .team-size[hidden] { display: none; }
+.ck-admin .team-size button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; opacity: 1; }
+.ck-admin .team-size p { grid-column: 1 / -1; margin: 0; }
+.ck-admin .team-size p:empty { display: none; }
 .ck-admin .lobby-join img[hidden] { display: none; }
 .ck-admin .lobby-count { margin: var(--s2) 0; font-weight: 700; font-size: .92rem; color: var(--ink); }
 .ck-admin .lobby-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -561,6 +566,8 @@
 .ck-admin dialog.confirm::backdrop { background: rgba(4, 7, 16, .72); backdrop-filter: blur(3px); }
 .ck-admin dialog.confirm h2 { font-size: 1.15rem; }
 .ck-admin dialog.confirm p { color: var(--ink-2); margin: var(--s3) 0 var(--s5); }
+.ck-admin .pin-form { display: flex; gap: var(--s2); }
+.ck-admin .pin-form input { flex: 1; min-width: 0; letter-spacing: .12em; text-transform: uppercase; }
 .ck-admin .confirm-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
 @keyframes ck-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 
@@ -650,3 +657,6 @@
 .ck-admin .net-preset-rows > div { display: grid; gap: var(--s2); }
 .ck-admin .net-preset-group { font-size: .78rem; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-3); }
 .ck-admin .net-fps { min-width: 7rem; }
+
+/* On/off button of the board's hit sensor: green while hits count. */
+.ck-admin [data-hit-sensor][aria-pressed="true"] { border-color: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, .45); }

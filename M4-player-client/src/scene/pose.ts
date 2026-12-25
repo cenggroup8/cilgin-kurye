@@ -3,7 +3,7 @@ export const TEAM_COLORS = ["#3d7bff", "#2fbf71", "#9b5cff", "#f2c230"] as const
 export const PLAYER_TONES = [
   ["#50a0ff", "#003cdc"],
   ["#5aff5a", "#009628"],
-  ["#c86eff", "#6e00c8"],
+  ["#e65cff", "#b80fee"],
   ["#ffe650", "#d28c00"],
 ] as const;
 

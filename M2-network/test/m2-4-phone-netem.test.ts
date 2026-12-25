@@ -118,6 +118,7 @@ describe("delay", () => {
 
   it("a player that comes back on a new link keeps the delay of its number", async () => {
     const first = await phone("a");
+    server.answerJoin({ playerKey: "a", ok: true, team: 0 }); // with a team the place is kept
     server.setParam("net.0.up.delay_ms", DELAY);
     first.close();
     await waitFor(() => (server.registry.playerConns().length === 0 ? true : undefined));

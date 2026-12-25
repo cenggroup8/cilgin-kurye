@@ -2,13 +2,12 @@ import * as THREE from "three";
 
 /**
  * Where the arrow of the compass points to, drawn in the city: a ring on the ground that blinks and
- * sends out a wave. With a package it is
- * the delivery point (amber, `DELIVERY_RADIUS_M` wide, the place where the rider must stop); without, it is the
- * store (the colour of the team, the size of the pick-up area).
+ * sends out a wave, in the colour of the player's team. With a package it is the delivery point
+ * (`DELIVERY_RADIUS_M` wide, the place where the rider must stop); without, it is the store (the size of the
+ * pick-up area).
  */
 export const DELIVERY_RADIUS_M = 4; // TAHMİN: the same as the start value of `game.delivery_radius_m`
 export const STORE_RADIUS_M = 10; // the pick-up radius of the stores in contracts/city_plan.json
-const DELIVERY_COLOR = "#ffc054";
 
 export interface MarkerLook {
   radius: number;
@@ -16,7 +15,7 @@ export interface MarkerLook {
 }
 
 export function markerLook(hasPackage: boolean, teamColor: string): MarkerLook {
-  return hasPackage ? { radius: DELIVERY_RADIUS_M, color: DELIVERY_COLOR } : { radius: STORE_RADIUS_M, color: teamColor };
+  return { radius: hasPackage ? DELIVERY_RADIUS_M : STORE_RADIUS_M, color: teamColor };
 }
 
 /** 0..1 blink: quick on, slower off, twice a second. */

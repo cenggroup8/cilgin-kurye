@@ -16,25 +16,30 @@ const stack = await startCheckedStack({ port: Number(process.env.PORT ?? 0) });
 const { server, inbound } = stack;
 const code = server.gameCode.value;
 
+// M1 runs from the start: it answers the joins, and only then a phone may drive.
+stack.run();
 const good = await joinBots(server.port, code, 6);
 const bad = await BotPhone.join(server.port, "bad-bot", code, { controlHz: 0 });
 // The hand-made bad messages go on an eighth link, a plain socket with its own hello.
 const raw = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
 const rawErrors: string[] = [];
 await new Promise<void>((ok) => raw.once("open", () => ok()));
+let rawJoined = () => {};
+const joined = new Promise<void>((ok) => (rawJoined = ok));
 raw.on("message", (d) => {
   const m = decode(d as Buffer) as { t?: string; reason?: string };
   if (m.t === "error") rawErrors.push(m.reason ?? "?");
+  if (m.t === "joined") rawJoined();
 });
 raw.send(encode({ t: "hello", key: "raw-bot", name: "raw", code }));
-await new Promise((ok) => setTimeout(ok, 100));
+raw.send(encode({ t: "join", team: 3 }));
+await joined;
 const rawNo = server.registry.players().find((p) => p.playerKey === "raw-bot")!.playerNo;
 const otherNo = good[0]!.player;
 // One good control first, so the "old order number" below is really old.
 raw.send(encode({ t: "control", seq: 10_000, throttle: 1, brake: 0, steer: 0 }));
 
 console.log(`M2-2 demo on port ${server.port}: fake M1 at 30 ticks per second, 6 good bots, 2 bad links, ${seconds} s`);
-stack.run();
 
 let findMeSent = 0;
 const findMeTimer = setInterval(() => {

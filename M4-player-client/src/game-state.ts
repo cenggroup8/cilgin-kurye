@@ -1,6 +1,6 @@
 import type { ObstacleType, SceneCar, SceneObstacle, ScenePlayer, SceneQuake } from './scene/types.ts';
 import { toHudFrame, type GameStateGuess, type PlayerGuess } from './screens/hud/hud-source.ts';
-import type { Phase, TeamId } from './screens/placeholder-types.ts';
+import { MAX_PLAYERS_PER_TEAM, type Phase, type TeamId } from './screens/placeholder-types.ts';
 
 interface PhonePlayer extends PlayerGuess {
   connected?: boolean;
@@ -21,6 +21,10 @@ interface PhoneState extends GameStateGuess {
   quake?: { active?: boolean; centerX?: number; centerZ?: number; radius?: number; magnitude?: number } | null;
   /** Physics values of the server (admin parameters) and the speed factor of each player. */
   physics?: Partial<Record<PhysicsField, number>> & { speedFactors?: readonly number[] };
+  /** The admin turned the arrow to the target on (parameter `game.compass`). Missing = off. */
+  compass?: boolean;
+  /** Places in a team (parameter `game.team_size`). Missing = 2. */
+  teamSize?: number;
 }
 
 /** The physics values the phone's prediction must share with the server. */
@@ -79,6 +83,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   for (const p of items(state.players)) {
     const team = teamId(p?.team);
     if (team === null || !numeric(p?.index)) continue;
+    // A player that is away does not count: the server gives that place to the next one who asks.
     if (p.connected !== false && !p.isBot) teamCounts[team]!++;
     const tone = numeric(p.tone) ? p.tone : p.index % 2;
     if (p.index === self) {
@@ -120,6 +125,8 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
     physics: readPhysics(state.physics, self),
+    compass: state.compass === true,
+    teamSize: state.teamSize === 1 ? 1 : MAX_PLAYERS_PER_TEAM,
     winners: winnersOf(state, hud.scores),
   };
 }

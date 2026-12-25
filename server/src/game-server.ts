@@ -6,12 +6,15 @@
 //
 // The modules are separate packages, so they are imported by path. Each module keeps its
 // own fakes for its own tests and demos; here only the parts that are not written yet are
-// stand-ins: the board (I10). M3 runs for real through `M3Adapter` (I3).
+// stand-ins. M3 runs for real through `M3Adapter` (I3); the LED board (I10) is optional (`boardPort`).
 
 import { readFileSync } from "node:fs";
 import { createAdmin } from "./admin.js";
+import { startBoard, type Board } from "./board.js";
 import { M3Adapter, type M3Plan } from "./m3-adapter.js";
 import { GameLog } from "./game-log.js";
+import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
+import type { BoardPort } from "../../M1-game-server/src/hazards/index.js";
 import { GameLoop, type LoopStats } from "../../M1-game-server/src/loop/game-loop.js";
 import { SeededRng } from "../../M1-game-server/src/loop/rng.js";
 import {
@@ -32,12 +35,15 @@ import { attachBroadcast, type BroadcastHub } from "../../M2-network/src/broadca
 import { createInbound } from "../../M2-network/src/codec/inbound.js";
 import { InputQueue } from "../../M2-network/src/queue/inputQueue.js";
 import { DEFAULT_PATHS, startM2Server, type M2Options, type M2Server } from "../../M2-network/src/server.js";
+import { checkVibrate } from "../../M2-network/src/board/checks.js";
 
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
   port?: number;
   /** Address in the QR code. Default: the LAN address. */
   publicHost?: string;
+  /** PIN of the admin page (M2-1). Default: none, every admin page is let in (tests). */
+  adminPin?: string;
   /** Seed of the game's random numbers. Same seed and inputs, same game. */
   seed?: number;
   /** Static file places of M2 (tests point them to a temp folder). */
@@ -47,6 +53,13 @@ export interface GameServerOptions {
   m3?: M3Proxy;
   /** Start the 30 Hz loop. Turn off in tests to call `tick()` by hand. Default true. */
   run?: boolean;
+  /**
+   * Port of the LED board link (I10): `BOARD_PORT` (47100) for the real board, 0 for a free
+   * one (tests), null for no board link. Default null.
+   */
+  boardPort?: number | null;
+  /** Address the board link listens on. Default all addresses. */
+  boardHost?: string;
   /** Folder of the game recordings. Default `M1-game-server/logs`; `false` writes none. */
   logDir?: string | false;
 }
@@ -57,6 +70,10 @@ export interface GameServer {
   readonly match: Match;
   readonly queue: InputQueue;
   readonly hub: BroadcastHub;
+  /** M1-5 admin handler and M1-4 hazards of this server. */
+  readonly admin: ReturnType<typeof createAdmin>;
+  /** The LED board link, or null when it is off. */
+  readonly board: Board | null;
   /** The recording on disk and the event log of the admin (I2). */
   readonly log: GameLog;
   /** How the 30 Hz loop keeps up (ticks, late steps, longest backlog and tick). */
@@ -104,6 +121,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   m2 = await startM2Server({
     port: opts.port ?? 8080,
     publicHost: opts.publicHost,
+    adminPin: opts.adminPin,
     paths: opts.paths,
     events: queue,
     // The M2-4 network emulator of the phone links runs inside M2-1 (net.<p>.<up|down>.*, I8).
@@ -126,7 +144,34 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const log = new GameLog({ seed, dir: opts.logDir, onEvent: (e) => h.event(e.message) });
   const world = createInitialWorld();
   const match = new Match(opts.match);
-  admin = createAdmin(server, h, queue, match, world, (message) => log.add(message));
+  // The board as M1-4 sees it. Whether it is connected comes from the tick input, not from the
+  // live link, so a recording plays back to the same game without a board (`replayGame`).
+  let board: Board | null = null;
+  let boardConnected = false;
+  const quakeBoard: BoardPort = {
+    get connected() {
+      return boardConnected;
+    },
+    vibrate: (cmd) => (board ? board.port.vibrate(cmd) : checkVibrate(cmd) === null),
+  };
+  const hasBoard = opts.boardPort != null;
+  // Before `startBoard`, which waits: from here on phones and panels may already ask for the parameters.
+  const adminParts = createAdmin(
+    server, h, queue, match, world, (message) => log.add(message), quakeBoard,
+    hasBoard ? { sink: (name, value) => board?.sink(name, value) } : null,
+  );
+  admin = adminParts;
+  if (opts.boardPort != null) {
+    board = await startBoard(h, queue, match, {
+      port: opts.boardPort,
+      host: opts.boardHost,
+      plan: cityPlanVersion(opts.paths?.cityPlanFile ?? DEFAULT_PATHS.cityPlanFile),
+      stores: [...adminParts.plan.stores].sort((a, b) => a.team - b.team).map((s) => s.pickup),
+      brightness: paramStart("board.brightness"),
+      maxMa: paramStart("board.max_ma"),
+      netem: server.netem,
+    });
+  }
   const matchStep = new RealMatchStep(match);
   const m3 = opts.m3 ?? new M3Adapter({
     plan: JSON.parse(readFileSync(DEFAULT_PATHS.cityPlanFile, "utf8")) as M3Plan,
@@ -138,6 +183,12 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   const answerJoins: PostTickHook = {
     afterTick(w) {
       for (const a of w.joinAnswers) server.answerJoin(a);
+    },
+  };
+  // A place that M1 freed in the lobby is free in M2 too, in the same tick, so a new phone can have it.
+  const freePlaces: PostTickHook = {
+    afterTick() {
+      for (const e of matchStep.lastEvents) if (e.type === "player_removed") server.registry.release(e.playerKey);
     },
   };
   // The phones predict their own motorcycle with the same M3 rules, so they need the same
@@ -155,7 +206,10 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   };
   const publish: PostTickHook = {
     afterTick(w) {
-      h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics() } });
+      // `compass`: whether the phones show the arrow to the target (admin parameter, off at the start).
+      // `teamSize`: places in a team, for the lobby of the phones.
+      const compass = registry.get("game.compass") === 1;
+      h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics(), compass, teamSize: match.perTeam } });
     },
   };
   // A line in the event log when the loop was more than a few ticks late (I2): none is dropped.
@@ -188,17 +242,25 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     },
   };
   const deps: TickDeps = {
-    admin: admin.step,
+    admin: adminParts.step,
     match: matchStep,
     delivery,
     hazards: admin.hazards.step,
     m3,
-    hooks: [delivery, deliveryMetrics, answerJoins, admin.feed, log.hook(() => matchStep.lastEvents), publish, lagNote],
+    hooks: [delivery, deliveryMetrics, answerJoins, freePlaces, admin.feed, log.hook(() => matchStep.lastEvents), publish, lagNote, ...(board ? [board.hook] : [])],
     // One control per player per tick, oldest first: the phone predicts with the same steps (M4-4).
     controlQueue: new ControlQueue(MAX_PLAYERS),
   };
   // M2's tick input has a few extra fields (player numbers of lost players); M1 ignores them.
-  const takeInput = (): TickInput => queue.take();
+  const useInput = (input: TickInput): TickInput => {
+    boardConnected = input.boardConnected === true;
+    return input;
+  };
+  const takeInput = (): TickInput => {
+    const input: TickInput = queue.take();
+    if (board?.port.connected) input.boardConnected = true;
+    return useInput(input);
+  };
   loop = new GameLoop(world, new SeededRng(seed), deps, takeInput);
   const running = loop;
   if (opts.run !== false) running.start();
@@ -209,15 +271,34 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
     match,
     queue,
     hub: h,
+    admin: adminParts,
+    board,
     log,
     loopStats: () => running.stats,
     tick: () => running.runSync(1),
-    runInput: (input) => running.runSync(1, () => input),
+    runInput: (input) => running.runSync(1, () => useInput(input)),
     async close() {
       running.stop();
+      await board?.close();
       h.close();
       await server.close();
       await log.close();
     },
   };
+}
+
+function paramStart(name: string): number {
+  const p = PARAMS.find((row) => row.name === name);
+  if (!p) throw new Error(`no parameter ${name}`);
+  return p.start;
+}
+
+/** `version` of the city plan; "" when the file has none (the board then does not compare). */
+function cityPlanVersion(file: string): string {
+  try {
+    const v = (JSON.parse(readFileSync(file, "utf8")) as { version?: unknown }).version;
+    return typeof v === "string" ? v : "";
+  } catch {
+    return "";
+  }
 }

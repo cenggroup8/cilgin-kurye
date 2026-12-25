@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundHeight, LAWN_TOP, SIDEWALK_TOP } from "../../src/scene/city.ts";
 import * as THREE from "three";
-import { APPEAR_S, appearScale, ObstacleLayer, placeObstacle } from "../../src/scene/obstacles.ts";
-import { buildBoundary, OUTER_WALL_MARGIN_M } from "../../src/scene/boundary.ts";
+import { APPEAR_S, appearScale, ObstacleLayer, placeObstacle, PUDDLE_LENGTH_M } from "../../src/scene/obstacles.ts";
 import { blink, DELIVERY_RADIUS_M, markerLook, STORE_RADIUS_M, TargetMarker, wave } from "../../src/scene/target-marker.ts";
 import { quakeShake } from "../../src/scene/scene.ts";
 import { advance, blendCar, EXTRAPOLATE_S, lerpHeading, SnapshotBuffer } from "../../src/scene/snapshots.ts";
 import type { CityPlan, SceneCar } from "../../src/scene/types.ts";
+import { fromContractPoint } from "../../src/physics-model/common/coords.ts";
+import { cityWorld, worldObstacles, type WorldPlan } from "../../src/physics-model/physics/index.ts";
 import planJson from "../../assets/city_plan.json" with { type: "json" };
 
 const plan = planJson as unknown as CityPlan;
@@ -90,7 +91,8 @@ test("wheels stay on top: road 0, sidewalk and lawn at their own heights", () =>
   assert.equal(at(100, 50), 0);
   assert.equal(at(50, 8), SIDEWALK_TOP);
   assert.equal(at(18, 18), LAWN_TOP);
-  assert.equal(at(-30, 50), 0);
+  assert.equal(at(-6, 50), 0); // the outer road
+  assert.equal(at(-9, 50), SIDEWALK_TOP); // the sidewalk in front of the fence
 });
 
 test("the puddle knows when the bike is in it, for the splash sound", () => {
@@ -98,11 +100,39 @@ test("the puddle knows when the bike is in it, for the splash sound", () => {
   layer.update([{ id: 1, type: "puddle", segment: 0, lane: 1, pos: 0.5 }]);
   const lane = plan.grid.lane_width_m;
   assert.equal(layer.inPuddle(50, lane / 2), true);
-  assert.equal(layer.inPuddle(53.9, lane / 2), true);
-  assert.equal(layer.inPuddle(55, lane / 2), false);
-  assert.equal(layer.inPuddle(50, -lane / 2), false);
+  assert.equal(layer.inPuddle(50 + PUDDLE_LENGTH_M / 2 - 0.1, lane / 2), true);
+  assert.equal(layer.inPuddle(50 + PUDDLE_LENGTH_M / 2 + 0.1, lane / 2), false);
+  assert.equal(layer.inPuddle(50, -lane), false);
   layer.update([]);
   assert.equal(layer.inPuddle(50, lane / 2), false);
+});
+
+test("the water is drawn exactly where the physics is slippery, in every lane and also when the admin draws it long", () => {
+  const world = cityWorld(plan as unknown as WorldPlan);
+  const layer = new ObstacleLayer(plan);
+  for (const segment of [2, 33]) {
+    for (const lane of [0, 1, 2, 3, 4]) {
+      for (const length of [undefined, 12, 60]) {
+        const puddle = { id: 1, type: "puddle" as const, segment, lane, pos: 0.5, ...(length ? { length } : {}) };
+        layer.update([puddle]);
+        const p = placeObstacle(plan, puddle)!;
+        const scene = { obstacles: worldObstacles(world, [puddle]), quake: null };
+        let wet = 0;
+        for (let along = -35.05; along < 36; along += 1.1) {
+          for (let across = -9.05; across < 9.1; across += 0.317) {
+            const x = p.x + p.ux * along - p.uz * (across - p.side);
+            const z = p.z + p.uz * along + p.ux * (across - p.side);
+            const at = fromContractPoint(x, z);
+            const slippery = world.surfaceAt(at.x, at.y, world.params, scene).grip < world.params.grip;
+            assert.equal(layer.inPuddle(x, z), slippery, `segment ${segment} lane ${lane} length ${length}: ${along}, ${across}`);
+            if (slippery) wet++;
+            if (slippery) assert.ok(Math.abs(across) <= 7.01, "never on the sidewalk");
+          }
+        }
+        assert.ok(wet > 100);
+      }
+    }
+  }
 });
 
 test("an obstacle that appears grows in with a small overshoot; the ones that were there do not", () => {
@@ -151,15 +181,6 @@ test("cars and riders are drawn where they are now: moved on along their heading
   assert.equal(blendCar({ ...car(1, 0), speed: 4 }, { ...car(1, 1), speed: 8 }, 0.5).speed, 6);
 });
 
-test("the outer wall of the physics is drawn: four sides, 10 m outside the 500 m city", () => {
-  const wall = buildBoundary(500);
-  const boxes = wall.children.filter((c) => (c as THREE.Mesh).geometry.type === "BoxGeometry");
-  assert.equal(boxes.length, 8); // four walls and four stripes on top
-  const xs = boxes.map((b) => b.position.x);
-  assert.ok(xs.some((x) => Math.abs(x + OUTER_WALL_MARGIN_M) < 1e-9));
-  assert.ok(xs.some((x) => Math.abs(x - (500 + OUTER_WALL_MARGIN_M)) < 1e-9));
-});
-
 test("a drawn obstacle: a puddle as long as drawn, a row of crashed cars, a long road work zone with a barrier at each end", () => {
   const layer = new ObstacleLayer(plan);
   layer.update([{ id: 1, type: "accident", segment: 0, lane: 1, pos: 0.5 }], 0);
@@ -188,11 +209,11 @@ test("many obstacles at once (an earthquake): the layers hold them all", () => {
   assert.equal(layer.counts.board, 30 * 40);
 });
 
-test("the target marker: amber and 4 m with a package, the team colour and the 10 m of the store without; it blinks and sends out a wave", () => {
+test("the target marker: the team colour, 4 m with a package and the 10 m of the store without; it blinks and sends out a wave", () => {
   const delivery = markerLook(true, "#2f6fdb");
   const store = markerLook(false, "#2f6fdb");
   assert.equal(delivery.radius, DELIVERY_RADIUS_M);
-  assert.equal(delivery.color, "#ffc054");
+  assert.equal(delivery.color, "#2f6fdb"); // the colour of the team, like the store
   assert.equal(store.radius, STORE_RADIUS_M);
   assert.equal(store.color, "#2f6fdb");
   const lows = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(blink);

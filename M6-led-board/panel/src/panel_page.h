@@ -19,6 +19,7 @@ button:disabled{opacity:.4}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.tabs button{padding:14px 4px}
 .list{display:grid;gap:6px}.list button{text-align:left;padding:12px}
 .card{background:#1a212c;border-radius:10px;padding:12px;margin:12px 0}.card div{margin:6px 0;font-size:18px}.card small,.card p{color:#8d99ab;font-size:13px}
+input[type=text],input[type=password]{width:100%;box-sizing:border-box;margin-top:6px;background:#1a212c;color:inherit;border:1px solid #2c3646;border-radius:10px;padding:10px;font:inherit}
 input[type=number]{background:#1a212c;color:inherit;border:1px solid #2c3646;border-radius:10px;padding:8px;font:inherit;min-width:0}
 table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid #222b38}td+td{text-align:right}
 .note{font-size:13px;color:#8d99ab}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px}
@@ -32,6 +33,15 @@ table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px sol
 <button data-mode="serbest">Sakin dolaşım</button>
 <button data-mode="yaris">Teslimat yarışı</button>
 <button data-mode="kapali">Söndür</button></div>
+<h2>Oyun sunucusu</h2>
+<div class="card"><div id="s-state">-</div><small id="s-info"></small></div>
+<button id="srv" style="width:100%">Sunucu modu: kapalı</button>
+<details style="margin-top:8px"><summary class="note">Wi-Fi ve sunucu adresi</summary>
+<input type="text" id="s-ssid" placeholder="Wi-Fi adı (sunucunun bilgisayarı da bu ağda)" autocomplete="off">
+<input type="password" id="s-pass" placeholder="Wi-Fi şifresi" autocomplete="off">
+<input type="text" id="s-host" placeholder="Yedek sunucu adresi (boş olabilir, ör. 192.168.1.20)" autocomplete="off">
+<button id="s-save" style="width:100%;margin-top:8px">Kaydet ve bağlan</button>
+<p class="note">Tahta bu ağa bağlanır ve sunucuyu kendisi bulur. Bulamazsa 5 sn sonra yedek adresi dener. Bu panelin ağı açık kalır.</p></details>
 <h2>Deprem</h2>
 <label>Güç <b id="v-guc">7</b></label><input type="range" id="guc" min="1" max="10" value="7">
 <p style="font-size:13px;color:#8d99ab">Merkez için bölgeye dokun. Üst taraf kuzey: tahtaya güç kaynağı sağında kalacak şekilde bak.</p>
@@ -153,9 +163,22 @@ $('goto').onchange=()=>{if($('goto').value!=='')call('/test?adim='+$('goto').val
 });
 $('guc').oninput=()=>$('v-guc').textContent=$('guc').value;
 $('stopq').onclick=()=>call('/deprem?dur=1');
+$('srv').onclick=()=>call('/sunucu?ac='+($('srv').classList.contains('on')?0:1));
+$('s-save').onclick=()=>call('/sunucu?ssid='+encodeURIComponent($('s-ssid').value)+'&sifre='+encodeURIComponent($('s-pass').value)+'&yedek='+encodeURIComponent($('s-host').value.trim()));
+let srvFilled=false;
+const LINK={araniyor:'Sunucu aranıyor',baglaniyor:'Sunucuya bağlanıyor',bagli:'Sunucuya bağlı'};
+function renderServer(v){
+  $('srv').classList.toggle('on',!!v.on);
+  $('srv').textContent='Sunucu modu: '+(v.on?'açık':'kapalı');
+  const wifi=v.wifi==='ayarlanmadi'?'Wi-Fi ayarlanmadı':v.wifi==='bagli'?'Wi-Fi: '+v.ssid+' ('+v.ip+')':'Wi-Fi: '+v.ssid+' bağlanıyor…';
+  $('s-state').textContent=!v.on?'Kapalı (tahta kendi gösterimini oynatır)':v.wifi!=='bagli'?wifi:LINK[v.bag]+(v.bag==='bagli'&&v.faz>=0?' · '+PHASE[v.faz]:'');
+  $('s-info').textContent=v.on?wifi+(v.yedek?' · yedek '+v.yedek:'')+' · alınan durum '+v.durumSayisi:wifi;
+  if(!srvFilled){srvFilled=true;$('s-ssid').value=v.ssid;$('s-host').value=v.yedek;}
+}
 $('motor').onclick=()=>call('/ayar?motor='+($('motor').classList.contains('on')?0:1));
 $('mtest').onclick=()=>call('/ayar?motorTest='+($('mtest').classList.contains('on')?0:1));
 function render(s){
+  if(s.sunucu) renderServer(s.sunucu);
   const playing=s.oyun&&s.test<0&&s.mod!=='kapali';
   $('g-state').textContent=playing?PHASE[s.faz]+(s.faz===2||s.faz===3?' · '+Math.floor(s.kalan/60)+':'+String(s.kalan%60).padStart(2,'0'):''):'Oyun modu kapalı';
   $('g-score').textContent=playing?'Teslimat (mavi / yeşil / mor / sarı): '+s.oyunPuan.join(' / '):'Başlatmak için bir aşama seç.';

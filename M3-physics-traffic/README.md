@@ -107,6 +107,10 @@ Use `Demo.command m3 --step` or `Demo.bat m3 --step` to present in the terminal.
   of its path and its exit lane has room (`intersections.ts`).
 - The car count moves to the admin value a few cars per tick; new cars never appear near a player;
   stuck cars are removed and added again elsewhere; heavy traffic adds slow cars on its road.
+- Obstacles: a car stops at the near end of road work or an accident, over the whole length the
+  admin drew (`obstacleSize.ts`, the same sizes as the solid shapes in the physics); none appears
+  inside it. A car that is under a new obstacle stays and is taken away. When a road closes, a car
+  on its way to it picks another road, unless it is already too close to stop (6 m/s²).
 - Car hits (`CarHit` from M3-2): below `offroadImpactSpeed` (7 m/s) the car stops for
   `hitStopTime`; above it the car is moved a little in the direction of the hit (0.1 m per m/s,
   at most 1.5 m, over 0.4 s, slowing down) and removed after `offroadTime`. Until then the cars

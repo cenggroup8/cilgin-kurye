@@ -21,6 +21,8 @@ constexpr int LOCKOUT = 350 / PERIOD_MS;      // vuruştan sonra 350 ms bekle: b
 constexpr int LEARN = 2 * HZ;                 // açılışta 2 sn yalnız oda gürültüsü öğrenilir
 constexpr int RETRY = HZ;                     // cevap vermeyen sensörü 1 sn'de bir yeniden dene
 constexpr int FAILS_TO_LOSE = HZ / 20;
+constexpr int STUCK = HZ / 2;                 // değer 0,5 sn hiç oynamadan kaymış durursa: vuruş değil
+constexpr float STUCK_G = 0.15f;              // "oynamıyor" sayılan fark (g)
 constexpr float STANDARD_G = 1.0f;  // güç 5 olan vuruşun tepe değeri; her iki katı +2
 constexpr int FEATURES = 9;
 constexpr int MAX_CAL = 120;
@@ -46,6 +48,8 @@ struct Sensor {
   float mag = 0, gd[3] = {};
   float last[3] = {};  // son üç ham sarsıntı: ortancası tek örneklik sıçramayı atar
   float levelHold = 0;
+  float still[3] = {};  // kaymış değerin sabit kalıp kalmadığı buna göre ölçülür
+  int stillFor = 0;
 };
 
 struct Window {
@@ -306,6 +310,21 @@ void process(const bool fresh[kSensors], const Raw raw[kSensors]) {
     const float x = s.last[0], y = s.last[1], z = s.last[2];
     s.mag = fmaxf(fminf(x, y), fminf(fmaxf(x, y), z));  // ortanca
     s.levelHold = fmaxf(s.levelHold, s.mag);
+    // Değer kaymış ve öyle kalmışsa (tahta eğildi ya da hat bozulup sensörün ayarı değişti) bu bir
+    // vuruş değildir; ortalama da eşik üstünde öğrenilmediği için kendiliğinden düzelmez ve
+    // durmadan vuruş çıkar. Sensör baştan kurulur, ortalama yeniden öğrenilir.
+    const float moved[3] = {s.a[0] - s.still[0], s.a[1] - s.still[1], s.a[2] - s.still[2]};
+    if (s.mag < thr[i] || norm3(moved) > STUCK_G) {
+      memcpy(s.still, s.a, sizeof(s.a));
+      s.stillFor = 0;
+    } else if (++s.stillFor >= STUCK) {
+      s.stillFor = 0;
+      s.mag = 0;
+      s.ok = false;
+      s.retryIn = 1;
+      windowPos = -1;
+      continue;
+    }
     // Sakinken ortalama (yerçekimi, eğim), jiroskop kayması ve oda gürültüsü öğrenilir.
     if (quiet && windowPos < 0 && lockout == 0 && (s.mag < thr[i] || learnLeft > 0)) {
       for (int k = 0; k < 3; k++) {

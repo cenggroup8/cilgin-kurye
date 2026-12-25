@@ -40,9 +40,16 @@ export class ChaseCamera {
   private fov = 60;
   private clock = 0;
   quakeStrength = 0;
+  /** What is further away is in the fog and not drawn, metres. The view from above shows everything. */
+  view = 1600;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.3, 1600);
+  }
+
+  /** The next `follow` starts at its place and does not fly there. */
+  restart(): void {
+    this.placed = false;
   }
 
   follow(target: Follow, dt: number): void {
@@ -74,9 +81,10 @@ export class ChaseCamera {
     this.push.velocity += shift === "up" ? 1.7 : -0.8;
   }
 
-  private setFov(target: number, dt: number): void {
+  private setFov(target: number, dt: number, far = this.view): void {
     this.fov += (target - this.fov) * smoothing(6, dt);
-    if (Math.abs(this.camera.fov - this.fov) > 0.01) {
+    if (Math.abs(this.camera.fov - this.fov) > 0.01 || this.camera.far !== far) {
+      this.camera.far = far;
       this.camera.fov = this.fov;
       this.camera.updateProjectionMatrix();
     }
@@ -97,7 +105,7 @@ export class ChaseCamera {
     this.camera.position.copy(this.base);
     this.look.lerp(new THREE.Vector3(centre.x, 0, centre.z), smoothing(3, dt));
     this.camera.lookAt(this.look);
-    this.setFov(60, dt);
+    this.setFov(60, dt, 1600);
   }
 
   resize(aspect: number): void {

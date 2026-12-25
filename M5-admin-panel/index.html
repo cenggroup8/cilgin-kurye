@@ -79,6 +79,11 @@
             <div class="dash-aside">
               <section class="card lobby-join" id="lobby-join" aria-labelledby="h-lobby-join" hidden>
                 <h2 id="h-lobby-join"><span class="h-icon"><span data-lucide="qr-code"></span></span>Oyuna katıl</h2>
+                <div id="team-size" class="team-size" role="group" aria-label="Oyun kaç kişilik" hidden>
+                  <button type="button" data-places="1" aria-pressed="false" disabled>4 kişilik</button>
+                  <button type="button" data-places="2" aria-pressed="false" disabled>8 kişilik</button>
+                  <p class="muted" role="status"></p>
+                </div>
                 <img width="224" height="224" alt="Oyuna katılım QR kodu" hidden>
                 <p class="muted" role="status"></p>
                 <p id="lobby-count" class="lobby-count"></p>
@@ -98,6 +103,7 @@
                     <button type="button" id="quake-quick" class="quake-button" aria-describedby="quake-quick-preset" disabled>Deprem başlat</button>
                   </div>
                   <p id="quake-quick-feedback" class="quake-detail" role="status"></p>
+                  <div class="quake-controls"><button type="button" data-hit-sensor aria-pressed="false" disabled>Tahta sensörü: kapalı</button></div>
                 </div>
               </section>
               <section class="card entity-card" aria-labelledby="h-entity">
@@ -216,6 +222,7 @@
             <section class="card" aria-labelledby="h-quake-board">
               <h2 id="h-quake-board"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18" /></svg></span>Tahta</h2>
               <p id="quake-board" class="note"></p>
+              <div class="quake-controls"><button type="button" data-hit-sensor aria-pressed="false" disabled>Tahta sensörü: kapalı</button></div>
               <p id="quake-last"></p>
               <div id="quake-trend" class="trend"></div>
               <div id="seismic"></div>

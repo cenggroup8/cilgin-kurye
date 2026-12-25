@@ -36,6 +36,7 @@ const DEFAULTS = {
   myTeam: null,
   hasPackage: false,
   penaltySeconds: 0,
+  packageWaitSeconds: null,
   findMeCooldownTicks: 0,
 };
 
@@ -46,6 +47,7 @@ test("a good state gives the frame of the own player", () => {
     myTeam: 1,
     hasPackage: true,
     penaltySeconds: 2.4,
+    packageWaitSeconds: null,
     findMeCooldownTicks: 45,
   });
 });
@@ -116,4 +118,11 @@ test("an entry that is null in the lists does not break it", () => {
 
 test("the same state gives the same frame", () => {
   assert.deepEqual(toHudFrame(FULL, 3), toHudFrame(FULL, 3));
+});
+
+test("the seconds until the next package: only while the player waits at the store", () => {
+  const wait = (packageWait: unknown) => toHudFrame({ players: [{ index: 0, delivery: { packageWait } }] } as never, 0).packageWaitSeconds;
+  assert.equal(wait(12), 12);
+  assert.equal(wait(0), 0);
+  for (const none of [-1, undefined, Number.NaN, "5"]) assert.equal(wait(none), null);
 });

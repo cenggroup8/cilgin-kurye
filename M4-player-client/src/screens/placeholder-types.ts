@@ -27,7 +27,7 @@ export type TeamId = 0 | 1 | 2 | 3;
 export const MAX_PLAYERS_PER_TEAM = 2;
 
 /** Why M2 refused a hello (draft of M2-1). */
-export type JoinRefusal = "bad_code" | "full" | "bad_hello";
+export type JoinRefusal = "bad_code" | "too_many_codes" | "full" | "bad_hello";
 
 /** Link state that M4-3 will give to M4-1. */
 export type ConnectionState = "connected" | "reconnecting";
@@ -123,6 +123,8 @@ export interface HudFrame {
   myTeam: TeamId | null;
   /** True while this player carries a package (the compass then points to the delivery point). */
   hasPackage: boolean;
+  /** At the store while no package is there: seconds until the next one, 0 = none comes any more. null = not waiting. */
+  packageWaitSeconds: number | null;
   /** Seconds this player still waits after a fall. 0 = not waiting. */
   penaltySeconds: number;
   /** Ticks (TICKS_PER_SECOND per second) until "Find me" can be used again. 0 = ready. */

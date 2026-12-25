@@ -205,6 +205,7 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
         targetPoint: d.candidate ?? -1,
         targetPoints: d.points,
         compassTarget: { x: d.compassTarget.x, z: d.compassTarget.z },
+        packageWait: d.packageWait_s === null ? -1 : Math.ceil(d.packageWait_s),
         findMeCooldown: Math.ceil(d.findMeWait_s * tps),
         findMeFlash: d.findMeActive,
       };

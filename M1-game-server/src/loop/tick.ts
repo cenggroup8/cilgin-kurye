@@ -14,7 +14,7 @@ import type {
 } from "./types.js";
 import type { WorldState } from "../state/world.js";
 import { MATCH_DURATION_TICKS, COUNTDOWN_TICKS } from "../state/world.js";
-import { mergeControls, ControlQueue } from "./merge-controls.js";
+import { clearControls, mergeControls, ControlQueue, releaseControl } from "./merge-controls.js";
 export { ControlQueue } from "./merge-controls.js";
 
 // ── Paket arayüzleri (M1-2, M1-3, M1-4, M1-5 bağlanana kadar stub) ──
@@ -27,6 +27,12 @@ export interface AdminStep {
 /** M1-2: match and lobby. */
 export interface MatchStep {
   update(world: WorldState, input: TickInput, rng: SeededRng): void;
+  /**
+   * Optional. True when the countdown of a new game started in the last `update`. The phase alone
+   * does not show it when reset and start come in the same tick. Without it, the step from the
+   * lobby to the countdown counts as a new game.
+   */
+  readonly newGame?: boolean;
 }
 
 /** M1-3 delivery and scoring. */
@@ -46,6 +52,8 @@ export interface HazardsStep {
   beforePhysics?(world: WorldState, input: TickInput, rng: SeededRng): { falls: number[]; standUp: number[] };
   /** Optional. Called when the game goes back to the lobby: no obstacles, penalties or earthquake. */
   clear?(world: WorldState): void;
+  /** Optional. Called when the game ends: an earthquake that goes on ends with it. */
+  gameOver?(world: WorldState): void;
 }
 
 /** M3 proxy: traffic + physics. */
@@ -146,6 +154,20 @@ export function runTick(
   deps.match.update(world, input, rng);
   // Back to the lobby by any way (reset, end of a test game): a new game starts clean.
   if (phaseBefore !== "lobby" && world.phase === "lobby") deps.hazards.clear?.(world);
+  if (phaseBefore !== "ended" && world.phase === "ended") deps.hazards.gameOver?.(world);
+  // A number may belong to another phone or bot now, and its `seq` starts again: with the old one
+  // the controls of a new phone would be dropped until they pass it.
+  if (deps.match.newGame ?? (phaseBefore === "lobby" && world.phase === "countdown")) {
+    clearControls(world.controls, deps.controlQueue);
+  }
+
+  // A lost player: the last throttle must not drive the motorcycle on until a bot takes it.
+  for (const p of world.players) {
+    if (p.isBot || p.connected || p.playerKey === "") continue;
+    const slot = world.controls[p.index]!;
+    if (deps.controlQueue) deps.controlQueue.release(slot);
+    else releaseControl(slot);
+  }
 
   // Only advance game logic when playing
   if (world.phase === "playing") {

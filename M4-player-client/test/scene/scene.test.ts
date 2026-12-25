@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { BikeModel, shownLean } from "../../src/scene/bike.ts";
 import { ChaseCamera, chaseSpot } from "../../src/scene/camera.ts";
 import { CarLayer } from "../../src/scene/cars.ts";
-import { buildCity } from "../../src/scene/city.ts";
+import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/constants.ts";
+import { buildCity, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
+import { buildFence, FENCE_M, FENCE_TOP_M, MEADOW_M, meadowHeight, outside } from "../../src/scene/meadow.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
 import type { CityPlan, ScenePlayer } from "../../src/scene/types.ts";
 import planJson from "../../assets/city_plan.json" with { type: "json" };
@@ -29,29 +31,112 @@ test("a model that looks down -z, turned by yawOf, looks along forwardOf", () =>
 
 test("the town stays on the building footprints of the plan and under their heights", () => {
   const city = buildCity(plan);
-  const solid = city.buildings.filter((m) => /town-(houseWall|aptWall|aptShop|glass|roofTile|roofFlat|door)/.test(m.name));
-  assert.ok(solid.length >= 5, solid.map((m) => m.name).join());
+  const solid = [...city.town.batches].filter(([skin]) => /houseWall|aptWall|aptShop|glass|roofTile|roofFlat|door/.test(skin));
+  assert.ok(solid.length >= 5, solid.map(([skin]) => skin).join());
   const inside = (poly: readonly (readonly number[])[], x: number, z: number) => {
     const xs = poly.map((p) => p[0]);
     const zs = poly.map((p) => p[1]);
     return x >= Math.min(...xs) - 1 && x <= Math.max(...xs) + 1 && z >= Math.min(...zs) - 1 && z <= Math.max(...zs) + 1;
   };
   const p = new THREE.Vector3();
-  for (const m of solid) {
-    const pos = m.geometry.getAttribute("position");
-    for (let i = 0; i < pos.count; i++) {
-      p.fromBufferAttribute(pos, i);
+  for (const [skin, { pos }] of solid) {
+    for (let i = 0; i < pos.length; i += 3) {
+      p.fromArray(pos, i);
       const home = plan.buildings.find((b) => inside(b.footprint, p.x, p.z));
-      assert.ok(home, `${m.name} vertex outside every block at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
-      assert.ok(p.y <= home!.height_m + 0.6, `${m.name} too high in block ${home!.id}: ${p.y}`);
+      assert.ok(home, `${skin} vertex outside every block at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+      assert.ok(p.y <= home!.height_m + 0.6, `${skin} too high in block ${home!.id}: ${p.y}`);
     }
   }
-  assert.ok(city.triangles > 1000 && city.triangles < 60000, `${city.triangles} triangles`);
+  assert.ok(city.triangles > 1000 && city.triangles < 50000, `${city.triangles} triangles`);
 });
 
-test("the town is a handful of draw calls, one per surface type", () => {
+test("the city is cut into parts of one block that share one material, so what is out of view costs nothing", () => {
   const city = buildCity(plan);
-  assert.ok(city.buildings.length <= 14, `${city.buildings.length} meshes`);
+  assert.equal(city.parts.length, 49); // 5 x 5 blocks and one ring of meadow around them
+  assert.equal(new Set(city.parts.map((m) => m.material)).size, 1);
+  let triangles = 0;
+  for (const m of [...city.parts, ...city.details]) {
+    assert.equal(m.material, city.parts[0]!.material);
+    const n = m.geometry.getAttribute("position").count;
+    for (const name of ["normal", "uv", "color", "layer"]) assert.equal(m.geometry.getAttribute(name).count, n, name);
+    triangles += n / 3;
+  }
+  assert.equal(triangles, city.triangles);
+  // A camera on the road sees a part of the city, not all of it.
+  const camera = new ChaseCamera(844 / 390);
+  camera.view = 340;
+  const seen = (x: number, z: number, heading: number) => {
+    for (let i = 0; i < 60; i++) camera.follow({ x, z, heading, speed: 0 }, 1 / 30);
+    camera.camera.updateMatrixWorld(true);
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.camera.projectionMatrix, camera.camera.matrixWorldInverse));
+    showDetail(city.details, x, z, 45);
+    return [...city.parts, ...city.details].filter((m) => m.visible).filter((m) => frustum.intersectsObject(m)).reduce((sum, m) => sum + m.geometry.getAttribute("position").count / 3, 0);
+  };
+  for (const [x, z, h] of [[301.75, 250, 0], [1.75, 300, 0], [201.75, 201.75, 90]] as const) {
+    const part = seen(x, z, h) / city.triangles;
+    assert.ok(part > 0.05 && part < 0.4, `${Math.round(part * 100)}% at ${x}, ${z}`);
+  }
+});
+
+test("lamps, lights and bushes are only drawn in the blocks near the player", () => {
+  const city = buildCity(plan);
+  showDetail(city.details, 250, 250, 45);
+  const near = city.details.filter((m) => m.visible);
+  assert.ok(near.length >= 1 && near.length <= 4, `${near.length} blocks`);
+  for (const m of near) assert.ok(Math.abs(m.userData.x - 250) <= 95 && Math.abs(m.userData.z - 250) <= 95);
+  showDetail(city.details, 250, 250, Infinity);
+  assert.ok(city.details.every((m) => m.visible));
+});
+
+test("the fence is four pictures in one draw call and looks into the city", () => {
+  const g = buildFence(plan.world.size_m).geometry;
+  const pos = g.getAttribute("position");
+  assert.equal(pos.count, 4 * 6);
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    const front = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+    const inward = new THREE.Vector3(250, 0, 250).sub(a.clone().add(b).multiplyScalar(0.5)).setY(0).normalize();
+    assert.ok(front.dot(inward) > 0.9, `triangle ${i / 3}`);
+    for (const p of [a, b, c]) close(outside(plan.world.size_m, p.x, p.z), FENCE_M);
+  }
+});
+
+test("the posts of the fence stand all around the city, where the physics stops the motorcycle", () => {
+  const city = buildCity(plan);
+  const size = plan.world.size_m;
+  const fence = city.town.batches.get("paint")!.pos;
+  const seen = new Set<string>();
+  for (let i = 0; i < fence.length; i += 3) {
+    const [x, y, z] = [fence[i]!, fence[i + 1]!, fence[i + 2]!];
+    assert.ok(Math.abs(outside(size, x, z) - FENCE_M) < 0.3, `${x}, ${z}`);
+    assert.ok(y < SIDEWALK_TOP + FENCE_TOP_M + 0.2);
+    // Every 5 m of each side has a piece of the fence.
+    const side = z < -9 ? "n" : z > size + 9 ? "s" : x < -9 ? "w" : "e";
+    seen.add(`${side}${Math.floor((side === "n" || side === "s" ? x : z) / 5)}`);
+  }
+  assert.equal(FENCE_M, OUTER_WALL_MARGIN_M);
+  for (const side of "nswe") for (let k = 0; k < size / 5; k++) assert.ok(seen.has(`${side}${k}`), `no fence at ${side} ${k * 5} m`);
+});
+
+test("the meadow has no holes and no folds, is flat behind the fence and rises to hills", () => {
+  const city = buildCity(plan);
+  const size = plan.world.size_m;
+  const p = city.town.batches.get("grass")!.pos;
+  let area = 0;
+  for (let i = 0; i < p.length; i += 9) {
+    const [ax, az, bx, bz, cx, cz] = [p[i]!, p[i + 2]!, p[i + 3]!, p[i + 5]!, p[i + 6]!, p[i + 8]!];
+    if (outside(size, (ax + bx + cx) / 3, (az + bz + cz) / 3) < 0) continue; // the gardens
+    area += Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2;
+  }
+  const square = (out: number) => (size + 2 * out) ** 2;
+  close(area, square(MEADOW_M) - square(FENCE_M - 0.3), 1);
+  for (let x = 0; x <= size; x += 25) {
+    assert.ok(meadowHeight(size, x, -15) < 0.3);
+    assert.ok(meadowHeight(size, x, -MEADOW_M) > 6);
+  }
 });
 
 test("one store per team at its pickup point", () => {
@@ -66,14 +151,11 @@ test("one store per team at its pickup point", () => {
 test("lane marks stay off the intersections", () => {
   const city = buildCity(plan);
   const half = roadWidth(plan.grid) / 2;
-  const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  for (const mesh of city.markings) {
-    for (let i = 0; i < mesh.count; i++) {
-      mesh.getMatrixAt(i, m);
-      p.setFromMatrixPosition(m);
+  assert.ok(city.markings.length > 2000);
+  {
+    for (const p of city.markings) {
       const inside = plan.nodes.some((n) => Math.abs(p.x - n.x) < half && Math.abs(p.z - n.z) < half);
-      assert.ok(!inside, `mark ${i} of ${mesh.name} at ${p.x}, ${p.z}`);
+      assert.ok(!inside, `mark at ${p.x}, ${p.z}`);
     }
   }
 });
@@ -133,6 +215,25 @@ test("NPC cars use one draw call for any number of cars, up to the capacity", ()
   assert.equal(bodies.count, 3);
   layer.update(Array.from({ length: 20 }, (_, i) => car(i)));
   assert.equal(bodies.count, 8);
+});
+
+test("a motorcycle far away is one simple shape, and the whole model again when it is near", () => {
+  const bike = new BikeModel(2, 0);
+  const shown = () => {
+    let calls = 0;
+    let triangles = 0;
+    bike.root.traverseVisible((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      calls++;
+      triangles += (o.geometry.index?.count ?? o.geometry.getAttribute("position").count) / 3;
+    });
+    return { calls, triangles };
+  };
+  const near = shown();
+  bike.setFar(true);
+  assert.deepEqual(shown(), { calls: 1, triangles: 60 });
+  bike.setFar(false);
+  assert.deepEqual(shown(), near);
 });
 
 test("the motorcycle leans smoothly to the right and lies down when it falls", () => {

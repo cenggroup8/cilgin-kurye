@@ -20,6 +20,7 @@ const connectionLabels: Record<ConnectionStatus, string> = {
   connecting: 'Sunucuya bağlanıyor…',
   reconnecting: 'Bağlantı kesildi. Yeniden bağlanıyor…',
   replaced: 'Başka bir yönetici bağlandı. Bu oturum kapatıldı.',
+  locked: 'Panel kilitli. Sunucunun terminalindeki PIN gerekli.',
   connected: '',
 };
 const allowed: Record<MatchCommand, readonly Phase[]> = {
@@ -79,7 +80,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     lobbyKey = key;
     const here = joined.filter((p) => p.connected).length;
     lobbyCount.textContent = joined.length === 0 ? 'Henüz kimse bağlanmadı.'
-      : `${here} oyuncu bağlı${here < joined.length ? ` (${joined.length - here} bağlantısı koptu)` : ''} · en çok ${state.players.length || 8}`;
+      : `${here} oyuncu bağlı${here < joined.length ? ` (${joined.length - here} bağlantısı koptu)` : ''}`;
     lobbyPlayers.replaceChildren(...joined.map((p) => {
       const li = document.createElement('li');
       li.className = p.connected ? 'lobby-player' : 'lobby-player is-lost';

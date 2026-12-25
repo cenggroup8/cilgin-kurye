@@ -36,6 +36,8 @@ export interface M2Options {
   admit?: (session: Session, bytes: number) => boolean;
   /** Also take JSON text from a link (readable form, development only). Default: `M2_READABLE=1`. */
   readable?: boolean;
+  /** PIN that the admin page must send first. Default: none, every admin link is let in. */
+  adminPin?: string;
   /**
    * M2-4 network emulator settings. Give the same object to `BoardLink` so one
    * `setParam` serves the phones and the board. Default: a new, empty one.
@@ -82,7 +84,7 @@ export async function startM2Server(opts: M2Options): Promise<M2Server> {
   });
   const codec = new Codec({ readable: opts.readable ?? process.env.M2_READABLE === "1" });
   const netem = opts.netem ?? new NetemSettings();
-  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec, netem });
+  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec, netem, adminPin: opts.adminPin });
 
   await new Promise<void>((ok, fail) => {
     http.once("error", fail);

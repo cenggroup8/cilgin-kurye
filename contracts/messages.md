@@ -37,13 +37,14 @@ out; if it is there, it must be the player number of this link, or the message g
 `not_your_player`. The server always uses the player number of the link, never the one in
 the message. A control whose `seq` is not bigger than the last one of this link is old or
 repeated and is dropped without an answer. A new link (after a reload) starts again from
-the first `seq` it sends.
+the first `seq` it sends. Before the first `joined` of a player, `control` and `find_me` get
+`unexpected`: the player has no motorcycle yet, and a bot may ride with the same number.
 
 ## Server → phone
 
 | `t` | Fields | Meaning |
 |---|---|---|
-| `welcome` | `player` integer 0–7, `returning` boolean | The hello was accepted. `returning` is true when the key came back to its place |
+| `welcome` | `player` integer 0–7, `returning` boolean | The hello was accepted. `returning` is true when the key came back to its place. The server frees a place when its phone leaves before it has a team, when it closes the link with code 4004 (the player pressed "leave") in the lobby, when it is away in the lobby for 30 s or while another phone or a smaller game needs the place, and when it is away at a reset. In a game the place is kept |
 | `joined` | `player` integer 0–7, `team` integer 0–3, `color` string | The join was accepted. `color` is the team colour of `README.md`. Sent after M1 accepts the team, and again right after `welcome` when a returning player already has a team. A refused join gets `error` with `bad_join` |
 | `error` | `reason` string, `ref` string (optional) | A refused message. `ref` is the `t` of the refused message when it is known |
 | `state` | `seq` integer, `s` map | The frozen game state of tick `seq`, 30 times per second. `s` is M1's game state (#78). Every phone gets the same bytes |
@@ -54,10 +55,18 @@ the first `seq` it sends.
 
 | `t` | Fields | Meaning |
 |---|---|---|
+| `login` | `pin` string | Admin login, see below |
 | `snapshot_get` | none | Sent after every (re)connect. Answered with one `snapshot` |
 | `params_get` | none | Answered with `params` |
 | `log_get` | `since` number (optional) | Answered with `log`: the events of the game log after `since` (server time in ms) |
 | `cmd` | `id` integer ≥ 0, `name` string, `args` map (optional) | An admin command. Every `cmd` gets exactly one `reply` with the same `id` |
+
+**Admin login.** `npm start` gives the admin page a PIN and shows it in the terminal. Then the first
+message on `/ws/admin` must be `login` with this PIN (small and capital letters are the same).
+Anything else gets `error` with `bad_pin`, and the link is closed with code 4003; each link has one
+try. There is no answer to a right PIN, so the page can send `snapshot_get` right after it. Until
+the PIN is right, the link gets no data and the admin that is already there stays. A server without
+a PIN (tests, demos) ignores `login`. A browser page from another site cannot open `/ws/admin`.
 
 Commands (`name` and `args`), checked again by M1-5:
 
@@ -101,8 +110,10 @@ its answer comes back as `reply`.
 | `not_your_player` | A control names another player |
 | `too_big` | The message is bigger than the size limit of the link |
 | `too_many` | The link sent more than its limit per second. Sent at most once per second |
-| `unexpected` | A message that is not allowed now, for example a second `hello` |
+| `unexpected` | A message that is not allowed now, for example a second `hello`, or a `control` before the team is accepted |
 | `bad_hello`, `bad_code`, `full` | The hello was refused; the link is then closed with code 4003 (M2-1) |
+| `too_many_codes` | Like `bad_code`: this address sent 10 wrong game codes. Every code is refused until a minute after the first wrong one; a player that already joined can still come back |
+| `bad_pin` | The first admin message was not a `login` with the right PIN; the link is then closed with code 4003 (M2-1) |
 | `bad_join` | The join was refused |
 
 **Command errors** (`reply.error`). A `cmd` gets the same names whether M2 or M1-5 refuses it,

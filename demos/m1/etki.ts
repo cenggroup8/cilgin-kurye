@@ -118,9 +118,9 @@ export function etkiHesapla(plan: DeliveryCityPlan, simdiOku: Oku, ad: string, d
       not: "Gerçek rastgele engel kodu, sabit tohumla 10 oyun dakikası çalıştırıldı (yakınlarında oyuncu yokmuş gibi). Gerçek oyunda oyuncuya yakın yerler elenir, bu yüzden sayı biraz daha düşük olabilir.",
     };
   }
-  const deprem = (oku: Oku) => new Quakes({
+  const deprem = (oku: Oku, engeller = new ObstacleList({ params: { get: oku }, clock: { clockRunning: true } })) => new Quakes({
     params: { get: oku }, clock: { clockRunning: true }, plan, board: { connected: false, vibrate: () => false },
-    players: () => [], obstacles: { closeRoad: () => ({ ok: true, id: 0 }) }, penalties: { onFall: () => false },
+    players: () => [], obstacles: engeller, penalties: { onFall: () => false },
   });
   if (ad === "quake.strength" || ad === "quake.radius_per_mag_m") {
     const gucler = [2, 4, 6, 8, 10];
@@ -143,15 +143,19 @@ export function etkiHesapla(plan: DeliveryCityPlan, simdiOku: Oku, ad: string, d
   if (ad === "quake.road_close_s") {
     const kal = (oku: Oku) => {
       const l = new ObstacleList({ params: { get: oku }, clock: { clockRunning: true } });
-      new Quakes({
-        params: { get: oku }, clock: { clockRunning: true }, plan, board: { connected: false, vibrate: () => false },
-        players: () => [], obstacles: l, penalties: { onFall: () => false },
-      }).request(10, 4, "admin");
-      let tik = 0;
-      while (l.items.length && tik < 100000) { l.tick(); tik++; }
-      return tik / TICKS_PER_SECOND;
+      const q = deprem(oku, l);
+      q.request(10, -1, "admin"); // -1: bütün şehir
+      // Yollar deprem sürerken tek tek kapanır, sonra tek tek açılır: her birinin kapalı kaldığı süre toplanır.
+      const kapandi = new Set<number>();
+      let kapaliTik = 0;
+      for (let tik = 0; (q.active || l.items.length) && tik < 200000; tik++) {
+        q.tick();
+        for (const o of l.items) if (o.type === "road_work") { kapandi.add(o.id); kapaliTik++; }
+        l.tick();
+      }
+      return kapandi.size ? kapaliTik / kapandi.size / TICKS_PER_SECOND : 0;
     };
-    return { tur: "sure", baslik: "Depremin kapattığı yol kaç saniye kapalı kalır?", simdi: kal(simdiOku), yeni: kal(yeniOku), enCok: 180, not: "Gerçek deprem ve engel kodu, yollar açılana kadar çalıştırıldı." };
+    return { tur: "sure", baslik: "Depremin kapattığı yol ortalama kaç saniye kapalı kalır?", simdi: kal(simdiOku), yeni: kal(yeniOku), enCok: 180, not: "Gerçek deprem ve engel kodu, bütün şehri kapsayan bir depremde yollar açılana kadar çalıştırıldı. Her yol, ayarın yarısı ile bir buçuk katı arasında kapalı kalır." };
   }
   if (ad === "game.bots") {
     const insan = Math.max(1, Math.min(8, insanSayisi));

@@ -1,14 +1,15 @@
 // Board panel: the ESP32 makes its own Wi-Fi network, serves the panel page and plays the
-// animations itself. No server and no other module is needed. Not the game program.
+// animations itself. No server and no other module is needed for that. In server mode
+// (server_link.h, I10) it also joins a Wi-Fi network, finds the game server and shows the game.
 // For the board with uncut strips (6 horizontal + 6 vertical, two chains). See ../README.md.
 //
 // The drive and race modes come from tools/courier_sim (branch feat/m6-uncut-board); the
 // game view uses a copy of the M6 drawing code (src/team); the LED tests are in led_tests.h.
 //
 // Serial 115200: `mod yaris|serbest`, `kurye <1-16>`, `hiz <10-400>`, `parlaklik <5-100>`,
-// `deprem`, `durum`, `vurus`, `motor ac|kapa|test`.
+// `deprem`, `durum`, `izle [kapa]`, `vurus`, `motor ac|kapa|test`, `sunucu ac|kapa`, `sunucu yedek <ip>`,
+// `wifi <ad> <sifre>`.
 
-#include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -17,6 +18,8 @@
 #include "hit_sensor.h"
 #include "shaker.h"
 #include "panel_page.h"
+#include "server_link.h"
+#include "strip_out.h"
 #include "team/led/led_map_data_uncut.h"
 
 namespace {
@@ -36,28 +39,60 @@ constexpr int LINES = 6;
 constexpr int NODES = LINES * LINES;
 constexpr int MAX_CHAIN = kChainLeds[0] > kChainLeds[1] ? kChainLeds[0] : kChainLeds[1];
 constexpr uint32_t MAX_MA = 3000;
+static_assert(MAX_CHAIN <= strip::MAX_LEDS, "strip_out.h: MAX_LEDS");
 
-// --- output: hardware timing (RMT) through Adafruit NeoPixel, one chain after the other -----
+// --- output: hardware timing (RMT, strip_out.h), one chain after the other -----
 
 Rgb frame[kLedCount];
 float brightness = 0.25f;
-Adafruit_NeoPixel hw[2] = {Adafruit_NeoPixel(kChainLeds[0], PIN_A, NEO_GRB + NEO_KHZ800),
-                           Adafruit_NeoPixel(kChainLeds[1], PIN_B, NEO_GRB + NEO_KHZ800)};
+strip::Chain hw[2] = {strip::Chain(PIN_A, kChainLeds[0]), strip::Chain(PIN_B, kChainLeds[1])};
 
 uint32_t lastMa = 0;  // son karenin tahmini akimi
+
+/** Sunucu modunda sunucunun parlakligi (admin `board.brightness`), yoksa panelinki. */
+bool finished = false;  // bu karede parlaklik zaten uygulandi (sunucu modu, boost.h)
+
+float outBrightness() {
+  if (finished) return 1.0f;
+  const float b = serverlink::on() ? serverlink::serverBrightness() : -1.0f;
+  return b > 0 ? b : brightness;
+}
+
+// `izle`: karta gönderilen ışığın ani değişimini ve geciken kareleri yazar. Tahta parlarken burada
+// bir şey yoksa sorun yazılımda değil, beslemede ya da veri kablosundadır.
+bool watching = false;
+
+void watchLight() {
+  static uint32_t before = 0, at = 0, reportAt = 0, low = UINT32_MAX, high = 0, gap = 0;
+  const uint32_t now = millis();
+  if (watching) {
+    const uint32_t d = lastMa > before ? lastMa - before : before - lastMa;
+    if (d > 40 && d > before / 12) Serial.printf("[%lu ms] isik %lu -> %lu mA\n", (unsigned long)now, (unsigned long)before, (unsigned long)lastMa);
+    if (now - at > 150) Serial.printf("[%lu ms] kare %lu ms gecikti\n", (unsigned long)now, (unsigned long)(now - at));
+    low = min(low, lastMa), high = max(high, lastMa), gap = max(gap, now - at);
+    if (now - reportAt >= 5000) {
+      Serial.printf("[%lu ms] son 5 sn: %lu-%lu mA, en uzun kare %lu ms, bos bellek %u, acilis nedeni %d\n", (unsigned long)now,
+                    (unsigned long)low, (unsigned long)high, (unsigned long)gap, unsigned(ESP.getFreeHeap()), int(esp_reset_reason()));
+      reportAt = now, low = UINT32_MAX, high = 0, gap = 0;
+    }
+  }
+  before = lastMa, at = now;
+}
 
 void show() {
   uint32_t sum = 0;
   for (const Rgb& p : frame) sum += p.r + p.g + p.b;
-  const float lit = sum * brightness * 20.0f / 255.0f, idle = float(kLedCount);
-  float f = brightness;
+  const float bright = outBrightness();
+  const float lit = sum * bright * 20.0f / 255.0f, idle = float(kLedCount);
+  float f = bright;
   if (lit > 0 && lit + idle > MAX_MA) f *= (MAX_MA - idle) / lit;
 
   lastMa = uint32_t(sum * f * 20.0f / 255.0f + idle);
+  watchLight();
 
   for (uint16_t i = 0; i < kLedCount; i++) {
     const Rgb p = frame[i];
-    hw[kLeds[i].chain].setPixelColor(kLeds[i].index, uint8_t(p.r * f), uint8_t(p.g * f), uint8_t(p.b * f));
+    hw[kLeds[i].chain].set(kLeds[i].index, uint8_t(p.r * f), uint8_t(p.g * f), uint8_t(p.b * f));
   }
   for (auto& h : hw) h.show();
   delayMicroseconds(300);
@@ -527,14 +562,26 @@ void command(String line) {
   const String cmd = sp < 0 ? line : line.substring(0, sp);
   const String arg = sp < 0 ? "" : line.substring(sp + 1);
   const long value = arg.length() ? arg.toInt() : -1;
-  if (cmd == "mod" && arg == "kapali") off = true;
-  else if (cmd == "mod" && (arg == "yaris" || arg == "serbest")) race = arg == "yaris", off = false;
+  if (cmd == "mod" && arg == "kapali") off = true, serverlink::setOn(false);
+  else if (cmd == "mod" && (arg == "yaris" || arg == "serbest")) race = arg == "yaris", off = false, serverlink::setOn(false);
+  else if (cmd == "sunucu" && (arg == "ac" || arg == "kapa")) {
+    serverlink::setOn(arg == "ac");
+    if (arg == "ac") off = false, gameOn = false, test = -1;
+  } else if (cmd == "sunucu" && arg.startsWith("yedek")) serverlink::setBackupHost(arg.substring(5));
+  else if (cmd == "wifi") {
+    // Son bosluktan sonrasi sifre; ad bosluk icerebilir. Yalniz ad: sifresiz ag. "wifi" tek basina: kapat.
+    const int last = arg.lastIndexOf(' ');
+    serverlink::setWifi(last < 0 ? arg : arg.substring(0, last), last < 0 ? "" : arg.substring(last + 1));
+  }
   else if (cmd == "kurye" && value >= 1 && value <= MAX_COURIERS) courierCount = value;
   else if (cmd == "hiz" && value >= 10 && value <= 400) speedScale = value / 100.0f;
+  else if (cmd == "izle") watching = arg != "kapa";
   else if (cmd == "deprem") startQuake(4, 9, millis());
   else if (cmd == "parlaklik" && value >= 5 && value <= 100) brightness = value / 100.0f;
   else if (cmd == "motor" && (arg == "ac" || arg == "kapa")) shaker::setEnabled(arg == "ac");
   else if (cmd == "motor" && arg == "test") shaker::test(millis(), 3000);
+  else if (cmd == "motor" && arg.startsWith("guc ") && arg.substring(4).toInt() >= 20 && arg.substring(4).toInt() <= 100)
+    shaker::setPower(arg.substring(4).toInt() / 100.0f);
   else if (cmd == "vurus") {
     hits::SensorView sv[hits::kSensors];
     float hz;
@@ -547,10 +594,16 @@ void command(String line) {
     return;
   }
   else if (cmd != "durum") {
-    Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, motor ac|kapa|test");
+    Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, "
+                   "motor ac|kapa|test, motor guc <20-100>, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>");
     return;
   }
-  Serial.printf("motorlar %s | ", shaker::enabled() ? "acik" : "kapali");
+  {
+    char sv[300];
+    serverlink::statusJson(sv, sizeof(sv));
+    Serial.printf("sunucu %s\n", sv);
+  }
+  Serial.printf("motorlar %s, guc %%%d | ", shaker::enabled() ? "acik" : "kapali", int(shaker::power() * 100 + 0.5f));
   Serial.printf("mod %s, kurye %d, hiz %d, parlaklik %d | mavi %d  yesil %d  mor %d  sari %d\n",
                 race ? "yaris" : "serbest", courierCount, int(speedScale * 100 + 0.5f),
                 int(brightness * 100 + 0.5f), score[0], score[1], score[2], score[3]);
@@ -568,26 +621,28 @@ uint16_t fps = 0, frames = 0;
 uint32_t fpsAt = 0;
 
 void sendStatus() {
-  char out[1100];
+  char out[1500];
   char obs[game::kSegments + 1];
   for (int i = 0; i < game::kSegments; i++) obs[i] = '0' + game::obstacles()[i];
   obs[game::kSegments] = 0;
   const int* gs = game::scores();
   char label[128];
   testLabel(label, sizeof(label));
+  char sv[300];
+  serverlink::statusJson(sv, sizeof(sv));
   snprintf(out, sizeof(out),
            "{\"mod\":\"%s\",\"parlaklik\":%d,\"hiz\":%d,\"kurye\":%d,\"fps\":%u,\"ma\":%u,"
            "\"cihaz\":%u,\"sure\":%lu,\"bellek\":%u,\"deprem\":%d,\"puan\":[%d,%d,%d,%d],"
            "\"test\":%d,\"adim\":%d,\"adimSayisi\":%d,\"durdu\":%d,\"zincir\":%d,\"yazi\":\"%s\","
            "\"oyun\":%d,\"faz\":%d,\"kalan\":%d,\"oyunPuan\":[%d,%d,%d,%d],\"engel\":\"%s\","
-           "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d}",
-           off ? "kapali" : gameOn ? "oyun" : race ? "yaris" : "serbest", int(brightness * 100 + 0.5f),
+           "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d,\"sunucu\":%s}",
+           off ? "kapali" : serverlink::on() ? "sunucu" : gameOn ? "oyun" : race ? "yaris" : "serbest", int(brightness * 100 + 0.5f),
            int(speedScale * 100 + 0.5f), courierCount, unsigned(fps), unsigned(lastMa),
            unsigned(WiFi.softAPgetStationNum()), (unsigned long)(millis() / 1000), unsigned(ESP.getFreeHeap()), quake.on ? 1 : 0,
            score[0], score[1], score[2], score[3], test, testStep,
            test < 0 ? 0 : TEST_STEPS[test], testPaused ? 1 : 0, int(probeChain), label,
            gameOn ? 1 : 0, int(game::phase()), game::timeLeft(), gs[0], gs[1], gs[2], gs[3], obs,
-           shaker::enabled() ? 1 : 0, shaker::running() ? 1 : 0, int(shaker::power() * 100 + 0.5f));
+           shaker::enabled() ? 1 : 0, shaker::running() ? 1 : 0, int(shaker::power() * 100 + 0.5f), sv);
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", out);
 }
@@ -639,6 +694,7 @@ void handleGame() {
   } else if (server.args() > 0) {
     test = -1;
     off = false;
+    serverlink::setOn(false);
     if (!gameOn) {
       gameOn = true;
       stopQuake();
@@ -674,9 +730,12 @@ void handleSetting() {
   if (mode.length()) {
     test = -1;
     gameOn = false;
+    serverlink::setOn(mode == "sunucu");
   }
   if (mode == "kapali") {
     off = true;
+  } else if (mode == "sunucu") {
+    off = false;
   } else if (mode == "serbest" || mode == "yaris") {
     off = false;
     const bool wanted = mode == "yaris";
@@ -749,12 +808,29 @@ void handleHits() {
   server.send(200, "application/json", out);
 }
 
+/** Sunucu ayarlari: ac=0|1, ssid + sifre, yedek. */
+void handleServer() {
+  if (server.hasArg("ssid")) serverlink::setWifi(server.arg("ssid"), server.arg("sifre"));
+  if (server.hasArg("yedek")) serverlink::setBackupHost(server.arg("yedek"));
+  if (server.hasArg("ac")) {
+    const bool v = server.arg("ac").toInt() != 0;
+    serverlink::setOn(v);
+    if (v) test = -1, off = false, gameOn = false;
+  }
+  sendStatus();
+}
+
 void checkHits(uint32_t now) {
   hits::Hit h;
   if (!hits::takeNew(h)) return;
   Serial.printf("vurus #%lu: guc %.1f, yer %.0f x %.0f cm (bolge %d, %s, guven %.2f), tepe %.2f / %.2f g\n",
                 (unsigned long)h.id, h.strength, h.u * hits::kBoardCm, h.v * hits::kBoardCm, h.zone,
                 h.calibrated ? "kalibrasyon" : "kosegen", h.confidence, h.peak[0], h.peak[1]);
+  // Sunucu modunda vurus sunucuya gider; deprem sunucunun durumuyla LED'e gelir.
+  if (serverlink::on()) {
+    Serial.println(serverlink::sendHit(h) ? "  -> sunucuya gonderildi" : "  -> sunucu bagli degil");
+    return;
+  }
   if (!quakeOnHit || quake.on || test >= 0) return;
   const int mag = constrain(int(lroundf(h.strength)), 1, 10);
   startQuakeAt(h.u, h.v, mag, now);
@@ -771,6 +847,7 @@ void startPanel() {
   server.on("/test", handleTest);
   server.on("/oyun", handleGame);
   server.on("/vurus", handleHits);
+  server.on("/sunucu", handleServer);
   server.onNotFound([] { server.send(404, "text/plain", "yok"); });
   server.begin();
   Serial.printf("Wi-Fi agi %s: %s (sifre %s)  panel: http://%s\n", ok ? "acildi" : "ACILAMADI", AP_NAME,
@@ -782,7 +859,8 @@ void startPanel() {
 void setup() {
   shaker::begin();  // once: motor pinleri hemen asagi
   Serial.begin(115200);
-  for (auto& h : hw) h.begin();
+  for (auto& h : hw)
+    if (!h.begin()) Serial.println("LED cikisi KURULAMADI");
   buildGraph();
   const uint32_t now = millis();
   for (int t = 0; t < 4; t++) newParcel(t, now, 1000 + 400 * t);
@@ -795,6 +873,7 @@ void setup() {
                 kSegmentCount, crossings);
   hits::begin();
   startPanel();
+  serverlink::begin();  // panel agi acildiktan sonra: ayarli Wi-Fi'a da baglanir (AP + STA)
 }
 
 void loop() {
@@ -805,6 +884,7 @@ void loop() {
   const uint32_t now = millis();
   checkHits(now);
   hits::service();
+  serverlink::poll(now, fps, lastMa);
   const float dt = min(0.1f, (now - last) / 1000.0f);
   last = now;
   updateQuake(now);
@@ -813,10 +893,16 @@ void loop() {
   const bool shaking = quake.on && test < 0;
   shaker::update(now, shaking, now - quake.start, QUAKE_MS, quake.mag);
   if ((shaking && shaker::enabled()) || shaker::running()) hits::mute(now + 1000);
+  finished = false;
   if (test >= 0) {
     drawTest(now);
   } else if (off) {
     memset(frame, 0, sizeof(frame));  // sonukken yalniz deprem gorunur
+  } else if (serverlink::on()) {
+    static uint8_t rgb[kLedCount * 3];
+    serverlink::render(now, rgb, outBrightness(), MAX_MA);
+    finished = true;
+    for (uint16_t i = 0; i < kLedCount; i++) frame[i] = {rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]};
   } else if (gameOn) {
     static uint8_t rgb[kLedCount * 3];
     game::render(now, rgb, brightness, speedScale / 0.5f);  // %50 hiz = oyunun normal hizi
@@ -840,7 +926,7 @@ void loop() {
     if (ch == '\n') {
       command(input);
       input = "";
-    } else if (ch != '\r' && input.length() < 40) {
+    } else if (ch != '\r' && input.length() < 100) {
       input += ch;
     }
   }

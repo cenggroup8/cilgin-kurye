@@ -10,8 +10,8 @@ struct Strip {
 const Strip STRIPS[12] = {
     {"Satır 1 (en üst)", 0, 437, 523}, {"Satır 2", 0, 350, 436}, {"Satır 3", 0, 263, 349},
     {"Satır 4", 0, 174, 262},          {"Satır 5", 0, 87, 173},  {"Satır 6 (en alt)", 0, 0, 86},
-    {"Sütun 1 (en sol)", 1, 0, 85},    {"Sütun 2", 1, 86, 173},  {"Sütun 3", 1, 174, 261},
-    {"Sütun 4", 1, 262, 349},          {"Sütun 5", 1, 350, 437}, {"Sütun 6 (en sağ)", 1, 438, 525},
+    {"Sütun 1 (en sol)", 1, 438, 525}, {"Sütun 2", 1, 350, 437}, {"Sütun 3", 1, 262, 349},
+    {"Sütun 4", 1, 174, 261},          {"Sütun 5", 1, 86, 173},  {"Sütun 6 (en sağ)", 1, 0, 85},
 };
 
 // Bir zincirde ardisik iki seridin siniri: onceki seridin son LED'i.

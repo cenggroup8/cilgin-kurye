@@ -294,7 +294,7 @@ describe("admin control", () => {
     const t = setup();
     const admin = new AdminHandler({
       params: t.params,
-      match: { phase: "playing", start: () => ({ ok: true }), pause: () => ({ ok: true }), resume: () => ({ ok: true }), end: () => ({ ok: true }), reset: () => ({ ok: true }) },
+      match: { phase: "playing", start: () => ({ ok: true }), setPerTeam: () => ({ ok: true }), pause: () => ({ ok: true }), resume: () => ({ ok: true }), end: () => ({ ok: true }), reset: () => ({ ok: true }) },
       hazards: t.hazards.control,
       network: { newGameCode: () => {} },
       sinks: {},

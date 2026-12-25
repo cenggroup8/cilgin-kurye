@@ -26,6 +26,8 @@ export interface JoinInput {
 
 export interface DisconnectInput {
   playerKey: string;
+  /** The player pressed "leave"; missing = the link was lost. */
+  left?: boolean;
 }
 
 export interface ReconnectInput {
@@ -48,6 +50,11 @@ export interface TickInput {
   reconnects: ReconnectInput[];
   adminCommands: AdminCommand[];
   boardEvents: BoardEvent[];
+  /**
+   * True while the LED board is connected; absent without a board. The admin's earthquake waits
+   * for a connected board (M1-4, K11), so this is in the recording like every other input.
+   */
+  boardConnected?: boolean;
 }
 
 export function emptyTickInput(): TickInput {
@@ -176,6 +183,8 @@ export interface DeliveryState {
   targetPoint: number; // -1 if none
   targetPoints: number;
   compassTarget: { x: number; z: number };
+  /** At the store without a package there: seconds until the next one, 0 = none comes any more. -1 = not waiting. */
+  packageWait: number;
   findMeCooldown: number; // ticks until "Find me" can be pressed again
   /** True while the LED of the player flashes white on the board (1 s after "Find me"). */
   findMeFlash: boolean;

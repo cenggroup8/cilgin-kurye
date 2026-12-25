@@ -106,6 +106,7 @@ describe("joined and bad_join on the phone", () => {
     const code = server.gameCode.value;
     const p = await phone();
     await p.hello("key-a", code);
+    p.send({ t: "join", team: 3 });
     p.close();
     await waitFor(() => m1.events.find((e) => e.type === "lost"));
     expect(server.answerJoin({ playerKey: "key-a", ok: true, team: 3 })).toBe(false);
@@ -119,9 +120,9 @@ describe("joined and bad_join on the phone", () => {
     const p = await phone();
     await p.hello("key-a", code);
     p.close();
-    await waitFor(() => m1.events.find((e) => e.type === "lost"));
+    await waitFor(() => (server.registry.playerConns().length === 0 ? true : undefined));
     const again = await phone();
-    await again.hello("key-a", code);
+    expect(await again.hello("key-a", code)).toEqual({ t: "welcome", player: 0, returning: false });
     await new Promise((ok) => setTimeout(ok, 100));
     expect(again.messages.map((m) => m.t)).toEqual(["welcome"]);
   });
@@ -135,7 +136,7 @@ describe("joined and bad_join on the phone", () => {
     expect(server.answerJoin({ playerKey: "key-a", ok: true })).toBe(false);
     expect(server.answerJoin({ playerKey: "nobody", ok: true, team: 0 })).toBe(false);
     p.close();
-    await waitFor(() => m1.events.find((e) => e.type === "lost"));
+    await waitFor(() => (server.registry.playerConns().length === 0 ? true : undefined));
     const again = await phone();
     await again.hello("key-a", code);
     await new Promise((ok) => setTimeout(ok, 100));

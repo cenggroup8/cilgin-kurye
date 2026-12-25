@@ -37,6 +37,7 @@ const EMPTY_FRAME: HudFrame = {
   scores: [0, 0, 0, 0],
   myTeam: null,
   hasPackage: false,
+  packageWaitSeconds: null,
   penaltySeconds: 0,
   findMeCooldownTicks: 0,
 };
@@ -45,7 +46,7 @@ const EMPTY_FRAME: HudFrame = {
 const SPEED_FULL_KMH = 100;
 
 function setHidden(node: HTMLElement, hidden: boolean): void {
-  node.setAttribute("data-hidden", hidden ? "true" : "false");
+  setAttribute(node, "data-hidden", hidden ? "true" : "false");
 }
 
 /** The time in big digits; every digit has the same width, so the clock does not shake. */

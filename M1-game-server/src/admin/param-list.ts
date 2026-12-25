@@ -32,15 +32,19 @@ export const MAX_LANE = 4;
 function game(): ParamDef[] {
   return [
     { name: "game.bots", group: "game", min: 0, max: 8, start: 8, integer: true, owner: "M1", label: "Bots that fill empty places at the start" },
+    // Only in the lobby, and only while no team has more people (`Match.setPerTeam`).
+    { name: "game.team_size", group: "game", min: 1, max: 2, start: 2, integer: true, owner: "M1", label: "Players in a team: 1 = a game for 4, 2 = a game for 8" },
     { name: "game.penalty_s", group: "game", min: 0, max: 300, start: 3, owner: "M1", label: "Penalty time after a fall (s)" },
     { name: "game.delivery_base", group: "game", min: 0, max: 100000, start: 100, integer: true, owner: "M1", label: "Base points of a delivery" },
     { name: "game.delivery_bonus", group: "game", min: 0, max: 10000, start: 2, owner: "M1", label: "Bonus points per second of expected travel time" },
     { name: "game.delivery_radius_m", group: "game", min: 1, max: 100, start: 4, owner: "M1", label: "Size of the delivery area (m)" },
-    // Package queue of each team (M1-3): a new package every 30 s, at most 5 waiting, 3 at the start.
-    // Bots deliver 2–4 packages a team in 5 min, so a fast team waits now and then and a slow one loses some.
+    // Package queue of each team (M1-3): a new package every 60 s, at most 5 waiting, 3 at the start.
+    // One courier delivers about 3 packages in 5 min, two about 6: with 60 s no queue is full for long.
     { name: "game.queue_size", group: "game", min: 1, max: 20, start: 5, integer: true, owner: "M1", label: "Packages that can wait in the queue of a team" },
     { name: "game.queue_start", group: "game", min: 0, max: 20, start: 3, integer: true, owner: "M1", label: "Packages in the queue at the start" },
-    { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 30, owner: "M1", label: "A new package comes to every queue after this time (s)" },
+    { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 60, owner: "M1", label: "A new package comes to every queue after this time (s)" },
+    // The arrow makes finding the way too easy, so a game starts without it. The phone (M4-1) only draws it.
+    { name: "game.compass", group: "game", min: 0, max: 1, start: 0, integer: true, owner: "M1", label: "Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)" },
   ];
 }
 
@@ -116,6 +120,7 @@ function board(): ParamDef[] {
     { name: "board.state_hz", group: "board", min: 10, max: 30, start: 30, integer: true, owner: "M2", label: "Board states per second" },
     { name: "board.brightness", group: "board", min: 0.1, max: 1, start: 0.5, owner: "M6", label: "LED brightness" },
     { name: "board.max_ma", group: "board", min: 1000, max: 40000, start: 8000, integer: true, owner: "M6", label: "LED power limit (mA)" },
+    { name: "board.hit_sensor", group: "board", min: 0, max: 1, start: 0, integer: true, owner: "M6", label: "Hits on the board start an earthquake (0 = off, 1 = on)" },
   ];
 }
 

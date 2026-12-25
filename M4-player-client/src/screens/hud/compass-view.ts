@@ -20,6 +20,10 @@ export interface CompassViewState {
   angleDeg: number | null;
   /** With a package the arrow points to the delivery point, without one to the store. */
   hasPackage: boolean;
+  /** Waiting at the store for a package: seconds until it comes (0 = none comes any more). Default null. */
+  waitSeconds?: number | null;
+  /** False hides the arrow (the admin has it off); the label that says where to go stays. Default true. */
+  visible?: boolean;
 }
 
 export interface CompassView {
@@ -46,15 +50,20 @@ export function createCompassView(root: HTMLElement): CompassView {
   box.append(stage, label);
   root.append(box);
 
+  let stageHidden: boolean | null = null;
   let arrowHidden: boolean | null = null;
   let arrowStyle: string | null = null;
-  let labelFor: boolean | null = null;
+  let labelText: string | null = null;
 
   function show(state: CompassViewState): void {
     const { hasPackage } = state;
     // A number that is not finite is the same as no angle.
     const angle = typeof state.angleDeg === "number" && Number.isFinite(state.angleDeg) ? state.angleDeg : null;
 
+    if (stageHidden !== (state.visible === false)) {
+      stageHidden = state.visible === false;
+      stage.setAttribute("data-hidden", stageHidden ? "true" : "false");
+    }
     if (arrowHidden !== (angle === null)) {
       arrowHidden = angle === null;
       arrow.setAttribute("data-hidden", arrowHidden ? "true" : "false");
@@ -66,14 +75,16 @@ export function createCompassView(root: HTMLElement): CompassView {
         arrow.setAttribute("style", style);
       }
     }
-    if (labelFor !== hasPackage) {
-      labelFor = hasPackage;
-      const text = hasPackage ? TEXT.hud.compassDelivery : TEXT.hud.compassPackage;
+    const wait = hasPackage ? null : state.waitSeconds ?? null;
+    const text = hasPackage ? TEXT.hud.compassDelivery : wait === null ? TEXT.hud.compassPackage : TEXT.hud.packageWait(wait);
+    if (labelText !== text) {
+      labelText = text;
+      label.setAttribute("data-wait", wait === null ? "false" : "true");
       box.setAttribute("aria-label", text);
       label.textContent = text;
     }
   }
-  show({ angleDeg: null, hasPackage: false });
+  show({ angleDeg: null, hasPackage: false, visible: false }); // nothing flashes before the first state
 
   return {
     update: show,

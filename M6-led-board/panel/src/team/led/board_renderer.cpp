@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "post_process.h"
+
 namespace led {
 
 using boardlink::BoardConfig;
@@ -28,7 +30,13 @@ constexpr Rgb kRoad{28, 28, 28};
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kPuddle{70, 170, 255};
 constexpr Rgb kWhite{255, 255, 255};
-constexpr Rgb kQuake{255, 140, 40};
+constexpr Rgb kQuake{255, 170, 40};  // amber: not the red of the obstacles, not the blue of a puddle
+constexpr float kRingSpeed = 0.45f;  // of the board, per second
+constexpr float kRingStart = 0.04f;
+
+// "Find me". The flag of the server is on for 1 s; the eye needs longer to go from the phone to the board.
+constexpr uint32_t kFindMeMs = 2500;
+constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3 is bad for some people)
 }  // namespace
 
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
@@ -80,23 +88,44 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
     }
     *slot = Flash{p.u, p.v, nowMs, scale(kWhite, 0.45f), true};
   }
-  // "Find me": 1 s of white from the moment the flag comes on.
+  // "Find me": the flash starts when the flag comes on.
   bool flag[kMaxPlayers] = {};
   for (const auto& p : s.players) {
     if (p.id < kMaxPlayers) flag[p.id] = p.flags & boardlink::kFindMe;
   }
   for (uint8_t i = 0; i < kMaxPlayers; i++) {
-    if (flag[i] && !findMeOn_[i]) findMeStart_[i] = nowMs;
+    if (flag[i] && !findMeOn_[i]) {
+      findMeStart_[i] = nowMs;
+      findMeSeen_[i] = true;
+    }
     findMeOn_[i] = flag[i];
   }
+  if (s.quake.on) {
+    // The age comes with the delay of the network. The ring runs on the clock of the board and follows
+    // the age only when it is far off: a new earthquake, or after a pause.
+    const uint32_t start = nowMs - s.quake.ageMs;
+    const int32_t off = static_cast<int32_t>(start - quakeStartMs_);
+    const bool moved = s.quake.u != state_.quake.u || s.quake.v != state_.quake.v;
+    if (!state_.quake.on || moved || off > 250 || off < -250) quakeStartMs_ = start;
+    if (!state_.quake.on || moved) {
+      quakeReach_ = 0;
+      for (uint16_t i = 0; i < kLedCount; i++) {
+        quakeReach_ = std::fmax(quakeReach_, std::hypot(ledUf(i) - s.quake.u, ledVf(i) - s.quake.v));
+      }
+    }
+  }
   state_ = s;
-  stateMs_ = nowMs;
   haveState_ = true;
   smoother_.onState(s, nowMs);
 }
 
 void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardlink::LinkState link) {
   f.fill(Rgb{});
+  use_.fill(Use::Scene);
+  covered_ = 0;
+  const float step = static_cast<float>(now - lastDrawMs_) / 250.0f;  // 0.25 s from 0 to 1
+  lastDrawMs_ = now;
+  quakeShare_ = haveState_ && state_.quake.on ? std::fmin(1.0f, quakeShare_ + step) : std::fmax(0.0f, quakeShare_ - step);
   if (link != boardlink::LinkState::Connected || !haveState_) {
     drawSearching(f, now);
     return;
@@ -113,9 +142,12 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
     case 3: {  // pause: the game stands, dim, and the stores pulse
       drawRoads(f, kRoad, 0.3f + 0.5f * wave(now, 2000));
       drawObstacles(f, now);
+      drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
       for (auto& c : f) c = scale(c, 0.35f);
+      use_.fill(Use::Scene);  // dim, the ring too
+      covered_ = 0;
       break;
     }
     case 4:  // end
@@ -125,17 +157,30 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
     default:
       drawRoads(f, kRoad, 0.7f);
       drawObstacles(f, now);
+      drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
-      break;
+      drawEffects(f, now);
+      drawFindMe(f, now);  // last: nothing may cover it
+      return;
   }
   drawEffects(f, now);
+}
+
+// The LED of a strip at a crossing: on no road, but next to a road LED of its strip. (The LEDs
+// after the last crossing of a strip have no road next to them and stay dark.) Both LEDs of a
+// crossing are lit: one strip lies on the other, and the one on top is seen.
+static bool atCrossing(uint16_t i) {
+  const auto* l = mapdata::kLeds;
+  if (l[i].segment >= 0 || l[i].store >= 0) return false;
+  return (i > 0 && l[i - 1].chain == l[i].chain && l[i - 1].segment >= 0) ||
+         (i + 1 < kLedCount && l[i + 1].chain == l[i].chain && l[i + 1].segment >= 0);
 }
 
 void BoardRenderer::drawRoads(Frame& f, Rgb road, float storeLevel) {
   for (uint16_t i = 0; i < kLedCount; i++) {
     const auto& l = mapdata::kLeds[i];
-    if (l.segment >= 0) f[i] = road;
+    if (l.segment >= 0 || atCrossing(i)) f[i] = road;
     else if (l.store >= 0) f[i] = scale(kTeamColours[l.store & 3], storeLevel);
   }
 }
@@ -181,7 +226,9 @@ void BoardRenderer::drawPoints(Frame& f, uint32_t now, const BoardConfig& cfg) {
         toneIdx = pl.tone;
       }
     }
-    if (blinkOn(now, cfg.dpBlinkHz)) f[led] = tone(cfg, team, toneIdx);
+    if (!blinkOn(now, cfg.dpBlinkHz)) continue;
+    f[led] = tone(cfg, team, toneIdx);
+    use_[led] = Use::Player;
   }
 }
 
@@ -195,8 +242,7 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     const SmoothDot& d = smoother_.dot(p.id);
     if (!d.active || d.trailCount == 0) continue;
     Rgb c = tone(cfg, p.team, p.tone);
-    if (findMeOn_[p.id] && now - findMeStart_[p.id] < 1000) c = kWhite;
-    else if (p.flags & boardlink::kFallen) c = blinkOn(now, 4.0f) ? c : scale(c, 0.15f);
+    if (p.flags & boardlink::kFallen) c = blinkOn(now, 4.0f) ? c : scale(c, 0.15f);
     ledOf[p.id] = d.trail[0];
     colourOf[p.id] = c;
     show[p.id] = true;
@@ -205,6 +251,7 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     for (uint8_t k = 1; k <= tail && k < d.trailCount; k++) {
       const float level = 0.35f / k;
       f[d.trail[k]] = add(scale(f[d.trail[k]], 0.5f), scale(c, level));
+      use_[d.trail[k]] = Use::Player;
     }
   }
   for (uint8_t i = 0; i < kMaxPlayers; i++) {
@@ -216,24 +263,64 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     }
     const uint8_t turn = same[(now / 300) % n];
     f[ledOf[i]] = colourOf[turn];
+    use_[ledOf[i]] = Use::Player;
+  }
+}
+
+void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
+  // Between two flashes the normal picture is seen, and the other LEDs never change: the rest play on.
+  if (now % kFindMePulseMs >= kFindMePulseMs * 6 / 10) return;
+  // At most 3 LEDs: the one of the place and its neighbours on the strip.
+  auto flash = [&](uint16_t led, Rgb side) {
+    if (led >= kLedCount) return;
+    for (int k = -1; k <= 1; k++) {
+      const int i = led + k;
+      if (i < 0 || i >= kLedCount || mapdata::kLeds[i].chain != mapdata::kLeds[led].chain) continue;
+      // The next index can be on the next strip, far away.
+      if (std::hypot(ledUf(i) - ledUf(led), ledVf(i) - ledVf(led)) > 0.03f) continue;
+      f[i] = k == 0 ? kWhite : side;
+      use_[i] = Use::Find;
+    }
+  };
+  for (const auto& p : state_.players) {
+    if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || now - findMeStart_[p.id] >= kFindMeMs) continue;
+    // Where to go: the own delivery point; without a package there is none, then the store.
+    uint16_t goal = kNoLed;
+    for (const auto& dp : state_.points) {
+      if (dp.owner == p.id && !dp.delivered) goal = nearestRoadLed(dp.u, dp.v);
+    }
+    if (goal == kNoLed) storeLeds(p.team & 3, &goal, 1);
+    flash(goal, kTeamColours[p.team & 3]);
+    const SmoothDot& d = smoother_.dot(p.id);
+    if (d.active && d.trailCount > 0) flash(d.trail[0], kWhite);  // last: the player is on top
+  }
+}
+
+void BoardRenderer::drawQuake(Frame& f, uint32_t now) {
+  // A bright ring grows from the centre over the whole board; when it is out, the next one starts.
+  // It lies over the roads and the obstacles (after some earthquakes they are nearly everywhere) and
+  // under the points and the players. Its LEDs show only the ring: mixed with an obstacle, a puddle
+  // would flash white.
+  const auto& q = state_.quake;
+  if (!q.on) return;
+  const uint32_t age = state_.phase == 3 ? q.ageMs : now - quakeStartMs_;  // stands still in a pause
+  const float period = (quakeReach_ - kRingStart) / kRingSpeed;
+  const float cycle = std::fmod(age / 1000.0f, period);
+  const float radius = kRingStart + cycle * kRingSpeed;
+  // Thinner as it grows: about the same number of LEDs, so the current stays within the limit.
+  const float width = std::fmax(0.018f, 0.045f * std::fmin(1.0f, 0.15f / radius));
+  const float level = (0.8f + 0.02f * q.mag) * (1.0f - 0.3f * cycle / period);
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    const float d = std::hypot(ledUf(i) - q.u, ledVf(i) - q.v);
+    const float k = 1.0f - std::fabs(d - radius) / width;
+    if (k <= 0) continue;
+    covered_ += gamma8(f[i].r) + gamma8(f[i].g) + gamma8(f[i].b);
+    f[i] = scale(kQuake, (0.6f + 0.4f * k) * level);
+    use_[i] = Use::Ring;
   }
 }
 
 void BoardRenderer::drawEffects(Frame& f, uint32_t now) {
-  // Earthquake: a ring of light grows from the centre and fades.
-  const auto& q = state_.quake;
-  if (q.on) {
-    const float age = (q.ageMs + (now - stateMs_)) / 1000.0f;
-    const float cycle = std::fmod(age, 2.0f);  // a new ring every 2 s while it lasts
-    const float radius = 0.08f + cycle * 0.45f;
-    const float width = 0.06f;
-    const float level = (1.0f - cycle / 2.0f) * (0.3f + 0.07f * q.mag);
-    for (uint16_t i = 0; i < kLedCount; i++) {
-      const float d = std::hypot(ledUf(i) - q.u, ledVf(i) - q.v);
-      const float k = 1.0f - std::fabs(d - radius) / width;
-      if (k > 0) f[i] = add(f[i], scale(kQuake, k * level));
-    }
-  }
   // Delivery flash: a bright burst around the point, 0.6 s.
   for (auto& fl : flashes_) {
     if (!fl.on) continue;
@@ -286,6 +373,8 @@ void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
       const uint16_t k = static_cast<uint16_t>(i - row.first);
       const uint16_t along = row.reversed ? row.count - 1 - k : k;
       f[i] = ((along + now / 220) % 6 < 2) ? c : scale(c, 0.1f);
+    } else if (atCrossing(i)) {
+      f[i] = scale(c, 0.3f);
     }
   }
 }

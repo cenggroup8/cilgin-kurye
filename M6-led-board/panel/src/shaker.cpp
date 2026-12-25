@@ -10,21 +10,19 @@ constexpr uint32_t PWM_HZ = 1000;
 constexpr uint8_t PWM_BITS = 8;
 constexpr uint32_t RAMP_MS = 250;  // yumuşak başlama ve bitiş
 
-bool on = false, pwmOk = false;
+bool on = true, pwmOk = false;
 float maxPower = 1.0f;
 float current = 0;
 uint32_t testStart = 0, testLength = 0;
+uint32_t cmdStart = 0, cmdLength = 0, cmdRamp = 0;
+float cmdDuty = 0;
 
-void write(float d) {
-  current = d;
-  if (pwmOk) ledcWrite(kPin, uint32_t(lroundf(d * ((1u << PWM_BITS) - 1))));
-}
-
-float envelope(uint32_t age, uint32_t length) {
+float envelope(uint32_t age, uint32_t length, uint32_t ramp = RAMP_MS) {
+  if (ramp == 0) return 1.0f;
   const uint32_t left = length - age;
   float env = 1.0f;
-  if (age < RAMP_MS) env = float(age) / RAMP_MS;
-  if (left < RAMP_MS) env = fminf(env, float(left) / RAMP_MS);
+  if (age < ramp) env = float(age) / ramp;
+  if (left < ramp) env = fminf(env, float(left) / ramp);
   return env;
 }
 
@@ -52,6 +50,22 @@ void shieldForward() {
   pin(PIN_SR_LATCH, true);
 }
 
+void write(float d) {
+  // Yön baytı her kalkışta yeniden gider: shield karttan sonra elektrik aldıysa açılıştakini kaçırmıştır.
+  if (d > 0 && current <= 0) shieldForward();
+  current = d;
+  if (pwmOk) ledcWrite(kPin, uint32_t(lroundf(d * ((1u << PWM_BITS) - 1))));
+}
+
+// Motor %40 güçte kalkmadı, %100'de döndü (25 Aralık denemesi). Deprem önce tam güçle kaldırır,
+// sonra gücüne göre MIN_LEVEL ile 1 arasında döner.
+constexpr uint32_t KICK_MS = 500;
+constexpr float MIN_LEVEL = 0.7f;
+
+float quakeLevel(uint32_t age, float strength) {
+  return age < KICK_MS ? 1.0f : MIN_LEVEL + (1.0f - MIN_LEVEL) * constrain(strength, 0.0f, 1.0f);
+}
+
 }  // namespace
 
 void begin() {
@@ -67,6 +81,7 @@ void setEnabled(bool v) {
   on = v;
   if (!on) {
     testLength = 0;
+    cmdLength = 0;
     write(0);
   }
 }
@@ -81,6 +96,15 @@ void test(uint32_t now, uint32_t ms) {
   if (!ms) write(0);
 }
 
+void command(uint32_t now, float duty, uint32_t ms, uint32_t rampMs) {
+  cmdStart = now;
+  cmdLength = ms;
+  cmdDuty = constrain(duty, 0.0f, 1.0f);
+  cmdRamp = min(rampMs, ms / 2);
+}
+
+void stopCommand() { cmdLength = 0; }
+
 void update(uint32_t now, bool active, uint32_t age, uint32_t length, float mag) {
   // Test, anahtardan bağımsız çalışır.
   if (testLength) {
@@ -91,13 +115,20 @@ void update(uint32_t now, bool active, uint32_t age, uint32_t length, float mag)
     }
     testLength = 0;
   }
+  // Sunucunun komutu: yalnız anahtar açıkken.
+  if (cmdLength) {
+    const uint32_t t = now - cmdStart;
+    if (t < cmdLength) {
+      write(on && cmdDuty > 0 ? maxPower * quakeLevel(t, cmdDuty) * envelope(t, cmdLength, cmdRamp) : 0);
+      return;
+    }
+    cmdLength = 0;
+  }
   if (!on || !active || age >= length) {
     write(0);
     return;
   }
-  // Güç 1: en yüksek gücün %45'i, güç 10: tamamı.
-  const float strength = constrain(0.39f + 0.061f * mag, 0.0f, 1.0f);
-  write(maxPower * strength * envelope(age, length));
+  write(maxPower * quakeLevel(age, mag / 10.0f) * envelope(age, length));
 }
 
 bool running() { return current > 0 || testLength; }

@@ -40,7 +40,7 @@ export class TestLink {
 
   send(msg: unknown): void { this.ws.send(encode(msg)); }
   sendRaw(bytes: Buffer): void { this.ws.send(bytes); }
-  close(): void { this.ws.close(); }
+  close(code?: number): void { this.ws.close(code); }
 
   /** Waits until a message with this type arrives (or the link closes). */
   async next(t: string, ms = 2000): Promise<any> {

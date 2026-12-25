@@ -11,6 +11,7 @@
 
 export const TICKS_PER_SECOND = 30;
 export const TEAMS = 4;
+/** The most places a team can have; the admin can choose fewer (`Match.setPerTeam`). */
 export const MAX_PER_TEAM = 2;
 export const MAX_PLAYERS = TEAMS * MAX_PER_TEAM;
 
@@ -21,7 +22,7 @@ export interface MatchConfig {
   countdownTicks: number;
   /** Length of a game, at most 5 minutes. */
   gameTicks: number;
-  /** How long the place of a lost player is kept before a bot takes over, 30 s. */
+  /** How long a lost player is waited for, 30 s: then a bot takes over; in the lobby the place becomes free. */
   lostWaitTicks: number;
 }
 
@@ -54,10 +55,16 @@ export type MatchEvent =
   | { type: "phase"; from: Phase; to: Phase }
   | { type: "bot_took_over"; playerNo: number }
   | { type: "player_back"; playerNo: number; fromBot: boolean }
+  /** In the lobby: this player was away too long (or at the reset), and the place is free again. */
+  | { type: "player_removed"; playerNo: number; playerKey: string; name: string }
   | { type: "game_over"; winners: number[]; draw: boolean };
 
 const OK: Result = { ok: true };
 const fail = (error: string): Result => ({ ok: false, error });
+
+const isAway = (p: RosterEntry): boolean => p.human && !p.connected;
+const removed = (p: RosterEntry): MatchEvent =>
+  ({ type: "player_removed", playerNo: p.playerNo, playerKey: p.playerKey!, name: p.name });
 
 export class Match {
   readonly config: MatchConfig;
@@ -68,6 +75,9 @@ export class Match {
   private _roster: RosterEntry[] = [];
   private _winners: number[] = [];
   private pending: MatchEvent[] = [];
+  /** After a reset: the players that are away leave at the end of this tick. */
+  private dropLost = false;
+  private _perTeam = MAX_PER_TEAM;
 
   constructor(config: Partial<MatchConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -117,6 +127,11 @@ export class Match {
     return this._winners;
   }
 
+  /** Places in a team in this lobby and the next game: 1 (a game for 4) or 2 (a game for 8). */
+  get perTeam(): number {
+    return this._perTeam;
+  }
+
   // ---- inputs from M2 (through the loop) ----
 
   /**
@@ -124,8 +139,11 @@ export class Match {
    *
    * `playerNo` is the number M2-1 gave this phone in its `hello` (the `welcome`), so the
    * phone and M1 always mean the same player. M1 only gives numbers to bots.
+   *
+   * A player that is away does not keep others out: in a full team the new player gets that
+   * place. `returning`: players that come back in this tick, they keep theirs.
    */
-  join(playerKey: string, playerNo: number, name: string, team: number): Result {
+  join(playerKey: string, playerNo: number, name: string, team: number, returning: ReadonlySet<string> = new Set()): Result {
     if (this._phase !== "lobby") return fail("not_in_lobby");
     if (!Number.isInteger(team) || team < 0 || team >= TEAMS) return fail("bad_team");
     if (!Number.isInteger(playerNo) || playerNo < 0 || playerNo >= MAX_PLAYERS) return fail("bad_player");
@@ -133,7 +151,11 @@ export class Match {
     const holder = this._roster.find((p) => p.playerNo === playerNo);
     if (holder && holder !== me) return fail("number_taken");
     if (me && me.team === team && me.playerNo === playerNo) return OK;
-    if ((!me || me.team !== team) && this.teamSize(team) >= MAX_PER_TEAM) return fail("team_full");
+    if ((!me || me.team !== team) && this.teamSize(team) >= this._perTeam) {
+      const away = this._roster.find((p) => p !== me && p.team === team && isAway(p) && !returning.has(p.playerKey!));
+      if (!away) return fail("team_full");
+      this.remove(away);
+    }
     if (me) {
       me.team = team;
       me.name = name;
@@ -156,10 +178,14 @@ export class Match {
     return OK;
   }
 
-  /** M2 lost the link of this player. */
-  lost(playerKey: string): void {
+  /**
+   * M2 lost the link of this player. `left`: the player pressed "leave", so in the lobby the
+   * place is free at once. In a game it stays, as for a lost link: a bot takes over later.
+   */
+  lost(playerKey: string, left = false): void {
     const p = this.human(playerKey);
     if (!p || !p.connected) return;
+    if (left && this._phase === "lobby") return this.remove(p);
     p.connected = false;
     p.lostTicks = 0;
   }
@@ -176,6 +202,20 @@ export class Match {
   }
 
   // ---- admin commands (through M1-5) ----
+
+  /**
+   * How many players a team has. Only in the lobby, so a running game never changes. Nobody is
+   * thrown out: with two people in a team the admin cannot go down to one. A player that is away
+   * does not count; in a team that is then too big the place is freed in the tick() of this tick.
+   */
+  setPerTeam(places: number): Result {
+    if (!Number.isInteger(places) || places < 1 || places > MAX_PER_TEAM) return fail("bad_team_size");
+    if (places === this._perTeam) return OK;
+    if (this._phase !== "lobby") return fail("not_in_lobby");
+    for (let t = 0; t < TEAMS; t++) if (this.hereCount(t) > places) return fail("team_too_big");
+    this._perTeam = places;
+    return OK;
+  }
 
   /** Start: fill empty places with up to botCount bots, then count down. */
   start(botCount: number): Result {
@@ -228,7 +268,11 @@ export class Match {
     return OK;
   }
 
-  /** Back to the lobby. The bots leave, the humans keep their places and teams. */
+  /**
+   * Back to the lobby. The bots leave, the humans keep their places and teams. Humans that are
+   * away leave in the tick() of the same tick, after the returns of that tick: so a player that
+   * comes back just now stays, and M1 and M2 always agree.
+   */
   reset(): Result {
     this._roster = this._roster.filter((p) => p.human);
     for (const p of this._roster) {
@@ -239,6 +283,7 @@ export class Match {
     this.countdownLeft = 0;
     this._gameTicks = 0;
     this._winners = [];
+    this.dropLost = true;
     if (this._phase !== "lobby") this.setPhase("lobby");
     return OK;
   }
@@ -258,7 +303,10 @@ export class Match {
       this.countLostPlayers();
       this._gameTicks++;
       if (this._gameTicks >= this.config.gameTicks) this.finish(scores);
+    } else if (this._phase === "lobby") {
+      this.freeLostPlaces();
     }
+    this.dropLost = false;
     const out = this.pending;
     this.pending = [];
     return out;
@@ -286,6 +334,30 @@ export class Match {
     }
   }
 
+  /** Lobby: a player that is away too long gives the place to another phone. */
+  private freeLostPlaces(): void {
+    this._roster = this._roster.filter((p) => {
+      if (!p.human || p.connected || p.lostTicks === null) return true;
+      p.lostTicks++;
+      if (!this.dropLost && p.lostTicks < this.config.lostWaitTicks) return true;
+      this.pending.push(removed(p));
+      return false;
+    });
+    // The admin made the teams smaller while somebody was away.
+    for (let t = 0; t < TEAMS; t++) {
+      while (this.teamSize(t) > this._perTeam) {
+        const away = this._roster.find((p) => p.team === t && isAway(p));
+        if (!away) break;
+        this.remove(away);
+      }
+    }
+  }
+
+  private remove(p: RosterEntry): void {
+    this._roster = this._roster.filter((other) => other !== p);
+    this.pending.push(removed(p));
+  }
+
   private setPhase(to: Phase): void {
     const from = this._phase;
     this._phase = to;
@@ -300,12 +372,17 @@ export class Match {
     return this._roster.filter((p) => p.team === team).length;
   }
 
+  /** Players of a team without the ones that are away. */
+  private hereCount(team: number): number {
+    return this._roster.filter((p) => p.team === team && !isAway(p)).length;
+  }
+
   /** The team with the fewest players that still has room (lowest number on a tie). */
   private smallestTeam(): number | null {
     let best: number | null = null;
     for (let t = 0; t < TEAMS; t++) {
       const n = this.teamSize(t);
-      if (n >= MAX_PER_TEAM) continue;
+      if (n >= this._perTeam) continue;
       if (best === null || n < this.teamSize(best)) best = t;
     }
     return best;

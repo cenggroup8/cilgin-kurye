@@ -27,6 +27,7 @@ const COLUMN_LABELS: Readonly<Record<string, string>> = {
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
   'game.bots': 'Başlangıçta boş yerleri dolduran bot sayısı',
+  'game.team_size': 'Takım başına oyuncu (1: 4 kişilik, 2: 8 kişilik oyun), yalnız lobide',
   'game.penalty_s': 'Düşme sonrası ceza süresi (s)',
   'game.delivery_base': 'Teslimat başına temel puan',
   'game.delivery_bonus': 'Tahmini yolculuk süresinin saniye başına ek puanı',
@@ -34,6 +35,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'game.queue_size': 'Bir takımın kuyruğunda bekleyebilecek paket sayısı',
   'game.queue_start': 'Oyun başında kuyruktaki paket sayısı',
   'game.queue_every_s': 'Her kuyruğa yeni paket gelme aralığı (s)',
+  'game.compass': 'Telefonda hedefi gösteren yön oku (0 kapalı, 1 açık)',
   'physics.top_speed_mps': 'Motosikletin azami hızı (m/s)',
   'physics.grip': 'Normal yolda tutuş',
   'physics.grip_puddle': 'Su birikintisinde tutuş',
@@ -50,6 +52,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'board.state_hz': 'Tahtaya saniyede gönderilen durum sayısı',
   'board.brightness': 'LED parlaklığı',
   'board.max_ma': 'LED akım sınırı (mA)',
+  'board.hit_sensor': 'Tahta sensörü (0 kapalı, 1 açık)',
 };
 
 export function fieldLabel(name: string, fallback = name): string {
@@ -170,6 +173,8 @@ const SERVER_ERRORS: Readonly<Record<string, string>> = {
   bad_args: 'Sunucu komutu kabul etmedi',
   owner_not_connected: 'Bu parametrenin modülü bağlı değil',
   wrong_phase: 'Bu aşamada değiştirilemez',
+  not_in_lobby: 'Yalnız lobide değiştirilebilir',
+  team_too_big: 'Bir takımda bundan fazla oyuncu var',
   unknown_command: 'Sunucu bu komutu tanımıyor',
   // From the M2 check before M1 (contracts/messages.md, "Error reasons").
   bad_field: 'Komutta eksik ya da hatalı bir alan var',

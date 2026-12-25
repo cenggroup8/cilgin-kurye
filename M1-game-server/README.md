@@ -63,7 +63,7 @@ numbers: time comes only from `tick()`, so the same inputs always give the same 
 | Pause | `pause()` / `resume()`: game time and the wait of lost players stop; a pause in the countdown starts the countdown again |
 | End | time runs out or `end(scores)`; the team with the most points wins, equal points give a draw between those teams |
 | Lost players | `lost(key)` / `returned(key)`: the place is kept 30 s, then a bot takes over; the player gets the motorcycle back on return |
-| Reset | `reset()`: back to the lobby, bots leave, humans keep their places |
+| Reset | `reset()`: back to the lobby, bots leave, humans keep their places; humans that are away leave (`player_removed`) |
 
 For the other parts of M1: `canMove` is false in the countdown, `clockRunning` is false in a
 pause (penalties, obstacles and NPC cars stop then), `tick()` returns the events of the tick
@@ -77,7 +77,8 @@ Open points for the team:
 - Player numbers: M2-1 gives each phone its number in the `welcome`, and the join passes it to
   `Match.join`, so the phone and M1 always mean the same player. M1 numbers only the bots.
 - The document does not say what happens to a player who leaves in the lobby. Here the place
-  stays until reset and the 30 s wait starts with the countdown.
+  is kept for 30 s (`lostWaitTicks`), then it is free for another phone (`player_removed`). The
+  server tells M2 in the same tick, so both give the number to the next phone.
 
 ## M1-4: obstacles, penalties and earthquake in the loop (`src/hazards/`)
 

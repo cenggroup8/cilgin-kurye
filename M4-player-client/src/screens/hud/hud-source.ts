@@ -22,6 +22,8 @@ export interface PlayerGuess {
   penaltySeconds?: number;
   delivery?: {
     hasPackage?: boolean;
+    /** Seconds until the next package while the player waits at the store; -1 = not waiting. */
+    packageWait?: number;
     /** Ticks left. */
     findMeCooldown?: number;
   };
@@ -58,11 +60,13 @@ function scoresOf(list: unknown): TeamScores {
 export function toHudFrame(state: GameStateGuess | null | undefined, myPlayerIndex: number): HudFrame {
   const players: readonly PlayerGuess[] = Array.isArray(state?.players) ? state.players : [];
   const me = players.find((p) => p?.index === myPlayerIndex);
+  const wait = me?.delivery?.packageWait;
   return {
     remainingSeconds: safe(state?.remainingSeconds),
     scores: scoresOf(state?.scores),
     myTeam: teamOf(me?.team),
     hasPackage: me?.delivery?.hasPackage === true,
+    packageWaitSeconds: typeof wait === "number" && Number.isFinite(wait) && wait >= 0 ? Math.ceil(wait) : null,
     penaltySeconds: safe(me?.penaltySeconds),
     findMeCooldownTicks: Math.ceil(safe(me?.delivery?.findMeCooldown)),
   };

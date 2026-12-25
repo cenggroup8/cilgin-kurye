@@ -22,6 +22,17 @@
       <summary aria-label="Menü">☰</summary>
       <div class="menu-panel">
         <div class="menu-actions"></div>
+        <fieldset id="quality-options">
+          <legend>Grafik</legend>
+          <div class="quality-choice">
+            <label><input type="radio" name="quality" value="auto"><span>Otomatik</span></label>
+            <label><input type="radio" name="quality" value="low"><span>Düşük</span></label>
+            <label><input type="radio" name="quality" value="medium"><span>Orta</span></label>
+            <label><input type="radio" name="quality" value="high"><span>Yüksek</span></label>
+          </div>
+          <p></p>
+          <label><input type="checkbox" id="show-fps"> FPS göstergesi</label>
+        </fieldset>
         <form id="replay-form" hidden>
           <fieldset disabled>
             <legend>Demo seçenekleri</legend>

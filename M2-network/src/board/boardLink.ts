@@ -69,13 +69,17 @@ export interface BoardMetrics {
   resends: number;
 }
 
-type Out = { udp: true; bytes: Uint8Array } | { udp: false; bytes: Buffer; sock: Socket };
+type UdpAddress = { address: string; port: number };
+type Out = { udp: true; bytes: Uint8Array; to: UdpAddress } | { udp: false; bytes: Buffer; sock: Socket };
 type In = { bytes: Uint8Array; from: RemoteInfo } | { bytes: Uint8Array; sock: Socket };
 
 interface Pending {
   msg: BoardMsg;
   sentAt: number;
 }
+
+/** Searching boards whose UDP port is kept until their TCP channel opens. */
+const MAX_SEARCHERS = 16;
 
 const DEFAULTS = { port: 47100, host: "0.0.0.0", stateHz: 30, probeHz: 2, lostAfterMs: 3000, resendMs: 1000 };
 
@@ -88,8 +92,13 @@ export class BoardLink {
   private tcp?: Server;
   private udp?: UdpSocket;
   private port = 0;
+  /** The TCP channel of the board. Only a connection that said Hello gets here. */
   private sock?: Socket;
-  private boardUdp?: { address: string; port: number };
+  /** Open connections that did not say Hello yet, one for each address. */
+  private readonly waiting = new Map<string, Socket>();
+  /** UDP port of each address that searched for the server, newest last. */
+  private readonly searchers = new Map<string, number>();
+  private boardUdp?: UdpAddress;
   private connected = false;
   private lastHeard = 0;
 
@@ -244,6 +253,7 @@ export class BoardLink {
     if (this.stateTimer) clearTimeout(this.stateTimer);
     for (const u of this.unbind) u();
     this.sock?.destroy();
+    for (const s of this.waiting.values()) s.destroy();
     this.closeSockets();
   }
 
@@ -278,25 +288,58 @@ export class BoardLink {
     this.tcp = undefined;
   }
 
+  /** A new connection is not the board yet: it must say Hello first (board_protocol.md section 7). */
   private accept(s: Socket): void {
-    // A new connection takes the place of the old one (the board started again).
-    if (this.sock) this.drop();
-    this.sock = s;
+    const address = addressOf(s);
+    if (address === undefined) {
+      s.destroy(); // already closed
+      return;
+    }
+    this.waiting.get(address)?.destroy();
+    this.waiting.set(address, s);
+    const noHello = setTimeout(() => s.destroy(), this.opts.lostAfterMs);
     s.setNoDelay(true); // small messages go at once
     const deframer = new Deframer();
     s.on("data", (chunk: Buffer) => {
-      for (const bytes of deframer.push(chunk)) this.upTcp.push({ bytes, sock: s }, false);
+      for (const bytes of deframer.push(chunk)) {
+        clearTimeout(noHello); // the rest of the wait is the delay of the network emulator
+        this.upTcp.push({ bytes, sock: s }, false);
+      }
       if (deframer.pending > MAX_FRAME + 2) s.destroy();
     });
     s.on("error", () => undefined);
     s.on("close", () => {
+      clearTimeout(noHello);
+      if (this.waiting.get(address) === s) this.waiting.delete(address);
       if (this.sock === s) this.drop();
     });
+  }
+
+  /**
+   * The first message of a connection. A Hello makes it the channel of the board. While a board
+   * is connected, only the same address can take its place (the board started again); another
+   * one has to wait until the board is lost.
+   */
+  private firstMessage(s: Socket, m: BoardMsg | undefined): void {
+    const address = addressOf(s);
+    if (address === undefined || this.waiting.get(address) !== s) return; // closed in the meantime
+    this.waiting.delete(address);
+    if (m?.t !== "H" || (this.sock && addressOf(this.sock) !== address)) {
+      s.destroy();
+      return;
+    }
+    if (this.sock) this.drop();
+    this.sock = s;
+    const port = this.searchers.get(address);
+    // Without a search we learn the port from the first UDP message of the board.
+    this.boardUdp = port === undefined ? undefined : { address, port };
+    this.onTcp(m);
   }
 
   private drop(): void {
     const s = this.sock;
     this.sock = undefined;
+    this.boardUdp = undefined;
     this.pending.clear();
     s?.destroy();
     if (this.connected) {
@@ -307,7 +350,7 @@ export class BoardLink {
 
   private write(o: Out): void {
     if (o.udp) {
-      if (this.udp && this.boardUdp) this.udp.send(o.bytes, this.boardUdp.port, this.boardUdp.address);
+      this.udp?.send(o.bytes, o.to.port, o.to.address);
     } else if (!o.sock.destroyed) {
       o.sock.write(o.bytes);
     }
@@ -327,8 +370,14 @@ export class BoardLink {
     return msg;
   }
 
-  private sendUdp(msg: BoardMsg): void {
-    this.downUdp.push({ udp: true, bytes: encode(msg) }, true);
+  /** The probe that answers a search. With a board connected it does not count: a gap would look like loss. */
+  private searchAnswer(): BoardMsg {
+    if (!this.connected) return this.make("P", {});
+    return { t: "P", v: PROTOCOL_VERSION, sid: this.sid, seq: this.seqOut.get("P") ?? 0, ts: this.now(), d: {} };
+  }
+
+  private sendUdp(msg: BoardMsg, to = this.boardUdp): void {
+    if (to) this.downUdp.push({ udp: true, bytes: encode(msg), to }, true);
   }
 
   private sendTcp(msg: BoardMsg): void {
@@ -365,22 +414,29 @@ export class BoardLink {
     const r = decode(i.bytes);
     if (!r.ok) {
       this.badMessages++;
+      if ("sock" in i && i.sock !== this.sock) this.firstMessage(i.sock, undefined);
       return;
     }
     if ("from" in i) this.onUdp(r.msg, i.from);
     else if (i.sock === this.sock) this.onTcp(r.msg);
+    else this.firstMessage(i.sock, r.msg);
   }
 
   private onUdp(m: BoardMsg, from: RemoteInfo): void {
     switch (m.t) {
       case "H":
-        // Search of the board: answer with a delay probe, so it learns our address.
-        this.boardUdp = { address: from.address, port: from.port };
-        this.sendUdp(this.make("P", {}));
+        // Search of a board: answer with a delay probe, so it learns our address. It is our board
+        // only after its Hello on TCP, so the states of a connected board keep their way.
+        this.searchers.delete(from.address);
+        this.searchers.set(from.address, from.port);
+        if (this.searchers.size > MAX_SEARCHERS) this.searchers.delete(this.searchers.keys().next().value!);
+        this.sendUdp(this.searchAnswer(), { address: from.address, port: from.port });
         return;
       case "N":
       case "O": {
-        this.boardUdp = { address: from.address, port: from.port };
+        if (!this.sock || from.address !== addressOf(this.sock)) return; // not our board
+        this.boardUdp ??= { address: from.address, port: from.port };
+        if (from.port !== this.boardUdp.port) return;
         if (!this.udpIn.accept(m.t, m.seq)) return; // late UDP packet
         if (m.t === "O") {
           const sent = m.d.ping_ts;
@@ -444,6 +500,14 @@ export class BoardLink {
       }
     }
   }
+}
+
+/**
+ * The address of the other side as UDP writes it. A server that listens on all addresses sees an
+ * IPv4 board as `::ffff:192.168.1.7` on TCP.
+ */
+function addressOf(s: Socket): string | undefined {
+  return s.remoteAddress?.replace(/^::ffff:/i, "");
 }
 
 function quakeEvent(d: Record<string, unknown>): QuakeEvent | undefined {

@@ -117,17 +117,25 @@ export function buildGameState(world: Readonly<WorldState>): GameState {
   };
 }
 
-export function buildBoardState(world: Readonly<WorldState>): BoardState {
+/**
+ * `stores`: the store of each team (index = team), metres. Before the game M3 has not placed the
+ * motorcycles yet and every pose is (0, 0), so in the lobby and the countdown the board shows
+ * each player at the store of the team, where the game starts.
+ */
+export function buildBoardState(world: Readonly<WorldState>, stores: readonly { x: number; z: number }[] = []): BoardState {
+  const waiting = world.phase === "lobby" || world.phase === "countdown";
+  const placeOf = (pl: Readonly<PlayerSlot>) => (waiting ? stores[pl.team] : undefined) ?? world.poses[pl.index]!;
   const timeLeft_s = Math.max(0, (MATCH_DURATION_TICKS - world.gameTimeTicks) / TICK_RATE);
 
   const players: BoardPlayer[] = world.players
-    .filter((pl) => pl.connected || pl.isBot)
+    // An empty place is a bot without a name (createInitialWorld, syncWorld): not on the board.
+    .filter((pl) => pl.name !== "" && (pl.connected || pl.isBot))
     .map((pl) => ({
       no: pl.index,
       team: pl.team,
       tone: pl.index % 2,
-      x: world.poses[pl.index]!.x,
-      z: world.poses[pl.index]!.z,
+      x: placeOf(pl).x,
+      z: placeOf(pl).z,
       heading: world.poses[pl.index]!.heading,
       speed: world.poses[pl.index]!.speed,
       inGame: pl.connected,

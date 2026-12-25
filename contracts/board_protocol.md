@@ -130,7 +130,8 @@ Flags of a player, as bits:
 | 2 | integer 0–4 | Lane. 0 means the whole road; 1–4 as in `contracts/README.md` (Lanes) |
 
 The board shows an obstacle on the whole road segment (doc 10.2), so the position
-on the segment is not sent to the board.
+on the segment is not sent to the board. The server sends at most one entry for each road and
+type (the newest one, last in the list), so `ob` has at most 240 entries: the limit of the board.
 
 `eq` — the earthquake:
 
@@ -165,6 +166,10 @@ each place is a **proposal** until M1, M2 and M6 approve it.
 | `duty` | Strength from 0 to 1 | doc 10.3 |
 | `ms` | Duration in milliseconds | doc 10.3 |
 | `ramp_ms` | Time of the soft start in milliseconds | doc 10.3 |
+
+A new command takes the place of the running one. A command with `duty` 0 or `ms` 0 stops the motors
+at once and gives no earthquake event (proposal, as in M6-2). The server sends it when the game is
+paused, ends or is reset, and after a pause it sends the rest of the time as a new command.
 
 ### `P` Delay probe and `O` Delay reply
 
@@ -268,6 +273,15 @@ Proposal:
    the status on TCP.
 6. If no answer comes to the broadcast for 5 s, the board tries the backup address
    in the same way from step 3.
+
+The server checks who is the board:
+
+- A TCP connection is the board only after its Hello. Another first message, or no message for
+  3 s, closes the connection. Nothing before the Hello is used.
+- While a board is connected, only a Hello from the same IP address takes its place (the board
+  started again). A Hello from another address is closed; that board can connect when the first
+  one is lost (section 8).
+- `O` and `N` are used only from the IP address and UDP port of the connected board.
 
 ## 8. Lost link
 

@@ -18,7 +18,7 @@ export class FakeParams implements ParamSource {
     ["game.delivery_radius_m", 4],
     ["game.queue_size", 5],
     ["game.queue_start", 3],
-    ["game.queue_every_s", 30],
+    ["game.queue_every_s", 60],
     ...Array.from({ length: 8 }, (_, p) => [`players.${p}.far_chance`, 0.5] as [string, number]),
   ]);
 

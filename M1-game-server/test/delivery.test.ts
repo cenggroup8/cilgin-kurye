@@ -242,12 +242,12 @@ describe("the whole delivery cycle", () => {
 describe("package queue of each team", () => {
   const S = (seconds: number) => Math.round(seconds * TPS);
 
-  it("starts with 3 of 5 places full and a new package every 30 s", () => {
+  it("starts with 3 of 5 places full and a new package every 60 s", () => {
     const { d } = setup();
     d.update(0, [], fakeTravel(POSITIONS));
-    expect(d.teamQueues(0)[0]).toMatchObject({ waiting: 3, size: 5, nextIn_s: 30, delivered: 0, missed: 0, total: 13 });
-    d.update(S(30), [], fakeTravel(POSITIONS));
-    expect(d.teamQueues(S(30)).map((q) => q.waiting)).toEqual([4, 4, 4, 4]);
+    expect(d.teamQueues(0)[0]).toMatchObject({ waiting: 3, size: 5, nextIn_s: 60, delivered: 0, missed: 0, total: 8 });
+    d.update(S(60), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(60)).map((q) => q.waiting)).toEqual([4, 4, 4, 4]);
   });
 
   it("a player takes the first package; with an empty queue the player waits for the next one", () => {
@@ -260,16 +260,50 @@ describe("package queue of each team", () => {
     expect(d.player(0, 0).hasPackage).toBe(true);
     expect(d.player(1, 0).hasPackage).toBe(false);
     expect(d.teamQueues(0)[0]!.waiting).toBe(0);
-    d.update(S(29), [atStore(0), atStore(1)], travel);
-    expect(d.player(1, S(29)).hasPackage).toBe(false);
-    d.update(S(30), [atStore(0), atStore(1)], travel);
-    expect(d.player(1, S(30)).hasPackage).toBe(true);
+    // Only the player who waits at the store gets the seconds.
+    expect(d.player(0, 0).packageWait_s).toBeNull();
+    expect(d.player(1, 0).packageWait_s).toBe(60);
+    d.update(S(59), [atStore(0), atStore(1)], travel);
+    expect(d.player(1, S(59))).toMatchObject({ hasPackage: false, packageWait_s: 1 });
+    d.update(S(59) + 1, [atStore(0), at(1, 250, 250)], travel);
+    expect(d.player(1, S(59) + 1).packageWait_s).toBeNull();
+    d.update(S(60), [atStore(0), atStore(1)], travel);
+    expect(d.player(1, S(60))).toMatchObject({ hasPackage: true, packageWait_s: null });
     // The other teams have their own queues.
-    expect(d.teamQueues(S(30))[1]!.waiting).toBe(2);
+    expect(d.teamQueues(S(60))[1]!.waiting).toBe(2);
+  });
+
+  it("says that no package comes any more when the next one is after the end", () => {
+    const { d, params } = setup();
+    params.set("game.queue_start", 0);
+    d.addPlayer(0, 0);
+    d.update(0, [], fakeTravel(POSITIONS));
+    d.update(S(299), [], fakeTravel(POSITIONS));
+    params.set("game.queue_size", 1);
+    d.addPlayer(1, 0);
+    d.update(S(299), [atStore(0), atStore(1)], fakeTravel(POSITIONS));
+    expect(d.player(0, S(299)).hasPackage).toBe(true);
+    expect(d.player(1, S(299)).packageWait_s).toBe(0);
+  });
+
+  it("a new time between packages counts from the last package at once", () => {
+    const { d, params } = setup();
+    d.update(0, [], fakeTravel(POSITIONS));
+    params.set("game.queue_every_s", 20);
+    d.update(S(10), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(10))[0]).toMatchObject({ waiting: 3, nextIn_s: 10 });
+    // Shorter than the time that is already over: one package now, not several.
+    params.set("game.queue_every_s", 5);
+    d.update(S(11), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(11))[0]).toMatchObject({ waiting: 4, nextIn_s: 5 });
+    params.set("game.queue_every_s", 90);
+    d.update(S(12), [], fakeTravel(POSITIONS));
+    expect(d.teamQueues(S(12))[0]).toMatchObject({ waiting: 4, nextIn_s: 89 });
   });
 
   it("loses the package that comes to a full queue", () => {
-    const { d } = setup();
+    const { d, params } = setup();
+    params.set("game.queue_every_s", 30);
     d.update(0, [], fakeTravel(POSITIONS));
     d.update(S(120), [], fakeTravel(POSITIONS));
     expect(d.teamQueues(S(120))[2]).toMatchObject({ waiting: 5, missed: 2, total: 13 });

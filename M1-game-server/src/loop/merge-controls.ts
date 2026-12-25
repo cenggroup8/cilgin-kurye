@@ -56,6 +56,16 @@ export class ControlQueue {
     return this.queues[player]?.length ?? 0;
   }
 
+  /**
+   * The phone of this player is away: nobody holds the throttle. `seq` stays, so the phone
+   * goes on from its own numbers when it comes back.
+   */
+  release(slot: MergedControl): void {
+    const q = this.queues[slot.player];
+    if (q) q.length = 0;
+    releaseControl(slot);
+  }
+
   /** Drop all queued controls (e.g. on reset). */
   clear(): void {
     for (const q of this.queues) q.length = 0;
@@ -94,4 +104,18 @@ export function mergeControls(
   const findMePlayers = new Set<number>();
   for (const f of findMe) findMePlayers.add(f.player);
   return findMePlayers;
+}
+
+/** A new game: no old numbers, values or waiting controls. A phone that counts on is not affected. */
+export function clearControls(current: MergedControl[], queue?: ControlQueue): void {
+  for (const slot of current) {
+    slot.seq = 0;
+    slot.throttle = slot.brake = slot.steer = 0;
+  }
+  queue?.clear();
+}
+
+/** Throttle, brake and steer back to 0; the order number stays. */
+export function releaseControl(slot: MergedControl): void {
+  slot.throttle = slot.brake = slot.steer = 0;
 }

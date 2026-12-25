@@ -94,8 +94,8 @@ Motorlar dönerken ve durduktan sonra 1 sn vuruş aranmaz ve oda gürültüsü �
 titreşimi göstermeye devam eder. Böylece motorların salladığı tahta yeni bir deprem başlatmaz.
 Seri port: `motor ac`, `motor kapa`, `motor test`, `motor guc <20-100>`.
 
-Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module", kütüphane
-"Adafruit NeoPixel". Kod `src/` altındadır, IDE onu kendisi derler.
+Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module" (ek
+kütüphane gerekmez). Kod `src/` altındadır, IDE onu kendisi derler.
 
 ## Durum (1 Aralık 2026)
 
@@ -117,7 +117,7 @@ LED animasyonudur. Motor ve sensör kodu bu panelde henüz yok; eklenmesi gereki
 
 - 1. sütunun ucunda B 86 numaralı LED'i kopyalayan fazla bir LED var (büyük ihtimalle
   kablolama). Çözüm: üstünü bantlamak.
-- Veri RMT (Adafruit NeoPixel) ile gönderilir. Elle bit bit süren çıkış kodunda bu tahtada
+- Veri RMT ile gönderilir (`src/strip_out.h`; Wi-Fi gecikmesine karşı 4 kat bellek). Elle bit bit süren çıkış kodunda bu tahtada
   rastgele yanan LED'ler görülmüştü; RMT ile kayboldu.
 - Akım tahmini 3 A altında tutulur.
   Sunucu modunda pay sırası (`src/boost.h`): oyuncular ve noktalar, yol ve engeller, deprem halkası;

@@ -10,7 +10,6 @@
 // `deprem`, `durum`, `vurus`, `motor ac|kapa|test`, `sunucu ac|kapa`, `sunucu yedek <ip>`,
 // `wifi <ad> <sifre>`.
 
-#include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -20,6 +19,7 @@
 #include "shaker.h"
 #include "panel_page.h"
 #include "server_link.h"
+#include "strip_out.h"
 #include "team/led/led_map_data_uncut.h"
 
 namespace {
@@ -39,13 +39,13 @@ constexpr int LINES = 6;
 constexpr int NODES = LINES * LINES;
 constexpr int MAX_CHAIN = kChainLeds[0] > kChainLeds[1] ? kChainLeds[0] : kChainLeds[1];
 constexpr uint32_t MAX_MA = 3000;
+static_assert(MAX_CHAIN <= strip::MAX_LEDS, "strip_out.h: MAX_LEDS");
 
-// --- output: hardware timing (RMT) through Adafruit NeoPixel, one chain after the other -----
+// --- output: hardware timing (RMT, strip_out.h), one chain after the other -----
 
 Rgb frame[kLedCount];
 float brightness = 0.25f;
-Adafruit_NeoPixel hw[2] = {Adafruit_NeoPixel(kChainLeds[0], PIN_A, NEO_GRB + NEO_KHZ800),
-                           Adafruit_NeoPixel(kChainLeds[1], PIN_B, NEO_GRB + NEO_KHZ800)};
+strip::Chain hw[2] = {strip::Chain(PIN_A, kChainLeds[0]), strip::Chain(PIN_B, kChainLeds[1])};
 
 uint32_t lastMa = 0;  // son karenin tahmini akimi
 
@@ -70,7 +70,7 @@ void show() {
 
   for (uint16_t i = 0; i < kLedCount; i++) {
     const Rgb p = frame[i];
-    hw[kLeds[i].chain].setPixelColor(kLeds[i].index, uint8_t(p.r * f), uint8_t(p.g * f), uint8_t(p.b * f));
+    hw[kLeds[i].chain].set(kLeds[i].index, uint8_t(p.r * f), uint8_t(p.g * f), uint8_t(p.b * f));
   }
   for (auto& h : hw) h.show();
   delayMicroseconds(300);
@@ -836,7 +836,8 @@ void startPanel() {
 void setup() {
   shaker::begin();  // once: motor pinleri hemen asagi
   Serial.begin(115200);
-  for (auto& h : hw) h.begin();
+  for (auto& h : hw)
+    if (!h.begin()) Serial.println("LED cikisi KURULAMADI");
   buildGraph();
   const uint32_t now = millis();
   for (int t = 0; t < 4; t++) newParcel(t, now, 1000 + 400 * t);

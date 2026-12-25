@@ -106,5 +106,5 @@ olayları ve grafikleri tam sayfa açar.
 - Güç sınırı akımı tahmin eder ve gerekirse bütün resmi aynı oranda kısar; renk oranı korunur.
 - İki zincir aynı anda gönderilir. Durum raporunda `fps`, `ma_est` ve `err` vardır.
 
-Kesilmemiş tahta (6 + 6 uzun şerit) için ayrı harita `feat/m6-uncut-board` dalındadır
-(`docs/uncut-board-handoff.md`). Demoda hangi tahta düzeninin kullanılacağı M6 ekibinin kararıdır.
+Kurulu tahta kesilmemiş 6 + 6 uzun şeritlidir ve kendi haritasıyla derlenir:
+`pio run -d M6-led-board/firmware -e uncut -t upload` (`docs/uncut-board-handoff.md`).

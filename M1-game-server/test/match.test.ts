@@ -30,6 +30,36 @@ describe("lobby", () => {
     expect(m.join("x", 0, "X", 4)).toEqual({ ok: false, error: "bad_team" });
   });
 
+  it("a game for 4: one place in a team, and one bot for each empty team", () => {
+    const m = new Match(SHORT);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    expect(m.join("a", 0, "A", 0)).toEqual({ ok: true });
+    expect(m.join("b", 1, "B", 0)).toEqual({ ok: false, error: "team_full" });
+    expect(m.join("b", 1, "B", 2)).toEqual({ ok: true });
+    m.start(8);
+    expect(m.roster.map((p) => [p.team, p.human]).sort()).toEqual([[0, true], [1, false], [2, true], [3, false]]);
+    // It stays for the next game, and with 2 places the bots fill up to 8.
+    expect(m.setPerTeam(2)).toEqual({ ok: false, error: "not_in_lobby" });
+    m.reset();
+    expect(m.perTeam).toBe(1);
+    expect(m.setPerTeam(2)).toEqual({ ok: true });
+    expect(m.join("c", 2, "C", 0)).toEqual({ ok: true });
+    m.start(8);
+    expect(m.roster).toHaveLength(8);
+    for (let t = 0; t < 4; t++) expect(m.roster.filter((p) => p.team === t)).toHaveLength(2);
+  });
+
+  it("a team with two people keeps the game at 8: nobody is thrown out", () => {
+    const m = new Match(SHORT);
+    m.join("a", 0, "A", 0);
+    m.join("b", 1, "B", 0);
+    expect(m.setPerTeam(1)).toEqual({ ok: false, error: "team_too_big" });
+    expect(m.perTeam).toBe(2);
+    m.join("b", 1, "B", 1);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    for (const bad of [0, 3, 1.5, Number.NaN]) expect(m.setPerTeam(bad)).toEqual({ ok: false, error: "bad_team_size" });
+  });
+
   it("a player can change team while there is room", () => {
     const m = new Match(SHORT);
     m.join("a", 0, "A", 0);

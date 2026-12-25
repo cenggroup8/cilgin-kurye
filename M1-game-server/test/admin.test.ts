@@ -23,6 +23,11 @@ class FakeMatch implements MatchControl {
     this.phase = "countdown";
     return OK;
   }
+  sizeAnswer: Result = OK;
+  setPerTeam(places: number): Result {
+    this.calls.push(`team size ${places}`);
+    return this.sizeAnswer;
+  }
   pause(): Result {
     this.calls.push("pause");
     this.phase = "paused";

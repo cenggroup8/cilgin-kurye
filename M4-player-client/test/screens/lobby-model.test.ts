@@ -61,3 +61,11 @@ test("a count above the limit is full and shows 2/2", () => {
   assert.equal(slot.full, true);
   assert.equal(slot.label, "Mavi · 2/2 · Dolu");
 });
+
+test("a game for 4: one place in a team, one player fills it", () => {
+  const slots = teamSlots([1, 0, 0, 0], null, 1);
+  assert.equal(slots[0]!.label, "Mavi · 1/1 · Dolu");
+  assert.equal(slots[0]!.selectable, false);
+  assert.equal(slots[1]!.label, "Yeşil · 0/1");
+  assert.equal(slots[1]!.selectable, true);
+});

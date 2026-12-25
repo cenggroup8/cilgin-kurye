@@ -18,6 +18,7 @@ const admin = new AdminHandler({
       return phase;
     },
     start: (bots) => (console.log(`    -> M1-2 start, ${bots} bots`), go("countdown")),
+    setPerTeam: () => ({ ok: true }),
     pause: () => go("paused"),
     resume: () => go("playing"),
     end: () => go("ended"),

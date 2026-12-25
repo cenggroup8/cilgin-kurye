@@ -32,6 +32,8 @@ export const MAX_LANE = 4;
 function game(): ParamDef[] {
   return [
     { name: "game.bots", group: "game", min: 0, max: 8, start: 8, integer: true, owner: "M1", label: "Bots that fill empty places at the start" },
+    // Only in the lobby, and only while no team has more people (`Match.setPerTeam`).
+    { name: "game.team_size", group: "game", min: 1, max: 2, start: 2, integer: true, owner: "M1", label: "Players in a team: 1 = a game for 4, 2 = a game for 8" },
     { name: "game.penalty_s", group: "game", min: 0, max: 300, start: 3, owner: "M1", label: "Penalty time after a fall (s)" },
     { name: "game.delivery_base", group: "game", min: 0, max: 100000, start: 100, integer: true, owner: "M1", label: "Base points of a delivery" },
     { name: "game.delivery_bonus", group: "game", min: 0, max: 10000, start: 2, owner: "M1", label: "Bonus points per second of expected travel time" },

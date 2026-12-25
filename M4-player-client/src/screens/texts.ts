@@ -20,6 +20,7 @@ export const TEXT = {
     title: "Takımını seç",
     waiting: "Oyunun başlaması bekleniyor…",
     full: "Dolu",
+    allFull: "Bütün takımlar dolu. Yer açılınca takım seçebilirsin.",
     yours: "Senin takımın",
   },
   countdown: {

@@ -1,6 +1,6 @@
 import type { ObstacleType, SceneCar, SceneObstacle, ScenePlayer, SceneQuake } from './scene/types.ts';
 import { toHudFrame, type GameStateGuess, type PlayerGuess } from './screens/hud/hud-source.ts';
-import type { Phase, TeamId } from './screens/placeholder-types.ts';
+import { MAX_PLAYERS_PER_TEAM, type Phase, type TeamId } from './screens/placeholder-types.ts';
 
 interface PhonePlayer extends PlayerGuess {
   connected?: boolean;
@@ -23,6 +23,8 @@ interface PhoneState extends GameStateGuess {
   physics?: Partial<Record<PhysicsField, number>> & { speedFactors?: readonly number[] };
   /** The admin turned the arrow to the target on (parameter `game.compass`). Missing = off. */
   compass?: boolean;
+  /** Places in a team (parameter `game.team_size`). Missing = 2. */
+  teamSize?: number;
 }
 
 /** The physics values the phone's prediction must share with the server. */
@@ -67,7 +69,8 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   for (const p of items(state.players)) {
     const team = teamId(p?.team);
     if (team === null || !numeric(p?.index)) continue;
-    if (p.connected !== false && !p.isBot) teamCounts[team]!++;
+    // A player whose link is lost keeps the place for a while: the server still says "full".
+    if (!p.isBot) teamCounts[team]!++;
     const tone = numeric(p.tone) ? p.tone : p.index % 2;
     if (p.index === self) {
       lastControl = numeric(p.control?.seq) ? p.control.seq : 0;
@@ -109,6 +112,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
     physics: readPhysics(state.physics, self),
     compass: state.compass === true,
+    teamSize: state.teamSize === 1 ? 1 : MAX_PLAYERS_PER_TEAM,
     winners: items(state.winners).filter(numeric),
   };
 }

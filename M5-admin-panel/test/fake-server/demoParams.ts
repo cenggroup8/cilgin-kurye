@@ -3,6 +3,7 @@ import type { Parameter } from '../../src/comm/protocol.ts';
 // Fixed example catalogue for the M5 demo server.
 export const DEMO_PARAMS: readonly Parameter[] = [
   { name: 'game.bots', group: 'game', label: 'Bots that fill empty places at the start', integer: true, value: 8, min: 0, max: 8 },
+  { name: 'game.team_size', group: 'game', label: 'Players in a team: 1 = a game for 4, 2 = a game for 8', integer: true, value: 2, min: 1, max: 2 },
   { name: 'game.penalty_s', group: 'game', label: 'Penalty time after a fall (s)', integer: false, value: 3, min: 0, max: 15 },
   { name: 'game.delivery_base', group: 'game', label: 'Base points of a delivery', integer: true, value: 100, min: 0, max: 1000 },
   { name: 'game.delivery_bonus', group: 'game', label: 'Bonus points per second of expected travel time', integer: false, value: 2, min: 0, max: 50 },

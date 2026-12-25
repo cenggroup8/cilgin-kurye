@@ -144,7 +144,7 @@ client.subscribe((event) => {
       const frame = readGameState(event.update.state, player.player, team);
       if (!frame) break;
       screens.onPhase(team === null ? 'lobby' : frame.phase);
-      lobby?.update(frame.teamCounts, team);
+      lobby?.update(frame.teamCounts, team, frame.teamSize);
       countdown?.update(frame.countdown);
       end?.update(frame.hud.scores, frame.winners, team);
       if (screens.sceneWanted) game.update(frame, player.player, event.update.seq);

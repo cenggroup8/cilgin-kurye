@@ -13,6 +13,7 @@ const SABIT = {
   "game.queue_size": ["Paket kuyruğunun boyu", "Bir takımın deposunda en fazla bu kadar paket bekler. Kuyruk doluyken gelen paket kaçar.", "Paketini geç alan takımın kaç paket kaçıracağı."],
   "game.queue_start": ["Başlangıçtaki paket sayısı", "Oyun başlarken her takımın kuyruğunda bekleyen paket.", "İlk kuryelerin beklemeden yola çıkıp çıkmayacağı. Sonraki oyunda geçerlidir."],
   "game.queue_every_s": ["Yeni paket aralığı (saniye)", "Her takımın kuyruğuna bu kadar saniyede bir yeni paket gelir.", "Oyundaki toplam paket sayısı ve kuryelerin depoda bekleyip beklemediği."],
+  "game.team_size": ["Takım başına oyuncu (1 ya da 2)", "1: 4 kişilik, 2: 8 kişilik oyun. Yalnız lobide değişir.", "Takımların kaç kişide dolduğu ve kaç bot geldiği."],
   "game.compass": ["Telefondaki yön oku (0 kapalı, 1 açık)", "Telefonda mağazayı ya da teslimat noktasını gösteren ok. Oyun oksuz başlar.", "Hedefi bulmanın ne kadar kolay olduğu. Oku telefon (M4) çizer."],
   "physics.top_speed_mps": ["En yüksek motor hızı (m/s)", "Motorun düz yolda çıkabileceği en yüksek hız.", "Sürüş hızı ve teslimat süreleri."],
   "physics.grip": ["Yol tutuşu", "Normal yolda lastiğin tutuşu. Düşük değerde motor virajda kayar.", "Viraj alma ve kayma."],

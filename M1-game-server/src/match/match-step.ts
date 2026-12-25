@@ -49,6 +49,7 @@ export function matchControl(match: Match, world: Readonly<WorldState>): MatchCo
       return match.phase;
     },
     start: (botCount) => match.start(botCount),
+    setPerTeam: (places) => match.setPerTeam(places),
     pause: () => match.pause(),
     resume: () => match.resume(),
     end: () => match.end(teamScores(world)),

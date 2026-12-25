@@ -126,3 +126,48 @@ it("brings the start values back without a LED board", async ({ onTestFinished }
   expect(await command(3, "param_reset", {})).toMatchObject({ ok: true });
   expect((await panel.next("params")).list).toEqual(start);
 });
+
+it("a game for 4: the phones see one place in a team, the second one is refused until the admin makes it 8", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1, match: { countdownTicks: 1 }, logDir: false });
+  onTestFinished(() => server.close());
+  const phones: TestLink[] = [];
+  for (const key of ["one", "two"]) {
+    const phone = await TestLink.open(server.m2.port);
+    onTestFinished(() => phone.close());
+    await phone.hello(key, server.m2.gameCode.value);
+    phones.push(phone);
+  }
+  const panel = await TestLink.open(server.m2.port, "/ws/admin");
+  onTestFinished(() => panel.close());
+  panel.send({ t: "snapshot_get" });
+  await panel.next("snapshot");
+  let id = 0;
+  async function command(name: string, args = {}) {
+    panel.send({ t: "cmd", id: ++id, name, args });
+    return waitFor(() => panel.messages.find(m => m.t === "reply" && m.id === id));
+  }
+  const places = (n: number) => waitFor(() => phones[1]!.messages.filter(m => m.t === "state").at(-1)?.s.teamSize === n || undefined);
+  const size = (value: number) => command("param_set", { name: "game.team_size", value });
+
+  await places(2);
+  expect(await size(1)).toMatchObject({ ok: true });
+  await places(1);
+  phones[0]!.send({ t: "join", team: 0 });
+  await phones[0]!.next("joined");
+  phones[1]!.send({ t: "join", team: 0 });
+  expect(await phones[1]!.next("error")).toMatchObject({ ref: "join" });
+  expect(await size(2)).toMatchObject({ ok: true });
+  phones[1]!.send({ t: "join", team: 0 });
+  await phones[1]!.next("joined");
+  // Two people in a team: refused, and the parameter keeps its value.
+  expect(await size(1)).toMatchObject({ ok: false, error: "team_too_big" });
+  expect(server.admin.params.get("game.team_size")).toBe(2);
+  phones[1]!.send({ t: "join", team: 1 });
+  await waitFor(() => server.match.roster.some(p => p.team === 1) || undefined);
+  expect(await size(1)).toMatchObject({ ok: true });
+  expect(await command("start")).toMatchObject({ ok: true });
+  expect(server.match.roster.map(p => p.team).sort()).toEqual([0, 1, 2, 3]);
+  // Back to the start values during a game: the game stays for 4, and so does the list.
+  expect(await command("param_reset")).toMatchObject({ ok: true });
+  expect(server.admin.params.get("game.team_size")).toBe(1);
+});

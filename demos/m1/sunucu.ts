@@ -46,6 +46,7 @@ function kurAdmin() {
   match: {
     get phase() { return match.phase; },
     start: (bots) => match.start(bots),
+    setPerTeam: (places) => match.setPerTeam(places),
     pause: () => match.pause(),
     resume: () => match.resume(),
     end: () => match.end(deliveries.scores()),

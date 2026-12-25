@@ -108,6 +108,11 @@
   display: block; width: min(100%, 224px); height: auto; aspect-ratio: 1;
   margin: var(--s3) auto; padding: 6px; border-radius: var(--r-s); background: white;
 }
+.ck-admin .team-size { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: var(--s2); }
+.ck-admin .team-size[hidden] { display: none; }
+.ck-admin .team-size button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; opacity: 1; }
+.ck-admin .team-size p { grid-column: 1 / -1; margin: 0; }
+.ck-admin .team-size p:empty { display: none; }
 .ck-admin .lobby-join img[hidden] { display: none; }
 .ck-admin .lobby-count { margin: var(--s2) 0; font-weight: 700; font-size: .92rem; color: var(--ink); }
 .ck-admin .lobby-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

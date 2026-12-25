@@ -79,6 +79,11 @@
             <div class="dash-aside">
               <section class="card lobby-join" id="lobby-join" aria-labelledby="h-lobby-join" hidden>
                 <h2 id="h-lobby-join"><span class="h-icon"><span data-lucide="qr-code"></span></span>Oyuna katıl</h2>
+                <div id="team-size" class="team-size" role="group" aria-label="Oyun kaç kişilik" hidden>
+                  <button type="button" data-places="1" aria-pressed="false" disabled>4 kişilik</button>
+                  <button type="button" data-places="2" aria-pressed="false" disabled>8 kişilik</button>
+                  <p class="muted" role="status"></p>
+                </div>
                 <img width="224" height="224" alt="Oyuna katılım QR kodu" hidden>
                 <p class="muted" role="status"></p>
                 <p id="lobby-count" class="lobby-count"></p>

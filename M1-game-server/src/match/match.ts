@@ -11,6 +11,7 @@
 
 export const TICKS_PER_SECOND = 30;
 export const TEAMS = 4;
+/** The most places a team can have; the admin can choose fewer (`Match.setPerTeam`). */
 export const MAX_PER_TEAM = 2;
 export const MAX_PLAYERS = TEAMS * MAX_PER_TEAM;
 
@@ -72,6 +73,7 @@ export class Match {
   private pending: MatchEvent[] = [];
   /** After a reset: the players that are away leave at the end of this tick. */
   private dropLost = false;
+  private _perTeam = MAX_PER_TEAM;
 
   constructor(config: Partial<MatchConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -121,6 +123,11 @@ export class Match {
     return this._winners;
   }
 
+  /** Places in a team in this lobby and the next game: 1 (a game for 4) or 2 (a game for 8). */
+  get perTeam(): number {
+    return this._perTeam;
+  }
+
   // ---- inputs from M2 (through the loop) ----
 
   /**
@@ -137,7 +144,7 @@ export class Match {
     const holder = this._roster.find((p) => p.playerNo === playerNo);
     if (holder && holder !== me) return fail("number_taken");
     if (me && me.team === team && me.playerNo === playerNo) return OK;
-    if ((!me || me.team !== team) && this.teamSize(team) >= MAX_PER_TEAM) return fail("team_full");
+    if ((!me || me.team !== team) && this.teamSize(team) >= this._perTeam) return fail("team_full");
     if (me) {
       me.team = team;
       me.name = name;
@@ -180,6 +187,19 @@ export class Match {
   }
 
   // ---- admin commands (through M1-5) ----
+
+  /**
+   * How many players a team has. Only in the lobby, so a running game never changes. Nobody is
+   * thrown out: with two people in a team the admin cannot go down to one.
+   */
+  setPerTeam(places: number): Result {
+    if (!Number.isInteger(places) || places < 1 || places > MAX_PER_TEAM) return fail("bad_team_size");
+    if (places === this._perTeam) return OK;
+    if (this._phase !== "lobby") return fail("not_in_lobby");
+    for (let t = 0; t < TEAMS; t++) if (this.teamSize(t) > places) return fail("team_too_big");
+    this._perTeam = places;
+    return OK;
+  }
 
   /** Start: fill empty places with up to botCount bots, then count down. */
   start(botCount: number): Result {
@@ -328,7 +348,7 @@ export class Match {
     let best: number | null = null;
     for (let t = 0; t < TEAMS; t++) {
       const n = this.teamSize(t);
-      if (n >= MAX_PER_TEAM) continue;
+      if (n >= this._perTeam) continue;
       if (best === null || n < this.teamSize(best)) best = t;
     }
     return best;

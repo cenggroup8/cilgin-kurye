@@ -189,18 +189,26 @@ void render(uint32_t now, uint8_t* rgb, float brightness) {
   }
   renderer().draw(frame, now, link->config(), link->linkState());
   // Dusuk parlaklikta sonuk yol zemini yuvarlanip kaybolmasin (oyun modu ile ayni).
+  // "Beni bul": yanip sonen LED'ler tam parlaklikta; o sirada serverBrightness() 1 dondugu icin
+  // digerleri ayarli parlakliga burada indirilir.
+  const bool finding = renderer().finding();
+  if (finding && link->hasConfig()) brightness = link->config().bright;
   const uint8_t floorValue = uint8_t(std::ceil(1.05f / brightness));
   for (uint16_t i = 0; i < led::kLedCount; i++) {
     const uint8_t in[3] = {frame[i].r, frame[i].g, frame[i].b};
     for (int k = 0; k < 3; k++) {
       uint8_t out = led::gamma8(in[k]);
       if (in[k] >= 20 && out < floorValue) out = floorValue;
+      if (finding && !renderer().highlighted(i)) out = uint8_t(out * brightness);
       rgb[i * 3 + k] = out;
     }
   }
 }
 
-float serverBrightness() { return link->hasConfig() ? link->config().bright : -1.0f; }
+float serverBrightness() {
+  if (link->hasConfig() && active && renderer().finding()) return 1.0f;
+  return link->hasConfig() ? link->config().bright : -1.0f;
+}
 
 int statusJson(char* out, size_t cap) {
   static const char* const LINK[] = {"araniyor", "baglaniyor", "bagli"};

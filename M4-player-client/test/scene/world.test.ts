@@ -188,11 +188,11 @@ test("many obstacles at once (an earthquake): the layers hold them all", () => {
   assert.equal(layer.counts.board, 30 * 40);
 });
 
-test("the target marker: amber and 4 m with a package, the team colour and the 10 m of the store without; it blinks and sends out a wave", () => {
+test("the target marker: the team colour, 4 m with a package and the 10 m of the store without; it blinks and sends out a wave", () => {
   const delivery = markerLook(true, "#2f6fdb");
   const store = markerLook(false, "#2f6fdb");
   assert.equal(delivery.radius, DELIVERY_RADIUS_M);
-  assert.equal(delivery.color, "#ffc054");
+  assert.equal(delivery.color, "#2f6fdb"); // the colour of the team, like the store
   assert.equal(store.radius, STORE_RADIUS_M);
   assert.equal(store.color, "#2f6fdb");
   const lows = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(blink);

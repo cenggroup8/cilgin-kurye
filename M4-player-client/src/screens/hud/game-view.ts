@@ -23,7 +23,7 @@ export interface GameViewState extends HudViewState {
   selfPose: CompassSelf | null;
   /** Where the compass points to (delivery point or store), or null. */
   target: CompassTarget | null;
-  /** False: the whole compass is hidden (the admin did not turn it on). Default true. */
+  /** False: no arrow (the admin did not turn it on), only the text that says where to go. Default true. */
   compass?: boolean;
   /** The size of the page in pixels. */
   viewport: { width: number; height: number };

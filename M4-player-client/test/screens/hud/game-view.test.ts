@@ -56,7 +56,7 @@ test("all parts show their part of the state", () => {
   assert.equal(g.scores[1]!.getAttribute("data-mine"), "true");
   assert.equal(g.arrow.getAttribute("data-hidden"), "false");
   assert.equal(g.arrow.getAttribute("style"), "transform: rotateZ(0.0deg)");
-  assert.equal(g.compassLabel.textContent, "Teslimat noktası");
+  assert.equal(g.compassLabel.textContent, "Teslimat noktasına git");
   assert.equal(g.findMe.textContent, "Beni bul 2 sn");
   assert.equal(g.findMe.disabled, true);
   assert.equal(g.rotate.getAttribute("data-hidden"), "true");
@@ -65,13 +65,15 @@ test("all parts show their part of the state", () => {
   assert.equal(g.connection.getAttribute("data-hidden"), "false");
 });
 
-test("the compass is hidden while the admin has it off, and comes back when it is on", () => {
+test("the arrow is hidden while the admin has it off, but the text still says where to go", () => {
   const g = setup();
-  const box = g.root.byClass("hud-compass")[0]!;
+  const stage = g.root.byClass("hud-compass-stage")[0]!;
   g.view.update(state({ compass: false }));
-  assert.equal(box.getAttribute("data-hidden"), "true");
+  assert.equal(stage.getAttribute("data-hidden"), "true");
+  assert.equal(g.compassLabel.textContent, "Teslimat noktasına git");
+  assert.notEqual(g.root.byClass("hud-compass")[0]!.getAttribute("data-hidden"), "true");
   g.view.update(state({ compass: true }));
-  assert.equal(box.getAttribute("data-hidden"), "false");
+  assert.equal(stage.getAttribute("data-hidden"), "false");
   assert.equal(g.arrow.getAttribute("data-hidden"), "false");
 });
 
@@ -101,7 +103,7 @@ test("without a pose, without a target or too near the target there is no arrow"
 test("the label follows hasPackage of the frame", () => {
   const g = setup();
   g.view.update(state({ frame: { ...FRAME, hasPackage: false } }));
-  assert.equal(g.compassLabel.textContent, "Mağaza");
+  assert.equal(g.compassLabel.textContent, "Mağazaya git");
 });
 
 test("the Find me button calls onFindMe when ready and not while waiting", () => {

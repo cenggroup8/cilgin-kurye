@@ -45,6 +45,13 @@ class BoardRenderer {
 
   void draw(Frame& out, uint32_t nowMs, const boardlink::BoardConfig& cfg, boardlink::LinkState link);
 
+  /**
+   * "Find me" is flashing: the player and where the player must go (the delivery point, or the store
+   * without a package). The rest of the picture is dim; the LEDs of the flash should get full brightness.
+   */
+  bool finding() const { return finding_; }
+  bool highlighted(uint16_t led) const { return led < kLedCount && highlight_[led]; }
+
   const MotionSmoother& smoother() const { return smoother_; }
 
  private:
@@ -52,6 +59,7 @@ class BoardRenderer {
   void drawObstacles(Frame& f, uint32_t now);
   void drawPoints(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
   void drawBikes(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
+  void drawFindMe(Frame& f, uint32_t now);
   void drawEffects(Frame& f, uint32_t now);
   void drawSearching(Frame& f, uint32_t now);
   void drawCountdown(Frame& f, uint32_t now);
@@ -72,6 +80,9 @@ class BoardRenderer {
   bool haveState_ = false;
   uint32_t findMeStart_[kMaxPlayers] = {};
   bool findMeOn_[kMaxPlayers] = {};
+  bool findMeSeen_[kMaxPlayers] = {};  // findMeStart_ is set
+  bool finding_ = false;
+  std::array<bool, kLedCount> highlight_{};
   Flash flashes_[8];
   uint8_t winners_ = 0;
 };

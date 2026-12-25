@@ -29,6 +29,11 @@ constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kPuddle{70, 170, 255};
 constexpr Rgb kWhite{255, 255, 255};
 constexpr Rgb kQuake{255, 140, 40};
+
+// "Find me". The flag of the server is on for 1 s; the eye needs longer to go from the phone to the board.
+constexpr uint32_t kFindMeMs = 2500;
+constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3 is bad for some people)
+constexpr float kFindMeDim = 0.3f;        // the rest of the picture meanwhile
 }  // namespace
 
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
@@ -80,13 +85,16 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
     }
     *slot = Flash{p.u, p.v, nowMs, scale(kWhite, 0.45f), true};
   }
-  // "Find me": 1 s of white from the moment the flag comes on.
+  // "Find me": the flash starts when the flag comes on.
   bool flag[kMaxPlayers] = {};
   for (const auto& p : s.players) {
     if (p.id < kMaxPlayers) flag[p.id] = p.flags & boardlink::kFindMe;
   }
   for (uint8_t i = 0; i < kMaxPlayers; i++) {
-    if (flag[i] && !findMeOn_[i]) findMeStart_[i] = nowMs;
+    if (flag[i] && !findMeOn_[i]) {
+      findMeStart_[i] = nowMs;
+      findMeSeen_[i] = true;
+    }
     findMeOn_[i] = flag[i];
   }
   state_ = s;
@@ -97,6 +105,7 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
 
 void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardlink::LinkState link) {
   f.fill(Rgb{});
+  finding_ = false;
   if (link != boardlink::LinkState::Connected || !haveState_) {
     drawSearching(f, now);
     return;
@@ -127,7 +136,9 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
       drawObstacles(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
-      break;
+      drawEffects(f, now);
+      drawFindMe(f, now);  // last: nothing may cover it
+      return;
   }
   drawEffects(f, now);
 }
@@ -205,8 +216,7 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     const SmoothDot& d = smoother_.dot(p.id);
     if (!d.active || d.trailCount == 0) continue;
     Rgb c = tone(cfg, p.team, p.tone);
-    if (findMeOn_[p.id] && now - findMeStart_[p.id] < 1000) c = kWhite;
-    else if (p.flags & boardlink::kFallen) c = blinkOn(now, 4.0f) ? c : scale(c, 0.15f);
+    if (p.flags & boardlink::kFallen) c = blinkOn(now, 4.0f) ? c : scale(c, 0.15f);
     ledOf[p.id] = d.trail[0];
     colourOf[p.id] = c;
     show[p.id] = true;
@@ -226,6 +236,49 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     }
     const uint8_t turn = same[(now / 300) % n];
     f[ledOf[i]] = colourOf[turn];
+  }
+}
+
+void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
+  struct Spot {
+    float u, v;
+    Rgb colour;
+  };
+  Spot spots[kMaxPlayers * 2];
+  uint8_t n = 0;
+  for (const auto& p : state_.players) {
+    if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || n + 2 > kMaxPlayers * 2) continue;
+    if (now - findMeStart_[p.id] >= kFindMeMs) continue;
+    const SmoothDot& d = smoother_.dot(p.id);
+    if (d.active && d.trailCount > 0) spots[n++] = {ledUf(d.trail[0]), ledVf(d.trail[0]), kWhite};
+    // Where to go: the own delivery point; without a package there is none, then the store.
+    const Rgb team = kTeamColours[p.team & 3];
+    bool point = false;
+    for (const auto& dp : state_.points) {
+      if (dp.owner != p.id || dp.delivered) continue;
+      spots[n++] = {dp.u, dp.v, team};
+      point = true;
+      break;
+    }
+    uint16_t store[1];
+    if (!point && storeLeds(p.team & 3, store, 1) == 1) spots[n++] = {ledUf(store[0]), ledVf(store[0]), team};
+  }
+  if (n == 0) return;
+  finding_ = true;
+  highlight_.fill(false);
+  // A flash: at once at full light and wide, then dark.
+  const bool lit = now % kFindMePulseMs < kFindMePulseMs * 6 / 10;
+  constexpr float kRadius = 0.045f;  // about 3 LEDs to each side
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    f[i] = scale(f[i], kFindMeDim);
+    for (uint8_t s = 0; s < n; s++) {
+      const float d = std::hypot(ledUf(i) - spots[s].u, ledVf(i) - spots[s].v);
+      if (d > kRadius) continue;
+      // The middle of a place to go is white too, so that it is as bright as the player.
+      f[i] = !lit ? Rgb{} : d < 0.008f ? kWhite : spots[s].colour;
+      highlight_[i] = true;
+      break;  // the player comes before the place to go
+    }
   }
 }
 

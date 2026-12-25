@@ -46,8 +46,8 @@ export const TEXT = {
     findMeWait: (seconds: number) => `Beni bul ${seconds} sn`,
     rotateWarning: "Telefonu yan çevir",
     // The arrow points to the store while the player has no package, and to the delivery point with one.
-    compassPackage: "Mağaza",
-    compassDelivery: "Teslimat noktası",
+    compassPackage: "Mağazaya git",
+    compassDelivery: "Teslimat noktasına git",
     packageIcon: "Pakette taşıdığın paket var",
     packagePicked: "Paket alındı",
     delivered: "Teslim edildi",

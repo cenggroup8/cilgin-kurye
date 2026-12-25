@@ -20,7 +20,7 @@ const hidden = (node: FakeElement) => node.getAttribute("data-hidden");
 test("before the first update there is no arrow and the label says store", () => {
   const c = setup();
   assert.equal(hidden(c.arrow), "true");
-  assert.equal(c.label.textContent, "Mağaza");
+  assert.equal(c.label.textContent, "Mağazaya git");
 });
 
 test("no angle hides the arrow", () => {
@@ -61,11 +61,11 @@ test("an angle of 0 and a tiny negative angle both give rotate(0.0deg), never -0
 test("the label changes with the package: delivery point with one, store without", () => {
   const c = setup();
   c.view.update({ angleDeg: 10, hasPackage: true });
-  assert.equal(c.label.textContent, "Teslimat noktası");
-  assert.equal(c.box.getAttribute("aria-label"), "Teslimat noktası");
+  assert.equal(c.label.textContent, "Teslimat noktasına git");
+  assert.equal(c.box.getAttribute("aria-label"), "Teslimat noktasına git");
   c.view.update({ angleDeg: 10, hasPackage: false });
-  assert.equal(c.label.textContent, "Mağaza");
-  assert.equal(c.box.getAttribute("aria-label"), "Mağaza");
+  assert.equal(c.label.textContent, "Mağazaya git");
+  assert.equal(c.box.getAttribute("aria-label"), "Mağazaya git");
 });
 
 test("the compass shows no distance and no numbers in its texts", () => {
@@ -126,6 +126,6 @@ test("the arrow is a tilted plane with three layers, and the compass shows no di
   assert.equal(c.root.byClass("hud-compass-tilt").length, 1);
   assert.deepEqual(c.arrow.children.map((l) => l.getAttribute("data-layer")), ["base", "mid", "top"]);
   c.view.update({ angleDeg: 20, hasPackage: true });
-  assert.equal(c.label.textContent, "Teslimat noktası");
+  assert.equal(c.label.textContent, "Teslimat noktasına git");
   assert.doesNotMatch(c.label.textContent, /\d/); // a direction only: no metres, no seconds
 });

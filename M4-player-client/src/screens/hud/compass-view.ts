@@ -20,7 +20,7 @@ export interface CompassViewState {
   angleDeg: number | null;
   /** With a package the arrow points to the delivery point, without one to the store. */
   hasPackage: boolean;
-  /** False hides the whole compass, the arrow and its label. Default true. */
+  /** False hides the arrow (the admin has it off); the label that says where to go stays. Default true. */
   visible?: boolean;
 }
 
@@ -48,7 +48,7 @@ export function createCompassView(root: HTMLElement): CompassView {
   box.append(stage, label);
   root.append(box);
 
-  let boxHidden: boolean | null = null;
+  let stageHidden: boolean | null = null;
   let arrowHidden: boolean | null = null;
   let arrowStyle: string | null = null;
   let labelFor: boolean | null = null;
@@ -58,9 +58,9 @@ export function createCompassView(root: HTMLElement): CompassView {
     // A number that is not finite is the same as no angle.
     const angle = typeof state.angleDeg === "number" && Number.isFinite(state.angleDeg) ? state.angleDeg : null;
 
-    if (boxHidden !== (state.visible === false)) {
-      boxHidden = state.visible === false;
-      box.setAttribute("data-hidden", boxHidden ? "true" : "false");
+    if (stageHidden !== (state.visible === false)) {
+      stageHidden = state.visible === false;
+      stage.setAttribute("data-hidden", stageHidden ? "true" : "false");
     }
     if (arrowHidden !== (angle === null)) {
       arrowHidden = angle === null;

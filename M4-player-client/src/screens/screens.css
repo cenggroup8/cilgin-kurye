@@ -179,7 +179,8 @@
 
 .hud-speed {
   position: absolute;
-  top: calc(34px + env(safe-area-inset-top));
+  /* Under "Find me" (1.9rem from the top, 44 px high): behind it, the box looked out at its edges. */
+  top: calc(1.9rem + 50px + env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   display: grid;
   grid-template-columns: auto auto;
@@ -339,10 +340,12 @@
 .hud-compass-layer[data-layer="top"] { background: #62ccff; transform: translateZ(6px); }
 
 .hud-compass-label {
-  padding: 0 7px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 0.7rem;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .hud-find-me {

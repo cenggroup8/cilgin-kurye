@@ -47,7 +47,11 @@ export const TEXT = {
     // The arrow points to the store while the player has no package, and to the delivery point with one.
     compassPackage: "Mağaza",
     compassDelivery: "Teslimat noktası",
-    packageIcon: "Pakette taşıdığın paket var",
+    packageYes: "Paket sende",
+    packageNo: "Paket yok",
+    yourTeam: "Takımın",
+    teamIntro: (team: string) => `${team} takımdasın`,
+    rank: (place: number) => `${place}. sırada`,
     packagePicked: "Paket alındı",
     delivered: "Teslim edildi",
     deliveredWith: (points: number) => `Teslim edildi +${points}`,

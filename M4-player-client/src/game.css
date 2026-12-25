@@ -47,7 +47,7 @@ body {
 #game-menu:not([hidden]) { display: inline-block; vertical-align: top; }
 #game-menu summary {
   display: grid; place-items: center; box-sizing: border-box; min-width: 46px; min-height: 46px;
-  border: 1px solid #c5d2df; border-radius: .65rem; background: #1c3148cc; color: white; cursor: pointer;
+  border: 0; border-radius: 9px; background: #17141f; color: #fff4dc; font-size: 1.1rem; cursor: pointer;
 }
 #game-menu summary::-webkit-details-marker { display: none; }
 .menu-panel {

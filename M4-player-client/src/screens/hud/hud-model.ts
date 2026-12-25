@@ -49,37 +49,34 @@ export function penaltyText(seconds: number): string | null {
   return TEXT.hud.penalty(Math.ceil(seconds));
 }
 
-/** The teams with the most points. Nobody leads before the first point; teams with the same points lead together. */
-export function leaders(rows: readonly HudScoreRow[]): ReadonlySet<TeamId> {
-  const best = Math.max(0, ...rows.map((row) => row.score));
-  return new Set(best === 0 ? [] : rows.filter((row) => row.score === best).map((row) => row.team));
+export interface Standing {
+  /** 1 for the most points; teams with the same points share a place. */
+  rank: number;
+  /** Where the team stands in the row, 0 (left) to 3 (right). */
+  slot: number;
 }
 
-/** The colour of the clock, like a traffic light: green, yellow in the last minute, red in the last 15 seconds. */
-export function clockLight(seconds: number): "green" | "yellow" | "red" {
+/**
+ * The places of the teams, in the order of `rows`. `before` is the row as it stands now (the slot
+ * of each team): teams with the same points keep that order, so a team moves only when it really
+ * goes past another one.
+ */
+export function standings(rows: readonly HudScoreRow[], before: readonly number[]): Standing[] {
+  const order = rows.map((_, i) => i).sort((a, b) => rows[b]!.score - rows[a]!.score || before[a]! - before[b]!);
+  return rows.map((row, i) => ({
+    rank: 1 + rows.filter((other) => other.score > row.score).length,
+    slot: order.indexOf(i),
+  }));
+}
+
+/** How urgent the clock is: calm, the last minute, or the last 15 seconds. */
+export function clockState(seconds: number): "calm" | "soon" | "last" {
   const left = Number.isFinite(seconds) ? seconds : 0;
-  return left > 60 ? "green" : left > 15 ? "yellow" : "red";
+  return left > 60 ? "calm" : left > 15 ? "soon" : "last";
 }
 
-export const DOT_ROWS = 7;
-export const DOT_COLUMNS = 5;
-
-/** The digits of the clock as 5 × 7 lamps, row by row from the top; "#" is a lamp that is on. */
-const DIGITS: readonly string[] = [
-  ".###.#...##...##...##...##...#.###.",
-  "..#...##....#....#....#....#...###.",
-  ".###.#...#....#...#...#...#...#####",
-  ".###.#...#....#..##.....##...#.###.",
-  "...#...##..#.#.#..#.#####...#....#.",
-  "######....####.....#....##...#.###.",
-  ".###.#....#....####.#...##...#.###.",
-  "#####....#...#...#...#....#....#...",
-  ".###.#...##...#.###.#...##...#.###.",
-  ".###.#...##...#.####....#....#.###.",
-];
-
-/** Which of the 35 lamps of one digit are on. Anything that is not a digit leaves them all off. */
-export function digitDots(digit: string): boolean[] {
-  const shape = /^[0-9]$/.test(digit) ? DIGITS[Number(digit)]! : ".".repeat(DOT_ROWS * DOT_COLUMNS);
-  return Array.from(shape, (lamp) => lamp === "#");
+/** The digits of a number for `places` rolling wheels, right to left filled; null is a wheel that is not used. */
+export function wheelDigits(value: number, places: number): (number | null)[] {
+  const text = String(Math.min(cleanScore(value), 10 ** places - 1)).padStart(places, " ");
+  return Array.from(text, (c) => (c === " " ? null : Number(c)));
 }

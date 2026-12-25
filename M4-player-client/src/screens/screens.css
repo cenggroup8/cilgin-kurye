@@ -139,226 +139,14 @@
   bottom: 0;
   left: 0;
   pointer-events: none;
-  font-family: system-ui, sans-serif;
   color: #fff;
 }
 
-/* The top row: two number plates, the clock, two number plates. The clock is always in the middle.
-   `--u` is one step of the row; it follows the width of the phone. */
-.hud-bar {
-  --u: clamp(5.5px, 1vw, 8px);
-  --ink: #14161c;
-  position: absolute;
-  top: calc(6px + env(safe-area-inset-top));
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  column-gap: calc(var(--u) * 1.3);
-}
-
-.hud-scores {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1.1);
-}
-.hud-scores:first-child { justify-content: flex-end; }
-
-/* A number plate: white, a black edge, black letters and a colour band at the left. */
-.hud-score {
-  --size: 1;
-  position: relative;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--u) * 0.5);
-  min-width: calc(var(--u) * 10.6 * var(--size)); /* the four plates are equal until a score has five digits */
-  height: calc(var(--u) * 3.4 * var(--size));
-  padding: 0 calc(var(--u) * 0.7) 0 calc(var(--u) * 1.6 * var(--size));
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 5px;
-  background: #d9dbd5;
-  color: var(--ink);
-  font: 700 calc(var(--u) * 1.7 * var(--size)) / 1 "DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.hud-score::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: calc(var(--u) * 1.1 * var(--size));
-  background: var(--team-color, #666);
-}
-.hud-score-name { text-transform: uppercase; }
-
-.hud-score[data-mine="true"] {
-  --size: 1.18;
-  background: #fff;
-}
-
-/* The leader: a chequered edge, like the flag at the end of a race. */
-.hud-score[data-leader="true"]::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: calc(var(--u) * 1.1 * var(--size));
-  height: 4px;
-  background: repeating-conic-gradient(var(--ink) 0 25%, #fff 0 50%) 0 0 / 4px 4px;
-}
-
-.hud-score[data-beat="1"] { animation: hud-points-a 0.5s ease-out; }
-.hud-score[data-beat="2"] { animation: hud-points-b 0.5s ease-out; }
-@keyframes hud-points-a {
-  0% { transform: none; background: #ffc928; }
-  30% { transform: translateY(4px) rotate(-3deg) scale(1.14); background: #ffc928; }
-  60% { transform: translateY(1px) rotate(2deg) scale(1.05); background: #ffc928; }
-}
-@keyframes hud-points-b {
-  0% { transform: none; background: #ffc928; }
-  30% { transform: translateY(4px) rotate(-3deg) scale(1.14); background: #ffc928; }
-  60% { transform: translateY(1px) rotate(2deg) scale(1.05); background: #ffc928; }
-}
-
-/* The countdown of a traffic light. */
-.hud-clock {
-  --lamp: #45f07f;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 0.9);
-  padding: calc(var(--u) * 0.7) calc(var(--u) * 0.9);
-  border-radius: 7px;
-  background: var(--ink);
-}
-.hud-clock[data-light="yellow"] { --lamp: #ffc928; }
-.hud-clock[data-light="red"] { --lamp: #ff4a3d; }
-
-/* Read by a screen reader, not seen. */
-.hud-time {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.hud-lamps {
-  --dot: calc(var(--u) * 0.34);
-  --space: calc(var(--u) * 0.1);
-  display: flex;
-  align-items: center;
-  gap: calc(var(--dot) + var(--space));
-}
-.hud-digit {
-  display: grid;
-  grid-template-columns: repeat(5, var(--dot));
-  gap: var(--space);
-}
-.hud-digit[data-hidden="true"] { display: none; }
-.hud-colon {
-  display: grid;
-  gap: calc(var(--dot) + var(--space) * 2);
-}
-.hud-dot {
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: 50%;
-  background: #2b2f38;
-}
-.hud-dot[data-on="true"] { background: var(--lamp); }
-.hud-clock[data-light="red"] .hud-dot[data-on="true"] { animation: hud-last-seconds 1s steps(1) infinite; }
-@keyframes hud-last-seconds {
-  70% { opacity: 0.45; }
-}
-
-/* The box of the scooter: an empty place, or a package with tape. */
-.hud-box {
-  box-sizing: border-box;
-  width: calc(var(--u) * 3);
-  height: calc(var(--u) * 2.7);
-  border: 1.5px dashed #5b616e;
-  border-radius: 3px;
-}
-.hud-box:has(.hud-package[data-hidden="false"]) { border-color: transparent; }
-.hud-package {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 2px;
-  background:
-    linear-gradient(#0000 38%, #a86f16 38% 46%, #0000 46%),
-    linear-gradient(90deg, #0000 38%, #fff2cf 38% 62%, #0000 62%),
-    #f2ab27;
-  animation: hud-package-in 0.35s ease-out;
-}
-.hud-package[data-hidden="true"] { display: none; }
-@keyframes hud-package-in {
-  0% { transform: translateY(-120%); }
-  70% { transform: translateY(12%) scaleY(0.85); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hud-score, .hud-package, .hud-clock .hud-dot { animation: none !important; }
-}
-
-.hud-speed {
-  position: absolute;
-  top: calc(6px + env(safe-area-inset-top)); /* the left end of the top row */
-  left: max(12px, env(safe-area-inset-left));
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  column-gap: 5px;
-  box-sizing: border-box;
-  width: 90px; /* always the same, also at 100 km/h: the number plates begin next to it */
-  padding: 4px 8px 6px;
-  border-radius: 8px;
-  background: rgba(20, 22, 28, 0.72);
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-speed[data-hidden="true"] {
-  display: none;
-}
-
-.hud-speed-value {
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1;
-  text-align: right;
-}
-
-.hud-speed-unit {
-  font-size: 0.65rem;
-  opacity: 0.8;
-}
-
-.hud-speed-track {
-  grid-column: 1 / -1;
-  height: 3px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.22);
-  overflow: hidden;
-}
-
-.hud-speed-fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: linear-gradient(90deg, #5be37d, #f4d03f 60%, #ff6b4a);
-}
+/* The top row (teams, clock, speed) and the "Find me" button are in hud/hud.css. */
 
 .hud-penalty {
   position: absolute;
-  top: max(38%, 9.8rem); /* under the toast */
+  top: max(38%, calc(var(--top) + var(--u) * 5.9 + 112px)); /* under the toast */
   left: 0;
   right: 0;
   text-align: center;
@@ -370,14 +158,16 @@
 
 .hud-toast {
   position: absolute;
-  top: max(28%, 7.2rem); /* under the compass */
+  top: max(27%, calc(var(--top) + var(--u) * 5.9 + 72px)); /* under the compass */
   left: 50%;
-  transform: translateX(-50%);
-  padding: 4px 14px;
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.6);
-  font-size: 1.25rem;
-  font-weight: 700;
+  transform: translateX(-50%) skewX(-7deg);
+  padding: 6px 16px 7px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 1.15rem;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .hud-connection {
@@ -397,12 +187,11 @@
  */
 .hud-compass {
   position: fixed;
-  top: calc(3rem + env(safe-area-inset-top)); /* under the clock */
+  top: calc(var(--top) + var(--u) * 5.9 + 10px); /* under the clock (hud.css) */
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
   color: #fff;
-  font-family: system-ui, sans-serif;
   pointer-events: none;
 }
 
@@ -456,37 +245,13 @@
 .hud-compass-layer[data-layer="top"] { background: #62ccff; transform: translateZ(6px); }
 
 .hud-compass-label {
-  padding: 0 7px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.35);
+  display: inline-block;
+  padding: 3px 8px 4px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--cream);
   font-size: 0.7rem;
-}
-
-.hud-find-me {
-  position: fixed;
-  top: calc(54px + env(safe-area-inset-top)); /* below the top row, so the longer text of the wait has room */
-  left: max(12px, env(safe-area-inset-left));
-  min-width: 90px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 22px;
-  background: #fff;
-  color: #111;
-  font-size: 1rem;
-  font-weight: 700;
-  pointer-events: auto;
-}
-
-.hud-find-me:disabled {
-  background: #888;
-  color: #eee;
-}
-
-/* On the smallest phones the speed meter makes room for the number plates. */
-@media (max-width: 700px) {
-  .hud-speed { width: 76px; padding: 4px 6px 6px; }
-  .hud-speed-value { font-size: 1.2rem; }
+  line-height: 1;
 }
 
 .hud-rotate {

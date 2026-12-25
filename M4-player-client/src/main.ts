@@ -1,5 +1,6 @@
 import './app.css';
 import './screens/screens.css';
+import './screens/hud/hud.css';
 import './game.css';
 import { mountGame } from './game.ts';
 import { lockPageGestures } from './page-gestures.ts';

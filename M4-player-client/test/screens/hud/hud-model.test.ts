@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockLight, digitDots, formatTime, penaltyText, scoreRows, speedKmh } from "../../../src/screens/hud/hud-model.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "../../../src/screens/hud/hud-model.ts";
 
 test("formatTime shows minutes and two digits of seconds", () => {
   for (const [seconds, text] of [
@@ -84,13 +84,20 @@ test("speed meter: m/s to km/h, rounded; nothing made up for a missing or wrong 
   assert.equal(speedKmh(Number.POSITIVE_INFINITY), 0);
 });
 
-test("the clock is green, yellow in the last minute and red in the last 15 seconds", () => {
-  assert.deepEqual([300, 61, 60, 16, 15, 0, Number.NaN].map(clockLight), ["green", "green", "yellow", "yellow", "red", "red", "red"]);
+test("the clock is calm, then the last minute, then the last 15 seconds", () => {
+  assert.deepEqual([300, 61, 60, 16, 15, 0, Number.NaN].map(clockState), ["calm", "calm", "soon", "soon", "last", "last", "last"]);
 });
 
-test("every digit has 35 lamps and its own shape; anything else is dark", () => {
-  const shapes = Array.from("0123456789", (d) => digitDots(d));
-  assert.ok(shapes.every((s) => s.length === 35));
-  assert.equal(new Set(shapes.map((s) => s.join())).size, 10);
-  for (const other of ["", " ", "x", "12"]) assert.ok(digitDots(other).every((on) => !on));
+test("standings: the same points share a place and keep their order in the row", () => {
+  const rows = scoreRows([10, 30, 30, 0], null);
+  assert.deepEqual(standings(rows, [0, 1, 2, 3]).map((s) => s.rank), [3, 1, 1, 4]);
+  assert.deepEqual(standings(rows, [0, 1, 2, 3]).map((s) => s.slot), [2, 0, 1, 3]);
+  assert.deepEqual(standings(rows, [2, 1, 0, 3]).map((s) => s.slot), [2, 1, 0, 3]);
+});
+
+test("wheelDigits fills the wheels from the right and never shows more than fits", () => {
+  assert.deepEqual(wheelDigits(0, 5), [null, null, null, null, 0]);
+  assert.deepEqual(wheelDigits(1370, 5), [null, 1, 3, 7, 0]);
+  assert.deepEqual(wheelDigits(123456, 5), [9, 9, 9, 9, 9]);
+  assert.deepEqual(wheelDigits(Number.NaN, 3), [null, null, 0]);
 });

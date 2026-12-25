@@ -1,10 +1,9 @@
 // The top of the game screen: time, the points of the four teams, the penalty
 // countdown, a short message (toast) and the "connection lost" band.
 //
-// The look comes from the street of the game. The points are number plates like the one on the
-// scooter: the colour band is the team, the own plate is bigger, and the leader has a
-// chequered edge. The time is the countdown of a traffic light, made of lamps like the
-// LED board; the box next to it is the box on the scooter, empty or with a package.
+// The four teams stand in the order of their points, the first one at the left. When a team
+// goes past another one, the two change places; new points roll into the number and a "+180"
+// drops out of the team. The own team is bigger and says so. The styles are in hud.css.
 //
 // The view only shows what `update` gives it. The elements are made once and
 // their texts are written again on every update, so a screen reader does not
@@ -15,7 +14,7 @@
 import { el } from "../dom.ts";
 import type { ConnectionState, HudFrame } from "../placeholder-types.ts";
 import { TEXT } from "../texts.ts";
-import { clockLight, digitDots, formatTime, leaders, penaltyText, scoreRows, speedKmh } from "./hud-model.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "./hud-model.ts";
 
 export interface HudViewState {
   frame: HudFrame;
@@ -57,30 +56,45 @@ function setAttribute(node: HTMLElement, name: string, value: string): void {
   if (node.getAttribute(name) !== value) node.setAttribute(name, value);
 }
 
-/** The lamps of the clock: up to two digits for the minutes, a colon and two digits for the seconds. */
-function createLamps(doc: Document): { node: HTMLElement; show(text: string): void } {
-  const node = el(doc, "span", { class: "hud-lamps", "aria-hidden": "true" });
-  const digits = [0, 1, 2, 3].map(() => {
-    const digit = el(doc, "span", { class: "hud-digit" });
-    const dots = digitDots("").map(() => el(doc, "span", { class: "hud-dot" }));
-    digit.append(...dots);
-    return { digit, dots };
+const WHEELS = 5;
+
+/** A number whose digits roll like the counter of a petrol pump. Only CSS moves them. */
+function createCounter(doc: Document): { node: HTMLElement; show(value: number): void } {
+  const node = el(doc, "span", { class: "hud-counter", "aria-hidden": "true" });
+  const wheels = Array.from({ length: WHEELS }, () => {
+    const wheel = el(doc, "span", { class: "hud-wheel" });
+    const strip = el(doc, "span", { class: "hud-wheel-strip" }, "0\n1\n2\n3\n4\n5\n6\n7\n8\n9");
+    wheel.append(strip);
+    node.append(wheel);
+    return { wheel, strip };
   });
-  const colon = el(doc, "span", { class: "hud-colon" });
-  colon.append(el(doc, "span", { class: "hud-dot", "data-on": "true" }), el(doc, "span", { class: "hud-dot", "data-on": "true" }));
-  node.append(digits[0]!.digit, digits[1]!.digit, colon, digits[2]!.digit, digits[3]!.digit);
-  let shown = "";
+  return {
+    node,
+    show(value) {
+      setAttribute(node, "data-long", value >= 10 ** (WHEELS - 1) ? "true" : "false");
+      wheelDigits(value, WHEELS).forEach((digit, place) => {
+        const { wheel, strip } = wheels[place]!;
+        setAttribute(wheel, "data-used", digit === null ? "false" : "true");
+        setAttribute(strip, "style", `--digit:${digit ?? 0}`);
+      });
+    },
+  };
+}
+
+/** The time in big digits; every digit has the same width, so the clock does not shake. */
+function createClockFace(doc: Document): { node: HTMLElement; show(text: string): void } {
+  const node = el(doc, "span", { class: "hud-clock-face", "aria-hidden": "true" });
+  const digits = [0, 1, 2, 3].map(() => el(doc, "span", { class: "hud-clock-digit" }));
+  node.append(digits[0]!, digits[1]!, el(doc, "span", { class: "hud-clock-colon" }), digits[2]!, digits[3]!);
   return {
     node,
     show(text) {
-      if (text === shown) return;
-      shown = text;
       const [minutes = "", seconds = ""] = text.split(":");
       const values = `${minutes.slice(-2).padStart(2, " ")}${seconds}`;
-      digits.forEach(({ digit, dots }, place) => {
-        const value = values[place] ?? " ";
-        setHidden(digit, value === " ");
-        digitDots(value).forEach((on, k) => setAttribute(dots[k]!, "data-on", on ? "true" : "false"));
+      digits.forEach((digit, place) => {
+        const value = (values[place] ?? " ").trim();
+        setText(digit, value);
+        setHidden(digit, value === "");
       });
     },
   };
@@ -91,25 +105,30 @@ export function createHudView(root: HTMLElement): HudView {
   const hud = el(doc, "section", { class: "hud" });
   const bar = el(doc, "div", { class: "hud-bar" });
   const clock = el(doc, "div", { class: "hud-clock" });
-  // The place for the package, always there; the box in it is shown while the player carries one.
-  const box = el(doc, "span", { class: "hud-box" });
-  const packageIcon = el(doc, "span", { class: "hud-package", role: "img", "aria-label": TEXT.hud.packageIcon, "data-hidden": "true" });
-  box.append(packageIcon);
-  // The time as a text is only for a screen reader; the eye reads the lamps.
+  // The time as a text is only for a screen reader; the face is what the eye reads.
   const time = el(doc, "span", { class: "hud-time", role: "timer", "aria-label": TEXT.hud.timeLabel });
-  const lamps = createLamps(doc);
-  clock.append(box, time, lamps.node);
+  const face = createClockFace(doc);
+  // What the courier carries, in words: "Paket sende" or "Paket yok".
+  const load = el(doc, "span", { class: "hud-load" });
+  const loadText = el(doc, "span", { class: "hud-load-text" });
+  load.append(el(doc, "span", { class: "hud-load-icon", "aria-hidden": "true" }), loadText);
+  clock.append(time, face.node, load);
+  bar.append(clock);
 
-  const sides = [0, 1].map(() => el(doc, "div", { class: "hud-scores" }));
-  const plates = scoreRows(EMPTY_FRAME.scores, null).map((_, index) => {
-    const plate = el(doc, "span", { class: "hud-score", role: "img" });
+  const teams = scoreRows(EMPTY_FRAME.scores, null).map((_, index) => {
+    const node = el(doc, "div", { class: "hud-score", role: "img" });
+    const body = el(doc, "span", { class: "hud-score-body" });
+    const rank = el(doc, "span", { class: "hud-score-rank" });
     const name = el(doc, "span", { class: "hud-score-name" });
-    const points = el(doc, "span", { class: "hud-score-points" });
-    plate.append(name, points);
-    sides[index < 2 ? 0 : 1]!.append(plate);
-    return { plate, name, points, score: 0, beat: 0 };
+    const counter = createCounter(doc);
+    const gain = el(doc, "span", { class: "hud-score-gain" });
+    body.append(rank, name, counter.node);
+    node.append(body, el(doc, "span", { class: "hud-score-crown" }), el(doc, "span", { class: "hud-score-you" }, TEXT.hud.yourTeam), gain);
+    bar.append(node);
+    return { node, rank, name, counter, gain, score: 0, beat: 0, slot: index };
   });
-  bar.append(sides[0]!, clock, sides[1]!);
+  // Told once, big, when the game begins: which team this player is in.
+  const intro = el(doc, "div", { class: "hud-intro", "data-hidden": "true" });
 
   const penalty = el(doc, "div", { class: "hud-penalty", role: "status" });
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
@@ -124,16 +143,20 @@ export function createHudView(root: HTMLElement): HudView {
   speedTrack.append(speedFill);
   speed.append(speedValue, speedUnit, speedTrack);
 
-  hud.append(bar, speed, penalty, toast, connection);
+  hud.append(bar, speed, intro, penalty, toast, connection);
   root.append(hud);
+
+  /** False until the first state came: the points of a running game are not new points. */
+  let known = false;
 
   function show(state: HudViewState): void {
     const { frame } = state;
     const clockText = formatTime(frame.remainingSeconds);
     setText(time, clockText);
-    lamps.show(clockText);
-    setAttribute(clock, "data-light", clockLight(frame.remainingSeconds));
-    setHidden(packageIcon, !frame.hasPackage);
+    face.show(clockText);
+    setAttribute(clock, "data-state", clockState(frame.remainingSeconds));
+    setAttribute(load, "data-full", frame.hasPackage ? "true" : "false");
+    setText(loadText, frame.hasPackage ? TEXT.hud.packageYes : TEXT.hud.packageNo);
     setHidden(speed, state.speed === undefined);
     if (state.speed !== undefined) {
       const kmh = speedKmh(state.speed);
@@ -147,22 +170,37 @@ export function createHudView(root: HTMLElement): HudView {
     }
 
     const rows = scoreRows(frame.scores, frame.myTeam);
-    const ahead = leaders(rows);
+    const places = standings(rows, teams.map((team) => team.slot));
+    const started = rows.some((row) => row.score > 0);
     rows.forEach((row, index) => {
-      const item = plates[index]!;
-      setText(item.name, row.name);
-      setText(item.points, String(row.score));
-      setAttribute(item.plate, "aria-label", `${row.name} ${row.score}${row.mine ? `, ${TEXT.end.yours}` : ""}`);
-      setAttribute(item.plate, "style", `--team-color:${row.color}`);
-      setAttribute(item.plate, "data-team", String(row.team));
-      setAttribute(item.plate, "data-mine", row.mine ? "true" : "false");
-      setAttribute(item.plate, "data-leader", ahead.has(row.team) ? "true" : "false");
-      // New points shake the plate. Two names of the same animation, in turns, start it again each time.
-      if (row.score > item.score) item.beat = item.beat === 1 ? 2 : 1;
-      else if (row.score < item.score) item.beat = 0;
-      item.score = row.score;
-      setAttribute(item.plate, "data-beat", String(item.beat));
+      const team = teams[index]!;
+      const { rank, slot } = places[index]!;
+      setText(team.name, row.name);
+      setText(team.rank, started ? String(rank) : "");
+      setHidden(team.rank, !started);
+      team.counter.show(row.score);
+      const label = [`${row.name} ${row.score}`, ...(started ? [TEXT.hud.rank(rank)] : []), ...(row.mine ? [TEXT.hud.yourTeam] : [])];
+      setAttribute(team.node, "aria-label", label.join(", "));
+      setAttribute(team.node, "style", `--team-color:${row.color}`);
+      setAttribute(team.node, "data-team", String(row.team));
+      setAttribute(team.node, "data-mine", row.mine ? "true" : "false");
+      setAttribute(team.node, "data-slot", String(slot));
+      setAttribute(team.node, "data-leader", started && rank === 1 ? "true" : "false");
+      team.slot = slot;
+      // Two names of the same animation, in turns, start it again for every delivery.
+      if (known && row.score > team.score) {
+        team.beat = team.beat === 1 ? 2 : 1;
+        setText(team.gain, `+${row.score - team.score}`);
+        // The team that got the points passes in front of the others.
+        for (const other of teams) setAttribute(other.node, "data-front", other === team ? "true" : "false");
+      } else if (row.score < team.score) {
+        team.beat = 0;
+      }
+      team.score = row.score;
+      setAttribute(team.node, "data-beat", String(team.beat));
+      if (row.mine) setText(intro, TEXT.hud.teamIntro(row.name));
     });
+    setHidden(intro, frame.myTeam === null);
 
     const waiting = penaltyText(frame.penaltySeconds);
     setText(penalty, waiting ?? "");
@@ -177,7 +215,10 @@ export function createHudView(root: HTMLElement): HudView {
   show({ frame: EMPTY_FRAME, toast: null, connection: "connected" });
 
   return {
-    update: show,
+    update(state) {
+      show(state);
+      known = true;
+    },
     destroy() {
       hud.remove();
     },

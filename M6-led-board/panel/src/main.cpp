@@ -7,7 +7,7 @@
 // game view uses a copy of the M6 drawing code (src/team); the LED tests are in led_tests.h.
 //
 // Serial 115200: `mod yaris|serbest`, `kurye <1-16>`, `hiz <10-400>`, `parlaklik <5-100>`,
-// `deprem`, `durum`, `vurus`, `motor ac|kapa|test`, `sunucu ac|kapa`, `sunucu yedek <ip>`,
+// `deprem`, `durum`, `izle [kapa]`, `vurus`, `motor ac|kapa|test`, `sunucu ac|kapa`, `sunucu yedek <ip>`,
 // `wifi <ad> <sifre>`.
 
 #include <Arduino.h>
@@ -58,6 +58,27 @@ float outBrightness() {
   return b > 0 ? b : brightness;
 }
 
+// `izle`: karta gönderilen ışığın ani değişimini ve geciken kareleri yazar. Tahta parlarken burada
+// bir şey yoksa sorun yazılımda değil, beslemede ya da veri kablosundadır.
+bool watching = false;
+
+void watchLight() {
+  static uint32_t before = 0, at = 0, reportAt = 0, low = UINT32_MAX, high = 0, gap = 0;
+  const uint32_t now = millis();
+  if (watching) {
+    const uint32_t d = lastMa > before ? lastMa - before : before - lastMa;
+    if (d > 40 && d > before / 12) Serial.printf("[%lu ms] isik %lu -> %lu mA\n", (unsigned long)now, (unsigned long)before, (unsigned long)lastMa);
+    if (now - at > 150) Serial.printf("[%lu ms] kare %lu ms gecikti\n", (unsigned long)now, (unsigned long)(now - at));
+    low = min(low, lastMa), high = max(high, lastMa), gap = max(gap, now - at);
+    if (now - reportAt >= 5000) {
+      Serial.printf("[%lu ms] son 5 sn: %lu-%lu mA, en uzun kare %lu ms, bos bellek %u, acilis nedeni %d\n", (unsigned long)now,
+                    (unsigned long)low, (unsigned long)high, (unsigned long)gap, unsigned(ESP.getFreeHeap()), int(esp_reset_reason()));
+      reportAt = now, low = UINT32_MAX, high = 0, gap = 0;
+    }
+  }
+  before = lastMa, at = now;
+}
+
 void show() {
   uint32_t sum = 0;
   for (const Rgb& p : frame) sum += p.r + p.g + p.b;
@@ -67,6 +88,7 @@ void show() {
   if (lit > 0 && lit + idle > MAX_MA) f *= (MAX_MA - idle) / lit;
 
   lastMa = uint32_t(sum * f * 20.0f / 255.0f + idle);
+  watchLight();
 
   for (uint16_t i = 0; i < kLedCount; i++) {
     const Rgb p = frame[i];
@@ -553,6 +575,7 @@ void command(String line) {
   }
   else if (cmd == "kurye" && value >= 1 && value <= MAX_COURIERS) courierCount = value;
   else if (cmd == "hiz" && value >= 10 && value <= 400) speedScale = value / 100.0f;
+  else if (cmd == "izle") watching = arg != "kapa";
   else if (cmd == "deprem") startQuake(4, 9, millis());
   else if (cmd == "parlaklik" && value >= 5 && value <= 100) brightness = value / 100.0f;
   else if (cmd == "motor" && (arg == "ac" || arg == "kapa")) shaker::setEnabled(arg == "ac");

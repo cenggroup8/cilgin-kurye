@@ -93,6 +93,7 @@ Gösterim sekmesi, "Motorlar" bölümü:
 Motorlar dönerken ve durduktan sonra 1 sn vuruş aranmaz ve oda gürültüsü öğrenilmez; grafik
 titreşimi göstermeye devam eder. Böylece motorların salladığı tahta yeni bir deprem başlatmaz.
 Seri port: `motor ac`, `motor kapa`, `motor test`, `motor guc <20-100>`.
+Tahta sebepsiz parlarsa `izle`: gönderilen ışık aniden değişirse yazar (`izle kapa` ile biter).
 
 Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module" (ek
 kütüphane gerekmez). Kod `src/` altındadır, IDE onu kendisi derler.

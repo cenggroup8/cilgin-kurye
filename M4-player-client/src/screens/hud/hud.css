@@ -110,11 +110,12 @@
   font-size: calc(var(--u) * 2.45 * var(--size));
   line-height: 1.08;
 }
-/* A score of five digits is rare; it gets smaller letters, not a wider team. */
-.hud-counter[data-long="true"] { margin-top: 0.12em; font-size: calc(var(--u) * 2.05 * var(--size)); }
+/* Long scores get smaller digits, not a wider team. */
+.hud-counter[data-digits="4"] { font-size: calc(var(--u) * 2.3 * var(--size)); }
+.hud-counter[data-digits="5"] { margin-top: 0.15em; font-size: calc(var(--u) * 1.85 * var(--size)); }
 .hud-wheel {
   display: block;
-  width: 0.64em;
+  width: 0.74em; /* the widest digits, 4 and 8 */
   height: 1.08em;
   overflow: hidden;
   text-align: center;
@@ -241,7 +242,7 @@
   font-size: calc(var(--u) * 3.7);
   line-height: 1;
 }
-.hud-clock-digit { width: 0.66em; text-align: center; }
+.hud-clock-digit { width: 0.74em; text-align: center; }
 /* Two square points; the colon of the font sits too low between big digits. */
 .hud-clock-colon {
   width: 0.14em;

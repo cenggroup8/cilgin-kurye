@@ -14,6 +14,10 @@ export interface ScoreRow {
   score: number;
   winner: boolean;
   mine: boolean;
+  /** 1 for the most points; teams with the same points share a place. */
+  rank: number;
+  /** Height of the column of the team in percent; the best team has 100. */
+  height: number;
   /** For example "Blue · 12 · Winner · Your team". */
   label: string;
 }
@@ -23,6 +27,8 @@ export interface EndResult {
   kind: "win" | "draw" | "none";
   winners: TeamId[];
   headline: string;
+  /** What the result means for this player, or "" when the own team is not known. */
+  own: string;
   /** All four teams, best first; the same score keeps the team order. */
   rows: ScoreRow[];
 }
@@ -37,9 +43,21 @@ export function listNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} ${TEXT.end.and} ${names[names.length - 1]}`;
 }
 
+/** The lowest column still has room for the name and the points. */
+const LOWEST = 40;
+
+function ownLine(kind: EndResult["kind"], mine: ScoreRow | undefined): string {
+  if (!mine || kind === "none") return "";
+  if (!mine.winner) return TEXT.end.yourRank(mine.rank);
+  return kind === "win" ? TEXT.end.youWon : TEXT.end.youShare;
+}
+
 export function endResult(scores: TeamScores, winners: Winners, myTeam: TeamId | null): EndResult {
   const winning = TEAMS.filter((t) => winners.includes(t.id));
   const winningIds = winning.map((t) => t.id);
+
+  const all = TEAMS.map(({ id }) => cleanScore(scores[id]));
+  const best = Math.max(...all);
 
   const rows: ScoreRow[] = TEAMS.map(({ id, name, color }) => {
     const score = cleanScore(scores[id]);
@@ -48,19 +66,14 @@ export function endResult(scores: TeamScores, winners: Winners, myTeam: TeamId |
     let label = `${name} · ${score}`;
     if (winner) label += ` · ${TEXT.end.winner}`;
     if (mine) label += ` · ${TEXT.end.yours}`;
-    return { team: id, name, color, score, winner, mine, label };
+    const rank = 1 + all.filter((other) => other > score).length;
+    const height = Math.round(best === 0 ? LOWEST : LOWEST + ((100 - LOWEST) * score) / best);
+    return { team: id, name, color, score, winner, mine, rank, height, label };
   }).sort((a, b) => b.score - a.score || a.team - b.team);
 
-  if (winning.length === 0) {
-    return { kind: "none", winners: [], headline: TEXT.end.title, rows };
-  }
-  if (winning.length === 1) {
-    return { kind: "win", winners: winningIds, headline: TEXT.end.wins(winning[0]!.name), rows };
-  }
-  return {
-    kind: "draw",
-    winners: winningIds,
-    headline: TEXT.end.draw(listNames(winning.map((t) => t.name))),
-    rows,
-  };
+  const kind = winning.length === 0 ? "none" : winning.length === 1 ? "win" : "draw";
+  const headline = kind === "none" ? TEXT.end.title
+    : kind === "win" ? TEXT.end.wins(winning[0]!.name)
+    : TEXT.end.draw(listNames(winning.map((t) => t.name)));
+  return { kind, winners: winningIds, headline, own: ownLine(kind, rows.find((row) => row.mine)), rows };
 }

@@ -59,6 +59,20 @@ export function teamId(value: unknown): TeamId | null {
 const phases: ReadonlySet<string> = new Set(['lobby', 'countdown', 'playing', 'paused', 'ended']);
 const obstacleTypes: ReadonlySet<ObstacleType> = new Set(['heavy_traffic', 'road_work', 'accident', 'puddle']);
 
+/**
+ * The winning teams at the end of a game. The server does not send `winners` to the phones yet, so
+ * without it the rule of M1 (`Match.finish`) is used here: of the teams that play, those with the
+ * most points; more than one is a draw.
+ */
+function winnersOf(state: PhoneState, scores: readonly number[]): number[] {
+  if (Array.isArray(state.winners)) return state.winners.filter(numeric);
+  if (state.phase !== 'ended') return [];
+  const teams = [...new Set(items(state.players).map((p) => teamId(p?.team)))]
+    .filter((team) => team !== null).sort((a, b) => a - b);
+  const best = Math.max(...teams.map((team) => scores[team] ?? 0));
+  return teams.filter((team) => (scores[team] ?? 0) === best);
+}
+
 export function readGameState(raw: Record<string, unknown>, self: number, assignedTeam: TeamId | null) {
   const state = raw as PhoneState;
   if (typeof state.phase !== 'string' || !phases.has(state.phase)) return null;
@@ -113,7 +127,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
     physics: readPhysics(state.physics, self),
     compass: state.compass === true,
     teamSize: state.teamSize === 1 ? 1 : MAX_PLAYERS_PER_TEAM,
-    winners: items(state.winners).filter(numeric),
+    winners: winnersOf(state, hud.scores),
   };
 }
 

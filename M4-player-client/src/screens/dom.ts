@@ -12,3 +12,13 @@ export function el(
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+/** Writes only a change, so the page is not laid out again on every state. */
+export function setAttribute(node: HTMLElement, name: string, value: string): void {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
+/** Writes only a change, so a screen reader does not read the same text again. */
+export function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}

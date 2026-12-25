@@ -51,7 +51,7 @@ function endSetup() {
   const root = fakeRoot();
   const view = createEndView(root as unknown as HTMLElement);
   const headline = root.byClass("result-title")[0]!;
-  const rows = root.byClass("score-row");
+  const rows = root.byClass("podium-team");
   return { root, view, headline, rows };
 }
 
@@ -68,7 +68,7 @@ test("end: the winner and all scores are shown, best first", () => {
   assert.equal(e.headline.textContent, "Yeşil kazandı!");
   assert.equal(e.headline.getAttribute("data-result"), "win");
   assert.deepEqual(
-    e.rows.map((r) => r.textContent),
+    e.rows.map((r) => r.getAttribute("aria-label")),
     ["Yeşil · 25 · Kazanan", "Mavi · 10", "Mor · 5", "Sarı · 0"],
   );
   assert.deepEqual(
@@ -94,7 +94,7 @@ test("end: the own team is marked", () => {
   e.view.update([7, 1, 0, 2], [0], 3);
   const mine = e.rows.filter((r) => r.getAttribute("data-mine") === "true");
   assert.equal(mine.length, 1);
-  assert.equal(mine[0]!.textContent, "Sarı · 2 · Senin takımın");
+  assert.equal(mine[0]!.getAttribute("aria-label"), "Sarı · 2 · Senin takımın");
 });
 
 test("end: a new update replaces the old result", () => {
@@ -102,9 +102,25 @@ test("end: a new update replaces the old result", () => {
   e.view.update([10, 25, 5, 0], [1], 1);
   e.view.update([3, 0, 9, 0], [2], null);
   assert.equal(e.headline.textContent, "Mor kazandı!");
-  assert.equal(e.rows[0]!.textContent, "Mor · 9 · Kazanan");
+  assert.equal(e.rows[0]!.getAttribute("aria-label"), "Mor · 9 · Kazanan");
   assert.equal(e.rows.some((r) => r.getAttribute("data-mine") === "true"), false);
   assert.equal(e.rows.length, 4);
+});
+
+test("end: the screen has the colour of the winner and tells the player what it means", () => {
+  const e = endSetup();
+  const own = e.root.byClass("end-own")[0]!;
+  const colour = () => e.root.byClass("end-screen")[0]!.getAttribute("data-winner");
+  e.view.update([10, 25, 5, 0], [1], 1);
+  assert.equal(colour(), "1");
+  assert.equal(own.textContent, "Tebrikler, senin takımın!");
+  e.view.update([10, 25, 5, 0], [1], 2);
+  assert.equal(own.textContent, "Senin takımın 3. oldu");
+  e.view.update([25, 25, 5, 0], [0, 1], 0);
+  assert.equal(colour(), "draw");
+  assert.equal(own.textContent, "Senin takımın da birinci!");
+  e.view.update([25, 25, 5, 0], [0, 1], null);
+  assert.equal(own.textContent, "");
 });
 
 test("end: destroy removes the screen", () => {

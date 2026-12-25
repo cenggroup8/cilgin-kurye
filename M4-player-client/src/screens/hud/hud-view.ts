@@ -11,10 +11,11 @@
 // `data-hidden` attribute ("true" or "false"); screens.css does the rest, like
 // the other views do with `data-winner` and `data-mine`.
 
-import { el } from "../dom.ts";
+import { el, setAttribute, setText } from "../dom.ts";
 import type { ConnectionState, HudFrame } from "../placeholder-types.ts";
 import { TEXT } from "../texts.ts";
-import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "./hud-model.ts";
+import { createCounter } from "./counter-view.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings } from "./hud-model.ts";
 
 export interface HudViewState {
   frame: HudFrame;
@@ -44,42 +45,8 @@ const EMPTY_FRAME: HudFrame = {
 /** The thin bar of the speed meter is full at this speed (km/h). */
 const SPEED_FULL_KMH = 100;
 
-function setText(node: HTMLElement, text: string): void {
-  if (node.textContent !== text) node.textContent = text;
-}
-
-/** Writes an attribute only when it changes: `update` runs in every frame, and Safari styles the element again on every write. */
-function setAttr(node: HTMLElement, name: string, value: string): void {
-  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
-}
-
 function setHidden(node: HTMLElement, hidden: boolean): void {
-  setAttr(node, "data-hidden", hidden ? "true" : "false");
-}
-
-const WHEELS = 5;
-
-/** A number whose digits roll like the counter of a petrol pump. Only CSS moves them. */
-function createCounter(doc: Document): { node: HTMLElement; show(value: number): void } {
-  const node = el(doc, "span", { class: "hud-counter", "aria-hidden": "true" });
-  const wheels = Array.from({ length: WHEELS }, () => {
-    const wheel = el(doc, "span", { class: "hud-wheel" });
-    const strip = el(doc, "span", { class: "hud-wheel-strip" }, "0\n1\n2\n3\n4\n5\n6\n7\n8\n9");
-    wheel.append(strip);
-    node.append(wheel);
-    return { wheel, strip };
-  });
-  return {
-    node,
-    show(value) {
-      setAttr(node, "data-long", value >= 10 ** (WHEELS - 1) ? "true" : "false");
-      wheelDigits(value, WHEELS).forEach((digit, place) => {
-        const { wheel, strip } = wheels[place]!;
-        setAttr(wheel, "data-used", digit === null ? "false" : "true");
-        setAttr(strip, "style", `--digit:${digit ?? 0}`);
-      });
-    },
-  };
+  setAttribute(node, "data-hidden", hidden ? "true" : "false");
 }
 
 /** The time in big digits; every digit has the same width, so the clock does not shake. */
@@ -155,8 +122,8 @@ export function createHudView(root: HTMLElement): HudView {
     const clockText = formatTime(frame.remainingSeconds);
     setText(time, clockText);
     face.show(clockText);
-    setAttr(clock, "data-state", clockState(frame.remainingSeconds));
-    setAttr(load, "data-full", frame.hasPackage ? "true" : "false");
+    setAttribute(clock, "data-state", clockState(frame.remainingSeconds));
+    setAttribute(load, "data-full", frame.hasPackage ? "true" : "false");
     setText(loadText, frame.hasPackage ? TEXT.hud.packageYes : TEXT.hud.packageNo);
     setHidden(speed, state.speed === undefined);
     if (state.speed !== undefined) {
@@ -181,24 +148,24 @@ export function createHudView(root: HTMLElement): HudView {
       setHidden(team.rank, !started);
       team.counter.show(row.score);
       const label = [`${row.name} ${row.score}`, ...(started ? [TEXT.hud.rank(rank)] : []), ...(row.mine ? [TEXT.hud.yourTeam] : [])];
-      setAttr(team.node, "aria-label", label.join(", "));
-      setAttr(team.node, "style", `--team-color:${row.color}`);
-      setAttr(team.node, "data-team", String(row.team));
-      setAttr(team.node, "data-mine", row.mine ? "true" : "false");
-      setAttr(team.node, "data-slot", String(slot));
-      setAttr(team.node, "data-leader", started && rank === 1 ? "true" : "false");
+      setAttribute(team.node, "aria-label", label.join(", "));
+      setAttribute(team.node, "style", `--team-color:${row.color}`);
+      setAttribute(team.node, "data-team", String(row.team));
+      setAttribute(team.node, "data-mine", row.mine ? "true" : "false");
+      setAttribute(team.node, "data-slot", String(slot));
+      setAttribute(team.node, "data-leader", started && rank === 1 ? "true" : "false");
       team.slot = slot;
       // Two names of the same animation, in turns, start it again for every delivery.
       if (known && row.score > team.score) {
         team.beat = team.beat === 1 ? 2 : 1;
         setText(team.gain, `+${row.score - team.score}`);
         // The team that got the points passes in front of the others.
-        for (const other of teams) setAttr(other.node, "data-front", other === team ? "true" : "false");
+        for (const other of teams) setAttribute(other.node, "data-front", other === team ? "true" : "false");
       } else if (row.score < team.score) {
         team.beat = 0;
       }
       team.score = row.score;
-      setAttr(team.node, "data-beat", String(team.beat));
+      setAttribute(team.node, "data-beat", String(team.beat));
       if (row.mine) setText(intro, TEXT.hud.teamIntro(row.name));
     });
     setHidden(intro, frame.myTeam === null);

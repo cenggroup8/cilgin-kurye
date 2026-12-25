@@ -36,6 +36,7 @@ const EMPTY_FRAME: HudFrame = {
   scores: [0, 0, 0, 0],
   myTeam: null,
   hasPackage: false,
+  packageWaitSeconds: null,
   penaltySeconds: 0,
   findMeCooldownTicks: 0,
 };

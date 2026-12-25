@@ -53,6 +53,11 @@ export interface PlayerDelivery {
   expectedTime_s: number;
   /** Where the compass arrow points: the delivery point with a package, otherwise the own store. */
   compassTarget: Point;
+  /**
+   * At the store while no package waits there: seconds until the next one comes, 0 when none
+   * comes any more in this game. null: the player does not wait for a package.
+   */
+  packageWait_s: number | null;
   /** Seconds until "Find me" can be pressed again (0 = now). */
   findMeWait_s: number;
   /** True while the LED of the player flashes white on the board. */

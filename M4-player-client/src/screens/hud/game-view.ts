@@ -60,7 +60,7 @@ export function createGameView(root: HTMLElement, options: GameViewOptions): Gam
       hud.update({ frame: state.frame, toast: state.toast, connection: state.connection, ...(state.speed === undefined ? {} : { speed: state.speed }) });
       const real = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
       shown = real === null ? null : shown === null || state.dt === undefined ? real : smoothAngle(shown, real, state.dt);
-      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage, visible: state.compass ?? true });
+      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage, waitSeconds: state.frame.packageWaitSeconds, visible: state.compass ?? true });
       findMe.update({ cooldownTicks: state.frame.findMeCooldownTicks });
       orientation.update(state.viewport);
     },

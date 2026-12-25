@@ -129,3 +129,19 @@ test("the arrow is a tilted plane with three layers, and the compass shows no di
   assert.equal(c.label.textContent, "Teslimat noktasına git");
   assert.doesNotMatch(c.label.textContent, /\d/); // a direction only: no metres, no seconds
 });
+
+test("at an empty store the label says how long to wait, and goes back afterwards", () => {
+  const c = setup();
+  c.view.update({ angleDeg: null, hasPackage: false, waitSeconds: 12 });
+  assert.equal(c.label.textContent, "Şu anda paket yok, 12 saniye bekle");
+  assert.equal(c.label.getAttribute("data-wait"), "true");
+  c.view.update({ angleDeg: null, hasPackage: false, waitSeconds: 11 });
+  assert.equal(c.label.textContent, "Şu anda paket yok, 11 saniye bekle");
+  c.view.update({ angleDeg: null, hasPackage: false, waitSeconds: 0 });
+  assert.equal(c.label.textContent, "Bu oyunda başka paket gelmeyecek");
+  c.view.update({ angleDeg: 10, hasPackage: false, waitSeconds: null });
+  assert.equal(c.label.textContent, "Mağazaya git");
+  assert.equal(c.label.getAttribute("data-wait"), "false");
+  c.view.update({ angleDeg: 10, hasPackage: true, waitSeconds: 5 });
+  assert.equal(c.label.textContent, "Teslimat noktasına git");
+});

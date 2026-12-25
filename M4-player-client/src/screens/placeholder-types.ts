@@ -123,6 +123,8 @@ export interface HudFrame {
   myTeam: TeamId | null;
   /** True while this player carries a package (the compass then points to the delivery point). */
   hasPackage: boolean;
+  /** At the store while no package is there: seconds until the next one, 0 = none comes any more. null = not waiting. */
+  packageWaitSeconds: number | null;
   /** Seconds this player still waits after a fall. 0 = not waiting. */
   penaltySeconds: number;
   /** Ticks (TICKS_PER_SECOND per second) until "Find me" can be used again. 0 = ready. */

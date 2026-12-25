@@ -181,6 +181,8 @@ export interface DeliveryState {
   targetPoint: number; // -1 if none
   targetPoints: number;
   compassTarget: { x: number; z: number };
+  /** At the store without a package there: seconds until the next one, 0 = none comes any more. -1 = not waiting. */
+  packageWait: number;
   findMeCooldown: number; // ticks until "Find me" can be pressed again
   /** True while the LED of the player flashes white on the board (1 s after "Find me"). */
   findMeFlash: boolean;

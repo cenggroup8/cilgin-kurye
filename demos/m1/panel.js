@@ -308,7 +308,7 @@ const ayarDugmesi = (ad, name, value, yazi) => kmt(`${ad}: ${yazi}`, "", "param_
 $("fKuyruk").append(
   grup("Maç", dugme("Maçı başlat", "oyuncu yoksa Ali ve Veli katılır, boş yerlere bot gelir", macBaslat, "ana"), kmt("Bitir", "end", "end")),
   grup("Kuyruk ayarları (hemen uygulanır)",
-    ...[5, 10, 30].map((v) => ayarDugmesi("Yeni paket", "game.queue_every_s", v, `${v} s'de bir`)),
+    ...[5, 30, 60].map((v) => ayarDugmesi("Yeni paket", "game.queue_every_s", v, `${v} s'de bir`)),
     ...[2, 5, 10].map((v) => ayarDugmesi("Kuyruk boyu", "game.queue_size", v, String(v))),
     el("span", { class: "ipucu" }, "Yeni aralık, yoldaki paket geldikten sonra başlar. Paketi kaçırmayı görmek için kuyruk boyunu 2, aralığı 5 saniye yapın.")));
 

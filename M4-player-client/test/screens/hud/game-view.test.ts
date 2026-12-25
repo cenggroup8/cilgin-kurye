@@ -11,6 +11,7 @@ const FRAME: HudFrame = {
   myTeam: 1,
   hasPackage: true,
   penaltySeconds: 0,
+  packageWaitSeconds: null,
   findMeCooldownTicks: 0,
 };
 

@@ -38,11 +38,11 @@ function game(): ParamDef[] {
     { name: "game.delivery_base", group: "game", min: 0, max: 100000, start: 100, integer: true, owner: "M1", label: "Base points of a delivery" },
     { name: "game.delivery_bonus", group: "game", min: 0, max: 10000, start: 2, owner: "M1", label: "Bonus points per second of expected travel time" },
     { name: "game.delivery_radius_m", group: "game", min: 1, max: 100, start: 4, owner: "M1", label: "Size of the delivery area (m)" },
-    // Package queue of each team (M1-3): a new package every 30 s, at most 5 waiting, 3 at the start.
-    // Bots deliver 2–4 packages a team in 5 min, so a fast team waits now and then and a slow one loses some.
+    // Package queue of each team (M1-3): a new package every 60 s, at most 5 waiting, 3 at the start.
+    // One courier delivers about 3 packages in 5 min, two about 6: with 60 s no queue is full for long.
     { name: "game.queue_size", group: "game", min: 1, max: 20, start: 5, integer: true, owner: "M1", label: "Packages that can wait in the queue of a team" },
     { name: "game.queue_start", group: "game", min: 0, max: 20, start: 3, integer: true, owner: "M1", label: "Packages in the queue at the start" },
-    { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 30, owner: "M1", label: "A new package comes to every queue after this time (s)" },
+    { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 60, owner: "M1", label: "A new package comes to every queue after this time (s)" },
     // The arrow makes finding the way too easy, so a game starts without it. The phone (M4-1) only draws it.
     { name: "game.compass", group: "game", min: 0, max: 1, start: 0, integer: true, owner: "M1", label: "Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)" },
   ];

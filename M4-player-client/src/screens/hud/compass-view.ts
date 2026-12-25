@@ -20,6 +20,8 @@ export interface CompassViewState {
   angleDeg: number | null;
   /** With a package the arrow points to the delivery point, without one to the store. */
   hasPackage: boolean;
+  /** Waiting at the store for a package: seconds until it comes (0 = none comes any more). Default null. */
+  waitSeconds?: number | null;
   /** False hides the arrow (the admin has it off); the label that says where to go stays. Default true. */
   visible?: boolean;
 }
@@ -51,7 +53,7 @@ export function createCompassView(root: HTMLElement): CompassView {
   let stageHidden: boolean | null = null;
   let arrowHidden: boolean | null = null;
   let arrowStyle: string | null = null;
-  let labelFor: boolean | null = null;
+  let labelText: string | null = null;
 
   function show(state: CompassViewState): void {
     const { hasPackage } = state;
@@ -73,9 +75,11 @@ export function createCompassView(root: HTMLElement): CompassView {
         arrow.setAttribute("style", style);
       }
     }
-    if (labelFor !== hasPackage) {
-      labelFor = hasPackage;
-      const text = hasPackage ? TEXT.hud.compassDelivery : TEXT.hud.compassPackage;
+    const wait = hasPackage ? null : state.waitSeconds ?? null;
+    const text = hasPackage ? TEXT.hud.compassDelivery : wait === null ? TEXT.hud.compassPackage : TEXT.hud.packageWait(wait);
+    if (labelText !== text) {
+      labelText = text;
+      label.setAttribute("data-wait", wait === null ? "false" : "true");
       box.setAttribute("aria-label", text);
       label.textContent = text;
     }

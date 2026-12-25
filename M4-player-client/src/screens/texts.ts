@@ -49,6 +49,8 @@ export const TEXT = {
     // The arrow points to the store while the player has no package, and to the delivery point with one.
     compassPackage: "Mağazaya git",
     compassDelivery: "Teslimat noktasına git",
+    // At the store while the queue of the team is empty; 0 s = no package comes before the end.
+    packageWait: (seconds: number) => seconds > 0 ? `Şu anda paket yok, ${seconds} saniye bekle` : "Bu oyunda başka paket gelmeyecek",
     packageYes: "Paket sende",
     packageNo: "Paket yok",
     yourTeam: "Takımın",

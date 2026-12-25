@@ -46,6 +46,8 @@ interface Rider {
   pickedAtTick: number;
   findMeUntilTick: number;
   findMeReadyAtTick: number;
+  /** At the store, but the queue of the team is empty. */
+  waits: boolean;
 }
 
 interface Queue {
@@ -77,6 +79,8 @@ export class Deliveries {
   /** The queue of each team; empty until the first update of a game. */
   private queues: Queue[] = [];
   private queueStart = 0;
+  /** The time between two packages that `nextAtTick` was made with. */
+  private queueEvery = 0;
 
   constructor(deps: DeliveryDeps) {
     this.plan = deps.plan;
@@ -97,6 +101,7 @@ export class Deliveries {
       pickedAtTick: 0,
       findMeUntilTick: 0,
       findMeReadyAtTick: 0,
+      waits: false,
     });
   }
 
@@ -116,6 +121,7 @@ export class Deliveries {
       r.pickedAtTick = 0;
       r.findMeUntilTick = 0;
       r.findMeReadyAtTick = 0;
+      r.waits = false;
     }
   }
 
@@ -135,13 +141,18 @@ export class Deliveries {
     const ordered = [...players].sort((a, b) => a.id - b.id);
     for (const p of ordered) {
       const r = this.riders.get(p.id);
-      if (!r || p.fallen) continue;
+      if (!r) continue;
+      r.waits = false;
+      if (p.fallen) continue;
 
       if (r.candidate === null) {
         const store = this.plan.stores[r.team].pickup;
         if (Math.hypot(p.x - store.x, p.z - store.z) > store.radius_m) continue;
         const queue = this.queues[r.team];
-        if (!queue || queue.waiting === 0) continue; // the queue is empty; the player waits for the next package
+        if (!queue || queue.waiting === 0) {
+          r.waits = true; // the queue is empty; the player waits for the next package
+          continue;
+        }
         const choice = this.choosePoint(r, travel(r.team));
         if (!choice) continue; // no free point now; the player waits at the store
         queue.waiting--;
@@ -187,6 +198,7 @@ export class Deliveries {
       points: r.points,
       expectedTime_s: r.expectedTime_s,
       compassTarget: { x: target.x, z: target.z },
+      packageWait_s: r.waits ? this.nextPackage_s(r.team, tick) : null,
       findMeWait_s: Math.max(0, (r.findMeReadyAtTick - tick) / this.tps),
       findMeActive: tick < r.findMeUntilTick,
     };
@@ -227,6 +239,12 @@ export class Deliveries {
     return p;
   }
 
+  /** Seconds until the next package of a team, 0 when none comes before the end of the game. */
+  private nextPackage_s(team: number, tick: number): number {
+    const next = this.queues[team]?.nextAtTick ?? Infinity;
+    return next < this.gameTicks ? Math.max(0, (next - tick) / this.tps) : 0;
+  }
+
   private everyTicks(): number {
     return Math.max(1, Math.round(this.params.get("game.queue_every_s") * this.tps));
   }
@@ -237,7 +255,13 @@ export class Deliveries {
     const every = this.everyTicks();
     if (this.queues.length === 0) {
       this.queueStart = Math.min(size, this.params.get("game.queue_start"));
+      this.queueEvery = every;
       this.queues = [0, 1, 2, 3].map(() => ({ waiting: this.queueStart, nextAtTick: tick + every, delivered: 0, missed: 0, arrived: 0 }));
+    }
+    // The admin changed the time: it counts from the last package, not only after the next one.
+    if (this.queueEvery !== every) {
+      for (const q of this.queues) q.nextAtTick = Math.max(tick, q.nextAtTick - this.queueEvery + every);
+      this.queueEvery = every;
     }
     for (const q of this.queues) {
       // The admin made the queue smaller: the packages that do not fit any more are gone.

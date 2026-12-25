@@ -2,7 +2,7 @@
 // Motorlar pine doğrudan değil, bir transistör ya da MOSFET üzerinden bağlanmalı (motor
 // uçlarında ters bağlı diyot ile): ESP32 pini motorun akımını veremez.
 //
-// Panelde Gösterim sekmesi, "Motorlar" bölümü: aç / kapat anahtarı (açılışta kapalı), güç ve
+// Panelde Gösterim sekmesi, "Motorlar" bölümü: aç / kapat anahtarı (açılışta açık), güç ve
 // "Motoru test et". Anahtar açıkken her deprem motorları da çalıştırır.
 #pragma once
 #include <Arduino.h>

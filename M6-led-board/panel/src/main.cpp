@@ -872,7 +872,7 @@ void loop() {
     memset(frame, 0, sizeof(frame));  // sonukken yalniz deprem gorunur
   } else if (serverlink::on()) {
     static uint8_t rgb[kLedCount * 3];
-    serverlink::render(now, rgb, outBrightness());
+    serverlink::render(now, rgb, outBrightness(), MAX_MA);
     for (uint16_t i = 0; i < kLedCount; i++) frame[i] = {rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]};
   } else if (gameOn) {
     static uint8_t rgb[kLedCount * 3];

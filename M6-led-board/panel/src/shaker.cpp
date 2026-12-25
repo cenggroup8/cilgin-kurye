@@ -10,7 +10,7 @@ constexpr uint32_t PWM_HZ = 1000;
 constexpr uint8_t PWM_BITS = 8;
 constexpr uint32_t RAMP_MS = 250;  // yumuşak başlama ve bitiş
 
-bool on = false, pwmOk = false;
+bool on = true, pwmOk = false;
 float maxPower = 1.0f;
 float current = 0;
 uint32_t testStart = 0, testLength = 0;

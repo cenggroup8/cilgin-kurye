@@ -31,7 +31,7 @@ void poll(uint32_t now, uint16_t fps, uint32_t maEst);
 bool sendHit(const hits::Hit& h);
 
 /** Kare: LED sayisi x 3 bayt, harita sirasinda, gamma uygulanmis. */
-void render(uint32_t now, uint8_t* rgb, float brightness);
+void render(uint32_t now, uint8_t* rgb, float brightness, uint32_t maxMa);
 /** Sunucunun ayarindaki parlaklik (0,1-1); ayar gelmediyse -1. */
 float serverBrightness();
 

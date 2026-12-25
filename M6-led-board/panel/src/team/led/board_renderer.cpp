@@ -104,7 +104,8 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
 
 void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardlink::LinkState link) {
   f.fill(Rgb{});
-  finding_ = false;
+  boosted_ = false;
+  highlight_.fill(false);
   if (link != boardlink::LinkState::Connected || !haveState_) {
     drawSearching(f, now);
     return;
@@ -132,6 +133,7 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
     case 2:
     default:
       drawRoads(f, kRoad, 0.7f);
+      drawQuake(f, now);  // under the players and the points, so that the game can go on
       drawObstacles(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
@@ -139,6 +141,7 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
       drawFindMe(f, now);  // last: nothing may cover it
       return;
   }
+  drawQuake(f, now);
   drawEffects(f, now);
 }
 
@@ -239,7 +242,6 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
 }
 
 void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
-  highlight_.fill(false);
   // Between two flashes the normal picture is seen, and the other LEDs never change: the rest play on.
   if (now % kFindMePulseMs >= kFindMePulseMs * 6 / 10) return;
   // At most 3 LEDs: the one of the place and its neighbours on the strip.
@@ -253,7 +255,7 @@ void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
       f[i] = k == 0 ? kWhite : side;
       highlight_[i] = true;
     }
-    finding_ = true;
+    boosted_ = true;
   };
   for (const auto& p : state_.players) {
     if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || now - findMeStart_[p.id] >= kFindMeMs) continue;
@@ -269,21 +271,29 @@ void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
   }
 }
 
-void BoardRenderer::drawEffects(Frame& f, uint32_t now) {
-  // Earthquake: a ring of light grows from the centre and fades.
+void BoardRenderer::drawQuake(Frame& f, uint32_t now) {
+  // A bright ring of light grows from the centre and fades. Its LEDs get full brightness.
   const auto& q = state_.quake;
   if (q.on) {
     const float age = (q.ageMs + (now - stateMs_)) / 1000.0f;
     const float cycle = std::fmod(age, 2.0f);  // a new ring every 2 s while it lasts
     const float radius = 0.08f + cycle * 0.45f;
-    const float width = 0.06f;
-    const float level = (1.0f - cycle / 2.0f) * (0.3f + 0.07f * q.mag);
+    // Thinner as it grows: about the same number of LEDs, so the current stays within the limit.
+    const float width = std::fmax(0.03f, 0.07f * std::fmin(1.0f, 0.2f / radius));
+    // Never weaker than half: gamma makes small values almost dark.
+    const float level = (0.8f + 0.02f * q.mag) * (1.0f - 0.25f * cycle);
     for (uint16_t i = 0; i < kLedCount; i++) {
       const float d = std::hypot(ledUf(i) - q.u, ledVf(i) - q.v);
       const float k = 1.0f - std::fabs(d - radius) / width;
-      if (k > 0) f[i] = add(f[i], scale(kQuake, k * level));
+      if (k <= 0) continue;
+      f[i] = add(f[i], scale(kQuake, std::sqrt(k) * level));  // sqrt: wide bright middle, soft edge
+      highlight_[i] = true;
+      boosted_ = true;
     }
   }
+}
+
+void BoardRenderer::drawEffects(Frame& f, uint32_t now) {
   // Delivery flash: a bright burst around the point, 0.6 s.
   for (auto& fl : flashes_) {
     if (!fl.on) continue;

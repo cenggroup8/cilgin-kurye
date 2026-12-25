@@ -46,10 +46,11 @@ class BoardRenderer {
   void draw(Frame& out, uint32_t nowMs, const boardlink::BoardConfig& cfg, boardlink::LinkState link);
 
   /**
-   * "Find me" is flashing: the player and where the player must go (the delivery point, or the store
-   * without a package), at most 3 LEDs each. They should get full brightness; the others stay as they are.
+   * Some LEDs should get full brightness and the others stay as they are: "Find me" (the player and where
+   * the player must go: the delivery point, or the store without a package; at most 3 LEDs each) and the
+   * ring of an earthquake.
    */
-  bool finding() const { return finding_; }
+  bool boosted() const { return boosted_; }
   bool highlighted(uint16_t led) const { return led < kLedCount && highlight_[led]; }
 
   const MotionSmoother& smoother() const { return smoother_; }
@@ -60,6 +61,7 @@ class BoardRenderer {
   void drawPoints(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
   void drawBikes(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
   void drawFindMe(Frame& f, uint32_t now);
+  void drawQuake(Frame& f, uint32_t now);
   void drawEffects(Frame& f, uint32_t now);
   void drawSearching(Frame& f, uint32_t now);
   void drawCountdown(Frame& f, uint32_t now);
@@ -81,7 +83,7 @@ class BoardRenderer {
   uint32_t findMeStart_[kMaxPlayers] = {};
   bool findMeOn_[kMaxPlayers] = {};
   bool findMeSeen_[kMaxPlayers] = {};  // findMeStart_ is set
-  bool finding_ = false;
+  bool boosted_ = false;
   std::array<bool, kLedCount> highlight_{};
   Flash flashes_[8];
   uint8_t winners_ = 0;

@@ -84,7 +84,7 @@ MOSFET üzerinden bağlanır; motor uçlarında ters bağlı diyot (1N4007) olur
 akımını veremez.
 
 Gösterim sekmesi, "Motorlar" bölümü:
-- **Motorlar: açık / kapalı** (açılışta kapalı). Açıkken her deprem (panelden, seri porttan ya da
+- **Motorlar: açık / kapalı** (açılışta açık). Açıkken her deprem (panelden, seri porttan ya da
   vuruştan) motorları da çalıştırır: yumuşakça açılır, ilk 0,5 sn tam güçle kalkar, sonra depremin
   gücüne göre en yüksek gücün %70-100'ü arasında döner, deprem bitince durur.
 - **Motoru test et (3 sn):** anahtardan bağımsız, en yüksek güçte; tekrar basınca durur.

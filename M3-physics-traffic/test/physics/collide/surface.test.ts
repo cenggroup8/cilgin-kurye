@@ -19,6 +19,7 @@ import type { SurfaceScene } from '../../../src/physics/world.js';
 import { colliderSurface, obstacleShapes, obstacleSites } from '../../../src/physics/collide/index.js';
 import {
   ACCIDENT_SLOW_RADIUS_M,
+  PUDDLE_LANE_WIDTH_M,
   PUDDLE_LENGTH_M,
   PUDDLE_ROAD_WIDTH_M,
 } from '../../../src/physics/collide/constants.js';
@@ -72,25 +73,42 @@ describe('obstacleSites and obstacleShapes after the split', () => {
 describe('colliderSurface: zones', () => {
   it('a puddle in lane 0: inside, on the border (included) and outside', () => {
     const w = worldWith();
-    const s = scene([puddle({ lane: 0 })]); // x 46 to 54, y -3.5 to 0
+    const s = scene([puddle({ lane: 0 })]); // x 37 to 63, y -4.75 to 1.25
+    const half = PUDDLE_LANE_WIDTH_M / 2;
     expect(at(w, 50, -1.75, s).grip).toBe(P.gripPuddle);
     expect(at(w, 50 + PUDDLE_LENGTH_M / 2, -1.75, s).grip).toBe(P.gripPuddle); // border: inside
     expect(at(w, 50 + PUDDLE_LENGTH_M / 2 + 0.01, -1.75, s).grip).toBe(P.grip);
-    expect(at(w, 50, -3.5, s).grip).toBe(P.gripPuddle);
-    expect(at(w, 50, -3.51, s).grip).toBe(P.grip);
-    expect(at(w, 50, 0, s).grip).toBe(P.gripPuddle);
-    expect(at(w, 50, 0.01, s).grip).toBe(P.grip);
+    for (const side of [-1, 1]) {
+      expect(at(w, 50, -1.75 + side * half, s).grip).toBe(P.gripPuddle);
+      expect(at(w, 50, -1.75 + side * (half + 0.01), s).grip).toBe(P.grip);
+    }
   });
 
-  it('a puddle with a lane stays in its lane: not the next lane, not the other direction', () => {
+  it('a puddle with a lane is hard to go around: at most 2.25 m of the own side stays dry', () => {
     const w = worldWith();
-    const s = scene([puddle({ lane: 0 })]);
-    expect(at(w, 50, -5.25, s).grip).toBe(P.grip);
-    expect(at(w, 50, 1.75, s).grip).toBe(P.grip);
-    expect(at(w, 50, 5.25, s).grip).toBe(P.grip);
-    // The second lane, and the lane of the reverse edge.
-    expect(at(w, 50, -5.25, scene([puddle({ lane: 1 })])).grip).toBe(P.gripPuddle);
+    // The own side is y -7 to 0 (lanes 0 and 1), the other direction is y 0 to 7.
+    const dry = (lane: number) => {
+      let n = 0;
+      for (let y = -6.95; y < 0; y += 0.1) if (at(w, 50, y, scene([puddle({ lane })])).grip === P.grip) n++;
+      return n * 0.1;
+    };
+    expect(dry(0)).toBeLessThanOrEqual(2.3);
+    expect(dry(1)).toBeLessThanOrEqual(1.1);
+    // The outer lane of the other direction is dry.
+    for (const lane of [0, 1]) expect(at(w, 50, 5.25, scene([puddle({ lane })])).grip).toBe(P.grip);
+    // The lane of the reverse edge.
     expect(at(w, 50, 1.75, scene([puddle({ edgeId: 1, lane: 0, s: 43 })])).grip).toBe(P.gripPuddle);
+    expect(at(w, 50, -5.25, scene([puddle({ edgeId: 1, lane: 0, s: 43 })])).grip).toBe(P.grip);
+  });
+
+  it('a puddle in the outer lane moves in: the water ends at the edge of the road, the sidewalk is dry', () => {
+    const w = worldWith();
+    const s = scene([puddle({ lane: 1 })]); // y -7 to -1
+    expect(at(w, 50, -5.25, s).grip).toBe(P.gripPuddle);
+    expect(at(w, 50, -6.99, s).grip).toBe(P.gripPuddle);
+    expect(at(w, 50, -7.01, s).grip).toBe(P.grip);
+    expect(at(w, 50, -1.01, s).grip).toBe(P.gripPuddle);
+    expect(at(w, 50, -0.99, s).grip).toBe(P.grip);
   });
 
   it('a puddle without a lane is the road (14 m across), the sidewalk is dry', () => {
@@ -99,16 +117,16 @@ describe('colliderSurface: zones', () => {
     for (const y of [-6.9, -1.75, 0, 1.75, 6.9]) expect(at(w, 50, y, s).grip, `y ${y}`).toBe(P.gripPuddle);
     expect(at(w, 50, PUDDLE_ROAD_WIDTH_M / 2, s).grip).toBe(P.gripPuddle); // border
     for (const y of [7.1, 8.5, -7.1]) expect(at(w, 50, y, s).grip, `y ${y}`).toBe(P.grip);
-    expect(at(w, 54.01, 0, s).grip).toBe(P.grip);
+    expect(at(w, 50 + PUDDLE_LENGTH_M / 2 + 0.01, 0, s).grip).toBe(P.grip);
   });
 
   it('a puddle on a vertical road is turned (the length is along the road)', () => {
     const w = worldWith();
     const s = scene([puddle({ roadId: 30, lane: 0 })]); // centre (-1.75, -50), the road goes south
-    expect(at(w, -1.75, -50 - 3.9, s).grip).toBe(P.gripPuddle);
-    expect(at(w, -1.75, -50 - 4.1, s).grip).toBe(P.grip);
-    expect(at(w, -1.75 + 1.7, -50, s).grip).toBe(P.gripPuddle);
-    expect(at(w, -1.75 + 1.9, -50, s).grip).toBe(P.grip);
+    expect(at(w, -1.75, -50 - 12.9, s).grip).toBe(P.gripPuddle);
+    expect(at(w, -1.75, -50 - 13.1, s).grip).toBe(P.grip);
+    expect(at(w, -1.75 + 2.9, -50, s).grip).toBe(P.gripPuddle);
+    expect(at(w, -1.75 + 3.1, -50, s).grip).toBe(P.grip);
   });
 
   it('the slow zone of an accident: a circle of 15 m, the border is inside, for all lanes and both directions', () => {

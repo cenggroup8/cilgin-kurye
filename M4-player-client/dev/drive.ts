@@ -19,6 +19,7 @@ import {
 import { toContractHeading, toContractPoint } from "../src/physics-model/common/coords.ts";
 import type { NpcCarPose } from "../src/physics-model/traffic/npc/types.ts";
 import type { WorldPlan } from "../src/predict/bike-predictor.ts";
+import { qualityChoice } from "../src/scene/quality.ts";
 import { SceneWorld } from "./scene-world.ts";
 
 const planResponse = await fetch("./city_plan.json");
@@ -98,7 +99,8 @@ function applyWorld(): void {
 reset();
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
-const scene = new CityScene(canvas, plan);
+const scene = new CityScene(canvas, plan, matchMedia("(pointer: coarse)").matches);
+scene.setQuality(qualityChoice(new URLSearchParams(location.search).get("quality")));
 const $ = (id: string) => document.getElementById(id)!;
 const kmh = $("kmh");
 const fpsText = $("fps");

@@ -67,8 +67,17 @@ export const ACCIDENT_LANE_BLOCK_LENGTH_M = 4.5;
  */
 export const ACCIDENT_LANE_BLOCK_WIDTH_M = 3.5;
 
-/** TAHMİN. Length (along the road, metres) of a water puddle. The module document gives no size. */
-export const PUDDLE_LENGTH_M = 8;
+/**
+ * TAHMİN. Length (along the road, metres) of a water puddle. The module document gives no size.
+ * Long on purpose: at 25 m/s a motorcycle is on 8 m of water for only 0.3 s, too short to slide.
+ */
+export const PUDDLE_LENGTH_M = 26;
+
+/**
+ * TAHMİN. Width (across the road, metres) of a water puddle in a lane. Wider than the lane (3.5 m), so a
+ * small move to the side does not go around it: only 1 to 2.25 m of the own side stays dry.
+ */
+export const PUDDLE_LANE_WIDTH_M = 6;
 
 /** TAHMİN. A drawn accident of length L has round(L / this) crashed cars in a row (at least one), metres. */
 export const ACCIDENT_CAR_SPACING_M = 6;

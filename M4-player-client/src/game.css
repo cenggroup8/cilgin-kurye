@@ -65,6 +65,16 @@ body {
 #game-menu label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 #game-menu label:has(input[type="checkbox"]) { justify-content: start; }
 #game-menu input[type="number"] { width: 5rem; font: inherit; }
+#game-menu #quality-options { padding: 0; min-width: 0; gap: .4rem; }
+#game-menu #quality-options p { color: #c5d2df; font-size: .8rem; line-height: 1.35; }
+.quality-choice { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 3px; border-radius: .65rem; background: #0f2236; }
+#game-menu .quality-choice label { display: block; }
+.quality-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.quality-choice span {
+  display: grid; place-items: center; min-height: 40px; border-radius: .5rem; font-weight: 650; font-size: .82rem; cursor: pointer;
+}
+.quality-choice input:checked + span { background: #e0eef7; color: #132334; }
+.quality-choice input:focus-visible + span { outline: 2px solid #fff; outline-offset: 1px; }
 #game-menu p { margin: 0; font-size: .85rem; }
 #game-menu form > p:not(:empty) { padding: .25rem .5rem; }
 #game {

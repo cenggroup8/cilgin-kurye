@@ -14,3 +14,4 @@ export { buildTown, Town } from "./town.ts";
 export { Props } from "./props.ts";
 export { texture, type TextureName } from "./textures.ts";
 export { FrameRate } from "./frame-rate.ts";
+export { qualityChoice, type QualityChoice, type QualityLevel } from "./quality.ts";

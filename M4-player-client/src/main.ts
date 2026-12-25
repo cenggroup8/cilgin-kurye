@@ -34,7 +34,7 @@ const showQuality = bindQualityOptions(document.querySelector<HTMLElement>('#qua
 });
 showQuality(quality, quality === 'auto' ? 'medium' : quality);
 const showFps = document.querySelector<HTMLInputElement>('#show-fps')!;
-showFps.checked = storage.getItem('ck.fps') !== '0';
+showFps.checked = storage.getItem('ck.fps') === '1';
 const game = mountGame(document.querySelector<HTMLElement>('#game')!, client, soundButton, { replay, presentation, quality, onQuality: showQuality });
 game.showFps(showFps.checked);
 showFps.addEventListener('change', () => {

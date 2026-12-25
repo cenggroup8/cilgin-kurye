@@ -2,18 +2,25 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, type CityPlan, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
 import { TEAMS } from './screens/lobby-model.ts';
+import { createPerfView } from './screens/hud/perf-view.ts';
+import { QUALITY_LABELS } from './screens/quality-options.ts';
 import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
 
 export function mountGame(
-  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { presentation }: { replay?: boolean; presentation: boolean },
+  root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { presentation, quality, onQuality }: {
+    replay?: boolean; presentation: boolean;
+    /** The graphics level that the player picked, and what to show when the drawn level changes. */
+    quality: QualityChoice; onQuality: (choice: QualityChoice, level: QualityLevel) => void;
+  },
 ) {
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
   const loadStatus = root.querySelector<HTMLElement>('.scene-status')!;
   const hud = createGameView(root, { onFindMe: () => client.findMe() });
+  const perf = createPerfView(root);
   let predictor: BikePredictor | null = null;
   let selfId = -1;
   const frameRate = new FrameRate();
@@ -100,10 +107,13 @@ export function mountGame(
       ready = false;
       await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
+      scene.onQuality = onQuality;
+      scene.setQuality(quality);
       scene.onShift = (kind) => audio.shift(kind);
       scene.onCrash = (strength) => audio.crash(strength);
       scene.onSplash = (strength) => audio.splash(strength);
       resize();
+      scene.warmUp();
       loadStatus.hidden = true;
     } catch {
       loadStatus.textContent = '3D sahne açılamadı.';
@@ -112,13 +122,20 @@ export function mountGame(
     }
   }
 
+  /** What the last frame drew, for the frame meter. */
+  const drawnNow = () => ({
+    calls: scene?.renderer.info.render.calls ?? 0, triangles: scene?.renderer.info.render.triangles ?? 0,
+    width: canvas.width, height: canvas.height, level: QUALITY_LABELS[scene?.quality.level ?? 'medium'],
+  });
+
   function draw(now: number) {
     request = requestAnimationFrame(draw);
+    const started = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     frameRate.limit = client.fpsLimit;
     if (scene) {
-      scene.targetFps = frameRate.limit ?? 60;
+      scene.fpsLimit = frameRate.limit;
       scene.topSpeed = predictor?.ownTopSpeed ?? 35;
     }
     const drawDt = frameRate.frame(now, dt);
@@ -156,9 +173,14 @@ export function mountGame(
       viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
       ...(drawn ? { speed: Math.abs(drawn.speed) } : {}),
     });
+    perf.frame(now, performance.now() - started, drawnNow, frameRate.limit);
   }
 
   return {
+    /** Loads the city while the player waits in the lobby, so the match does not start with a frozen picture. */
+    prepare() {
+      if (!scene && !loading) void loadScene();
+    },
     show() {
       root.hidden = false;
       soundButton.hidden = false;
@@ -181,6 +203,11 @@ export function mountGame(
       audio.update(0, 0, 0);
       audio.skid(0, 0);
       audio.quake(0);
+    },
+    showFps(on: boolean) { perf.show(on); },
+    setQuality(choice: QualityChoice) {
+      quality = choice;
+      scene?.setQuality(choice);
     },
     disconnected: reset,
     update(next: GameFrame, player: number, tick: number) {

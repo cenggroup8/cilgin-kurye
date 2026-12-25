@@ -1,10 +1,13 @@
 import * as THREE from "three";
+import { PUDDLE_LANE_WIDTH_M, PUDDLE_LENGTH_M } from "../physics-model/physics/collide/constants.ts";
 import { hash } from "./city.ts";
+import { sendInstances, withColors } from "./pool.ts";
 import { roadWidth } from "./pose.ts";
+import { puddleTexture } from "./textures.ts";
 import type { CityPlan, SceneObstacle } from "./types.ts";
 
 export const BARRIER_SPAN_M = 20;
-export const PUDDLE_LENGTH_M = 8;
+export { PUDDLE_LANE_WIDTH_M, PUDDLE_LENGTH_M };
 /** An obstacle that appears while the player watches grows in during this time, seconds. */
 export const APPEAR_S = 0.9;
 
@@ -39,7 +42,11 @@ export function placeObstacle(plan: CityPlan, o: SceneObstacle): Placement | nul
   const ux = (b.x - a.x) / len;
   const uz = (b.z - a.z) / len;
   const lane = plan.grid.lane_width_m;
-  const side = o.lane === 0 ? 0 : o.lane <= 2 ? (o.lane - 0.5) * lane : -(o.lane - 2.5) * lane;
+  const puddle = o.type === "puddle";
+  let side = o.lane === 0 ? 0 : o.lane <= 2 ? (o.lane - 0.5) * lane : -(o.lane - 2.5) * lane;
+  // The same as `obstacleSites` of the physics: a puddle is wider than its lane, but stays on the road.
+  const reach = roadWidth(plan.grid) / 2 - PUDDLE_LANE_WIDTH_M / 2;
+  if (puddle) side = Math.max(-reach, Math.min(reach, side));
   const pos = Math.min(1, Math.max(0, o.pos));
   return {
     x: a.x + ux * len * pos - uz * side,
@@ -48,7 +55,7 @@ export function placeObstacle(plan: CityPlan, o: SceneObstacle): Placement | nul
     uz,
     yaw: Math.atan2(-uz, ux),
     side,
-    width: o.lane === 0 ? roadWidth(plan.grid) : lane,
+    width: o.lane === 0 ? roadWidth(plan.grid) : puddle ? PUDDLE_LANE_WIDTH_M : lane,
   };
 }
 
@@ -63,8 +70,43 @@ function layer(geometry: THREE.BufferGeometry, material: THREE.Material, capacit
   return mesh;
 }
 
-const mat = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.7, ...extra });
+const mat = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+
+/**
+ * The water. From above it is clear and dark, further away it mirrors the sky (a cheap Fresnel term), with waves
+ * that move slowly and a dark wet edge. No light and no shadow map: a mirror does not have a shadow on it.
+ */
+function water(time: { value: number }): THREE.Material {
+  const map = puddleTexture();
+  const material = new THREE.MeshBasicMaterial({
+    ...(map ? { map } : { color: "#6cc4ff" }), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  if (!map) return material;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.waterTime = time;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvPlace = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float waterTime;\nvarying vec3 vPlace;")
+      .replace("#include <map_fragment>", `
+        float shape = texture2D(map, vMapUv).a;
+        float pool = smoothstep(0.42, 0.56, shape);
+        float wet = smoothstep(0.08, 0.42, shape);
+        vec2 at = vPlace.xz;
+        float wave = sin(at.x * 1.9 + sin(at.y * 1.3 + waterTime * 0.9) * 1.6 + waterTime * 1.2)
+          + sin(at.y * 2.7 - waterTime * 1.0 + sin(at.x * 0.9 - waterTime * 0.5) * 1.8);
+        float flat_ = 1.0 - normalize(cameraPosition - vPlace).y;
+        float mirror = clamp(flat_ * flat_ * flat_ + wave * 0.055, 0.0, 1.0);
+        vec3 deep = mix(vec3(0.015, 0.23, 0.52), vec3(0.36, 0.74, 1.12), mirror);
+        float rim = smoothstep(0.42, 0.5, shape) * (1.0 - smoothstep(0.52, 0.66, shape));
+        float spark = smoothstep(1.86, 1.99, wave) * 0.5;
+        diffuseColor.rgb = mix(vec3(0.012, 0.016, 0.022), deep + rim * 0.16 + spark, pool);
+        diffuseColor.a = mix(wet * 0.5, mix(0.78, 0.96, mirror), pool);`);
+  };
+  return material;
+}
 
 export class ObstacleLayer {
   readonly group = new THREE.Group();
@@ -75,7 +117,9 @@ export class ObstacleLayer {
   private readonly seen = new Map<number, number>();
   private first = true;
   private growing = false;
-  private puddles: Placement[] = [];
+  private puddles: { p: Placement; length: number }[] = [];
+  private last: readonly SceneObstacle[] | null = null;
+  private readonly waterTime = { value: 0 };
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -85,23 +129,24 @@ export class ObstacleLayer {
     this.plan = plan;
     this.group.name = "obstacles";
     const puddle = layer(
-      new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: "#6cc4ff", emissive: "#2f8fd8", emissiveIntensity: 0.35, transparent: true, opacity: 0.8, roughness: 0.05, metalness: 0.1, depthWrite: false }),
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      water(this.waterTime),
       CAPACITY.puddle,
       "puddles",
     );
     puddle.castShadow = false;
-    puddle.receiveShadow = true;
     this.meshes = {
       cone: layer(new THREE.ConeGeometry(0.2, 0.62, 8).translate(0, 0.31, 0), mat("#ff7a1a"), CAPACITY.cone, "cones"),
       band: layer(new THREE.CylinderGeometry(0.125, 0.155, 0.1, 8), mat("#f5f5f0"), CAPACITY.band, "cone-bands"),
       board: layer(new THREE.BoxGeometry(1, 1, 1), mat("#ffffff"), CAPACITY.board, "barrier-boards"),
       leg: layer(new THREE.BoxGeometry(1, 1, 1), mat("#3a3d44"), CAPACITY.leg, "barrier-legs"),
-      body: layer(new THREE.BoxGeometry(1, 1, 1), mat("#ffffff", { roughness: 0.45 }), CAPACITY.body, "crash-bodies"),
-      cabin: layer(new THREE.BoxGeometry(1, 1, 1), mat("#24303d", { roughness: 0.3 }), CAPACITY.cabin, "crash-cabins"),
+      body: layer(new THREE.BoxGeometry(1, 1, 1), mat("#ffffff"), CAPACITY.body, "crash-bodies"),
+      cabin: layer(new THREE.BoxGeometry(1, 1, 1), mat("#24303d"), CAPACITY.cabin, "crash-cabins"),
       puddle,
       sign: layer(new THREE.ConeGeometry(0.42, 0.06, 3).rotateX(Math.PI / 2).translate(0, 0.38, 0), mat("#e8322a"), CAPACITY.sign, "warning-signs"),
     };
+    withColors(this.meshes.board);
+    withColors(this.meshes.body);
     this.group.add(...Object.values(this.meshes));
   }
 
@@ -109,9 +154,13 @@ export class ObstacleLayer {
     return Object.fromEntries(Object.entries(this.meshes).map(([k, v]) => [k, v.count]));
   }
 
-  update(list: readonly SceneObstacle[], now = performance.now() / 1000): void {
+  /** True when the obstacles that are drawn changed (or are growing in). */
+  update(list: readonly SceneObstacle[], now = performance.now() / 1000): boolean {
+    this.waterTime.value = now % 1000;
+    if (list === this.last && !this.growing) return false;
+    this.last = list;
     const key = list.map((o) => `${o.id}:${o.type}:${o.segment}:${o.lane}:${o.pos}:${o.length ?? 0}`).join("|");
-    if (key === this.key && !this.growing) return;
+    if (key === this.key && !this.growing) return false;
     this.key = key;
     // New obstacles grow in (an earthquake breaks the road while you watch); the first list does not.
     const ids = new Set(list.map((o) => o.id));
@@ -129,8 +178,10 @@ export class ObstacleLayer {
       if (o.type === "road_work") this.roadWork(own, o.length ?? 0);
       else if (o.type === "accident") this.accident(own, o, p);
       else if (o.type === "puddle") {
-        this.puddles.push(p);
-        own.puddle.push({ along: 0, side: 0, y: 0.03, sx: o.length ?? PUDDLE_LENGTH_M, sy: 1, sz: p.width * 0.95 });
+        const length = o.length ?? PUDDLE_LENGTH_M;
+        this.puddles.push({ p, length });
+        // Half of them are turned around, so two puddles do not look the same.
+        own.puddle.push({ along: 0, side: 0, y: 0.03, sx: length, sy: 1, sz: p.width, turn: hash(o.id, 3) > 0.5 ? Math.PI : 0 });
       }
       const age = now - (this.seen.get(o.id) ?? -Infinity);
       const f = age >= APPEAR_S ? 1 : appearScale(age);
@@ -147,18 +198,18 @@ export class ObstacleLayer {
         }
       }
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      sendInstances(mesh, true);
     }
+    return true;
   }
 
   inPuddle(x: number, z: number): boolean {
-    return this.puddles.some((p) => {
+    return this.puddles.some(({ p, length }) => {
       const dx = x - p.x;
       const dz = z - p.z;
       const along = dx * p.ux + dz * p.uz;
       const side = -dx * p.uz + dz * p.ux;
-      return Math.abs(along) <= PUDDLE_LENGTH_M / 2 && Math.abs(side) <= p.width / 2;
+      return Math.abs(along) <= length / 2 && Math.abs(side) <= p.width / 2;
     });
   }
 

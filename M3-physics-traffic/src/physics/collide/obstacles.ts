@@ -11,7 +11,7 @@
  *   the NPC traffic closes the whole road for road work too, npcTraffic.ts applyObstacles).
  * - accident: solid in the lane it names, a block of one lane wide and one car long; without a
  *   lane the same barrier as road work. Around it there is a slow zone (surface.ts).
- * - puddle: not solid; makes the ground slippery (surface.ts).
+ * - puddle: not solid; makes the ground slippery (surface.ts). Wider than a lane, but never on the sidewalk.
  * - heavy_traffic: no site (the traffic part adds slow cars, the physics part does nothing).
  *
  * The sites are made new from the list in every call, so an obstacle that M1 removes from the
@@ -19,7 +19,7 @@
  * and the distance `s` along the edge (the middle of the road when `s` is missing).
  */
 import type { Obstacle } from '../../common/types.js';
-import { edgeFrame, lanePoint } from '../../traffic/graph/laneGeometry.js';
+import { edgeFrame, laneOffset } from '../../traffic/graph/laneGeometry.js';
 import type { RoadGraph } from '../../traffic/graph/types.js';
 import type { HitKind } from '../types.js';
 import {
@@ -27,6 +27,7 @@ import {
   ACCIDENT_LANE_BLOCK_LENGTH_M,
   ACCIDENT_LANE_BLOCK_WIDTH_M,
   BARRIER_THICKNESS_M,
+  PUDDLE_LANE_WIDTH_M,
   ROAD_BLOCK_WIDTH_M,
 } from './constants.js';
 import type { Obb } from './shapes.js';
@@ -37,7 +38,7 @@ export interface ObstacleSite {
   type: 'roadWork' | 'accident' | 'puddle';
   /** True: across the whole road (road work always; accident and puddle when they have no lane). */
   wholeRoad: boolean;
-  /** Centre: on the centre line (whole road) or in the middle of the lane. */
+  /** Centre: on the centre line (whole road) or in the middle of the lane (an outer lane puddle a little further in). */
   x: number;
   y: number;
   /** Direction of the edge the obstacle is measured on, radians. */
@@ -84,8 +85,12 @@ export function obstacleSites(obstacles: readonly Obstacle[], graph: RoadGraph |
       continue;
     }
     if (!Number.isInteger(o.lane) || o.lane! < 0 || o.lane! >= frame.lanes) continue;
-    const centre = lanePoint(graph, frame, o.lane!, s);
-    sites.push({ id: o.id, type: o.type, wholeRoad: false, x: centre.x, y: centre.y, heading: frame.heading, ...(o.length === undefined ? {} : { length: o.length }) });
+    let offset = laneOffset(graph, o.lane!);
+    // A puddle is wider than its lane: in the outer lane it moves in, so the water stays on the road.
+    if (o.type === 'puddle') offset = Math.min(offset, frame.lanes * graph.laneWidth - PUDDLE_LANE_WIDTH_M / 2);
+    const x = frame.start.x + frame.dir.x * s + frame.right.x * offset;
+    const y = frame.start.y + frame.dir.y * s + frame.right.y * offset;
+    sites.push({ id: o.id, type: o.type, wholeRoad: false, x, y, heading: frame.heading, ...(o.length === undefined ? {} : { length: o.length }) });
   }
   return sites;
 }

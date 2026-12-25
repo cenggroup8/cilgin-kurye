@@ -164,6 +164,15 @@ const PAINTS: Record<TextureName, Paint> = {
   },
 };
 
+function paint(name: TextureName): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const g = canvas.getContext("2d", { willReadFrequently: true })!;
+  PAINTS[name](g, rng(name.length * 7919 + name.charCodeAt(0)));
+  return canvas;
+}
+
 const cache = new Map<TextureName, THREE.Texture | null>();
 
 export function texture(name: TextureName): THREE.Texture | null {
@@ -172,12 +181,7 @@ export function texture(name: TextureName): THREE.Texture | null {
     cache.set(name, null);
     return null;
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
-  const g = canvas.getContext("2d")!;
-  PAINTS[name](g, rng(name.length * 7919 + name.charCodeAt(0)));
-  const t = new THREE.CanvasTexture(canvas);
+  const t = new THREE.CanvasTexture(paint(name));
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -185,5 +189,160 @@ export function texture(name: TextureName): THREE.Texture | null {
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   cache.set(name, t);
+  return t;
+}
+
+/**
+ * The surfaces of the city, in the order of the layers of the texture array. `plain` is white: only the vertex colour.
+ * `paint` is the same and glows a little, so a white fence stays white on its side without sun.
+ */
+export const SKINS = ["plain", "paint", "houseWall", "aptWall", "aptShop", "glass", "roofTile", "roofFlat", "grass", "plaza", "sidewalk", "door", "metal"] as const;
+export type Skin = (typeof SKINS)[number];
+
+function skinArray(): THREE.DataArrayTexture {
+  const bytes = SIZE * SIZE * 4;
+  const data = new Uint8Array(bytes * SKINS.length);
+  SKINS.forEach((skin, layer) => {
+    if (skin === "plain" || skin === "paint") {
+      data.fill(255, layer * bytes, (layer + 1) * bytes);
+      return;
+    }
+    const image = paint(skin).getContext("2d")!.getImageData(0, 0, SIZE, SIZE).data;
+    // The first row of a canvas is the top, the first row of a texture is the bottom.
+    for (let y = 0; y < SIZE; y++) data.set(image.subarray(y * SIZE * 4, (y + 1) * SIZE * 4), layer * bytes + (SIZE - 1 - y) * SIZE * 4);
+  });
+  const t = new THREE.DataArrayTexture(data, SIZE, SIZE, SKINS.length);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * One material for the whole city. Every surface is a layer of one texture array (the `layer` attribute picks it),
+ * so a part of the city with its houses, trees, lamps and lawn is ONE draw call and not one for each surface.
+ */
+export function cityMaterial(): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (typeof document === "undefined") return material;
+  const skins = { value: skinArray() };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.skins = skins;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float layer;\nvarying vec3 vSkin;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvSkin = vec3(uv, layer * 255.0);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2DArray skins;\nvarying vec3 vSkin;")
+      .replace("#include <map_fragment>", "diffuseColor.rgb *= texture(skins, vec3(vSkin.xy, floor(vSkin.z + 0.5))).rgb;")
+      .replace("#include <emissivemap_fragment>", `if (floor(vSkin.z + 0.5) == ${SKINS.indexOf("paint")}.0) totalEmissiveRadiance += diffuseColor.rgb * 0.42;`);
+  };
+  return material;
+}
+
+function softCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return [canvas, canvas.getContext("2d")!];
+}
+
+/** A soft dark spot with a full middle, for the shadow under a motorcycle or a car. */
+export function spotTexture(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const [canvas, g] = softCanvas(64, 64);
+  const shade = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  shade.addColorStop(0, "rgba(255,255,255,1)");
+  shade.addColorStop(0.45, "rgba(255,255,255,0.86)");
+  shade.addColorStop(0.75, "rgba(255,255,255,0.34)");
+  shade.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * The shape of a puddle in the alpha: 1 in the middle, falling softly over the edge. The picture is small and
+ * soft on purpose; the shader cuts the water and its wet edge out of it, so they are sharp at every distance.
+ */
+export function puddleTexture(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const W = 256;
+  const H = 64;
+  const [canvas, g] = softCanvas(W, H);
+  const blob = (x: number, y: number, rx: number, ry: number, turn = 0) => {
+    const steps = 14;
+    for (let k = steps; k > 0; k--) {
+      const grow = 0.74 + (0.52 * k) / steps;
+      g.globalAlpha = 2.6 / steps;
+      g.beginPath();
+      g.ellipse(x, y, rx * grow, ry * grow, turn, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+  g.fillStyle = "#ffffff";
+  // Overlapping pools along the road. Together they fill the box, because the road is slippery in all of it.
+  blob(40, 31, 31, 21, 0.12);
+  blob(82, 34, 40, 23, -0.06);
+  blob(128, 30, 42, 24, 0.05);
+  blob(172, 33, 40, 23.5, -0.05);
+  blob(214, 31, 32, 21, 0.1);
+  blob(62, 17, 20, 9, -0.2);
+  blob(108, 49, 24, 9, 0.1);
+  blob(150, 14, 24, 8, 0.08);
+  blob(196, 49, 24, 9, -0.12);
+  blob(12, 42, 5, 4);
+  blob(246, 19, 5, 4);
+  const t = new THREE.CanvasTexture(canvas);
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Metres of fence in one picture of it. */
+export const FENCE_PICTURE_M = 4;
+
+/** The white picket fence between two posts. A picture on two triangles instead of eighty: from a motorcycle it looks the same. */
+export function fenceTexture(): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const W = 512;
+  const H = 128;
+  const [canvas, g] = softCanvas(W, H);
+  // See-through white, so the soft edges do not get dark.
+  g.fillStyle = "rgba(255,255,255,0.004)";
+  g.fillRect(0, 0, W, H);
+  const rail = (y: number) => {
+    g.fillStyle = "#dcdcd4";
+    g.fillRect(0, y, W, 13);
+    g.fillStyle = "#c4c5be";
+    g.fillRect(0, y + 10, W, 3);
+  };
+  rail(44);
+  rail(92);
+  const pickets = 10;
+  const step = W / pickets;
+  const w = step * 0.5;
+  for (let i = 0; i < pickets; i++) {
+    const x = i * step + (step - w) / 2;
+    g.fillStyle = "#fdfdfa";
+    g.beginPath();
+    g.moveTo(x, H);
+    g.lineTo(x, 22);
+    g.lineTo(x + w / 2, 4);
+    g.lineTo(x + w, 22);
+    g.lineTo(x + w, H);
+    g.fill();
+    // Its thickness.
+    g.fillStyle = "#cfd0c9";
+    g.fillRect(x + w - 4, 22, 4, H - 22);
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 8;
   return t;
 }

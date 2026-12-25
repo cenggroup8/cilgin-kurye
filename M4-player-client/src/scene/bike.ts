@@ -45,6 +45,39 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, shadow =
   return m;
 }
 
+/** A motorcycle with its rider in 60 triangles and one draw call, for the ones far away. Shared by all of one colour. */
+const farShapes = new Map<string, THREE.BufferGeometry>();
+function farShape(color: string): THREE.BufferGeometry {
+  let g = farShapes.get(color);
+  if (g) return g;
+  const parts: [number, number, number, number, number, number, string][] = [
+    // width, height, length, x, y, z, colour: the front is -z
+    [0.14, 0.52, 1.75, 0, 0.28, 0, "#1c1e22"],
+    [0.36, 0.42, 1.1, 0, 0.6, 0.1, color],
+    [0.4, 0.58, 0.34, 0, 1.12, -0.05, color],
+    [0.28, 0.3, 0.3, 0, 1.55, -0.1, "#e9e6dc"],
+    [0.5, 0.46, 0.46, 0, 1.0, 0.55, "#24272d"],
+  ];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  for (const [w, h, l, x, y, z, paint] of parts) {
+    const box = new THREE.BoxGeometry(w, h, l).translate(x, y, z).toNonIndexed();
+    pos.push(...box.getAttribute("position").array);
+    nor.push(...box.getAttribute("normal").array);
+    c.set(paint);
+    for (let i = 0; i < box.getAttribute("position").count; i++) col.push(c.r, c.g, c.b);
+  }
+  g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  farShapes.set(color, g);
+  return g;
+}
+const FAR_PAINT = new THREE.MeshLambertMaterial({ vertexColors: true });
+
 export class BikeModel {
   readonly root = new THREE.Group();
   readonly team: number;
@@ -73,16 +106,21 @@ export class BikeModel {
   private braking = 0;
   private started = false;
   private ground = 0;
+  private shadows: boolean | null = null;
+  private near!: THREE.Object3D;
+  private simple: THREE.Mesh | null = null;
+  private readonly color: string;
 
   constructor(team: number, tone = 0) {
     this.team = team;
     this.tone = tone;
     this.root.name = "bike";
-    const color = playerColor(team, tone);
+    const color = (this.color = playerColor(team, tone));
     const model = scooterTemplate();
     this.fromFile = model !== null;
     if (model) this.useModel(model, color);
     else this.buildParts(color);
+    this.near = this.root.children[0]!;
   }
 
   private useModel(model: THREE.Object3D, color: string): void {
@@ -209,6 +247,27 @@ export class BikeModel {
     this.braking = damp(this.braking, this.accel < -2.5 ? 1 : 0, 14, dt);
     if (this.tail instanceof THREE.MeshStandardMaterial) this.tail.emissiveIntensity = 0.6 + this.braking * 2.6;
     else if (this.tail instanceof THREE.MeshBasicMaterial) this.tail.color.copy(TAIL_OFF).lerp(TAIL_ON, this.braking);
+  }
+
+  /** Far away the whole model (8 parts, 4000 triangles) is a few pixels: one simple shape takes its place. */
+  setFar(far: boolean): void {
+    if (!far && !this.simple) return;
+    if (!this.simple) {
+      this.simple = new THREE.Mesh(farShape(this.color), FAR_PAINT);
+      this.root.add(this.simple);
+    }
+    this.simple.visible = far;
+    this.near.visible = !far;
+    if (far) this.simple.rotation.z = this.body.rotation.z;
+  }
+
+  /** In the shadow map, or not (then the scene draws a spot under it). */
+  castShadows(on: boolean): void {
+    if (this.shadows === on) return;
+    this.shadows = on;
+    this.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = on;
+    });
   }
 
   kick(shift: "up" | "down"): void {

@@ -34,13 +34,15 @@ describe('the length of a drawn obstacle', () => {
     expect(fromContractObstacle({ ...base, length: Number.NaN }, g)).not.toHaveProperty('length');
   });
 
-  it('a puddle of length 30 is slippery 15 m to each side of the middle, not the usual 4', () => {
+  it('a puddle of length 60 is slippery 30 m to each side of the middle, not the usual 13', () => {
     const middle = { s: 43, lane: 0 };
-    expect(ground(puddle({ ...middle }), 50 + 3, -1.75)).toBeLessThan(1); // inside the usual 8 m
-    expect(ground(puddle({ ...middle }), 50 + 10, -1.75)).toBe(1); // outside the usual 8 m
-    expect(ground(puddle({ ...middle, length: 30 }), 50 + 10, -1.75)).toBeLessThan(1);
-    expect(ground(puddle({ ...middle, length: 30 }), 50 + 16, -1.75)).toBe(1);
-    expect(PUDDLE_LENGTH_M).toBe(8);
+    expect(PUDDLE_LENGTH_M).toBe(26);
+    expect(ground(puddle({ ...middle }), 50 + 12, -1.75)).toBeLessThan(1); // inside the usual 26 m
+    expect(ground(puddle({ ...middle }), 50 + 20, -1.75)).toBe(1); // outside the usual 26 m
+    expect(ground(puddle({ ...middle, length: 60 }), 50 + 20, -1.75)).toBeLessThan(1);
+    expect(ground(puddle({ ...middle, length: 60 }), 50 + 31, -1.75)).toBe(1);
+    // A short one that the admin drew stays short.
+    expect(ground(puddle({ ...middle, length: 8 }), 50 + 5, -1.75)).toBe(1);
   });
 
   it('a road work block is as thick as it is long, and never thinner than the usual', () => {

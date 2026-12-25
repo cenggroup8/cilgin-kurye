@@ -365,6 +365,31 @@
   color: #eee;
 }
 
+/* The frame meter: a small column on the left, between "Find me" and the steering buttons. */
+.hud-perf {
+  position: fixed;
+  top: calc(5.4rem + env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(10, 18, 28, 0.55);
+  color: #d5dde6;
+  font: 500 0.62rem/1.3 ui-monospace, Menlo, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hud-perf > :first-child {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #7ee2a8;
+}
+
+.hud-perf[data-state="fair"] > :first-child { color: #ffd166; }
+.hud-perf[data-state="bad"] > :first-child { color: #ff8a80; }
+
+.hud-perf > :last-child { color: #ffd166; }
+
 .hud-rotate {
   position: fixed;
   top: 0;

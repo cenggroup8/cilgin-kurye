@@ -1,39 +1,16 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAWN_TOP, SIDEWALK_TOP } from "./city.ts";
+import { leafTree } from "./meadow.ts";
+import { placeInstance, sendInstances, withColors } from "./pool.ts";
 import { roadWidth } from "./pose.ts";
+import { modelPart, type ModelPart, type Town } from "./town.ts";
 import type { CityPlan } from "./types.ts";
 
-const LEAVES = ["#4f9a46", "#5aa84c", "#3f8a3e", "#6bb458", "#4a8f52"];
+export const LEAVES = ["#4f9a46", "#5aa84c", "#3f8a3e", "#6bb458", "#4a8f52"];
 const CYCLE_S = 14;
 const GREEN_S = 5.5;
 const YELLOW_S = 1.5;
 const LIGHT = { red: new THREE.Color("#ff3b30"), yellow: new THREE.Color("#ffc02e"), green: new THREE.Color("#3ddc84"), off: new THREE.Color("#2a2d33") };
-
-function colored(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
-  const geo = g.index ? g.toNonIndexed() : g;
-  geo.deleteAttribute("uv");
-  const c = new THREE.Color(color);
-  const n = geo.getAttribute("position").count;
-  const arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) arr.set([c.r, c.g, c.b], i * 3);
-  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
-
-function kit(parts: [THREE.BufferGeometry, string][]): THREE.BufferGeometry {
-  return mergeGeometries(parts.map(([g, c]) => colored(g, c)), false)!;
-}
-
-const lit = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7 });
-
-function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string): THREE.InstancedMesh {
-  const m = new THREE.InstancedMesh(geometry, material, Math.max(1, count));
-  m.count = 0;
-  m.castShadow = true;
-  m.name = name;
-  return m;
-}
 
 export interface Signal {
   x: number;
@@ -42,6 +19,10 @@ export interface Signal {
   axis: 0 | 1;
 }
 
+/**
+ * Trees, benches, lamps and traffic lights. Trees go to `base`, the small things to `detail`, which is only
+ * drawn near the player. The bulbs change their colour, so they are their own mesh with only the near lights in it.
+ */
 export class Props {
   readonly group = new THREE.Group();
   readonly signals: Signal[] = [];
@@ -52,69 +33,50 @@ export class Props {
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly one = new THREE.Vector3(1, 1, 1);
   private shown = -1;
+  private nearX = Infinity;
+  private nearZ = Infinity;
+  private range = -1;
 
-  constructor(plan: CityPlan, trees: readonly { x: number; z: number; s: number; tint: number }[], benches: readonly { x: number; z: number; yaw: number }[]) {
+  constructor(plan: CityPlan, base: Town, detail: Town) {
     this.group.name = "props";
     this.placeStreet(plan);
 
-    const crown = kit([[new THREE.IcosahedronGeometry(2.2, 1).scale(1, 1.15, 1).translate(0, 4.1, 0), "#ffffff"], [new THREE.IcosahedronGeometry(1.5, 1).translate(0.6, 5.6, -0.3), "#ffffff"]]);
-    const trunk = kit([[new THREE.CylinderGeometry(0.16, 0.26, 2.6, 6).translate(0, 1.3, 0), "#7a5332"]]);
-    const crowns = instanced(crown, lit(), trees.length, "tree-crowns");
-    const trunks = instanced(trunk, lit(), trees.length, "tree-trunks");
-    const c = new THREE.Color();
-    trees.forEach((t, i) => {
-      this.q.setFromAxisAngle(this.up, t.tint * 6.28);
-      this.m.compose(new THREE.Vector3(t.x, LAWN_TOP, t.z), this.q, new THREE.Vector3(t.s, t.s, t.s));
-      crowns.setMatrixAt(i, this.m);
-      trunks.setMatrixAt(i, this.m);
-      crowns.setColorAt(i, c.set(LEAVES[Math.floor(t.tint * LEAVES.length) % LEAVES.length]));
-    });
-    crowns.count = trunks.count = trees.length;
+    const tree = leafTree();
+    for (const t of base.trees) {
+      this.m.compose(new THREE.Vector3(t.x, LAWN_TOP, t.z), this.q.setFromAxisAngle(this.up, t.tint * 6.28), new THREE.Vector3(t.s, t.s, t.s));
+      base.add(tree, this.m, new THREE.Color(LEAVES[Math.floor(t.tint * LEAVES.length) % LEAVES.length]));
+    }
 
-    const bench = kit([
-      [new THREE.BoxGeometry(1.8, 0.08, 0.45).translate(0, 0.46, 0), "#8a5a36"],
-      [new THREE.BoxGeometry(1.8, 0.4, 0.06).translate(0, 0.76, 0.2), "#8a5a36"],
-      [new THREE.BoxGeometry(0.08, 0.46, 0.4).translate(-0.8, 0.23, 0), "#3d4148"],
-      [new THREE.BoxGeometry(0.08, 0.46, 0.4).translate(0.8, 0.23, 0), "#3d4148"],
-    ]);
-    const benchMesh = instanced(bench, lit(), benches.length, "benches");
-    benches.forEach((b, i) => benchMesh.setMatrixAt(i, this.at(b.x, LAWN_TOP, b.z, b.yaw)));
-    benchMesh.count = benches.length;
+    this.put(detail, [
+      modelPart(new THREE.BoxGeometry(1.8, 0.08, 0.45).translate(0, 0.46, 0), "#8a5a36"),
+      modelPart(new THREE.BoxGeometry(1.8, 0.4, 0.06).translate(0, 0.76, 0.2), "#8a5a36"),
+    ], base.benches, LAWN_TOP);
 
-    const lamp = kit([
-      [new THREE.CylinderGeometry(0.08, 0.12, 6.4, 8).translate(0, 3.2, 0), "#4a4f57"],
-      [new THREE.BoxGeometry(0.08, 0.08, 1.7).translate(0, 6.3, -0.8), "#4a4f57"],
-      [new THREE.BoxGeometry(0.34, 0.14, 0.62).translate(0, 6.22, -1.6), "#3a3e45"],
-      [new THREE.BoxGeometry(0.28, 0.04, 0.5).translate(0, 6.13, -1.6), "#fff3c8"],
-      [new THREE.CylinderGeometry(0.2, 0.24, 0.4, 8).translate(0, 0.2, 0), "#3a3e45"],
-    ]);
-    const lamps = instanced(lamp, lit(), this.lamps.length, "street-lamps");
-    this.lamps.forEach((l, i) => lamps.setMatrixAt(i, this.at(l.x, SIDEWALK_TOP, l.z, l.yaw)));
-    lamps.count = this.lamps.length;
+    this.put(detail, [
+      modelPart(new THREE.CylinderGeometry(0.09, 0.13, 6.4, 3, 1, true).translate(0, 3.2, 0), "#4a4f57"),
+      modelPart(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 3, 1, true).rotateX(Math.PI / 2).translate(0, 6.3, -0.8), "#4a4f57"),
+      modelPart(new THREE.BoxGeometry(0.34, 0.14, 0.62).translate(0, 6.22, -1.6), "#3a3e45"),
+    ], this.lamps, SIDEWALK_TOP);
 
-    const pole = kit([
-      [new THREE.CylinderGeometry(0.09, 0.12, 4.6, 8).translate(0, 2.3, 0), "#30343b"],
-      [new THREE.BoxGeometry(0.42, 1.2, 0.3).translate(0, 4.2, -0.05), "#22252a"],
-      [new THREE.BoxGeometry(0.5, 1.3, 0.04).translate(0, 4.2, 0.12), "#e8b400"],
-      [new THREE.CylinderGeometry(0.2, 0.24, 0.3, 8).translate(0, 0.15, 0), "#30343b"],
-    ]);
-    const poles = instanced(pole, lit(), this.signals.length, "traffic-lights");
-    this.signals.forEach((s, i) => poles.setMatrixAt(i, this.at(s.x, SIDEWALK_TOP, s.z, s.yaw)));
-    poles.count = this.signals.length;
+    this.put(detail, [
+      modelPart(new THREE.CylinderGeometry(0.1, 0.13, 4.6, 3, 1, true).translate(0, 2.3, 0), "#30343b"),
+      modelPart(new THREE.BoxGeometry(0.42, 1.2, 0.3).translate(0, 4.2, -0.05), "#22252a"),
+      modelPart(new THREE.PlaneGeometry(0.5, 1.3).translate(0, 4.2, 0.12), "#e8b400"),
+    ], this.signals, SIDEWALK_TOP);
 
-    this.bulbs = instanced(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffffff" }), this.signals.length * 3, "signal-bulbs");
-    this.bulbs.castShadow = false;
-    this.signals.forEach((s, i) => {
-      for (let k = 0; k < 3; k++) {
-        const base = this.at(s.x, SIDEWALK_TOP, s.z, s.yaw);
-        const off = new THREE.Matrix4().makeTranslation(0, 4.58 - k * 0.38, -0.21);
-        this.bulbs.setMatrixAt(i * 3 + k, base.multiply(off));
-      }
-    });
-    this.bulbs.count = this.signals.length * 3;
+    // A bulb is a flat disc on the front of its box: nobody sees it from the side, and a ball costs 20 times more.
+    this.bulbs = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.13, 6).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: "#ffffff" }), Math.max(1, this.signals.length * 3),
+    );
+    withColors(this.bulbs);
+    this.bulbs.name = "signal-bulbs";
+    this.bulbs.frustumCulled = false;
     this.update(0);
+    this.group.add(this.bulbs);
+  }
 
-    this.group.add(crowns, trunks, benchMesh, lamps, poles, this.bulbs);
+  private put(town: Town, parts: readonly ModelPart[], places: readonly { x: number; z: number; yaw: number }[], y: number): void {
+    for (const p of places) town.add(parts, this.at(p.x, y, p.z, p.yaw));
   }
 
   private at(x: number, y: number, z: number, yaw: number): THREE.Matrix4 {
@@ -158,21 +120,31 @@ export class Props {
     }
   }
 
-  update(time: number): void {
-    const phase = Math.floor(time * 4);
-    if (phase === this.shown) return;
-    this.shown = phase;
+  /** The colours of the traffic lights, and only the lights within `range` metres of (`x`, `z`). */
+  update(time: number, x = 0, z = 0, range = Infinity): void {
     const t = time % CYCLE_S;
-    const lamp = (axis: 0 | 1) => {
+    const on = (axis: 0 | 1) => {
       const local = (t + (axis ? CYCLE_S / 2 : 0)) % CYCLE_S;
       return local < GREEN_S ? 2 : local < GREEN_S + YELLOW_S ? 1 : 0;
     };
-    this.signals.forEach((s, i) => {
-      const on = lamp(s.axis);
-      this.bulbs.setColorAt(i * 3, on === 0 ? LIGHT.red : LIGHT.off);
-      this.bulbs.setColorAt(i * 3 + 1, on === 1 ? LIGHT.yellow : LIGHT.off);
-      this.bulbs.setColorAt(i * 3 + 2, on === 2 ? LIGHT.green : LIGHT.off);
-    });
-    if (this.bulbs.instanceColor) this.bulbs.instanceColor.needsUpdate = true;
+    const state = on(0) * 3 + on(1);
+    const moved = Math.abs(x - this.nearX) + Math.abs(z - this.nearZ) > 12 || range !== this.range;
+    if (state === this.shown && !moved) return;
+    this.shown = state;
+    this.nearX = x;
+    this.nearZ = z;
+    this.range = range;
+    let n = 0;
+    for (const s of this.signals) {
+      if (Math.abs(s.x - x) > range + 12 || Math.abs(s.z - z) > range + 12) continue;
+      const lamp = on(s.axis);
+      const f = { x: Math.sin(s.yaw) * -0.215, z: Math.cos(s.yaw) * -0.215 };
+      for (let k = 0; k < 3; k++) {
+        placeInstance(this.bulbs, n, s.x + f.x, SIDEWALK_TOP + 4.58 - k * 0.38, s.z + f.z, s.yaw, 1, 1, 1);
+        this.bulbs.setColorAt(n++, k !== lamp ? LIGHT.off : k === 0 ? LIGHT.red : k === 1 ? LIGHT.yellow : LIGHT.green);
+      }
+    }
+    this.bulbs.count = n;
+    sendInstances(this.bulbs, true);
   }
 }

@@ -43,8 +43,13 @@ function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
+/** Writes an attribute only when it changes: `update` runs in every frame, and Safari styles the element again on every write. */
+function setAttr(node: HTMLElement, name: string, value: string): void {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
 function setHidden(node: HTMLElement, hidden: boolean): void {
-  node.setAttribute("data-hidden", hidden ? "true" : "false");
+  setAttr(node, "data-hidden", hidden ? "true" : "false");
 }
 
 export function createHudView(root: HTMLElement): HudView {
@@ -99,9 +104,9 @@ export function createHudView(root: HTMLElement): HudView {
     scoreRows(frame.scores, frame.myTeam).forEach((row, index) => {
       const item = scoreItems[index]!;
       setText(item, `${row.name} ${row.score}`);
-      item.setAttribute("style", `--team-color:${row.color}`);
-      item.setAttribute("data-team", String(row.team));
-      item.setAttribute("data-mine", row.mine ? "true" : "false");
+      setAttr(item, "style", `--team-color:${row.color}`);
+      setAttr(item, "data-team", String(row.team));
+      setAttr(item, "data-mine", row.mine ? "true" : "false");
     });
 
     const waiting = penaltyText(frame.penaltySeconds);

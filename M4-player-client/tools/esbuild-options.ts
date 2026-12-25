@@ -11,5 +11,7 @@ export const BUILD_OPTIONS: BuildOptions = {
   format: "esm",
   // Phones from about 2020 (iOS 14, Chrome 87) understand ES2020.
   target: "es2020",
+  // The font of the game screen goes into main.css: no extra request, and no new path for M2 to serve.
+  loader: { ".woff2": "dataurl" },
   logLevel: "warning",
 };

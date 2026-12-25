@@ -35,6 +35,9 @@ test/
 
 The player page combines the five packages using one connection. Each package can also be tested with its own fixtures.
 
+The top of the game screen (`src/screens/hud/hud-view.ts`, styles in `hud.css`) uses the font
+Rowdies (`assets/fonts`, SIL Open Font License); the build puts it into `main.css`.
+
 ## Run and test
 
 Node.js 22.18 or newer. The build, tests, replay and 3D scene demo run from

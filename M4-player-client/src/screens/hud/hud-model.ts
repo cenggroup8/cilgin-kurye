@@ -48,3 +48,35 @@ export function penaltyText(seconds: number): string | null {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
   return TEXT.hud.penalty(Math.ceil(seconds));
 }
+
+export interface Standing {
+  /** 1 for the most points; teams with the same points share a place. */
+  rank: number;
+  /** Where the team stands in the row, 0 (left) to 3 (right). */
+  slot: number;
+}
+
+/**
+ * The places of the teams, in the order of `rows`. `before` is the row as it stands now (the slot
+ * of each team): teams with the same points keep that order, so a team moves only when it really
+ * goes past another one.
+ */
+export function standings(rows: readonly HudScoreRow[], before: readonly number[]): Standing[] {
+  const order = rows.map((_, i) => i).sort((a, b) => rows[b]!.score - rows[a]!.score || before[a]! - before[b]!);
+  return rows.map((row, i) => ({
+    rank: 1 + rows.filter((other) => other.score > row.score).length,
+    slot: order.indexOf(i),
+  }));
+}
+
+/** How urgent the clock is: calm, the last minute, or the last 15 seconds. */
+export function clockState(seconds: number): "calm" | "soon" | "last" {
+  const left = Number.isFinite(seconds) ? seconds : 0;
+  return left > 60 ? "calm" : left > 15 ? "soon" : "last";
+}
+
+/** The digits of a number for `places` rolling wheels, right to left filled; null is a wheel that is not used. */
+export function wheelDigits(value: number, places: number): (number | null)[] {
+  const text = String(Math.min(cleanScore(value), 10 ** places - 1)).padStart(places, " ");
+  return Array.from(text, (c) => (c === " " ? null : Number(c)));
+}

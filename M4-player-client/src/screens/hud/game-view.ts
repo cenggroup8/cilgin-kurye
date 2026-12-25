@@ -47,9 +47,16 @@ export function createGameView(root: HTMLElement, options: GameViewOptions): Gam
   const orientation = createOrientationView(root);
   /** The angle that the arrow shows now, or null while there is no arrow. */
   let shown: number | null = null;
+  let myTeam: string | null = null;
 
   return {
     update(state) {
+      // hud.css paints what belongs to this player (own team, speed, "Find me") in the team colour.
+      const team = state.frame.myTeam === null ? "" : String(state.frame.myTeam);
+      if (team !== myTeam) {
+        myTeam = team;
+        root.setAttribute("data-my-team", team);
+      }
       hud.update({ frame: state.frame, toast: state.toast, connection: state.connection, ...(state.speed === undefined ? {} : { speed: state.speed }) });
       const real = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
       shown = real === null ? null : shown === null || state.dt === undefined ? real : smoothAngle(shown, real, state.dt);

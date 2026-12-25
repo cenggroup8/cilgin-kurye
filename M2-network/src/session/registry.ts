@@ -122,8 +122,8 @@ export class SessionRegistry {
     return slot.connId === null ? undefined : { connId: slot.connId, playerNo: slot.playerNo };
   }
 
-  /** A link closed. */
-  close(connId: number): void {
+  /** A link closed. `left`: the player pressed "leave", so M1 frees the place at once in the lobby. */
+  close(connId: number, left = false): void {
     const s = this.sessions.get(connId);
     if (!s) return;
     this.sessions.delete(connId);
@@ -136,7 +136,7 @@ export class SessionRegistry {
       slot.connId = null;
       // M1 does not know a phone that never asked for a team.
       if (this.freeUnused(slot)) return;
-      this.events.lost({ playerKey: slot.playerKey, playerNo: slot.playerNo });
+      this.events.lost({ playerKey: slot.playerKey, playerNo: slot.playerNo, ...(left ? { left: true as const } : {}) });
     }
   }
 

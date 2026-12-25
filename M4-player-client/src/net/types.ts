@@ -41,7 +41,7 @@ export type ServerMessage = WelcomeMessage | JoinedMessage | ErrorMessage | Stat
 export type Refusal = "bad_code" | "too_many_codes" | "full" | "bad_hello";
 
 /** WebSocket close codes of M2-1 (`wsServer.ts`). */
-export const CLOSE = { adminReplaced: 4001, playerReplaced: 4002, rejected: 4003 } as const;
+export const CLOSE = { adminReplaced: 4001, playerReplaced: 4002, rejected: 4003, left: 4004 } as const;
 
 // ---- data for the other M4 parts (plan #26 section 3.2) ----
 

@@ -26,6 +26,8 @@ export interface JoinInput {
 
 export interface DisconnectInput {
   playerKey: string;
+  /** The player pressed "leave"; missing = the link was lost. */
+  left?: boolean;
 }
 
 export interface ReconnectInput {

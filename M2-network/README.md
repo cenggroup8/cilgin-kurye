@@ -81,6 +81,7 @@ Messages of M2-1 (now in `contracts/messages.md`):
 
 Close codes: 4001 another admin logged in, 4002 the same player opened on another page,
 4003 the hello was rejected (`bad_code`, `too_many_codes`, `full`, `bad_hello`).
+From the phone: 4004 the player pressed "leave", so M1 frees the place in the lobby at once.
 
 Open points for the team:
 
@@ -88,7 +89,7 @@ Open points for the team:
   `contracts/city_plan.json` and gives 404 until the file is back.
 - The document does not say when a lobby place is freed. Here a place without a team is free when
   its link closes. A place with a team stays with its key until M1 frees it (`registry.release`):
-  after 30 s away in the lobby, or at a reset. In a game it is always kept.
+  after 30 s away in the lobby (sooner when another phone or a smaller game needs the place), or at a reset. In a game it is always kept.
 - Ten wrong game codes from one address: it waits until a minute after the first one, also with
   the right code (`too_many_codes`). Players that already joined are not stopped.
 - A key that already joined can come back after the admin makes a new game code.

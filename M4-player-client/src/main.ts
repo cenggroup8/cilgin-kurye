@@ -156,7 +156,7 @@ client.subscribe((event) => {
 leaveButton.addEventListener('click', () => {
   storage.setItem('ck.left', '1');
   screens.onSessionLost();
-  client.close();
+  client.leave();
 });
 
 addEventListener('online', () => client.wake());

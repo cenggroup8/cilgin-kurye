@@ -220,6 +220,50 @@ describe("pause", () => {
   });
 });
 
+describe("a player that is not here in the lobby", () => {
+  function five(): Match {
+    const m = new Match(SHORT);
+    ["a", "b", "c", "d"].forEach((k, i) => m.join(k, i, k, i));
+    m.join("e", 4, "e", 0);
+    return m;
+  }
+  const gone = { type: "player_removed", playerNo: 4, playerKey: "e", name: "e" };
+
+  it("pressed leave: the place is free in the same tick, and the game can go to 4", () => {
+    const m = five();
+    expect(m.setPerTeam(1)).toEqual({ ok: false, error: "team_too_big" });
+    m.lost("e", true);
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+  });
+
+  it("pressed leave in a game: the place stays, like a lost link", () => {
+    const m = started();
+    run(m, 4);
+    m.lost("human-a", true);
+    run(m, 1);
+    expect(m.roster[0]).toMatchObject({ connected: false, botControlled: false });
+  });
+
+  it("only lost the link: going to 4 frees that place at once, but not one that is needed by nobody", () => {
+    const m = five();
+    m.lost("e");
+    m.lost("d");
+    expect(m.setPerTeam(1)).toEqual({ ok: true });
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.roster.map((p) => p.playerKey)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("a new player gets the place of one that is away in a full team, but not of one that comes back now", () => {
+    const m = five();
+    m.lost("e");
+    expect(m.join("f", 5, "f", 0, new Set(["e"]))).toEqual({ ok: false, error: "team_full" });
+    expect(m.join("f", 5, "f", 0)).toEqual({ ok: true });
+    expect(run(m, 1)).toEqual([gone]);
+    expect(m.roster.filter((p) => p.team === 0).map((p) => p.playerKey)).toEqual(["a", "f"]);
+  });
+});
+
 describe("lost players", () => {
   it("back before 30 s: the player rides on, no bot took over", () => {
     const m = started();

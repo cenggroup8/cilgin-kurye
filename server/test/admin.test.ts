@@ -171,3 +171,25 @@ it("a game for 4: the phones see one place in a team, the second one is refused 
   expect(await command("param_reset")).toMatchObject({ ok: true });
   expect(server.admin.params.get("game.team_size")).toBe(1);
 });
+
+it("a phone that leaves the lobby frees its place at once: the others see it and the game can go to 4", async ({ onTestFinished }) => {
+  const server = await startGameServer({ port: 0, seed: 1, logDir: false });
+  onTestFinished(() => server.close());
+  const phones: TestLink[] = [];
+  for (const team of [0, 1, 2, 3, 0]) {
+    const phone = await TestLink.open(server.m2.port);
+    onTestFinished(() => phone.close());
+    await phone.hello(`k${phones.length}`, server.m2.gameCode.value);
+    phone.send({ t: "join", team });
+    await phone.next("joined");
+    phones.push(phone);
+  }
+  const small = () => server.match.setPerTeam(1);
+  expect(small()).toEqual({ ok: false, error: "team_too_big" });
+  phones[4]!.close(4004);
+  await waitFor(() => server.match.roster.length === 4 || undefined);
+  // M2 has the place free too, and the phones do not see the player any more.
+  expect(server.m2.registry.players()).toHaveLength(4);
+  await waitFor(() => phones[0]!.messages.filter(m => m.t === "state").at(-1)?.s.players.filter((p: { connected: boolean }) => p.connected).length === 4 || undefined);
+  expect(small()).toEqual({ ok: true });
+});

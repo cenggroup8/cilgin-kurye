@@ -30,11 +30,12 @@ export class RealMatchStep implements MatchStep {
   update(world: WorldState, input: TickInput, _rng: SeededRng): void {
     // Answers of this tick only; the server sends them after the tick.
     world.joinAnswers = [];
+    const returning = new Set(input.reconnects.map((r) => r.playerKey));
     for (const j of input.joins) {
-      const r = this.match.join(j.playerKey, j.playerNo, j.name, j.team);
+      const r = this.match.join(j.playerKey, j.playerNo, j.name, j.team, returning);
       world.joinAnswers.push(r.ok ? { playerKey: j.playerKey, ok: true, team: j.team } : { playerKey: j.playerKey, ok: false });
     }
-    for (const d of input.disconnects) this.match.lost(d.playerKey);
+    for (const d of input.disconnects) this.match.lost(d.playerKey, d.left);
     for (const r of input.reconnects) this.match.returned(r.playerKey);
 
     this.lastEvents = this.match.tick(teamScores(world));

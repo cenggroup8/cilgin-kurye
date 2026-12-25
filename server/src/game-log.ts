@@ -119,13 +119,13 @@ export class GameLog {
       if (a.ok) this.add(`${name} ${TEAMS[a.team ?? 0] ?? "?"} takıma katıldı`);
       else this.add(`${name} katılamadı (takım dolu ya da oyun lobide değil)`);
     }
-    for (const d of input.disconnects) this.add(`${this.nameOf(world, d.playerKey)} bağlantısı koptu`);
+    for (const d of input.disconnects) this.add(`${this.nameOf(world, d.playerKey)} ${d.left ? "oyundan çıktı" : "bağlantısı koptu"}`);
     for (const r of input.reconnects) this.add(`${this.nameOf(world, r.playerKey)} geri döndü`);
     for (const e of events) {
       if (e.type === "phase") this.add(`Aşama: ${PHASES[e.from] ?? e.from} → ${PHASES[e.to] ?? e.to}`);
       else if (e.type === "bot_took_over") this.add(`Oyuncu ${e.playerNo + 1} dönmedi, motorunu bot sürüyor`);
       else if (e.type === "player_back") this.add(`Oyuncu ${e.playerNo + 1} geri döndü${e.fromBot ? ", botu bıraktı" : ""}`);
-      else if (e.type === "player_removed") this.add(`${e.name || "Bir oyuncu"} dönmedi, yeri boşaldı`);
+      else if (e.type === "player_removed") this.add(`${e.name || "Bir oyuncu"} ayrıldı, yeri boşaldı`);
       else if (e.type === "game_over") {
         const teams = e.winners.map((t) => TEAMS[t] ?? String(t)).join(", ");
         this.add(e.draw ? `Oyun bitti: berabere (${teams})` : `Oyun bitti: kazanan ${teams}`);

@@ -33,6 +33,8 @@ export interface DisconnectInput {
   playerKey: string;
   /** Extra: player number of the key. */
   playerNo: number;
+  /** The player pressed "leave"; missing = the link was lost. */
+  left?: boolean;
 }
 
 export interface ReconnectInput {

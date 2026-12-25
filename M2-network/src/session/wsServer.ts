@@ -30,6 +30,8 @@ export const CLOSE = {
   adminReplaced: 4001,
   playerReplaced: 4002,
   rejected: 4003,
+  /** From the phone: the player pressed "leave". */
+  left: 4004,
 } as const;
 
 export interface WsOptions {
@@ -230,13 +232,13 @@ export function attachWebSockets(http: Server, opts: WsOptions): WsHandle {
       opts.onMessage?.(session, msg, bytes);
     }
 
-    ws.on("close", () => {
+    ws.on("close", (code) => {
       if (links.get(connId) === ws) {
         links.delete(connId);
         jsonLinks.delete(connId);
         forget(connId);
       }
-      registry.close(connId);
+      registry.close(connId, role === "player" && code === CLOSE.left);
     });
   }
 

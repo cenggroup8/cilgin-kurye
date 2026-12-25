@@ -209,10 +209,15 @@ export class NetClient {
     this.open();
   }
 
-  /** Leaves for good (for example the player leaves the page). */
-  close(): void {
+  /** The player pressed "leave": the server frees the place in the lobby at once. */
+  leave(): void {
+    this.close(CLOSE.left);
+  }
+
+  /** Closes the link for good (for example the player leaves the page). */
+  close(code = 1000): void {
     this.clearRetry();
-    this.dropSocket();
+    this.dropSocket(code);
     this.me = null;
     this.findMeWaiting = false;
     this.setState("idle");
@@ -378,14 +383,14 @@ export class NetClient {
   }
 
   /** Forgets the current socket; its late events are ignored. */
-  private dropSocket(): void {
+  private dropSocket(code = 1000): void {
     this.stopWatchdog();
     const s = this.socket;
     this.socket = null;
     if (!s) return;
     s.onopen = s.onmessage = s.onclose = s.onerror = null;
     try {
-      s.close(1000, "client");
+      s.close(code, "client");
     } catch {
       // already closed
     }

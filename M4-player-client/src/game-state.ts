@@ -69,8 +69,8 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   for (const p of items(state.players)) {
     const team = teamId(p?.team);
     if (team === null || !numeric(p?.index)) continue;
-    // A player whose link is lost keeps the place for a while: the server still says "full".
-    if (!p.isBot) teamCounts[team]!++;
+    // A player that is away does not count: the server gives that place to the next one who asks.
+    if (p.connected !== false && !p.isBot) teamCounts[team]!++;
     const tone = numeric(p.tone) ? p.tone : p.index % 2;
     if (p.index === self) {
       lastControl = numeric(p.control?.seq) ? p.control.seq : 0;

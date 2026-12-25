@@ -46,12 +46,20 @@ class BoardRenderer {
   void draw(Frame& out, uint32_t nowMs, const boardlink::BoardConfig& cfg, boardlink::LinkState link);
 
   /**
-   * Some LEDs should get full brightness and the others stay as they are: "Find me" (the player and where
-   * the player must go: the delivery point, or the store without a package; at most 3 LEDs each) and the
-   * ring of an earthquake.
+   * What an LED shows, for the brightness and for the share of the current:
+   *   Scene   roads, stores, obstacles
+   *   Player  players and points: the current limit must not dim them
+   *   Find    "find me": the player and where the player must go (the delivery point, or the store without
+   *           a package), at most 3 LEDs each, at full brightness
+   *   Ring    the ring of an earthquake, at full brightness as far as the current allows
    */
-  bool boosted() const { return boosted_; }
-  bool highlighted(uint16_t led) const { return led < kLedCount && highlight_[led]; }
+  enum class Use : uint8_t { Scene, Player, Find, Ring };
+  Use use(uint16_t led) const { return led < kLedCount ? use_[led] : Use::Scene; }
+
+  /** 0 no earthquake, 1 an earthquake goes on; grows and falls softly. The share of the ring follows it. */
+  float quakeShare() const { return quakeShare_; }
+  /** What the ring covers, as a sum of channel values after gamma: the current of the scene does not jump. */
+  uint32_t covered() const { return covered_; }
 
   const MotionSmoother& smoother() const { return smoother_; }
 
@@ -78,13 +86,16 @@ class BoardRenderer {
   const RoadGraph& g_;
   MotionSmoother smoother_;
   boardlink::BoardState state_;
-  uint32_t stateMs_ = 0;
+  uint32_t quakeStartMs_ = 0;  // on the clock of the board
+  float quakeReach_ = 1;       // from the centre of the earthquake to the farthest LED
   bool haveState_ = false;
   uint32_t findMeStart_[kMaxPlayers] = {};
   bool findMeOn_[kMaxPlayers] = {};
   bool findMeSeen_[kMaxPlayers] = {};  // findMeStart_ is set
-  bool boosted_ = false;
-  std::array<bool, kLedCount> highlight_{};
+  std::array<Use, kLedCount> use_{};
+  float quakeShare_ = 0;
+  uint32_t covered_ = 0;
+  uint32_t lastDrawMs_ = 0;
   Flash flashes_[8];
   uint8_t winners_ = 0;
 };

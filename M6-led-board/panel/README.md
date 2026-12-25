@@ -120,6 +120,8 @@ LED animasyonudur. Motor ve sensör kodu bu panelde henüz yok; eklenmesi gereki
 - Veri RMT (Adafruit NeoPixel) ile gönderilir. Elle bit bit süren çıkış kodunda bu tahtada
   rastgele yanan LED'ler görülmüştü; RMT ile kayboldu.
 - Akım tahmini 3 A altında tutulur.
+  Sunucu modunda pay sırası (`src/boost.h`): oyuncular ve noktalar, yol ve engeller, deprem halkası;
+  deprem sürerken akımın %60'ı halkaya ayrılır. Yoksa üst üste depremlerden sonra halkaya ışık kalmaz.
 - Panelden yapılan ayarlar kart kapanınca sıfırlanır.
 - Depremde etki yarıçapı gösterim için oyun kuralından geniştir (güç × 0,05 tahta birimi;
   oyunda güç × 0,02) ve deprem bitince yollar kapalı kalmaz.

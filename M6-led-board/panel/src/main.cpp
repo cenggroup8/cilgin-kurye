@@ -50,7 +50,10 @@ Adafruit_NeoPixel hw[2] = {Adafruit_NeoPixel(kChainLeds[0], PIN_A, NEO_GRB + NEO
 uint32_t lastMa = 0;  // son karenin tahmini akimi
 
 /** Sunucu modunda sunucunun parlakligi (admin `board.brightness`), yoksa panelinki. */
+bool finished = false;  // bu karede parlaklik zaten uygulandi (sunucu modu, boost.h)
+
 float outBrightness() {
+  if (finished) return 1.0f;
   const float b = serverlink::on() ? serverlink::serverBrightness() : -1.0f;
   return b > 0 ? b : brightness;
 }
@@ -866,6 +869,7 @@ void loop() {
   const bool shaking = quake.on && test < 0;
   shaker::update(now, shaking, now - quake.start, QUAKE_MS, quake.mag);
   if ((shaking && shaker::enabled()) || shaker::running()) hits::mute(now + 1000);
+  finished = false;
   if (test >= 0) {
     drawTest(now);
   } else if (off) {
@@ -873,6 +877,7 @@ void loop() {
   } else if (serverlink::on()) {
     static uint8_t rgb[kLedCount * 3];
     serverlink::render(now, rgb, outBrightness(), MAX_MA);
+    finished = true;
     for (uint16_t i = 0; i < kLedCount; i++) frame[i] = {rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]};
   } else if (gameOn) {
     static uint8_t rgb[kLedCount * 3];

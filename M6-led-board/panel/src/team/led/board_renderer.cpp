@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "post_process.h"
+
 namespace led {
 
 using boardlink::BoardConfig;
@@ -28,7 +30,9 @@ constexpr Rgb kRoad{28, 28, 28};
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kPuddle{70, 170, 255};
 constexpr Rgb kWhite{255, 255, 255};
-constexpr Rgb kQuake{255, 140, 40};
+constexpr Rgb kQuake{255, 170, 40};  // amber: not the red of the obstacles, not the blue of a puddle
+constexpr float kRingSpeed = 0.45f;  // of the board, per second
+constexpr float kRingStart = 0.04f;
 
 // "Find me". The flag of the server is on for 1 s; the eye needs longer to go from the phone to the board.
 constexpr uint32_t kFindMeMs = 2500;
@@ -96,16 +100,32 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
     }
     findMeOn_[i] = flag[i];
   }
+  if (s.quake.on) {
+    // The age comes with the delay of the network. The ring runs on the clock of the board and follows
+    // the age only when it is far off: a new earthquake, or after a pause.
+    const uint32_t start = nowMs - s.quake.ageMs;
+    const int32_t off = static_cast<int32_t>(start - quakeStartMs_);
+    const bool moved = s.quake.u != state_.quake.u || s.quake.v != state_.quake.v;
+    if (!state_.quake.on || moved || off > 250 || off < -250) quakeStartMs_ = start;
+    if (!state_.quake.on || moved) {
+      quakeReach_ = 0;
+      for (uint16_t i = 0; i < kLedCount; i++) {
+        quakeReach_ = std::fmax(quakeReach_, std::hypot(ledUf(i) - s.quake.u, ledVf(i) - s.quake.v));
+      }
+    }
+  }
   state_ = s;
-  stateMs_ = nowMs;
   haveState_ = true;
   smoother_.onState(s, nowMs);
 }
 
 void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardlink::LinkState link) {
   f.fill(Rgb{});
-  boosted_ = false;
-  highlight_.fill(false);
+  use_.fill(Use::Scene);
+  covered_ = 0;
+  const float step = static_cast<float>(now - lastDrawMs_) / 250.0f;  // 0.25 s from 0 to 1
+  lastDrawMs_ = now;
+  quakeShare_ = haveState_ && state_.quake.on ? std::fmin(1.0f, quakeShare_ + step) : std::fmax(0.0f, quakeShare_ - step);
   if (link != boardlink::LinkState::Connected || !haveState_) {
     drawSearching(f, now);
     return;
@@ -122,9 +142,12 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
     case 3: {  // pause: the game stands, dim, and the stores pulse
       drawRoads(f, kRoad, 0.3f + 0.5f * wave(now, 2000));
       drawObstacles(f, now);
+      drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
       for (auto& c : f) c = scale(c, 0.35f);
+      use_.fill(Use::Scene);  // dim, the ring too
+      covered_ = 0;
       break;
     }
     case 4:  // end
@@ -133,15 +156,14 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
     case 2:
     default:
       drawRoads(f, kRoad, 0.7f);
-      drawQuake(f, now);  // under the players and the points, so that the game can go on
       drawObstacles(f, now);
+      drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
       drawEffects(f, now);
       drawFindMe(f, now);  // last: nothing may cover it
       return;
   }
-  drawQuake(f, now);
   drawEffects(f, now);
 }
 
@@ -204,7 +226,9 @@ void BoardRenderer::drawPoints(Frame& f, uint32_t now, const BoardConfig& cfg) {
         toneIdx = pl.tone;
       }
     }
-    if (blinkOn(now, cfg.dpBlinkHz)) f[led] = tone(cfg, team, toneIdx);
+    if (!blinkOn(now, cfg.dpBlinkHz)) continue;
+    f[led] = tone(cfg, team, toneIdx);
+    use_[led] = Use::Player;
   }
 }
 
@@ -227,6 +251,7 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     for (uint8_t k = 1; k <= tail && k < d.trailCount; k++) {
       const float level = 0.35f / k;
       f[d.trail[k]] = add(scale(f[d.trail[k]], 0.5f), scale(c, level));
+      use_[d.trail[k]] = Use::Player;
     }
   }
   for (uint8_t i = 0; i < kMaxPlayers; i++) {
@@ -238,6 +263,7 @@ void BoardRenderer::drawBikes(Frame& f, uint32_t now, const BoardConfig& cfg) {
     }
     const uint8_t turn = same[(now / 300) % n];
     f[ledOf[i]] = colourOf[turn];
+    use_[ledOf[i]] = Use::Player;
   }
 }
 
@@ -253,9 +279,8 @@ void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
       // The next index can be on the next strip, far away.
       if (std::hypot(ledUf(i) - ledUf(led), ledVf(i) - ledVf(led)) > 0.03f) continue;
       f[i] = k == 0 ? kWhite : side;
-      highlight_[i] = true;
+      use_[i] = Use::Find;
     }
-    boosted_ = true;
   };
   for (const auto& p : state_.players) {
     if (p.id >= kMaxPlayers || !findMeSeen_[p.id] || now - findMeStart_[p.id] >= kFindMeMs) continue;
@@ -272,24 +297,26 @@ void BoardRenderer::drawFindMe(Frame& f, uint32_t now) {
 }
 
 void BoardRenderer::drawQuake(Frame& f, uint32_t now) {
-  // A bright ring of light grows from the centre and fades. Its LEDs get full brightness.
+  // A bright ring grows from the centre over the whole board; when it is out, the next one starts.
+  // It lies over the roads and the obstacles (after some earthquakes they are nearly everywhere) and
+  // under the points and the players. Its LEDs show only the ring: mixed with an obstacle, a puddle
+  // would flash white.
   const auto& q = state_.quake;
-  if (q.on) {
-    const float age = (q.ageMs + (now - stateMs_)) / 1000.0f;
-    const float cycle = std::fmod(age, 2.0f);  // a new ring every 2 s while it lasts
-    const float radius = 0.08f + cycle * 0.45f;
-    // Thinner as it grows: about the same number of LEDs, so the current stays within the limit.
-    const float width = std::fmax(0.03f, 0.07f * std::fmin(1.0f, 0.2f / radius));
-    // Never weaker than half: gamma makes small values almost dark.
-    const float level = (0.8f + 0.02f * q.mag) * (1.0f - 0.25f * cycle);
-    for (uint16_t i = 0; i < kLedCount; i++) {
-      const float d = std::hypot(ledUf(i) - q.u, ledVf(i) - q.v);
-      const float k = 1.0f - std::fabs(d - radius) / width;
-      if (k <= 0) continue;
-      f[i] = add(f[i], scale(kQuake, std::sqrt(k) * level));  // sqrt: wide bright middle, soft edge
-      highlight_[i] = true;
-      boosted_ = true;
-    }
+  if (!q.on) return;
+  const uint32_t age = state_.phase == 3 ? q.ageMs : now - quakeStartMs_;  // stands still in a pause
+  const float period = (quakeReach_ - kRingStart) / kRingSpeed;
+  const float cycle = std::fmod(age / 1000.0f, period);
+  const float radius = kRingStart + cycle * kRingSpeed;
+  // Thinner as it grows: about the same number of LEDs, so the current stays within the limit.
+  const float width = std::fmax(0.018f, 0.045f * std::fmin(1.0f, 0.15f / radius));
+  const float level = (0.8f + 0.02f * q.mag) * (1.0f - 0.3f * cycle / period);
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    const float d = std::hypot(ledUf(i) - q.u, ledVf(i) - q.v);
+    const float k = 1.0f - std::fabs(d - radius) / width;
+    if (k <= 0) continue;
+    covered_ += gamma8(f[i].r) + gamma8(f[i].g) + gamma8(f[i].b);
+    f[i] = scale(kQuake, (0.6f + 0.4f * k) * level);
+    use_[i] = Use::Ring;
   }
 }
 

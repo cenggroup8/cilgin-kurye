@@ -5,6 +5,7 @@
 
 #include <cmath>
 
+#include "boost.h"
 #include "shaker.h"
 #include "team/led/board_renderer.h"
 #include "team/led/post_process.h"
@@ -191,39 +192,12 @@ void render(uint32_t now, uint8_t* rgb, float brightness, uint32_t maxMa) {
     renderer().setWinners(link->latestState().winners);
   }
   renderer().draw(frame, now, link->config(), link->linkState());
-  // Dusuk parlaklikta sonuk yol zemini yuvarlanip kaybolmasin (oyun modu ile ayni).
-  // "Beni bul" ve deprem halkasi tam parlaklikta; o sirada serverBrightness() 1 dondugu icin
-  // digerleri ayarli parlakliga burada indirilir.
-  const bool boosted = renderer().boosted();
-  if (boosted && link->hasConfig()) brightness = link->config().bright;
-  const uint8_t floorValue = uint8_t(std::ceil(1.05f / brightness));
-  for (uint16_t i = 0; i < led::kLedCount; i++) {
-    const uint8_t in[3] = {frame[i].r, frame[i].g, frame[i].b};
-    for (int k = 0; k < 3; k++) {
-      uint8_t out = led::gamma8(in[k]);
-      if (in[k] >= 20 && out < floorValue) out = floorValue;
-      if (boosted && !renderer().highlighted(i)) out = uint8_t(out * brightness);
-      rgb[i * 3 + k] = out;
-    }
-  }
-  if (!boosted) return;
-  // Akim sinirini asarsa yalniz parlak LED'ler kisilir; yoksa show() butun tahtayi kisardi.
-  uint32_t normal = 0, bright = 0;
-  for (uint16_t i = 0; i < led::kLedCount; i++) {
-    const uint32_t sum = rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2];
-    (renderer().highlighted(i) ? bright : normal) += sum;
-  }
-  const float budget = (float(maxMa) - led::kLedCount) * 255.0f / 20.0f - normal;
-  if (bright == 0 || bright <= budget) return;
-  const float k = fmaxf(0.0f, budget / bright);
-  for (uint16_t i = 0; i < led::kLedCount; i++) {
-    if (!renderer().highlighted(i)) continue;
-    for (int c = 0; c < 3; c++) rgb[i * 3 + c] = uint8_t(rgb[i * 3 + c] * k);
-  }
+  if (link->hasConfig()) brightness = link->config().bright;
+  static float sceneLevel = 1.0f;
+  boost::finish(renderer(), frame, brightness, maxMa, sceneLevel, rgb);
 }
 
 float serverBrightness() {
-  if (link->hasConfig() && active && renderer().boosted()) return 1.0f;
   return link->hasConfig() ? link->config().bright : -1.0f;
 }
 

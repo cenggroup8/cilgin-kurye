@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildMap, renderHeader } from "./make-led-map.mjs";
+import { buildMap, buildUncutMap, renderHeader } from "./make-led-map.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p) => JSON.parse(readFileSync(root + p, "utf8"));
@@ -36,4 +36,38 @@ test("a broken layout is refused with the reason", () => {
   const gap = layout();
   gap.chains[0].pieces[2].first += 1;
   assert.throws(() => buildMap(plan, gap), /piece starts at/);
+});
+
+const calibration = () => read("tools/make_led_map/uncut_board.json");
+
+test("the calibration of the uncut board gives every road its LEDs between two crossings", () => {
+  const map = buildUncutMap(plan, calibration());
+  assert.deepEqual(map.chainLeds, [524, 526]);
+  assert.equal(map.leds.length, 1050);
+  assert.equal(map.segmentInfo.length, 60);
+  assert.equal(map.leds.filter((l) => l.store >= 0).length, 8);
+  for (const [id, s] of map.segmentInfo.entries()) {
+    const leds = map.leds.slice(s.first, s.first + s.count);
+    assert.ok(leds.every((l) => l.segment === id), `road ${id} has only its own LEDs`);
+    const ts = leds.map((l) => l.t);
+    assert.ok(ts.every((t, k) => k === 0 || (s.reversed ? t < ts[k - 1] : t > ts[k - 1])), `road ${id} follows its direction`);
+  }
+  // h_0_0 runs from node n_0_0 (u = 0) to n_0_1 (u = 0.2) on the top row (v = 0).
+  const first = map.leds[map.segmentInfo[0].first];
+  assert.ok(first.v === 0 && first.u > 0 && first.u < 0.2);
+  assert.match(renderHeader(map), /constexpr uint16_t kLedCount = 1050;/);
+});
+
+test("a broken calibration is refused with the reason", () => {
+  const turned = calibration();
+  turned.strips[0].dir = turned.strips[0].dir === "east" ? "west" : "east";
+  assert.throws(() => buildUncutMap(plan, turned), /crossings do not follow the data direction/);
+
+  const missing = calibration();
+  missing.strips.pop();
+  assert.throws(() => buildUncutMap(plan, missing), /no strip for v5/);
+
+  const off = calibration();
+  off.strips[1].cross[2] = 9999;
+  assert.throws(() => buildUncutMap(plan, off), /a crossing is off the strip/);
 });

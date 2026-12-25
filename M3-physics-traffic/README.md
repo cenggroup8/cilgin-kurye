@@ -184,11 +184,16 @@ M1 calls `fleet.update(obstacles, roadSpeeds)` when the obstacles change and
   the lane is free. The car length comes in `neighbours[].length`.
   Tested in NPC traffic (M3-4, 80 cars, 5 seeds): all deliveries done, no running into a car in
   the bot's lane.
+- Obstacles: the bot sees the same solid shapes as the physics (`obstacleShapes`), as long as the
+  admin drew them. It rides round an accident in its lane and never into road work. When one of
+  them is right at the delivery point, it stops in front of it; where nobody can come within 4 m
+  of the point, it waits or comes round again until the road is free.
 - Fallen: sends empty controls and goes on in the same state when M1 lifts it.
 - Stuck (standing still before the goal for 2.5 s): asks for a new route; the second time it
   turns round and leaves the road at the other end by another road.
 - New obstacle list: every bot gets a new route when the planner says routes changed.
 - Skill 0–1 (`skillFromLevel`): top speed 7–16 m/s, reaction 0.6–0.05 s, steer noise 0.25–0.01.
+  A bot that reacts late steers more softly and looks further ahead, else it would weave.
 - Metric: `bot.routeChanges`, `fleet.routeChanges()`.
 
 `test/traffic/bots/m1Rules.ts` exercises M1's pickup and delivery rules with the module-local

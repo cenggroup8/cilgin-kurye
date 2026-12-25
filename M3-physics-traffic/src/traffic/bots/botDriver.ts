@@ -26,8 +26,9 @@ import type { CityPlan } from '../graph/cityPlan.js';
 import { RoutePlanner, type RouteParams } from '../routes/routePlanner.js';
 import { angleDiff, buildPath, type Path } from './path.js';
 import { checkSkill, skillFromLevel, type BotSkill } from './skill.js';
-import { obstacleSites } from '../../physics/collide/obstacles.js';
-import { ACCIDENT_LANE_BLOCK_LENGTH_M, BARRIER_THICKNESS_M, BIKE_RADIUS_M } from '../../physics/collide/constants.js';
+import { DEFAULT_BIKE_TUNING, maxWheelAngle } from '../../physics/bike/index.js';
+import { obstacleShapes, obstacleSites } from '../../physics/collide/obstacles.js';
+import { BARRIER_THICKNESS_M, BIKE_RADIUS_M } from '../../physics/collide/constants.js';
 
 /**
  * The fields of contracts/city_plan.json that the bots read: the routing fields, and where
@@ -216,18 +217,25 @@ const TURN_AWAY_RAD = 0.5;
 /** Closer to a barrier than this, the bot stands right against it, m. */
 const BARRIER_TOUCH_M = 0.4;
 /**
- * Middle of the motorcycle to a barrier when it stands in front of it, m: its front, half the
- * barrier and the free space kept (as targetSpeed() stops it).
+ * Middle of the motorcycle to the near end of a barrier when it stands in front of it, m: its
+ * front and the free space kept (as targetSpeed() stops it).
  */
-const BARRIER_STOP_M = 1 + BARRIER_THICKNESS_M / 2 + BARRIER_GAP_M;
+const BARRIER_STOP_M = 1 + BARRIER_GAP_M;
 /**
  * Road work closes a road in its middle, and the delivery points are there too (M1 puts the
- * barrier up to about 1.2 m off the point). A barrier up to this far before the point: the bot
- * stops in front of it, then creeps to within M1's 4 m of the point, m.
+ * barrier up to about 1.2 m off the point). A barrier whose near end is up to this far before
+ * the point: the bot stops in front of it, then creeps to within M1's 4 m of the point, m.
  */
-const BARRIER_AT_POINT_M = 1.3;
+const BARRIER_AT_POINT_M = 2.5;
+/**
+ * An accident in the bot's lane that ends less than this before the delivery point leaves no room
+ * to come back into the lane behind it: the bot stops in front of the accident instead, m.
+ */
+const BACK_IN_LANE_M = 1.2;
 /** Free space kept in front while it creeps to the point, m. */
 const CREEP_ROOM_M = 0.6;
+/** The same in front of a barrier or an accident, which never moves, m. */
+const CREEP_ROOM_FIXED_M = 0.2;
 /** M1 takes a package within game.delivery_radius_m (4 m at the start) of the point: the bot wants this, m. */
 const DELIVER_NEAR_M = 3.2;
 /** Speed for the last metres to a delivery point it stopped too far from (pushed off its lane), m/s. */
@@ -241,6 +249,27 @@ const ARRIVE_SLACK_M = 2;
  * along the other side of the road and crosses over to it, starting this far before it, m.
  */
 const CROSS_OVER_M = 14;
+/** Then it needs this much free road behind the point, up to the near end of a barrier, m. */
+const CROSS_OVER_ROOM_M = 1.5;
+/**
+ * A rider who reacts late must steer softly: when the motorcycle turns more than this part of its
+ * heading error within the reaction time, it is past the right heading before the rider sees it,
+ * and it weaves from one side of the road to the other. Riders of skill 0.5 (the usual bot) and up react fast
+ * enough to steer fully at every speed.
+ */
+const STEER_DELAY_GAIN = 0.85;
+/**
+ * And it must look further ahead: for each second that it reacts later than the usual bot, this
+ * many seconds of its way. Looking close by, it keeps weaving once it has started.
+ */
+const LATE_LOOK_AHEAD = 3;
+const USUAL_REACTION_S = skillFromLevel(0.5).reactionS;
+
+/** Something solid on a directed edge: its near and far end, distances along the edge. */
+interface Stretch {
+  from: number;
+  to: number;
+}
 
 interface Goal {
   /** Store node or delivery candidate. */
@@ -267,8 +296,10 @@ export class BotFleet {
    * and the barriers across the whole road (road work, an accident without a lane).
    */
   private blocks: BotNeighbour[] = [];
-  /** Distances along each directed edge to the barriers across its road. */
-  private barriers = new Map<number, number[]>();
+  /** The barriers across the road of each directed edge. */
+  private barriers = new Map<number, Stretch[]>();
+  /** Accidents in one lane of each directed edge, over their whole length. */
+  private accidents = new Map<number, (Stretch & { id: number; lane: number })[]>();
   private routeVersion = 0;
 
   constructor(plan: BotCityPlan, readonly tuning: BotTuning = DEFAULT_BOT_TUNING) {
@@ -294,27 +325,51 @@ export class BotFleet {
 
   /** Obstacle list or road speeds changed. Bots get new routes when a route may be different. */
   update(obstacles: readonly Obstacle[], roadSpeedsMps?: ReadonlyMap<number, number>, params?: Partial<RouteParams>): boolean {
-    // An accident in one lane is a car-long block that fills the lane: the bot rides round it in
-    // the other lane. The route planner only makes such a road slower.
+    // The same solid shapes as in the physics, as long as the admin drew them. An accident in one
+    // lane is a crashed car (a long one: a row of them) that fills the lane: the bot rides round
+    // it in the other lane. The route planner only makes such a road slower.
     const graph = this.planner.graph;
-    const sites = obstacleSites(obstacles, graph).filter((site) => site.type !== 'puddle');
-    this.blocks = sites
-      .filter((site) => !site.wholeRoad)
-      .map((site) => ({ x: site.x, y: site.y, speed: 0, length: ACCIDENT_LANE_BLOCK_LENGTH_M, passable: true, fixed: true }));
+    const across = new Set(obstacleSites(obstacles, graph).filter((site) => site.wholeRoad).map((site) => site.id));
+    const roadOf = new Map(obstacles.map((o) => [o.id, o.roadId]));
+    const shapes = obstacleShapes(obstacles, graph);
+    this.blocks = [];
+    this.accidents = new Map();
+    for (const { id, box } of shapes.filter((shape) => !across.has(shape.id))) {
+      this.blocks.push({ x: box.x, y: box.y, speed: 0, length: box.length, passable: true, fixed: true });
+      for (const e of graph.edges) {
+        if (e.roadId !== roadOf.get(id)) continue;
+        const f = this.frames[e.id];
+        const lane = Math.floor(((box.x - f.start.x) * f.right.x + (box.y - f.start.y) * f.right.y) / graph.laneWidth);
+        if (lane < 0) continue; // the other direction of the road
+        const s = (box.x - f.start.x) * f.dir.x + (box.y - f.start.y) * f.dir.y;
+        const list = this.accidents.get(e.id) ?? [];
+        this.accidents.set(e.id, list);
+        const row = list.find((x) => x.id === id);
+        if (row) {
+          row.from = Math.min(row.from, s - box.length / 2);
+          row.to = Math.max(row.to, s + box.length / 2);
+        } else list.push({ id, lane, from: s - box.length / 2, to: s + box.length / 2 });
+      }
+    }
     // A barrier across the road closes it at that point: the route planner already keeps bots off
     // the road, but a bot on it (or with its goal on it) must not ride into the barrier. The bot
-    // sees it in every lane, as something that never moves and that it cannot ride round.
+    // sees each end of it in every lane, as something that never moves and that it cannot ride round.
     this.barriers = new Map();
-    for (const site of sites.filter((x) => x.wholeRoad)) {
-      const road = obstacles.find((o) => o.id === site.id)?.roadId;
+    for (const { id, box } of shapes.filter((shape) => across.has(shape.id))) {
       for (const e of graph.edges) {
-        if (e.roadId !== road) continue;
+        if (e.roadId !== roadOf.get(id)) continue;
         const f = this.frames[e.id];
-        const s = (site.x - f.start.x) * f.dir.x + (site.y - f.start.y) * f.dir.y;
-        this.barriers.set(e.id, [...(this.barriers.get(e.id) ?? []), s]);
-        for (let lane = 0; lane < f.lanes; lane++) {
-          const p = lanePoint(graph, f, lane, s);
-          this.blocks.push({ x: p.x, y: p.y, speed: 0, length: BARRIER_THICKNESS_M, passable: false, fixed: true });
+        const s = (box.x - f.start.x) * f.dir.x + (box.y - f.start.y) * f.dir.y;
+        const from = s - box.length / 2;
+        const to = s + box.length / 2;
+        this.barriers.set(e.id, [...(this.barriers.get(e.id) ?? []), { from, to }]);
+        const ends = [from + BARRIER_THICKNESS_M / 2];
+        if (box.length > BARRIER_THICKNESS_M) ends.push(to - BARRIER_THICKNESS_M / 2);
+        for (const at of ends) {
+          for (let lane = 0; lane < f.lanes; lane++) {
+            const p = lanePoint(graph, f, lane, at);
+            this.blocks.push({ x: p.x, y: p.y, speed: 0, length: BARRIER_THICKNESS_M, passable: false, fixed: true });
+          }
         }
       }
     }
@@ -332,14 +387,19 @@ export class BotFleet {
     return this.blocks.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) < radius);
   }
 
-  /** Where barriers across the road are on this edge (distances along it). */
-  barriersOn(edgeId: number): readonly number[] {
+  /** The barriers across the road on this edge. */
+  barriersOn(edgeId: number): readonly Stretch[] {
     return this.barriers.get(edgeId) ?? [];
+  }
+
+  /** The accidents in this lane of this edge. */
+  accidentsIn(edgeId: number, lane: number): readonly Stretch[] {
+    return (this.accidents.get(edgeId) ?? []).filter((a) => a.lane === lane);
   }
 
   /** A barrier across the road on this edge between `from` and `to` (distances along it). */
   barrierBetween(edgeId: number, from: number, to: number): boolean {
-    return (this.barriers.get(edgeId) ?? []).some((s) => s > from && s < to);
+    return this.barriersOn(edgeId).some((b) => b.to > from && b.from < to);
   }
 
   addBot(player: number, team: number, opts: { skill?: number | BotSkill; seed?: number } = {}): BotDriver {
@@ -499,7 +559,7 @@ export class BotDriver {
     if (!this.path || !sameGoal(goal, this.goal)) {
       this.plan(pose, goal);
     } else if (this.routeVersion !== this.fleet.version) {
-      if (this.path.length - this.progress > KEEP_LAST_M) {
+      if (this.path.length - this.progress > KEEP_LAST_M || this.endInAccident(goal)) {
         // New road speeds or obstacles: a new way from the road the bot is on now. Looking for
         // the nearest road again would, in an intersection, often pick a road beside or behind it.
         this.plan(pose, goal, false, this.onPath(pose));
@@ -554,9 +614,10 @@ export class BotDriver {
     }
     this.waitTime = 0;
 
-    // Look ahead point: further ahead when faster.
+    // Look ahead point: further ahead when faster, and for a rider who reacts late.
     const tuning = this.fleet.tuning;
-    const look = 3 + 0.6 * pose.speed;
+    const late = Math.max(0, this.skill.reactionS - USUAL_REACTION_S);
+    const look = 3 + (0.6 + LATE_LOOK_AHEAD * late) * pose.speed;
     const passing = this.clock < this.passUntil;
     const target = passing ? this.leftOf(this.progress + look) : this.path.at(this.progress + look);
     const steer = this.steerTo(pose, target, dt);
@@ -618,6 +679,16 @@ export class BotDriver {
 
     this.watchStuck(pose, remaining > tuning.arriveRadius, dt);
     return this.control(throttle, brake, steer);
+  }
+
+  /** An accident came down on the place where the bot wants to stop for its delivery point. */
+  private endInAccident(goal: Goal): boolean {
+    if (goal.kind !== 'delivery' || !this.path) return false;
+    const edgeId = this.pathEdges[this.pathEdges.length - 1];
+    const f = this.fleet.frames[edgeId];
+    const end = this.path.at(this.path.length);
+    const s = (end.x - f.start.x) * f.dir.x + (end.y - f.start.y) * f.dir.y;
+    return this.fleet.accidentsIn(edgeId, this.lane()).some((a) => a.from < s + BARRIER_STOP_M - 0.1 && a.to > s - BACK_IN_LANE_M);
   }
 
   /** Where the bot is on its route: the road the path says, not the nearest one. */
@@ -802,11 +873,14 @@ export class BotDriver {
     if (goal.kind === 'delivery') {
       const p = this.fleet.candidatePoint(goal.id);
       if (!p) return [];
-      // The point is at the edge of the road: stop in the lane next to it. Road work right at
-      // the point: in front of its barrier.
+      // The point is at the edge of the road: stop in the lane next to it. Road work or an
+      // accident in that lane right at the point: in front of it.
       return this.fleet.approach(p, graph.laneWidth * graph.roads[0].lanesPerDirection + 1)
         .map(({ edgeId, s }) => {
-          const at = this.fleet.barriersOn(edgeId).filter((b) => b > s - BARRIER_AT_POINT_M && b < s + BARRIER_STOP_M);
+          const at = [
+            ...this.fleet.barriersOn(edgeId).filter((b) => b.from > s - BARRIER_AT_POINT_M),
+            ...this.fleet.accidentsIn(edgeId, this.lane()).filter((a) => a.to > s - BACK_IN_LANE_M),
+          ].map((x) => x.from).filter((from) => from < s + BARRIER_STOP_M);
           return { edgeId, s: at.length > 0 ? Math.max(0, Math.min(...at) - BARRIER_STOP_M) : s, tail: [], roomy: true };
         });
     }
@@ -832,7 +906,7 @@ export class BotDriver {
     const graph = this.fleet.planner.graph;
     const laneOff = (this.lane() + 0.5) * graph.laneWidth;
     return this.fleet.approach(p, graph.laneWidth * graph.roads[0].lanesPerDirection + 1, true)
-      .filter(({ edgeId, s }) => !this.fleet.barrierBetween(edgeId, -1, s + 2))
+      .filter(({ edgeId, s }) => !this.fleet.barrierBetween(edgeId, -1, s + CROSS_OVER_ROOM_M))
       .map(({ edgeId, s }) => {
         const f = this.fleet.frames[edgeId];
         const at = { x: f.start.x + f.dir.x * s - f.right.x * laneOff, y: f.start.y + f.dir.y * s - f.right.y * laneOff };
@@ -897,7 +971,8 @@ export class BotDriver {
       const standing = still && (n.passable ?? n.length === undefined);
       if (n.fixed && standing) {
         const ahead = this.aheadOnPath(pose, n);
-        if (ahead !== null && ahead < BLOCK_CHANGE_LANE_M) this.blockAhead = true;
+        // Not one behind the end of the route: the bot stops in front of it.
+        if (ahead !== null && !this.offRoute && ahead < BLOCK_CHANGE_LANE_M) this.blockAhead = true;
       }
       // Riding round: what stands in the bot's lane is beside it now. In the way are what moves,
       // and what stands in the next lane, where the bot rides now.
@@ -963,14 +1038,14 @@ export class BotDriver {
     return along;
   }
 
-  /** Nothing right in front of the bot's nose, closer than CREEP_ROOM_M. */
+  /** Nothing right in front of the bot's nose, closer than CREEP_ROOM_M (CREEP_ROOM_FIXED_M to what never moves). */
   private roomInFront(pose: BotPose, neighbours: readonly BotNeighbour[]): boolean {
     const hx = Math.cos(pose.heading);
     const hy = Math.sin(pose.heading);
     return !neighbours.some((n) => {
       const along = (n.x - pose.x) * hx + (n.y - pose.y) * hy;
       const side = Math.abs(-(n.x - pose.x) * hy + (n.y - pose.y) * hx);
-      return along > 0 && along - 1 - (n.length ?? 2) / 2 < CREEP_ROOM_M && side < 1.6;
+      return along > 0 && along - 1 - (n.length ?? 2) / 2 < (n.fixed ? CREEP_ROOM_FIXED_M : CREEP_ROOM_M) && side < 1.6;
     });
   }
 
@@ -1044,7 +1119,7 @@ export class BotDriver {
     const want = Math.atan2(target.y - pose.y, target.x - pose.x);
     // Heading is counter clockwise; steer is positive to the right.
     const err = angleDiff(want, pose.heading);
-    const raw = clamp(-err / this.fleet.tuning.maxSteerAngle, -1, 1);
+    const raw = clamp((-err / this.fleet.tuning.maxSteerAngle) * this.steerShare(pose.speed), -1, 1);
     const noisy = raw + this.gauss() * this.skill.steerNoise;
     this.delayed.push({ t: this.clock, steer: noisy });
     let out = this.delayed[0].steer;
@@ -1054,6 +1129,13 @@ export class BotDriver {
     }
     if (this.skill.reactionS <= dt / 2) out = noisy;
     return clamp(out, -1, 1);
+  }
+
+  /** How much of the full steering this rider can use at this speed without weaving (STEER_DELAY_GAIN), 0 to 1. */
+  private steerShare(speed: number): number {
+    const v = Math.abs(speed);
+    const turnRate = (v * maxWheelAngle(v, DEFAULT_BIKE_TUNING)) / DEFAULT_BIKE_TUNING.wheelbase / this.fleet.tuning.maxSteerAngle;
+    return Math.min(1, STEER_DELAY_GAIN / Math.max(1e-9, turnRate * this.skill.reactionS));
   }
 
   /** Standing still before the goal, for any reason (a wall, a stopped car), counts as stuck. */

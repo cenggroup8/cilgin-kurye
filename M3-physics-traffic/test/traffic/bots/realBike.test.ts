@@ -35,11 +35,11 @@ class CityBike implements BotPose {
   get speed() { return this.bike.speed; }
   get fallen() { return this.bike.fallen; }
 
-  step(control: BotControl): void {
-    stepPhysics(this.world, {
+  step(control: BotControl) {
+    return stepPhysics(this.world, {
       tick: this.tickNo++, dt: DT, bikes: [{ player: 0, speedFactor: 1, control }],
       obstacles: this.obstacles, npcCars: [], quake: null, fall: [], standUp: [],
-    }, CITY_STAGES);
+    }, CITY_STAGES).events;
   }
 }
 
@@ -445,5 +445,73 @@ describe('bot drivers on the M3-1 motorcycle', () => {
     expect(pushed).toBe(true);
     expect(bike.fallen).toBe(false);
     expect(delivered).toBe(true);
+  });
+
+  /** A delivery point far enough along its road, the edge it is on the right of, and the bot 5 m into that edge. */
+  function towardsPoint(skill: number, seed: number) {
+    const fleet = new BotFleet(plan);
+    const graph = fleet.planner.graph;
+    const points = candidatePoints(plan);
+    const [id, road] = [...points]
+      .map(([id, p]) => [id, fleet.approach(p, graph.laneWidth * graph.roads[0].lanesPerDirection + 1)[0]] as const)
+      .find(([, r]) => r !== undefined && r.s > 40 && r.s < fleet.frames[r.edgeId].length - 25)!;
+    const f = fleet.frames[road.edgeId];
+    const bike = new CityBike({ ...lanePoint(graph, f, 1, 5), heading: Math.atan2(f.dir.y, f.dir.x) });
+    const bot = fleet.addBot(0, 0, { skill, seed });
+    return { fleet, bot, bike, id, point: points.get(id)!, s: road.s, on: { roadId: graph.edges[road.edgeId].roadId, edgeId: road.edgeId } };
+  }
+
+  /** Rides until M1 takes the package; how hard it hit something solid on the way (m/s). */
+  function deliverPast(r: ReturnType<typeof towardsPoint>, obstacles: Obstacle[], maxSeconds: number, from = 0) {
+    let hit = 0;
+    let delivered = false;
+    for (let i = 0; i < maxSeconds * 30 && !delivered; i++) {
+      if (i === Math.round(from * 30)) {
+        r.bike.obstacles = obstacles;
+        r.fleet.update(obstacles);
+      }
+      const events = r.bike.step(r.bot.tick({ pose: r.bike, carrying: true, delivery: r.id }, DT));
+      for (const e of events) if (e.kind === 'collision') hit = Math.max(hit, e.impactSpeed);
+      delivered = Math.hypot(r.bike.x - r.point.x, r.bike.y - r.point.y) <= DELIVERY_RADIUS_M && Math.abs(r.bike.speed) < STOP_SPEED_MPS;
+    }
+    return { hit, delivered, fallen: r.bike.fallen };
+  }
+
+  it('does not ride into road work that the admin drew long, and delivers right in front of it', () => {
+    // [length, middle of it from the point]: over the point (nobody can deliver there), and from 1.5 m behind it on.
+    for (const [length, offset, reachable] of [[12, 0, false], [30, 0, false], [60, 0, false], [4, 0, true], [30, 16.5, true]] as const) {
+      const r = towardsPoint(0.5, 3);
+      const out = deliverPast(r, [{ id: 1, type: 'roadWork', ...r.on, s: r.s + offset, length }], 30);
+      expect(out, `${length} m of road work, middle ${offset} m from the point`).toEqual({ hit: 0, delivered: reachable, fallen: false });
+    }
+  });
+
+  it('rides round a long accident (a row of crashed cars) without touching it', () => {
+    const r = towardsPoint(0.5, 3);
+    // The row ends 8 m before the point.
+    const out = deliverPast(r, [{ id: 1, type: 'accident', ...r.on, lane: 1, s: r.s - 20, length: 24 }], 40);
+    expect(out).toEqual({ hit: 0, delivered: true, fallen: false });
+  });
+
+  it('stops in front of an accident at its delivery point instead of leaning on it', () => {
+    for (const offset of [0, 1]) {
+      // Known from the start, and coming down when the bot is already close.
+      for (const from of [0, 2]) {
+        const r = towardsPoint(0.5, 3);
+        const out = deliverPast(r, [{ id: 1, type: 'accident', ...r.on, lane: 1, s: r.s + offset }], 30, from);
+        expect(out, `accident ${offset} m from the point, after ${from} s`).toEqual({ hit: 0, delivered: true, fallen: false });
+      }
+    }
+  });
+
+  it('a slow, late rider (skill 0) does not weave across the road: it is slow, but it delivers', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const fleet = new BotFleet(plan);
+      const bot = fleet.addBot(0, 0, { skill: 0, seed });
+      // About 500 m at 7 m/s. Weaving from side to side, the bot needed more than two and a half minutes.
+      const r = rideWithM1(fleet, bot, atStore(0), 0, [17], 110);
+      expect(r.fallen, `seed ${seed}`).toBe(false);
+      expect(r.deliveries, `seed ${seed}`).toBe(1);
+    }
   });
 });

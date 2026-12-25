@@ -45,8 +45,56 @@ class FakeOutput : public StripOutput {
 
 static bool same(Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
+// The board the map is for: the cut strips of strip_layout.md, or with -DM6_UNCUT_BOARD the
+// uncut strips measured with tools/led_calibration (led_map_data_uncut.h).
+#ifdef M6_UNCUT_BOARD
+constexpr uint16_t kChainA = 524, kChainB = 526;
+constexpr uint32_t kFullWhiteMa = 62000;  // 1050 LEDs at 60 mA
+#else
+constexpr uint16_t kChainA = 398, kChainB = 390;
+constexpr uint32_t kFullWhiteMa = 47000;  // 788 LEDs at 60 mA
+#endif
+// One step of the 8-bit values on every channel of every LED: 788 × 3 × 20 / 255 ≈ 186 mA.
+constexpr uint32_t kStepMa = kLedCount * 60u / 255u + 1u;
+// A limit just over the idle current (1 mA per LED): 1000 mA for 788 LEDs.
+constexpr uint16_t kNearIdleMa = kLedCount + 212;
+
 // --- LED map ----------------------------------------------------------------------
 
+#ifdef M6_UNCUT_BOARD
+static void testMap() {
+  section("LED map (uncut board): every LED once, roads between the crossings, stores at the corners");
+  CHECK(kLedCount == 1050, "1050 LEDs (12 strips of 86-89)");
+  CHECK(mapdata::kChainLeds[0] == kChainA && mapdata::kChainLeds[1] == kChainB, "chain A 524, chain B 526");
+  CHECK(chainStart(0) == 0 && chainStart(1) == kChainA, "chain B starts after chain A");
+  int roads = 0, stores = 0, other = 0;
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    const auto& l = mapdata::kLeds[i];
+    CHECK(l.index == i - chainStart(l.chain), "LED index follows the chain");
+    CHECK(!(l.segment >= 0 && l.store >= 0), "an LED is on a road, in a store, or neither");
+    if (l.segment >= 0) roads++;
+    else if (l.store >= 0) stores++;
+    else other++;
+  }
+  // 36 crossings with one LED of each strip; the 4 corners are the stores.
+  CHECK(stores == 8 && other >= 64, "4 × 2 store LEDs, 64 more at the other crossings");
+  CHECK(roads + stores + other == kLedCount, "nothing left out");
+  for (uint8_t s = 0; s < 60; s++) {
+    const auto& seg = mapdata::kSegments[s];
+    CHECK(seg.count >= 13 && seg.count <= 20, "13-20 LEDs between two crossings");
+    for (uint8_t k = 0; k < seg.count; k++) CHECK(ledSegment(seg.first + k) == s, "segment table points to its LEDs");
+    CHECK(mapdata::kLeds[seg.first].chain == (s < 30 ? 0 : 1), "road in the right chain");
+    for (uint8_t k = 1; k < seg.count; k++) {
+      const int a = mapdata::kLeds[seg.first + k - 1].t, b = mapdata::kLeds[seg.first + k].t;
+      CHECK(seg.reversed ? b < a : b > a, "t follows the data direction of the road");
+    }
+  }
+  for (uint8_t team = 0; team < 4; team++) {
+    uint16_t leds[4];
+    CHECK(storeLeds(team, leds, 4) == 2, "2 LEDs in each store");
+  }
+}
+#else
 static void testMap() {
   section("LED map: every LED once, every road and store, the chains in order");
   CHECK(kLedCount == 788, "788 LEDs (strip_layout.md: 65 cm board, 12 mm strip)");
@@ -73,6 +121,7 @@ static void testMap() {
     CHECK(storeLeds(team, leds, 4) == 2, "2 LEDs in each store");
   }
 }
+#endif
 
 static void testLookups() {
   section("LED map: place on a road and nearest LED to a board place");
@@ -102,7 +151,11 @@ static void testLookups() {
 
 static void testPatterns() {
   section("Test patterns: pieces one by one with the data end in red, chase, segment, white");
+#ifdef M6_UNCUT_BOARD
+  CHECK(pieceCount() > 64 && pieceCount() < 160, "60 roads, 4 stores and the crossings between them");
+#else
   CHECK(pieceCount() == 64, "60 road pieces and 4 store pieces");
+#endif
   Frame f;
   std::set<uint16_t> lit;
   for (uint8_t i = 0; i < pieceCount(); i++) {
@@ -117,7 +170,7 @@ static void testPatterns() {
     }
     CHECK(on == p.count, "only this piece is on");
     CHECK(same(f[p.first], Rgb{255, 0, 0}), "the first LED (DIN) is red");
-    CHECK(same(f[p.first + p.count - 1], Rgb{0, 255, 0}), "the rest is green");
+    if (p.count > 1) CHECK(same(f[p.first + p.count - 1], Rgb{0, 255, 0}), "the rest is green");
   }
   CHECK(lit.size() == kLedCount, "in one round every LED was on once");
 
@@ -163,15 +216,14 @@ static void testPower() {
   PostProcessor post;
   Frame white, out;
   white.fill(Rgb{255, 255, 255});
-  CHECK(post.estimateMa(white.data(), kLedCount) > 47000, "full white on 788 LEDs is about 47 A");
+  CHECK(post.estimateMa(white.data(), kLedCount) > kFullWhiteMa, "full white on 788 LEDs is about 47 A");
 
-  for (uint16_t limit : {8000, 4000, 2000, 1000}) {
+  for (uint16_t limit : {uint16_t(8000), uint16_t(4000), uint16_t(2000), kNearIdleMa}) {
     post.setConfig(1.0f, limit);
     const PostResult r = post.process(white.data(), out.data(), kLedCount);
     CHECK(r.limited && r.maEst <= limit, "estimate under the limit");
-    // One step of the 8-bit values on every channel of every LED is 788 × 3 × 20 / 255 ≈ 186 mA.
-    CHECK(r.maEst + 186 > limit, "and at most one step less: the limit only takes what it must");
-    CHECK(r.maBefore > 47000, "before the limit about 47 A");
+    CHECK(r.maEst + kStepMa > limit, "and at most one step less: the limit only takes what it must");
+    CHECK(r.maBefore > kFullWhiteMa, "before the limit about 47 A");
   }
 
   // A mixed picture is dimmed by one factor: the ratio of two colours stays.
@@ -202,8 +254,8 @@ static void testPower() {
       const uint8_t g = next();
       noisy[i] = Rgb{top, g, next()};
     }
-    post.setConfig(1.0f, 1000);
-    if (post.process(noisy.data(), out.data(), kLedCount).maEst > 1000) over++;
+    post.setConfig(1.0f, kNearIdleMa);
+    if (post.process(noisy.data(), out.data(), kLedCount).maEst > kNearIdleMa) over++;
   }
   CHECK(over == 0, "never above max_ma, also close to the idle current");
 
@@ -227,7 +279,7 @@ static void testOutputStage() {
   uint32_t t = 0;
   for (int i = 0; i < 60 * 3; i++, t += 16) stage.send(game, t);  // 3 s at about 60 frames per second
   CHECK(fake.frames == 180, "every frame went out");
-  CHECK(fake.chains.size() == 2 && fake.chains[0].size() == 398 && fake.chains[1].size() == 390, "two chains");
+  CHECK(fake.chains.size() == 2 && fake.chains[0].size() == kChainA && fake.chains[1].size() == kChainB, "two chains");
   CHECK(fake.chains[0][0].r == 255 && fake.chains[1][0].b == 255, "each chain starts with its first LED");
   CHECK(stage.fps() >= 60 && stage.fps() <= 64, "about 60 frames per second");
   CHECK(stage.maEst() == kLedCount + 40u, "two LEDs on: idle current (1 mA each) plus 40 mA");

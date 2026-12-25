@@ -6,7 +6,13 @@
 #include <array>
 #include <cstdint>
 
+// The uncut board (6 + 6 strips through whole rows and columns, tools/led_calibration)
+// has its own table: build with -DM6_UNCUT_BOARD (pio run -e uncut).
+#ifdef M6_UNCUT_BOARD
+#include "led_map_data_uncut.h"
+#else
 #include "led_map_data.h"
+#endif
 
 namespace led {
 

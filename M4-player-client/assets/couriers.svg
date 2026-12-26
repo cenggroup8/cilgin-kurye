@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 656 150" width="656" height="150">
+<!-- The courier of the team screen in the four team colours, in the order of the team numbers. -->
+<defs><g id="k" stroke="#17141f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<circle cx="38" cy="128" r="17" fill="#3a3644"/><circle cx="38" cy="128" r="5" fill="#fff4dc" stroke-width="3"/>
+<circle cx="136" cy="128" r="17" fill="#3a3644"/><circle cx="136" cy="128" r="5" fill="#fff4dc" stroke-width="3"/>
+<path d="M119 60 136 126" fill="none" stroke-width="9"/>
+<path d="M18 116c0-22 12-32 30-32h34c8 0 10 6 12 14l2 8h14l3-34 6-16h12l3 34c10 2 18 8 20 18h-22c-8 0-12 6-14 12H62c0-14-10-22-24-22-10 0-16 6-20 18Z" fill="currentColor"/>
+<path d="M124 60l3 30c-6 8-10 14-12 28H96l2-12h14l3-34 4-12Z" fill="#000" fill-opacity=".2" stroke="none"/>
+<path d="M50 84h34" stroke-width="10"/>
+<path d="M12 87h40" stroke-width="9"/><path d="M4 40h44v42H4Z" fill="currentColor"/><path d="M4 40h44v11H4Z" fill="#fff4dc"/><path d="M26 40v18" stroke-width="4"/>
+<path d="M68 80h20l10 26h12" fill="none" stroke-width="19"/><path d="M68 80h20l10 26h12" fill="none" stroke="#3f4a68" stroke-width="9"/>
+<path d="M58 82c-2-24 4-40 20-42 12 0 16 8 16 18l-4 24Z" fill="currentColor"/>
+<path d="M59 66h33" stroke="#fff4dc" stroke-width="5" stroke-linecap="butt"/>
+<path d="M80 52 96 68 118 60" fill="none" stroke-width="16"/><path d="M80 52 96 68 114 61.500" fill="none" stroke="currentColor" stroke-width="7"/>
+<path d="M112 54l14 5" stroke-width="8"/>
+<path d="M132 74l9 1" stroke="#fff4dc" stroke-width="6"/>
+<path d="M66 24C66 10 76 3 88 3s22 9 22 21c0 5-1 8-3 12H76c-7 0-10-5-10-12Z" fill="currentColor"/>
+<path d="M88 17h21c2 6 1 13-2 19H92c-5-5-6-12-4-19Z" fill="#fff4dc"/><path d="M90 18h19c1 4 1 6 0 9H92Z" fill="#17141f" stroke="none"/>
+<path d="M79 5c-4 6-5 12-5 19" fill="none" stroke="#fff4dc" stroke-width="5"/>
+</g></defs>
+<use href="#k" x="2" color="#2f6fe0"/>
+<use href="#k" x="166" color="#23a053"/>
+<use href="#k" x="330" color="#8a4bd4"/>
+<use href="#k" x="494" color="#ffc21a"/>
+</svg>

@@ -17,7 +17,9 @@ export const TEXT = {
     bad_hello: "Katılınamadı. Sayfayı yenileyip tekrar dene.",
   },
   lobby: {
-    title: "Takımını seç",
+    title: "Takımını seç!",
+    pick: "Bir kuryeye dokun, takımına katıl",
+    inTeam: "takımdasın!",
     waiting: "Oyunun başlaması bekleniyor…",
     full: "Dolu",
     allFull: "Bütün takımlar dolu. Yer açılınca takım seçebilirsin.",

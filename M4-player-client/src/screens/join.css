@@ -1,62 +1,18 @@
 /* The join screen: the picture of the game, the name, the code and "Katıl". It is the first thing
    a player sees, so it has the look of the game screen (hud.css): flat colours, thick ink line,
-   leaning shapes, the font Rowdies.
-
-   Behind it is the world of the game: sky, the town and a road that runs by. Nothing there has an
-   ink line; only what the player reads or presses has one, so it stands out. */
+   leaning shapes, the font Rowdies. The town behind it is in town.css. */
 
 .join-screen {
-  --ink: #17141f;
-  --cream: #fff4dc;
-  --gold: #ffc21a;
   --rest: 500px; /* the height of everything but the picture; the picture gets what is left */
   --logo: min(62vw, max(88px, 100dvh - var(--rest)), 20rem);
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 24rem);
   align-content: center;
   justify-content: center;
   gap: 6px;
-  max-width: none;
   padding: calc(64px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
     max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  overflow: hidden;
-  color: var(--cream);
-  font-family: Rowdies, system-ui, sans-serif;
-  font-weight: 700;
 }
-body:has(.join-screen) { background: #8fd0f7; }
-body:has(.join-screen) #phone-status:empty { display: none; } /* its margin would push the page down */
-
-/* From front to back: the kerb and the road, the town, the sky. */
-.join-screen::before {
-  --road: max(64px, 19dvh);
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background:
-    linear-gradient(#e9e2d3 7px, #b9b1a3 7px 11px, #4b4f5c 11px) bottom / 100% var(--road) no-repeat,
-    url("../../assets/join-town.svg") 50% calc(100% - var(--road)) / auto clamp(150px, min(46dvh, 42vw), 340px) repeat-x,
-    linear-gradient(#5fb9f0, #bfe6fb 78%);
-}
-/* The middle line of the road runs to the left: the courier is riding. */
-.join-screen::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  bottom: min(9.5dvh, 28px);
-  left: 0;
-  width: calc(100% + 120px);
-  height: 7px;
-  background: repeating-linear-gradient(90deg, #ffe9a8 0 66px, #0000 66px 120px);
-  animation: join-road 0.9s linear infinite;
-}
-@keyframes join-road { to { transform: translateX(-120px); } }
-.join-screen { z-index: 0; background: #4b4f5c; }
 
 .join-brand {
   display: grid;
@@ -74,41 +30,41 @@ body:has(.join-screen) #phone-status:empty { display: none; } /* its margin woul
   box-shadow: 0 0 0 4px var(--cream), 0 0 0 7px var(--ink), 0 13px 0 var(--ink);
   transform: rotate(-3deg);
 }
-/* The name of the game: a label stuck on the frame of the picture, in the two colours of the logo. */
+/* The name of the game: a badge on the frame of the picture, with the red stroke of the logo. */
 .join-brand strong {
   position: relative;
-  display: flex;
-  margin-top: -3px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 9px;
-  background: var(--cream);
-  box-shadow: 0 3px 0 var(--ink);
-  color: var(--ink);
-  font-size: 1rem;
+  display: block;
+  margin-top: -4px;
+  padding: 7px 18px 15px;
+  border: 3px solid var(--cream);
+  border-radius: 11px;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--ink), 0 7px 0 var(--ink);
+  color: var(--cream);
+  font-size: 1.15rem;
   line-height: 1;
-  white-space: pre;
+  white-space: nowrap;
   transform: skewX(-7deg);
 }
-.join-brand strong span { padding: 6px 9px 7px 11px; }
-.join-brand strong b { padding: 6px 11px 7px 5px; border-left: 3px solid var(--ink); background: var(--gold); font-weight: 700; }
+.join-brand strong::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 4px;
+  left: 14px;
+  height: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 9' preserveAspectRatio='none'%3E%3Cpath d='M0 7C34 1 60 0 78 2L70 5C88 2 104 1 120 1 102 4 80 6 58 9L66 5C44 4 22 5 0 7Z' fill='%23f0403a'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
 
 .join-screen h1 {
   justify-self: start;
   margin: 0 0 4px;
   font-size: clamp(1.7rem, 8vmin, 2.4rem);
-  line-height: 1;
-  text-shadow: 0 3px 0 var(--ink), 2px 0 var(--ink), -2px 0 var(--ink), 0 -2px var(--ink),
-    1.5px 1.5px var(--ink), -1.5px 1.5px var(--ink), 1.5px -1.5px var(--ink), -1.5px -1.5px var(--ink);
-  transform: skewX(-7deg);
   transform-origin: left bottom;
 }
 
 /* Letters straight on the picture of the town get an ink outline, like the drive buttons. */
-.join-screen label, .join-screen .install-tip {
-  text-shadow: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 2px var(--ink), 0 -1.5px var(--ink),
-    1.2px 1.2px var(--ink), -1.2px 1.2px var(--ink), 1.2px -1.2px var(--ink), -1.2px -1.2px var(--ink);
-}
+.join-screen label, .join-screen .install-tip { text-shadow: var(--outline); }
 .join-screen label { margin-top: 4px; font-size: 1rem; line-height: 1.2; }
 .join-screen input {
   box-sizing: border-box;
@@ -148,8 +104,8 @@ body:has(.join-screen) #phone-status:empty { display: none; } /* its margin woul
   padding: 0;
   border: 3px solid var(--ink);
   border-radius: 12px;
-  background: var(--gold);
-  box-shadow: 0 5px 0 var(--ink);
+  background: var(--gold) var(--gloss);
+  box-shadow: var(--bevel), 0 5px 0 var(--ink);
   color: var(--ink);
   font: 700 1.5rem/1 Rowdies, system-ui, sans-serif;
   transform: skewX(-7deg);
@@ -157,7 +113,7 @@ body:has(.join-screen) #phone-status:empty { display: none; } /* its margin woul
   cursor: pointer;
 }
 .join-screen button.primary:active:not(:disabled) {
-  box-shadow: 0 0 0 var(--ink);
+  box-shadow: inset 0 2.5px 0 #ffffffa6, 0 0 22px 3px var(--gold);
   transform: translateY(5px) skewX(-7deg);
   transition: none;
 }
@@ -165,15 +121,6 @@ body:has(.join-screen) #phone-status:empty { display: none; } /* its margin woul
 .join-screen button.primary:disabled { background: #d9c9a0; opacity: 1; }
 
 .join-screen .install-tip { margin-top: 6px; color: var(--cream); font-size: .85rem; line-height: 1.35; }
-
-/* The buttons of the page (full screen) in the same look while this screen is open. */
-body:has(.join-screen) #session-actions button {
-  border: 0;
-  border-radius: 9px;
-  background: #17141f;
-  color: #fff4dc;
-  font-family: Rowdies, system-ui, sans-serif;
-}
 
 /* A phone held sideways: the picture on the left, the form on the right, everything without scrolling. */
 @media (orientation: landscape) {
@@ -223,5 +170,4 @@ body:has(.join-screen) #session-actions button {
 
 @media (prefers-reduced-motion: reduce) {
   .join-screen button.primary { transition: none; }
-  .join-screen::after { animation: none; }
 }

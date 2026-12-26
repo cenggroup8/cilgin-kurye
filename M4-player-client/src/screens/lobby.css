@@ -1,0 +1,208 @@
+/* The team screen: the four couriers wait at the road in front of the town (town.css), each above the
+   button of the team. The chosen one jumps up and gets the cream ring of the own team, as in a game. */
+
+.lobby-screen {
+  --courier: clamp(76px, 38dvh, 190px); /* height of a courier */
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3dvh, 22px);
+  padding: calc(12px + env(safe-area-inset-top)) max(16px, calc(env(safe-area-inset-right) + 6px))
+    max(12px, env(safe-area-inset-bottom)) max(16px, calc(env(safe-area-inset-left) + 6px));
+}
+
+/* The sign that says what to do: two arrows jump towards the couriers until a team is picked. */
+.lobby-screen h1 {
+  position: relative;
+  margin: 0;
+  padding: .16em .55em .24em;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--cream);
+  box-shadow: 0 5px 0 var(--ink);
+  color: var(--ink);
+  font-size: clamp(1.6rem, 9vmin, 3rem);
+  text-shadow: none;
+  white-space: nowrap;
+  animation: team-sign .5s cubic-bezier(.3, 1.6, .5, 1);
+}
+@keyframes team-sign { from { transform: skewX(-7deg) scale(.5); } }
+.lobby-screen[data-picking="true"] h1::before, .lobby-screen[data-picking="true"] h1::after {
+  content: "";
+  position: absolute;
+  top: 4%;
+  width: 1.15em;
+  height: 1.35em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 40'%3E%3Cpath d='M12 4h10v15h8L17 35 4 19h8Z' fill='%23f0403a' stroke='%2317141f' stroke-width='4.500' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: team-arrow .55s ease-in-out infinite alternate;
+}
+.lobby-screen h1::before { right: calc(100% + .3em); }
+.lobby-screen h1::after { left: calc(100% + .3em); }
+@keyframes team-arrow { to { transform: translateY(.32em); } }
+/* The couriers jump one after the other: "take me". */
+.lobby-screen[data-picking="true"] .team-card[data-state="open"] .team-courier { animation: team-call 3.6s ease-in-out infinite; }
+.lobby-screen[data-picking="true"] .team-card[data-team="1"] .team-courier { animation-delay: .35s !important; }
+.lobby-screen[data-picking="true"] .team-card[data-team="2"] .team-courier { animation-delay: .7s !important; }
+.lobby-screen[data-picking="true"] .team-card[data-team="3"] .team-courier { animation-delay: 1.05s !important; }
+@keyframes team-call {
+  0%, 16%, 100% { transform: none; }
+  3% { transform: scale(1.05, .93); }
+  8% { transform: translateY(-9%) rotate(-4deg); }
+  13% { transform: scale(1.04, .95); }
+}
+
+.lobby-screen .team-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 13rem));
+  justify-content: center;
+  gap: clamp(12px, 2.4vw, 30px);
+  width: 100%;
+}
+.team-card {
+  --fill: #2563d9;
+  --on: var(--cream);
+  position: relative;
+  padding-top: calc(var(--courier) - 9px); /* the wheels stand on the button */
+}
+.team-card[data-team="1"] { --fill: #1c8a45; }
+.team-card[data-team="2"] { --fill: #7b3fc4; }
+.team-card[data-team="3"] { --fill: var(--gold); --on: var(--ink); }
+
+/* The text of the button is for a screen reader; .team-face shows it. */
+.lobby-screen .team-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(52px, 17dvh, 74px);
+  min-height: 0;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  position: relative;
+  background: var(--fill) var(--gloss);
+  box-shadow: var(--bevel), 0 5px 0 var(--ink);
+  color: #0000;
+  font-size: 1px;
+  opacity: 1;
+  transform: skewX(-7deg);
+  cursor: pointer;
+}
+.lobby-screen .team-button:disabled { opacity: 1; cursor: default; } /* the own and a full team show it themselves */
+/* A finger can press the courier too. */
+.lobby-screen .team-button::before {
+  content: "";
+  position: absolute;
+  top: calc(9px - var(--courier));
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.lobby-screen .team-button:focus-visible { outline: 4px solid var(--cream); outline-offset: 4px; }
+.team-face { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; color: var(--on); }
+
+.team-courier {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(var(--courier) * 164 / 150);
+  height: var(--courier);
+  margin-left: calc(var(--courier) * -82 / 150);
+  background: url("../../assets/couriers.svg") 0 0 / 400% 100% no-repeat;
+  transform-origin: 50% 100%;
+}
+.team-card[data-team="1"] .team-courier { background-position: 33.333% 0; }
+.team-card[data-team="2"] .team-courier { background-position: 66.667% 0; }
+.team-card[data-team="3"] .team-courier { background-position: 100% 0; }
+
+.team-name, .team-seats {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  height: clamp(52px, 17dvh, 74px);
+}
+.team-name { left: 13%; font-size: clamp(1.15rem, 2.9vw, 1.8rem); line-height: 1; transform: skewX(-7deg); }
+/* One helmet for each place: full when somebody has it. */
+.team-seats { right: 11%; gap: 5px; }
+.team-seat {
+  width: clamp(18px, 2.7vw, 27px);
+  height: clamp(16px, 2.4vw, 24px);
+  background: currentColor;
+  opacity: .4;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cpath d='M2 14C2 6 7 1 14 1s11 5 11 11c0 4-1 6-2 9H8c-4 0-6-3-6-7Zm12-5c-1 4 0 7 2 9h5c1-3 2-6 1-9Z' fill-rule='evenodd'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cpath d='M2 14C2 6 7 1 14 1s11 5 11 11c0 4-1 6-2 9H8c-4 0-6-3-6-7Zm12-5c-1 4 0 7 2 9h5c1-3 2-6 1-9Z' fill-rule='evenodd'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.team-seat[data-seat="taken"] { opacity: 1; animation: team-seat .35s cubic-bezier(.3, 1.6, .5, 1); }
+.team-seat[data-seat="none"] { display: none; }
+@keyframes team-seat { from { transform: translateY(-14px) scale(1.4); } }
+
+.team-tag {
+  position: absolute;
+  bottom: -15px;
+  left: 50%;
+  z-index: 1;
+  padding: 3px 9px 4px;
+  border: 2.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: .85rem;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%) skewX(-7deg);
+}
+.team-tag:empty { display: none; }
+
+/* Pressed: the button goes down and the courier with it. */
+.team-button:active:not(:disabled) { box-shadow: inset 0 2.5px 0 #ffffffa6, 0 0 22px 3px var(--fill); transform: translateY(5px) skewX(-7deg); }
+.team-button:active:not(:disabled) + .team-face { transform: translateY(5px); }
+
+.team-card[data-state="mine"] .team-button {
+  outline: 0;
+  box-shadow: var(--bevel), 0 0 0 3.5px var(--cream), 0 0 0 6.5px var(--ink), 0 8px 0 3px var(--ink);
+}
+.team-card[data-state="mine"] .team-courier { animation: team-jump .7s cubic-bezier(.3, .7, .4, 1), team-engine .28s .7s ease-in-out infinite alternate; }
+@keyframes team-jump {
+  0% { transform: scale(1.06, .9); }
+  40% { transform: translateY(-20%) rotate(-9deg); }
+  75% { transform: scale(1.08, .92); }
+}
+@keyframes team-engine { from { transform: none; } to { transform: translateY(-2px) rotate(-.6deg); } }
+
+.team-card[data-state="full"] { --fill: #6a6675; --on: #d9d5e2; }
+.team-card[data-state="full"] .team-courier { filter: grayscale(1) brightness(.8); }
+
+.lobby-screen .waiting {
+  margin: clamp(4px, 2dvh, 14px) 0 0;
+  padding: 7px 16px 8px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 1rem;
+  line-height: 1.2;
+  transform: skewX(-7deg);
+}
+
+@media (orientation: portrait) {
+  .lobby-screen { --courier: clamp(80px, min(19dvh, 34vw), 210px); gap: clamp(14px, 3dvh, 28px); padding-top: calc(66px + env(safe-area-inset-top)); }
+  .lobby-screen .team-list { grid-template-columns: repeat(2, minmax(0, 15rem)); gap: clamp(20px, 3.5dvh, 34px) clamp(14px, 4vw, 30px); }
+  .lobby-screen .team-button, .team-name, .team-seats { height: clamp(50px, 9dvh, 72px); }
+  .team-name { font-size: clamp(1.2rem, 5.4vw, 1.9rem); }
+  .team-seat { width: clamp(19px, 5.6vw, 28px); height: clamp(16px, 4.8vw, 24px); }
+}
+
+/* Small phones sideways: the sign goes to the left, away from the buttons of the page. */
+@media (orientation: landscape) and (max-width: 720px) {
+  .lobby-screen h1 { align-self: flex-start; margin-left: 2.6rem; font-size: min(9vmin, 1.7rem); }
+  .lobby-screen .waiting { margin-top: 12px; padding: 5px 14px 6px; font-size: .9rem; }
+}
+@media (orientation: landscape) and (max-height: 300px) { .lobby-screen { --courier: 34dvh; gap: 6px; padding-top: 8px; } }
+/* The smallest phones upright. */
+@media (orientation: portrait) and (max-width: 340px) {
+  .lobby-screen { --courier: 76px; gap: 12px; padding-top: calc(60px + env(safe-area-inset-top)); }
+  .lobby-screen h1 { font-size: 1.35rem; }
+  .lobby-screen .waiting { margin-top: 4px; font-size: .85rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-courier, .team-seat, .lobby-screen h1, .lobby-screen h1::before, .lobby-screen h1::after { animation: none !important; }
+}

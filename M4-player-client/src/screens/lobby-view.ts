@@ -1,12 +1,16 @@
 // The lobby screen: four team buttons and a waiting text.
 //
+// Every team is a card: the courier in the team colour, and below it the button. The button has
+// the whole text for a screen reader ("Mavi · 1/2"); what is seen on it (name, one helmet for each
+// place, "Dolu") lies above it, takes no touches and is hidden from the screen reader.
+//
 // The view only shows `teamSlots` and tells `onPickTeam` which team was
 // pressed. Whether the pick worked is known only when M2 answers, so the
 // button of the chosen team changes with the next `update`, not at the press.
 
-import { el } from "./dom.ts";
+import { el, setAttribute, setText } from "./dom.ts";
 import { teamSlots, type TeamSlot } from "./lobby-model.ts";
-import type { TeamCounts, TeamId } from "./placeholder-types.ts";
+import { MAX_PLAYERS_PER_TEAM, type TeamCounts, type TeamId } from "./placeholder-types.ts";
 import { TEXT } from "./texts.ts";
 
 export interface LobbyViewOptions {
@@ -21,19 +25,30 @@ export interface LobbyView {
 
 export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): LobbyView {
   const doc = root.ownerDocument;
-  const screen = el(doc, "section", { class: "screen lobby-screen" });
+  const screen = el(doc, "section", { class: "screen lobby-screen", "data-picking": "true" });
   const title = el(doc, "h1", {}, TEXT.lobby.title);
   const list = el(doc, "div", { class: "team-list" });
-  const waiting = el(doc, "p", { class: "waiting" }, TEXT.lobby.waiting);
+  const waiting = el(doc, "p", { class: "waiting" }, TEXT.lobby.pick);
 
   let slots: TeamSlot[] = teamSlots([], null);
+  const faces: Array<{ card: HTMLElement; seats: HTMLElement[]; tag: HTMLElement }> = [];
+  let places = MAX_PLAYERS_PER_TEAM;
   const buttons = slots.map((slot) => {
     const button = el(doc, "button", { type: "button", class: "team-button" }) as HTMLButtonElement;
     button.addEventListener("click", () => {
       const current = slots[slot.team];
       if (current && current.selectable) options.onPickTeam(current.team);
     });
-    list.append(button);
+    const card = el(doc, "div", { class: "team-card", "data-team": String(slot.team) });
+    const face = el(doc, "div", { class: "team-face", "aria-hidden": "true" });
+    const seats = [0, 1].map(() => el(doc, "i", { class: "team-seat" }));
+    const row = el(doc, "span", { class: "team-seats" });
+    row.append(...seats);
+    const tag = el(doc, "span", { class: "team-tag" });
+    face.append(el(doc, "span", { class: "team-courier" }), el(doc, "span", { class: "team-name" }, slot.name), row, tag);
+    card.append(button, face);
+    list.append(card);
+    faces.push({ card, seats, tag });
     return button;
   });
 
@@ -64,6 +79,10 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
         button.setAttribute("style", style);
         last.style = style;
       }
+      const { card, seats, tag } = faces[index]!;
+      setAttribute(card, "data-state", slot.mine ? "mine" : slot.full ? "full" : "open");
+      seats.forEach((seat, n) => setAttribute(seat, "data-seat", n >= places ? "none" : n < slot.count ? "taken" : "free"));
+      setText(tag, slot.mine ? TEXT.lobby.yours : slot.full ? TEXT.lobby.full : "");
     });
   }
 
@@ -72,11 +91,16 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
   render();
 
   return {
-    update(counts, myTeam, places) {
+    update(counts, myTeam, newPlaces) {
+      places = newPlaces ?? MAX_PLAYERS_PER_TEAM;
       slots = teamSlots(counts, myTeam, places);
       render();
-      const text = myTeam === null && slots.every((slot) => slot.full) ? TEXT.lobby.allFull : TEXT.lobby.waiting;
-      if (waiting.textContent !== text) waiting.textContent = text;
+      // The title says what to do; after the pick it says what the player got.
+      const mine = slots.find((slot) => slot.mine);
+      const allFull = !mine && slots.every((slot) => slot.full);
+      setAttribute(screen, "data-picking", mine || allFull ? "false" : "true");
+      setText(title, mine ? `${mine.name} ${TEXT.lobby.inTeam}` : TEXT.lobby.title);
+      setText(waiting, mine ? TEXT.lobby.waiting : allFull ? TEXT.lobby.allFull : TEXT.lobby.pick);
     },
     destroy() {
       screen.remove();

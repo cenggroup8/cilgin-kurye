@@ -78,8 +78,8 @@
   overflow: hidden;
   border: 2.5px solid var(--ink);
   border-radius: 8px;
-  background: var(--fill);
-  box-shadow: 0 3px 0 var(--ink);
+  background: var(--fill) var(--gloss);
+  box-shadow: var(--bevel), 0 3px 0 var(--ink);
   transform: skewX(-7deg);
 }
 
@@ -94,7 +94,7 @@
   line-height: 1;
 }
 .hud-score-rank[data-hidden="true"] { display: none; } /* no places before the first point */
-.hud-score[data-leader="true"] .hud-score-rank { background: var(--gold); color: var(--ink); box-shadow: 2.5px 0 0 var(--ink); }
+.hud-score[data-leader="true"] .hud-score-rank { background: var(--gold) var(--gloss); color: var(--ink); box-shadow: 2.5px 0 0 var(--ink); }
 
 .hud-score-name {
   grid-column: 2;
@@ -135,7 +135,7 @@
 /* The own team: bigger, with a cream ring, and it says so. */
 .hud-score[data-mine="true"] { --size: 1.13; }
 .hud-score[data-mine="true"] .hud-score-body {
-  box-shadow: 0 0 0 2.5px var(--cream), 0 0 0 4.5px var(--ink), 0 5.5px 0 1px var(--ink);
+  box-shadow: var(--bevel), 0 0 0 2.5px var(--cream), 0 0 0 4.5px var(--ink), 0 5.5px 0 1px var(--ink);
 }
 .hud-score-you {
   position: absolute;
@@ -335,8 +335,8 @@
   padding: 0 2px 1px;
   border: 2.5px solid var(--ink);
   border-radius: 9px;
-  background: var(--mine);
-  box-shadow: 0 4px 0 var(--ink);
+  background: var(--mine) var(--gloss);
+  box-shadow: var(--bevel), 0 4px 0 var(--ink);
   color: var(--on-mine);
   font-size: 13.5px;
   line-height: 1.1;
@@ -354,7 +354,7 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath fill-rule='evenodd' d='M7 0a7 7 0 0 0-7 7c0 4.5 7 11 7 11s7-6.5 7-11a7 7 0 0 0-7-7Zm0 4.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath fill-rule='evenodd' d='M7 0a7 7 0 0 0-7 7c0 4.5 7 11 7 11s7-6.5 7-11a7 7 0 0 0-7-7Zm0 4.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.hud-find-me:active:not(:disabled) { box-shadow: 0 0 0 var(--ink); transform: translateY(4px) skewX(-7deg); }
+.hud-find-me:active:not(:disabled) { box-shadow: inset 0 2.5px 0 #ffffffa6, 0 0 0 var(--ink), 0 0 18px 2px var(--mine); transform: translateY(4px) skewX(-7deg); }
 .hud-find-me:disabled { background: #4a4557; color: #d5d0e0; }
 .hud-find-me:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 

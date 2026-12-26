@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "../../../src/screens/hud/hud-model.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedShown, standings, wheelDigits } from "../../../src/screens/hud/hud-model.ts";
 
 test("formatTime shows minutes and two digits of seconds", () => {
   for (const [seconds, text] of [
@@ -73,15 +73,15 @@ test("penaltyText rounds the seconds up", () => {
   assert.equal(penaltyText(1), "Düştün. 1 sn bekle");
 });
 
-test("speed meter: m/s to km/h, rounded; nothing made up for a missing or wrong value", () => {
-  assert.equal(speedKmh(10), 36);
-  assert.equal(speedKmh(15), 54);
-  assert.equal(speedKmh(60), 216);
-  assert.equal(speedKmh(0.1), 0);
-  assert.equal(speedKmh(undefined), 0);
-  assert.equal(speedKmh(-3), 0);
-  assert.equal(speedKmh(Number.NaN), 0);
-  assert.equal(speedKmh(Number.POSITIVE_INFINITY), 0);
+test("speed meter: whole m/s; nothing made up for a missing or wrong value", () => {
+  assert.equal(speedShown(10.4), 10);
+  assert.equal(speedShown(34.6), 35);
+  assert.equal(speedShown(60), 60);
+  assert.equal(speedShown(0.1), 0);
+  assert.equal(speedShown(undefined), 0);
+  assert.equal(speedShown(-3), 0);
+  assert.equal(speedShown(Number.NaN), 0);
+  assert.equal(speedShown(Number.POSITIVE_INFINITY), 0);
 });
 
 test("the clock is calm, then the last minute, then the last 15 seconds", () => {

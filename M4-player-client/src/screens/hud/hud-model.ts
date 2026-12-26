@@ -13,10 +13,10 @@ export function formatTime(seconds: number): string {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-/** The speed meter shows km/h; the game speed is in m/s. A missing, negative or endless value is 0. */
-export function speedKmh(metersPerSecond: number | undefined): number {
+/** The speed meter shows whole m/s, the unit of the top speed on the admin panel. A missing, negative or endless value is 0. */
+export function speedShown(metersPerSecond: number | undefined): number {
   if (typeof metersPerSecond !== "number" || !Number.isFinite(metersPerSecond) || metersPerSecond <= 0) return 0;
-  return Math.round(metersPerSecond * 3.6);
+  return Math.round(metersPerSecond);
 }
 
 export interface HudScoreRow {

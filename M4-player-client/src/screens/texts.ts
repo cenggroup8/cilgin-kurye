@@ -46,7 +46,7 @@ export const TEXT = {
   hud: {
     timeLabel: "Süre",
     speedLabel: "Hız",
-    speedUnit: "km/sa",
+    speedUnit: "m/s",
     penalty: (seconds: number) => `Düştün. ${seconds} sn bekle`,
     scoreToast: (points: number) => `+${points}`,
     connectionLost: "Bağlantı koptu. Yeniden deneniyor…",

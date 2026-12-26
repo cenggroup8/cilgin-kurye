@@ -15,7 +15,7 @@ import { el, setAttribute, setText } from "../dom.ts";
 import type { ConnectionState, HudFrame } from "../placeholder-types.ts";
 import { TEXT } from "../texts.ts";
 import { createCounter } from "./counter-view.ts";
-import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings } from "./hud-model.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedShown, standings } from "./hud-model.ts";
 
 export interface HudViewState {
   frame: HudFrame;
@@ -42,9 +42,9 @@ const EMPTY_FRAME: HudFrame = {
   findMeCooldownTicks: 0,
 };
 
-/** The faces of the speed meter, and the speed (km/h) at which all of them are lit. */
+/** The faces of the speed meter, and the speed (m/s) at which all of them are lit. */
 const SPEED_STEPS = 7;
-const SPEED_FULL_KMH = 100;
+const SPEED_FULL = 35;
 
 function setHidden(node: HTMLElement, hidden: boolean): void {
   setAttribute(node, "data-hidden", hidden ? "true" : "false");
@@ -101,7 +101,7 @@ export function createHudView(root: HTMLElement): HudView {
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
   const connection = el(doc, "div", { class: "hud-connection", role: "alert" }, TEXT.hud.connectionLost);
 
-  // The speed meter at the bottom: a half dial of flat faces that light up, and the number in km/h.
+  // The speed meter at the bottom: a half dial of flat faces that light up, and the number in m/s.
   const speed = el(doc, "div", { class: "hud-speed", role: "img", "data-hidden": "true" });
   const speedValue = el(doc, "span", { class: "hud-speed-value" }, "0");
   const speedUnit = el(doc, "span", { class: "hud-speed-unit" }, TEXT.hud.speedUnit);
@@ -126,13 +126,13 @@ export function createHudView(root: HTMLElement): HudView {
     setText(loadText, frame.hasPackage ? TEXT.hud.packageYes : TEXT.hud.packageNo);
     setHidden(speed, state.speed === undefined);
     if (state.speed !== undefined) {
-      const kmh = speedKmh(state.speed);
-      setText(speedValue, String(kmh));
+      const shown = speedShown(state.speed);
+      setText(speedValue, String(shown));
       // Written only when the number changes, so the page is not laid out again 60 times a second.
-      const label = `${TEXT.hud.speedLabel} ${kmh} ${TEXT.hud.speedUnit}`;
+      const label = `${TEXT.hud.speedLabel} ${shown} ${TEXT.hud.speedUnit}`;
       if (speed.getAttribute("aria-label") !== label) {
         speed.setAttribute("aria-label", label);
-const lit = Math.min(SPEED_STEPS, Math.ceil((kmh / SPEED_FULL_KMH) * SPEED_STEPS));
+        const lit = Math.min(SPEED_STEPS, Math.ceil((shown / SPEED_FULL) * SPEED_STEPS));
         steps.forEach((step, place) => setAttribute(step, "data-on", place < lit ? "true" : "false"));
       }
     }

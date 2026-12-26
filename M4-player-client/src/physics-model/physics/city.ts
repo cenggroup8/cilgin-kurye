@@ -19,6 +19,7 @@ import type { NpcCarPose } from '../traffic/npc/types.ts';
 export interface WorldPlan extends RoadPlan {
   world: { size_m: number };
   buildings: readonly { footprint: readonly (readonly number[])[] }[];
+  stores: readonly { team: number; node: number; depot?: { footprint: readonly (readonly number[])[] } }[];
 }
 
 /** All five stages: riding, sliding, walls and obstacles, cars and bikes, falls. */
@@ -45,10 +46,12 @@ export interface SeenCar {
   offroad?: boolean;
 }
 
-/** Puts the buildings, the outer wall, the road graph and the ground of the plan into a world. */
+/** Puts the buildings, the depots, the outer wall, the road graph and the ground of the plan into a world. */
 export function setupCityWorld(world: PhysicsWorld, plan: WorldPlan): PhysicsWorld {
   const size = plan.world.size_m;
-  world.buildings = plan.buildings.map((b) => b.footprint.map(([x, z]) => fromContractPoint(x, z)));
+  const polygon = (footprint: readonly (readonly number[])[]) => footprint.map(([x, z]) => fromContractPoint(x, z));
+  world.buildings = plan.buildings.map((b) => polygon(b.footprint));
+  world.depots = plan.stores.flatMap((s) => (s.depot ? [{ team: s.team, polygon: polygon(s.depot.footprint) }] : []));
   world.bounds = { minX: 0, maxX: size, minY: -size, maxY: 0 };
   world.graph = graphFromCityPlan(plan);
   world.surfaceAt = colliderSurface(world);

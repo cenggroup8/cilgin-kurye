@@ -89,7 +89,9 @@ exactly this height (1 m = 1.12 mm on the board).
 Each entry of `stores` has a `depot`: the team's warehouse in the store corner, printed in white
 PETG for the board so that the store LEDs light it in the team colour (`tools/print/gen-city.py`).
 `{ footprint, height_m, roof, solid: false }`, footprint in metres as for buildings. It is only a
-picture for the board and the 3D city: it is not solid, so the pickup circle stays drivable.
+picture for the board and the 3D city: it is not solid, so the pickup circle stays drivable. That
+holds for the riders of its own team. For the other teams M3 treats the footprint as a building
+(they hit it and fall), so nobody can cut the corner through the depot of another team.
 
 ## Teams
 

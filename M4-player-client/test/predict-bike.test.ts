@@ -26,6 +26,22 @@ test('the phone predicts the same pose as the demo server', () => {
   assert.ok(Math.abs(a.heading - b.heading) < 1e-6);
 });
 
+test('the phone stops at the depot of another team and rides into the own one, without waiting for the server', () => {
+  const atDepot = { ...start, x: 2, z: 18, speed: 15 }; // on the road west of the blue depot, looking into it
+  const ride = (team: number) => {
+    const phone = new BikePredictor(cityPlan);
+    phone.reset(3, atDepot, 0);
+    phone.setTeam(team);
+    for (let seq = 1; seq <= 30; seq++) {
+      phone.track(gas(seq));
+      phone.advance(TICK_S);
+    }
+    return phone.pose()!;
+  };
+  assert.ok(ride(0).x > 15 && !ride(0).fallen);
+  assert.ok(ride(1).x < 10 && ride(1).fallen);
+});
+
 test('the presentation server and phone drive through a building with the same pose', () => {
   const insideBuildingPath = { ...start, x: 50, heading: 180 };
   const server = new DemoPhysics(true);

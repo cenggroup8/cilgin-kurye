@@ -27,6 +27,13 @@ export interface WorldBounds {
   maxY: number;
 }
 
+/** The depot of a team: its own riders pass, for all others it is as solid as a building. */
+export interface Depot {
+  team: number;
+  /** Footprint in M3 coordinates. */
+  polygon: Polygon;
+}
+
 /** Everything the physics part keeps between two ticks. */
 export interface PhysicsWorld {
   params: PhysicsParams;
@@ -36,6 +43,10 @@ export interface PhysicsWorld {
   bikes: Map<number, BikeState>;
   /** Building footprints in M3 coordinates (from the city plan). Empty until the plan is loaded. */
   buildings: Polygon[];
+  /** The depots in the city corners (from the city plan). */
+  depots: Depot[];
+  /** Team of each player. A motorcycle without a team passes every depot. */
+  teams: Map<number, number>;
   /** The city rectangle. The outer wall stands OUTER_WALL_MARGIN_M outside it. Null: no outer wall. */
   bounds: WorldBounds | null;
   /**
@@ -61,6 +72,8 @@ export function createWorld(
     surfaceAt: normalRoad,
     bikes: new Map(),
     buildings: [],
+    depots: [],
+    teams: new Map(),
     bounds: null,
     stoppedS: new Map(),
     graph: null,
@@ -72,6 +85,7 @@ export function addBike(
   world: PhysicsWorld,
   id: number,
   pose: { x: number; y: number; heading: number },
+  team?: number,
 ): BikeState {
   const bike: BikeState = {
     id,
@@ -86,11 +100,14 @@ export function addBike(
     lastSeq: -1,
   };
   world.bikes.set(id, bike);
+  if (team === undefined) world.teams.delete(id);
+  else world.teams.set(id, team);
   world.stoppedS.set(id, 0);
   return bike;
 }
 
 export function removeBike(world: PhysicsWorld, id: number): void {
   world.bikes.delete(id);
+  world.teams.delete(id);
   world.stoppedS.delete(id);
 }

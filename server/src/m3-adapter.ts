@@ -268,8 +268,9 @@ export class M3Adapter implements M3Proxy {
         const heading = north ? Math.PI / 2 : -Math.PI / 2;
         // Second player of a team 5 m behind the first, still inside the free corner of the block.
         const p = fromContractPoint(store.x, store.z + (nth > 0 ? (north ? 5 : -5) : 0));
-        addBike(this.physicsWorld, r.playerNo, { x: p.x, y: p.y, heading });
+        addBike(this.physicsWorld, r.playerNo, { x: p.x, y: p.y, heading }, r.team);
       }
+      this.physicsWorld.teams.set(r.playerNo, r.team); // the depot of this team is open for it
       const driving = this.fleet.bots.has(r.playerNo);
       if (r.botControlled && !driving) {
         this.seqBeforeBot.set(r.playerNo, world.controls[r.playerNo]!.seq);

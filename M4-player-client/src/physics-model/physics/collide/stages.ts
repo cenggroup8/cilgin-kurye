@@ -20,7 +20,7 @@ import { circleVsOBB, circleVsPolygon, type Circle, type Contact } from './shape
 
 export interface Candidate {
   with: HitKind;
-  /** Index of the building or id of the obstacle, or null for the outer wall (the event has `other: null`, see types.ts). */
+  /** Index of the building or id of the obstacle, or null for the outer wall and a depot (the event has `other: null`, see types.ts). */
   index: number | null;
   /** Finds the contact for a circle at its current place. */
   test: (c: Circle) => Contact | null;
@@ -64,6 +64,17 @@ export function candidatesOf(world: PhysicsWorld, obstacles: readonly Obstacle[]
     test: (c: Circle) => circleVsOBB(c, shape.box),
   }));
   return list.concat(outerWallSides(world), solid);
+}
+
+/** The depots that are closed for a player: those of the other teams. */
+export function closedDepots(world: PhysicsWorld, player: number): Candidate[] {
+  const team = world.teams.get(player);
+  if (team === undefined) return [];
+  return world.depots.filter((d) => d.team !== team).map((d) => ({
+    with: 'building' as const,
+    index: null,
+    test: (c: Circle) => circleVsPolygon(c, d.polygon),
+  }));
 }
 
 /** One collision event per player, kind of hit and other thing (`other`) in a tick: keep the largest impact. */
@@ -134,13 +145,12 @@ export function solveBike(ctx: SubstepContext, bike: BikeState, candidates: Cand
   return resolved;
 }
 
-/** Buildings, the outer wall and the solid obstacles. */
+/** Buildings, the depots of the other teams, the outer wall and the solid obstacles. */
 export function wallsAndObstacles(ctx: SubstepContext): void {
   const candidates = candidatesOf(ctx.world, ctx.input.obstacles);
-  if (candidates.length === 0) return;
   const bikes = [...ctx.world.bikes.values()].sort((a, b) => a.id - b.id);
   for (const bike of bikes) {
     if (bike.fallen) continue;
-    solveBike(ctx, bike, candidates);
+    solveBike(ctx, bike, candidates.concat(closedDepots(ctx.world, bike.id)));
   }
 }

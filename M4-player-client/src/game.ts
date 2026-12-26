@@ -224,6 +224,7 @@ export function mountGame(
         const lastSeq = client.toLocalSeq(next.lastControl);
         if (!ready || selfId !== self.id) predictor.reset(self.id, self, lastSeq);
         else predictor.onServerState(self, lastSeq);
+        predictor.setTeam(self.team);
         if (next.physics) predictor.setPhysics(next.physics.params, next.physics.speedFactor);
         predictor.setScene({ obstacles: next.obstacles, cars: next.cars, quake: next.quake && { centerX: next.quake.x, centerZ: next.quake.z, radius: next.quake.radius, magnitude: next.quake.magnitude } });
         selfId = self.id;

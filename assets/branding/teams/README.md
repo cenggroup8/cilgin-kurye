@@ -28,4 +28,5 @@ Aynı renkler `colors.json` dosyasında da var. Oyun bu dosyayı okumaz. Bir ren
   `assets/couriers.svg`, `assets/winners.svg`
 - Admin paneli: `M5-admin-panel/src/admin.css`, `src/map/city.ts`, `src/ui/format.ts`
 - LED tahta: `server/src/board.ts`, `M6-led-board` içindeki iki `board_renderer.cpp`. LED koyu petrolü gösteremez,
-  orada Alelade mavidir (mağaza 0, 80, 255). Öteki takımlar logo renginin parlak hali.
+  orada Alelade mavidir (mağaza 0, 80, 255). Götür pembeye yakın mordur (mağaza 255, 45, 234), tahtaya bakılarak seçildi.
+  Öteki takımlar logo renginin parlak hali.

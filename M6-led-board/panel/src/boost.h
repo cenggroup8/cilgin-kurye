@@ -6,6 +6,7 @@
 // sırayla paylaşılır: önce oyuncular, noktalar ve "beni bul", sonra yol ve engeller, kalan deprem
 // halkasına. Deprem sürdükçe halkanın payı ayrılmıştır; halka büyürken engeller oynamaz.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -16,6 +17,15 @@ namespace boost {
 
 constexpr float RING_SHARE = 0.6f;  // deprem sürerken akımın halkaya ayrılan bölümü
 constexpr float MARGIN_MA = 60;     // yuvarlama payı: show() sınıra gelip bütün tahtayı kısmasın
+
+/**
+ * Sönük bir LED'in yuvarlamada sönen kanalı en az 1 yanar mı: 20'den büyükse ya da rengin güçlü bir
+ * kanalıysa. Yoksa sönük sarının yeşili sönüyor, LED kırmızı görünüyordu.
+ */
+inline bool keepsOn(const uint8_t in[3], int k) {
+  const uint8_t top = std::max({in[0], in[1], in[2]});
+  return in[k] >= 20 || (top >= 20 && in[k] * 2 >= top);
+}
 
 /** `level`: engellerin kareden kareye taşınan parlaklığı; yeni engel çıkınca yumuşak değişir. 1 ile başlar. */
 inline void finish(const led::BoardRenderer& r, const led::Frame& frame, float bright, uint32_t maxMa, float& level, uint8_t* rgb) {
@@ -29,7 +39,7 @@ inline void finish(const led::BoardRenderer& r, const led::Frame& frame, float b
       const float v = led::gamma8(in[k]) * (u == Use::Find || u == Use::Ring ? 1.0f : bright);
       if (u == Use::Ring) ring += v;
       else if (u != Use::Scene) first += v;
-      else if (v < 2.0f) dim += in[k] >= 20 ? 1 : 0;
+      else if (v < 2.0f) dim += keepsOn(in, k) ? 1 : 0;
       else scene += v;
     }
   }
@@ -48,7 +58,7 @@ inline void finish(const led::BoardRenderer& r, const led::Frame& frame, float b
     const float m = u == Use::Find ? 1.0f : u == Use::Ring ? kRing : u == Use::Player ? bright : bright * kScene;
     for (int k = 0; k < 3; k++) {
       uint8_t out = uint8_t(led::gamma8(in[k]) * m);
-      if (out == 0 && in[k] >= 20) out = 1;
+      if (out == 0 && keepsOn(in, k)) out = 1;
       rgb[i * 3 + k] = out;
     }
   }

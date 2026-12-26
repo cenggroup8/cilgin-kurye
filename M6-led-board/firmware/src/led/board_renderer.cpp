@@ -36,11 +36,11 @@ constexpr Rgb kQuake{255, 140, 40};
 const Rgb kDefaultTones[8] = {
     {0, 170, 255},  {0, 0, 255},     // team 0 blue: sky blue, deep blue
     {120, 255, 0},  {0, 255, 60},    // team 1 green: lime, green
-    {190, 0, 255},  {100, 30, 255},  // team 2 purple: purple, blue violet
+    {255, 0, 170},  {200, 0, 255},   // team 2 purple: pink, violet
     {255, 210, 0},  {255, 90, 0},    // team 3 yellow: yellow, orange
 };
 
-const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos, blue for Alelade (no dark teal on an LED)
+const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {255, 45, 234}, {255, 180, 0}};  // the hues of the logos as an LED shows them: blue for Alelade (no dark teal), pink purple for team 2
 
 Rgb scale(Rgb c, float k) {
   if (k < 0) k = 0;

@@ -50,11 +50,11 @@ constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3
 const Rgb kDefaultTones[8] = {
     {0, 170, 255},  {0, 0, 255},     // team 0 blue: sky blue, deep blue
     {120, 255, 0},  {0, 255, 60},    // team 1 green: lime, green
-    {190, 0, 255},  {100, 30, 255},  // team 2 purple: purple, blue violet
+    {255, 0, 170},  {200, 0, 255},   // team 2 purple: pink, violet
     {255, 210, 0},  {255, 90, 0},    // team 3 yellow: yellow, orange
 };
 
-const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos, blue for Alelade (no dark teal on an LED)
+const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {255, 45, 234}, {255, 180, 0}};  // the hues of the logos as an LED shows them: blue for Alelade (no dark teal), pink purple for team 2
 
 Rgb scale(Rgb c, float k) {
   if (k < 0) k = 0;
@@ -380,6 +380,7 @@ void BoardRenderer::drawCountdown(Frame& f, uint32_t now) {
 
 void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
   // A chase along every road in the winner colour; a draw takes turns between the winners.
+  // Everything else is dark: an LED this dim cannot show a mixed colour, a faint yellow or purple is red.
   uint8_t mask = winners_ & 0x0F;
   if (mask == 0) mask = 0x0F;
   uint8_t teams[4];
@@ -393,14 +394,12 @@ void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
     const auto& l = mapdata::kLeds[i];
     const uint8_t t = station_[i] & 3;
     if (station_[i] >= 0) {
-      f[i] = scale(kTeamColours[t], mask & (1u << t) ? 0.5f + 0.5f * wave(now, 800) : 0.08f);
+      if (mask & (1u << t)) f[i] = scale(kTeamColours[t], 0.5f + 0.5f * wave(now, 800));
     } else if (l.segment >= 0) {
       const mapdata::SegmentRow& row = mapdata::kSegments[l.segment];
       const uint16_t k = static_cast<uint16_t>(i - row.first);
       const uint16_t along = row.reversed ? row.count - 1 - k : k;
-      f[i] = ((along + now / 220) % 6 < 2) ? c : scale(c, 0.1f);
-    } else if (atCrossing(i)) {
-      f[i] = scale(c, 0.3f);
+      if ((along + now / 220) % 6 < 2) f[i] = c;
     }
   }
 }

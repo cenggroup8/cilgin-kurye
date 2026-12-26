@@ -35,7 +35,7 @@ export const BOARD_PORT = 47100;
 export const BOARD_TONES: readonly (readonly [number, number, number])[] = [
   [80, 160, 255], [0, 60, 220],
   [120, 255, 0], [0, 255, 60],
-  [190, 0, 255], [100, 30, 255],
+  [255, 0, 170], [200, 0, 255],
   [255, 210, 0], [255, 90, 0],
 ];
 

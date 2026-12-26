@@ -8,9 +8,11 @@ import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/con
 import { logoCorner } from "../../src/scene/team-logos.ts";
 import { buildDepotGates, GATE_TOP, gateColor } from "../../src/scene/depot-gates.ts";
 import { buildTeamSigns } from "../../src/scene/team-signs.ts";
-import { buildCity, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
+import { buildCity, LAWN_TOP, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
+import { buildKitchen } from "../../src/scene/depot-kitchen.ts";
 import { buildFence, FENCE_M, FENCE_TOP_M, MEADOW_M, meadowHeight, outside } from "../../src/scene/meadow.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
+import { Town } from "../../src/scene/town.ts";
 import type { CityPlan, ScenePlayer } from "../../src/scene/types.ts";
 import planJson from "../../assets/city_plan.json" with { type: "json" };
 
@@ -149,6 +151,30 @@ test("one store per team at its pickup point", () => {
     assert.equal(city.stores[i].position.x, s.pickup.x);
     assert.equal(city.stores[i].position.z, s.pickup.z);
   });
+});
+
+test("every depot has a kitchen full of food: inside its walls, under the roof and away from the pick-up circle", () => {
+  for (const store of plan.stores) {
+    const town = new Town(plan.world.size_m);
+    buildKitchen(town, store, plan.world.size_m);
+    const xs = store.depot!.footprint.map((p) => p[0]!);
+    const zs = store.depot!.footprint.map((p) => p[1]!);
+    assert.ok(town.triangles > 800 && town.triangles < 1300, `${town.triangles} triangles`);
+    for (const food of ["bag", "pizzaStack", "burger", "pizza", "durum", "fridge", "fire", "table", "thermal"] as const) assert.ok(town.batches.get(food)!.triangles > 0, food);
+    for (const { pos } of town.batches.values()) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+        assert.ok(x >= Math.min(...xs) - 0.01 && x <= Math.max(...xs) + 0.01 && z >= Math.min(...zs) - 0.01 && z <= Math.max(...zs) + 0.01, `${x}, ${z}`);
+        assert.ok(y >= LAWN_TOP && y < 8.2, `${y}`);
+        // The beams and the lamps hang over the riders.
+        if (y > 7) continue;
+        // Only the bags at the foot of the sign are at the edge of the circle, like the sign itself.
+        const atSign = Math.min(Math.abs(x - store.pickup.x), Math.abs(z - store.pickup.z)) > 6;
+        const free = store.pickup.radius_m + (atSign ? -1 : 1);
+        assert.ok(Math.hypot(x - store.pickup.x, z - store.pickup.z) > free, `${x}, ${z}`);
+      }
+    }
+  }
 });
 
 test("a curtain in the colour of the team closes the two open sides of its depot, up to the middle of the posts", () => {

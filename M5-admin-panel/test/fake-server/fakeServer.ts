@@ -386,12 +386,14 @@ export function attachFakeServer(server: Server, options: FakeServerOptions = {}
         break;
       case 'obstacle_add': {
         const type = OBSTACLE_TYPES.find((t) => t === a.type);
-        if (!type || !int(a.segment, 0, Number.MAX_SAFE_INTEGER) || !int(a.lane, 0, MAX_LANE) || !num(a.pos, 0, 1)) {
+        if (!type || !int(a.segment, 0, Number.MAX_SAFE_INTEGER) || !int(a.lane, 0, MAX_LANE) || !num(a.pos, 0, 1)
+          || (a.length !== undefined && !num(a.length, 0, 90))) {
           return reply('bad_args');
         }
         if ((a.segment as number) >= SEGMENTS) return reply('unknown_road');
         const id = nextObstacleId++;
-        obstacles.set(id, { id, type, segment: a.segment as number, lane: a.lane as number, pos: a.pos as number });
+        obstacles.set(id, { id, type, segment: a.segment as number, lane: a.lane as number, pos: a.pos as number,
+          ...(a.length ? { length: a.length as number } : {}) });
         break;
       }
       case 'obstacle_remove':

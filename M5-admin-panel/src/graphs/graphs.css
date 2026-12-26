@@ -1,34 +1,42 @@
-/* Graph engine (M5-4). Big, calm graphs on the dark admin page; uPlot's own styles come first. */
-.ck-graphs { display: flex; flex-direction: column; gap: 1rem; }
-.graphs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.graphs-bar select, .graphs-bar button { font: inherit; font-size: .9rem; padding: .4rem .7rem; border-radius: .5rem; border: 1px solid var(--border, #334155); background: rgba(148, 163, 184, .08); color: inherit; }
-.graphs-bar button { cursor: pointer; }
-.graphs-status { margin: 0; font-size: .82rem; opacity: .75; flex: 1 1 12rem; text-align: right; }
-.graphs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 1.1rem; }
-.graph-card { margin: 0; padding: 1rem 1.1rem .7rem; border: 1px solid var(--border, #334155); border-radius: .8rem; background: rgba(2, 6, 23, .35); min-width: 0; }
-.graph-card figcaption { display: grid; gap: .2rem; margin-bottom: .7rem; }
-.graph-title { font-size: 1.02rem; font-weight: 650; }
-.graph-unit { font-weight: 400; opacity: .6; }
-.graph-hint { font-size: .8rem; line-height: 1.35; opacity: .7; }
+/* Graph engine (M5-4): one line, one big number. Everything else waits for the pointer. */
+.ck-graphs { display: grid; gap: var(--s4); }
+.graphs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.graphs-status { margin-left: auto; color: var(--muted); font-size: .84rem; }
+.graphs-choice { display: flex; gap: 2px; padding: 3px; border-radius: var(--r); background: var(--ink); }
+.ck-admin .graphs-choice button { min-height: 2.3rem; padding: 4px 14px; border: 0; border-radius: 7px; background: none; box-shadow: none; color: var(--soft); }
+.ck-admin .graphs-choice button:hover:not([aria-pressed="true"]) { background: var(--card); }
+.ck-admin .graphs-choice button:active { transform: none; }
+.ck-admin .graphs-choice button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.graphs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 20px; align-items: start; }
+#net-graphs .graphs-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); }
+.graph-card { min-width: 0; margin: 0; padding: 14px var(--s3) 10px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--well); box-shadow: 0 4px 0 var(--ink); }
+.graph-card[data-chart="scores"] { grid-column: 1 / -1; }
+.graph-card figcaption { display: flex; align-items: center; gap: var(--s2); min-height: 2.2rem; padding-inline: 4px; }
+.graph-title { margin-right: auto; font: 700 1.05rem/1.2 var(--display); }
+.graph-now { font: 700 1.6rem/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.graph-now small { margin-left: 5px; color: var(--muted); font: 500 .82rem var(--font); }
+.ck-admin .graph-members { min-height: 2rem; padding: 2px 10px; border: 0; box-shadow: none; font-size: .8rem; }
 .graph-plot { position: relative; width: 100%; min-width: 0; }
-.graph-empty, .graphs-waiting { font-size: .88rem; opacity: .7; margin: 0; padding: 3rem 0; text-align: center; border: 1px dashed rgba(148, 163, 184, .25); border-radius: .6rem; }
+.graph-empty, .graphs-waiting { padding: 3rem 0; color: var(--muted); font-size: .9rem; text-align: center; }
+.ck-graphs .u-cursor-x { border-right: 1.5px solid rgba(255, 244, 220, .45); }
+.ck-graphs .u-cursor-y { display: none; }
 
-/* The legend: one chip per line, the value next to the name, wrapped under the graph. */
-.ck-graphs .u-legend { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin-top: .6rem; font-size: .82rem; text-align: left; }
-.ck-graphs .u-legend tbody, .ck-graphs .u-legend tr { display: contents; }
-.ck-graphs .u-legend .u-series { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .55rem; border-radius: 999px; background: rgba(148, 163, 184, .08); }
-.ck-graphs .u-legend .u-series:first-child { background: none; padding-inline: 0; opacity: .75; }
-.ck-graphs .u-legend .u-series th { font-weight: 500; padding: 0; }
-.ck-graphs .u-legend .u-series td { padding: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-.ck-graphs .u-legend .u-marker { width: .75rem; height: .75rem; border-radius: 50%; margin-right: .3rem; }
-.ck-graphs .u-legend .team-wide { --wide: 1.5rem; margin: -2px .1rem -2px 0; }
-.ck-graphs .u-legend .u-off { opacity: .35; }
+/* The legend: a key and a value per line. The time is next to the title, the players wait behind their button. */
+.graph-card .u-legend { display: flex; flex-wrap: wrap; gap: 2px var(--s2); margin: 4px 0 0; padding-left: 4px; font-size: .86rem; text-align: left; }
+.graph-card .u-legend :is(tbody, tr) { display: contents; }
+.graph-card .u-legend .u-series { display: inline-flex; align-items: center; gap: 5px; min-height: 1.9rem; margin: 0; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
+.graph-card .u-legend .u-series * { cursor: pointer; }
+.graph-card .u-legend .u-series:first-child { display: none; }
+.graph-card:not(:has(.graph-members[aria-pressed="true"], .graph-members[hidden])) .u-legend .is-member { display: none; }
+.graph-card.is-solo:has(.graph-members[aria-pressed="false"]:not([hidden])) .u-legend { display: none; }
+.graph-card:has(.graph-members[aria-pressed="true"]) .u-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.graph-card .u-legend .u-series:hover { background: var(--card); }
+.graph-card .u-legend .u-series:focus-visible { outline: 3px solid var(--cream); }
+.graph-card .u-legend th { padding: 0; font-weight: 500; }
+.graph-card .u-legend td { padding: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.graph-card .u-legend .u-marker { width: .8rem; height: .8rem; margin-right: 5px; border-radius: 3px; }
+.graph-card .u-legend .team-wide { --wide: 1.4rem; }
+.graph-card .u-legend .u-off { opacity: 1; color: var(--muted); text-decoration: line-through; }
 
 /* The names of the marks under the pointer. */
-.graph-tip { position: absolute; top: 18px; z-index: 2; display: grid; gap: 2px; max-width: 250px; padding: .45rem .6rem; border-radius: .5rem; font-size: .78rem; line-height: 1.35; background: rgba(15, 23, 42, .96); border: 1px solid rgba(56, 189, 248, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); pointer-events: none; }
-.graph-tip strong { font-size: .74rem; opacity: .8; }
-.graph-note { margin: .45rem 0 0; font-size: .78rem; opacity: .65; }
-.ck-graphs .u-legend .u-series { cursor: pointer; }
-.ck-graphs .u-legend .u-series:first-child { cursor: default; }
-.ck-graphs .u-legend .u-series:not(:first-child) * { cursor: pointer; }
-.ck-graphs .u-legend .u-series:not(:first-child):focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.graph-tip { position: absolute; top: 18px; z-index: 2; display: grid; gap: 2px; max-width: 250px; padding: 8px 12px; border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--cream); color: var(--ink); font-size: .82rem; line-height: 1.35; pointer-events: none; }

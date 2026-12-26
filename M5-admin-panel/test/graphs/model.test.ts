@@ -1,7 +1,7 @@
 // M5-4 (#51): graph data, marks, CSV; no network.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CHARTS, chartData, chartOf, chartsInUse, onlyPlayer, shownAtStart, withAverage } from '../../src/graphs/charts.ts';
+import { CHARTS, chartData, chartOf, chartsInUse, inChartUnit, onlyPlayer, shownAtStart, withAverage } from '../../src/graphs/charts.ts';
 import { CSV_HEADER, csvFileName, csvRows, field, toCsv } from '../../src/graphs/csv.ts';
 import { GraphModel, ServerClock, quakeLabel } from '../../src/graphs/model.ts';
 import type { MetricSample } from '../../src/comm/protocol.ts';
@@ -129,6 +129,14 @@ describe('graphs', () => {
       assert.deepEqual(marks, c.id === 'seismic' ? ['quake', 'change'] : ['change'], c.id);
     }
   });
+});
+
+it('the speed graph shows km/h, the model keeps the m/s of the server', () => {
+  const m = new GraphModel();
+  m.apply(metrics([S('speed.mean_mps', 1000, 10), S('speed.0', 2000, 5)]));
+  const speed = CHARTS.find((c) => c.id === 'speed')!;
+  assert.deepEqual(inChartUnit(speed, chartData(m, speed, 0, 3000)).values, [[null, 18], [36, null]]);
+  assert.equal(m.points('speed.mean_mps')[0]!.value, 10);
 });
 
 describe('CSV', () => {

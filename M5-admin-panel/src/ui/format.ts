@@ -1,5 +1,5 @@
 import type { Phase } from '../comm/protocol.ts';
-import { fieldLabel } from '../params/paramModel.ts';
+import { fieldLabel, toShown } from '../params/paramModel.ts';
 
 // Words and numbers on the page, in one place.
 
@@ -10,11 +10,14 @@ export const PHASE_LABELS: Record<Phase, string> = {
 export const TEAM_NAMES = ['Alelade', 'Über Eats', 'Götür', 'Zigros Yemek'] as const;
 
 /**
- * Team colours: the LED colours of the board (blue, green, purple, yellow). Each one is at
- * least 3:1 against the dark surface; colour is never the only mark, since every team has its
- * name and score as text next to it.
+ * Team colours for thin marks (lines, dots, borders): the colours of the game screen, a step
+ * lighter so each one is at least 3:1 on the dark surface. Filled plates use the deeper
+ * colours of the game (admin.css). Colour is never the only mark: the team name is next to it.
  */
-export const TEAM_TONES = ['#3498db', '#2ecc71', '#9b59b6', '#f1c40f'] as const;
+export const TEAM_TONES = ['#4f86ff', '#2fa85a', '#a86bf0', '#ffc21a'] as const;
+
+/** The light and the dark colour of each team, as on the phones and the board (PLAYER_TONES in M4). */
+export const PLAYER_TONES = [['#50a0ff', '#003cdc'], ['#5aff5a', '#009628'], ['#e65cff', '#b80fee'], ['#ffe650', '#d28c00']] as const;
 
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 
@@ -73,11 +76,11 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   delivery: 'Teslimat', board: 'Tahta', quake: 'Deprem',
 };
 
-/** Unit of a metric, from the end of its name. */
+/** Unit in which a metric is shown, from the end of its name. The server counts speeds in m/s, the page shows km/h. */
 export function metricUnit(name: string): string {
   if (name.endsWith('_ms')) return 'ms';
   if (name.endsWith('_pct')) return '%';
-  if (name.endsWith('_mps')) return 'm/s';
+  if (name.endsWith('_mps')) return 'km/sa';
   if (name.endsWith('_s')) return 's';
   if (name.endsWith('_m')) return 'm';
   if (name.endsWith('_g')) return 'g';
@@ -92,6 +95,11 @@ export function formatNumber(value: number | undefined, unit = ''): string {
   if (value === undefined || !Number.isFinite(value)) return '—';
   const text = Math.abs(value) >= 100 ? whole.format(value) : numbers.format(value);
   return unit ? `${text} ${unit}` : text;
+}
+
+/** The value of a metric in the unit of the page, with the unit. */
+export function formatMetric(name: string, value: number | undefined): string {
+  return formatNumber(value === undefined ? undefined : toShown(name, value), metricUnit(name));
 }
 
 export function formatClock(seconds: number | undefined): string {

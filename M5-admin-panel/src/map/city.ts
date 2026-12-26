@@ -107,13 +107,11 @@ export interface TeamStore {
 }
 
 export const STORES: readonly TeamStore[] = [
-  { team: 0, color: '#2196f3', nodeId: 0, x: 0, z: 0 },           // NW blue
-  { team: 1, color: '#4caf50', nodeId: 5, x: 500, z: 0 },         // NE green
-  { team: 2, color: '#9c27b0', nodeId: 30, x: 0, z: 500 },        // SW purple
-  { team: 3, color: '#ffeb3b', nodeId: 35, x: 500, z: 500 },      // SE yellow
+  { team: 0, color: '#2563d9', nodeId: 0, x: 0, z: 0 },           // NW blue
+  { team: 1, color: '#1c8a45', nodeId: 5, x: 500, z: 0 },         // NE green
+  { team: 2, color: '#7b3fc4', nodeId: 30, x: 0, z: 500 },        // SW purple
+  { team: 3, color: '#ffc21a', nodeId: 35, x: 500, z: 500 },      // SE yellow
 ];
-
-export const TEAM_COLORS: readonly string[] = STORES.map((s) => s.color);
 
 // ── Lane offset ─────────────────────────────────────────────────────
 // Lane 0 = whole road (centre line).

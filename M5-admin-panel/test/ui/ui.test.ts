@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Snapshot } from '../../src/comm/protocol.ts';
-import { litDots } from '../../src/ui/dashboard.ts';
-import { formatClock, formatNumber, metricGroup, metricLabel, metricUnit } from '../../src/ui/format.ts';
+import { podiumHeights } from '../../src/ui/dashboard.ts';
+import { formatClock, formatMetric, formatNumber, metricGroup, metricLabel, metricUnit } from '../../src/ui/format.ts';
 import { pageFromHash } from '../../src/ui/router.ts';
 import { sparkPath } from '../../src/ui/sparkline.ts';
 import { AdminStore, average, playerNet, teamRows } from '../../src/ui/store.ts';
@@ -94,16 +94,19 @@ test('network rows per player and the average ping', () => {
   assert.equal(average([undefined]), undefined);
 });
 
-test('LED meter: the leader fills it, others in proportion, no score no light', () => {
-  assert.deepEqual(litDots([300, 150, undefined, 0], 30), [30, 15, 0, 0]);
-  assert.deepEqual(litDots([1, 1000], 30), [1, 30], 'a team with points always gets one dot');
-  assert.deepEqual(litDots([undefined, undefined], 30), [0, 0]);
+test('podium: the leader is full height, others in proportion, no score no height', () => {
+  assert.deepEqual(podiumHeights([300, 150, undefined, 0]), [100, 50, 0, 0]);
+  assert.deepEqual(podiumHeights([1, 1000]), [1, 100], 'a team with points is never flat');
+  assert.deepEqual(podiumHeights([undefined, undefined]), [0, 0]);
 });
 
 test('formatting: dashes for missing values, units, labels', () => {
   assert.equal(formatNumber(undefined), '—');
   assert.equal(formatNumber(7.46, 'ms'), '7,5 ms');
   assert.equal(formatNumber(1234), '1.234');
+  assert.equal(formatMetric('speed.mean_mps', 10), '36 km/sa');
+  assert.equal(formatMetric('net.0.ping_ms', 7), '7 ms');
+  assert.equal(formatMetric('speed.mean_mps', undefined), '—');
   assert.equal(formatClock(61.2), '01:02');
   assert.equal(formatClock(undefined), '—:—');
   assert.equal(metricLabel('net.3.ping_ms'), 'Ping (oyuncu 4)');

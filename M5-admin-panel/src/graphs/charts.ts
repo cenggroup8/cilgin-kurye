@@ -2,6 +2,7 @@
 // No DOM. The metric names are the ones of the fake server (#83) until M1-1 (#78) gives its
 // final list; when they change, only the table below changes.
 
+import { TEAM_NAMES as TEAMS, TEAM_TONES } from '../ui/format.ts';
 import type { GraphModel, Mark, Point } from './model.ts';
 
 export type ChartGroup = 'game' | 'net' | 'board';
@@ -17,13 +18,17 @@ export interface ChartDef {
   points?: boolean;
   /** Earthquake marks on this graph (the seismic graph). Change marks are on every graph. */
   quakes?: boolean;
-  /** One sentence under the title: what the graph shows and how to read it. */
+  /** The value changes in jumps (a score, a count): drawn as steps, not as a curve. */
+  steps?: boolean;
+  /** The value axis goes from 0 to at least this, so small noise does not look like a drama. Without it the axis follows the data. */
+  top?: number;
+  /** The graph shows the value of the server times this (m/s to km/h). The CSV file keeps the value of the server. */
+  scale?: number;
+  /** One sentence for the tooltip of the title: what the graph shows and how to read it. */
   hint?: string;
 }
 
-export const TEAM_NAMES = ['Alelade', 'Über Eats', 'Götür', 'Zigros Yemek'];
-/** Team colours as on the board and the map (contracts/README.md). */
-export const TEAM_COLORS = ['#3b82f6', '#22c55e', '#a855f7', '#eab308'];
+const TEAM_NAMES: readonly string[] = TEAMS;
 
 const exact = (want: string, label: string) => (name: string) => (name === want ? label : null);
 const player = (re: RegExp) => (name: string) => {
@@ -39,21 +44,21 @@ const either = (...fs: Array<(n: string) => string | null>) => (name: string) =>
 };
 
 export const CHARTS: readonly ChartDef[] = [
-  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game', hint: 'Her takımın toplam puanı. Çizgi her teslimatta yukarı basamak yapar.',
+  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game', steps: true, top: 100, hint: 'Her takımın toplam puanı. Çizgi her teslimatta yukarı basamak yapar.',
     line: (n) => { const m = /^score\.(\d)$/.exec(n); return m ? TEAM_NAMES[Number(m[1])] ?? `Takım ${m[1]}` : null; } },
-  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
-  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
-  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game', hint: 'Her oyuncunun anlık hızı. 10 m/s = 36 km/sa.',
+  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', top: 60, points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
+  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', top: 500, points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
+  { id: 'speed', title: 'Motor hızları', unit: 'km/sa', scale: 3.6, group: 'game', top: 72, hint: 'Her oyuncunun anlık hızı.',
     line: either(exact('speed.mean_mps', 'Ortalama'), player(/^speed\.(\d)(?:_mps)?$/)) },
-  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
-  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'm/s', group: 'game', hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
-  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', hint: 'Şehirde aynı anda dolaşan araba sayısı.', line: exact('traffic.car_count', 'Araç') },
-  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', hint: 'Mesajın sunucuya gidip dönme süresi. 60 ms altı iyi, 150 ms üstü oyunu bozar.',
+  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', steps: true, top: 5, hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
+  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'km/sa', scale: 3.6, group: 'game', top: 54, hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
+  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', steps: true, top: 20, hint: 'Şehirde aynı anda dolaşan araba sayısı.', line: exact('traffic.car_count', 'Araç') },
+  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', top: 60, hint: 'Mesajın sunucuya gidip dönme süresi. 60 ms altı iyi, 150 ms üstü oyunu bozar.',
     line: either(player(/^net\.(\d)\.ping_ms$/), exact('board.delay_ms', 'Tahta')) },
-  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', hint: 'Ping\'in ne kadar oynadığı. Yüksekse hareket takılır.', line: player(/^net\.(\d)\.jitter_ms$/) },
-  { id: 'loss', title: 'Paket kaybı', unit: '%', group: 'net', hint: 'Yolda kaybolan mesajların oranı.', line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
-  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', hint: 'Telefonun saniyede çizdiği kare. 30 altı akıcı görünmez.', line: player(/^net\.(\d)\.fps$/) },
-  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', quakes: true, hint: 'Tahtadaki ivme sensörü. Kırmızı çizgiler depremlerdir.',
+  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', top: 20, hint: 'Ping\'in ne kadar oynadığı. Yüksekse hareket takılır.', line: player(/^net\.(\d)\.jitter_ms$/) },
+  { id: 'loss', title: 'Paket kaybı', unit: '%', group: 'net', top: 10, hint: 'Yolda kaybolan mesajların oranı.', line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
+  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', top: 60, hint: 'Telefonun saniyede çizdiği kare. 30 altı akıcı görünmez.', line: player(/^net\.(\d)\.fps$/) },
+  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', top: 2, quakes: true, hint: 'Tahtadaki ivme sensörü. Kırmızı çizgiler depremlerdir.',
     line: (n) => (/^board\.(accel|sensor|seismic)/.test(n) ? 'İvme' : null) },
 ];
 
@@ -84,17 +89,17 @@ export interface ChartData {
   marks: Mark[];
 }
 
-const PALETTE = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#fb923c', '#a78bfa', '#2dd4bf', '#f87171', '#94a3b8'];
+/** One colour for each place of a player; the order is fixed, so a player keeps the colour. */
+const PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#e5484d'];
+/** The main line of a graph: gold for the game, blue for the network, red for the board. */
+const GROUP_COLORS: Record<ChartGroup, string> = { game: '#ffc21a', net: '#62ccff', board: '#ff6b5e' };
 
-export function lineColor(chart: ChartDef, line: string, index: number): string {
-  if (chart.id === 'scores') {
-    const team = TEAM_NAMES.indexOf(line);
-    if (team >= 0) return TEAM_COLORS[team]!;
-  }
-  if (line === 'Tahta') return '#e2e8f0';
+export function lineColor(chart: ChartDef, line: string): string {
+  const team = TEAM_NAMES.indexOf(line);
+  if (chart.id === 'scores' && team >= 0) return TEAM_TONES[team]!;
+  if (line === 'Tahta') return '#fff4dc';
   const m = /^Oyuncu (\d+)$/.exec(line);
-  if (m) return PALETTE[(Number(m[1]) - 1) % PALETTE.length]!;
-  return PALETTE[index % PALETTE.length]!;
+  return m ? PALETTE[(Number(m[1]) - 1) % PALETTE.length]! : GROUP_COLORS[chart.group];
 }
 
 /** Graphs that have at least one series now, in the order of `CHARTS`, then the others. */
@@ -150,11 +155,23 @@ export function chartData(model: GraphModel, chart: ChartDef, from: number, to: 
   const marks = model.allMarks().filter((m) => m.time >= from && m.time <= to &&
     (m.kind === 'change' ? !(chart.quakes && m.label === 'quake') : chart.quakes === true));
   return {
-    lines: found.map((f, i) => ({ name: f.line, metric: f.metric, color: lineColor(chart, f.line, i) })),
+    lines: found.map((f, i) => ({
+      name: f.line,
+      metric: f.metric,
+      // A graph of unknown metrics can have many lines: they get the colours in their order.
+      color: chart.id.startsWith('other-') ? PALETTE[i % PALETTE.length]! : lineColor(chart, f.line),
+    })),
     times,
     values,
     marks,
   };
+}
+
+/** The values in the unit of the graph. */
+export function inChartUnit(chart: ChartDef, data: ChartData): ChartData {
+  const { scale } = chart;
+  if (scale === undefined) return data;
+  return { ...data, values: data.values.map((row) => row.map((v) => (v === null ? null : v * scale))) };
 }
 
 /** Lines that stand for one player or one team (the ones an average is made of). */
@@ -168,7 +185,6 @@ export function isSummaryLine(name: string): boolean {
 }
 
 export const AVERAGE = 'Ortalama';
-const AVERAGE_COLOR = '#f8fafc';
 
 /**
  * Adds an "Ortalama" line (the mean of the players or teams at each time) to a graph with two or
@@ -189,7 +205,7 @@ export function withAverage(chart: ChartDef, data: ChartData): ChartData {
   });
   return {
     ...data,
-    lines: [{ name: AVERAGE, metric: '', color: AVERAGE_COLOR }, ...data.lines],
+    lines: [{ name: AVERAGE, metric: '', color: lineColor(chart, AVERAGE) }, ...data.lines],
     values: [mean, ...data.values],
   };
 }

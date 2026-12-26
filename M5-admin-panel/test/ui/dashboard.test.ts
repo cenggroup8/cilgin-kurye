@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eqSegments } from '../../src/ui/dashboard.ts';
+import { pingBars } from '../../src/ui/dashboard.ts';
 import { eventTone } from '../../src/ui/format.ts';
-import { AdminStore, averageSeries, couriers } from '../../src/ui/store.ts';
+import { AdminStore, couriers } from '../../src/ui/store.ts';
 
-test('equaliser: ping against a scale of at least 150 ms, no ping no light', () => {
-  assert.deepEqual(eqSegments([75, 150, undefined, 0], 12), [6, 12, 0, 0]);
-  assert.deepEqual(eqSegments([300, 150], 12), [12, 6], 'a slow phone moves the scale up');
-  assert.deepEqual(eqSegments([1], 12), [1], 'a measured phone always shows one segment');
+test('ping bars: percent of a scale of at least 150 ms, no ping no bar', () => {
+  assert.deepEqual(pingBars([75, 150, undefined, 0]), [50, 100, 0, 0]);
+  assert.deepEqual(pingBars([300, 150]), [100, 50], 'a slow phone moves the scale up');
+  assert.deepEqual(pingBars([.1]), [1], 'a measured phone always shows a bar');
 });
 
 test('event colours come from the wording of the message', () => {
@@ -19,17 +19,6 @@ test('event colours come from the wording of the message', () => {
   assert.equal(eventTone('Parametreler başlangıç değerlerine döndü'), 'success');
   assert.equal(eventTone('Oyun başladı'), 'special');
   assert.equal(eventTone('Kayıtlı oyun yüklendi'), 'info');
-});
-
-test('mean ping per moment, only from real samples', () => {
-  const store = new AdminStore((run) => run());
-  assert.deepEqual(averageSeries(store, /^net\.\d+\.ping_ms$/), []);
-  store.apply({ t: 'metrics', samples: [
-    { name: 'net.0.ping_ms', time: 1, value: 10 }, { name: 'net.1.ping_ms', time: 1, value: 30 },
-    { name: 'net.0.ping_ms', time: 2, value: 20 }, { name: 'net.1.ping_ms', time: 2, value: 40 },
-    { name: 'board.delay_ms', time: 2, value: 999 },
-  ] });
-  assert.deepEqual(averageSeries(store, /^net\.\d+\.ping_ms$/).map((s) => [s.time, s.value]), [[1, 20], [2, 30]]);
 });
 
 test('couriers: nothing before the first state, then counts from the state', () => {

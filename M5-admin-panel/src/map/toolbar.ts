@@ -1,5 +1,6 @@
 // Toolbar for the admin map tools (M5-3).
 
+import { createElement, Eraser, OctagonX, UserRoundX, type IconNode } from 'lucide';
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
 import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
 import type { CommandResult, Parameter } from '../comm/protocol.ts';
@@ -21,18 +22,21 @@ export interface ToolbarHandle {
   /** A line under the tools: what the last click did, or why it did not work. It goes away by itself. */
   setStatus(text: string, tone?: 'ok' | 'error' | 'info'): void;
   getActiveTool(): ToolType;
+  /** Puts the tool in hand away. */
+  dropTool(): void;
   element: HTMLElement;
 }
 
 /** What the tool in hand does, in one line under the buttons. */
 export function hintFor(tool: ToolType): string {
+  const drop = ' Bırakmak için harita dışına tıklayın ya da Esc’e basın.';
   switch (tool.kind) {
-    case 'brush': return tool.obstacle === 'heavy_traffic'
+    case 'brush': return (tool.obstacle === 'heavy_traffic'
       ? 'Yola tıklayın: yoğun trafik bütün yolu etkiler.'
-      : 'Yola tıklayın ya da basılı tutup yol boyunca sürükleyerek uzunluğunu belirleyin. Esc iptal eder.';
-    case 'eraser': return 'Silmek istediğiniz engelin yanına tıklayın.';
-    case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.';
-    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.`;
+      : 'Şeride tıklayın ya da basılı tutup sürükleyerek uzunluğunu belirleyin. Çift tıklarsanız bütün yola konur.') + drop;
+    case 'eraser': return 'Silmek istediğiniz engele tıklayın.' + drop;
+    case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.' + drop;
+    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.${drop}`;
     case 'none': return '';
   }
 }
@@ -73,18 +77,13 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     callbacks.onToolChange(tool);
   }
 
-  function addButton(group: HTMLElement, label: string, icon: string, color: string, onClick: () => void): HTMLButtonElement {
+  function addButton(group: HTMLElement, label: string, icon: IconNode, color: string, onClick: () => void): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.setAttribute('aria-pressed', 'false');
-    const glyph = document.createElement('span');
-    glyph.className = 'map-tool-icon';
-    glyph.setAttribute('aria-hidden', 'true');
-    glyph.textContent = icon;
-    btn.append(glyph);
-    btn.append(label);
+    btn.append(createElement(icon, { class: 'map-tool-icon', 'aria-hidden': 'true' }), label);
     btn.style.setProperty('--tool-color', color);
     btn.addEventListener('click', onClick);
     buttons.push(btn);
@@ -106,7 +105,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   }
 
   // ── Eraser ──
-  const eraserBtn = addButton(tools, 'Silgi', '✕', '#e0e0e0', () => {
+  const eraserBtn = addButton(tools, 'Silgi', Eraser, '#fff4dc', () => {
     if (activeTool.kind === 'eraser') {
       setActive({ kind: 'none' });
     } else {
@@ -115,7 +114,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   });
 
   // ── Close road ──
-  const closeBtn = addButton(tools, 'Yolu kapat', '⛔', '#ff7875', () => {
+  const closeBtn = addButton(tools, 'Yolu kapat', OctagonX, '#ff5a4f', () => {
     if (activeTool.kind === 'close_road') {
       setActive({ kind: 'none' });
     } else {
@@ -124,7 +123,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   });
 
   // ── Obstacle ahead ──
-  const aheadBtn = addButton(playerTools, 'Oyuncunun önüne', '⇥', '#ce93d8', () => {
+  const aheadBtn = addButton(playerTools, 'Oyuncunun önüne', UserRoundX, '#c9a2ff', () => {
     if (activeTool.kind === 'obstacle_ahead') {
       setActive({ kind: 'none' });
     } else {
@@ -218,6 +217,9 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       densityParam = { ...densityParam, value };
       syncDensity();
     },
+    dropTool(): void {
+      if (activeTool.kind !== 'none') setActive({ kind: 'none' });
+    },
     getActiveTool(): ToolType {
       return activeTool;
     },
@@ -253,7 +255,7 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       for (const p of players) {
         const opt = document.createElement('option');
         opt.value = String(p.id);
-        opt.textContent = `${playerLabel(p)} (T${p.team})`;
+        opt.textContent = playerLabel(p);
         playerSelect.appendChild(opt);
       }
       // Restore previous selection if still valid.

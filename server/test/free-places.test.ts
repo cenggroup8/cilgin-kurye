@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer, type GameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 const WAIT = 30; // ticks a lost player is waited for (30 s in the real game)
 let server: GameServer;
@@ -13,6 +14,7 @@ beforeEach(async () => {
     port: 0, publicHost: "127.0.0.1", seed: 3, run: false, logDir: false,
     match: { countdownTicks: 3, lostWaitTicks: WAIT },
   });
+  gameForEight(server);
 });
 
 afterEach(async () => {

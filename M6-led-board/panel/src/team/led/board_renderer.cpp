@@ -27,6 +27,12 @@ float ledUf(uint16_t i) { return mapdata::kLeds[i].u / 65535.0f; }
 float ledVf(uint16_t i) { return mapdata::kLeds[i].v / 65535.0f; }
 
 constexpr Rgb kRoad{28, 28, 28};
+
+// A station is the corner LED of a store and the next LEDs of both roads that meet there. It is a bit
+// brighter than one store LED was (about 1.5 times after gamma), and weaker than a player who waits on it.
+constexpr int kStationArm = 3;
+constexpr float kStationLift = 1.2f;
+
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kPuddle{70, 170, 255};
 constexpr Rgb kWhite{255, 255, 255};
@@ -42,13 +48,13 @@ constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
 // brightness (an LED dot is small): light = the team colour, dark = a clearly other hue next to it.
 const Rgb kDefaultTones[8] = {
-    {0, 220, 255},  {0, 255, 170},   // team 0 teal: cyan, aqua
+    {0, 170, 255},  {0, 0, 255},     // team 0 blue: sky blue, deep blue
     {120, 255, 0},  {0, 255, 60},    // team 1 green: lime, green
     {190, 0, 255},  {100, 30, 255},  // team 2 purple: purple, blue violet
     {255, 210, 0},  {255, 90, 0},    // team 3 yellow: yellow, orange
 };
 
-const Rgb kTeamColours[4] = {{0, 210, 190}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos
+const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos, blue for Alelade (no dark teal on an LED)
 
 Rgb scale(Rgb c, float k) {
   if (k < 0) k = 0;
@@ -62,7 +68,18 @@ Rgb add(Rgb a, Rgb b) {
   return Rgb{s(a.r, b.r), s(a.g, b.g), s(a.b, b.b)};
 }
 
-BoardRenderer::BoardRenderer(const RoadGraph& g) : g_(g), smoother_(g) {}
+BoardRenderer::BoardRenderer(const RoadGraph& g) : g_(g), smoother_(g) {
+  const auto* l = mapdata::kLeds;
+  for (int i = 0; i < kLedCount; i++) {
+    station_[i] = l[i].store;
+    // Up to 3 LEDs further on the same strip. (At the end of a strip the next index can be far away.)
+    for (int k = -kStationArm; k <= kStationArm && station_[i] < 0; k++) {
+      const int s = i + k;
+      if (s < 0 || s >= kLedCount || l[s].store < 0 || l[s].chain != l[i].chain || l[i].segment < 0) continue;
+      if (std::hypot(ledUf(i) - ledUf(s), ledVf(i) - ledVf(s)) < 0.015f * kStationArm) station_[i] = l[s].store;
+    }
+  }
+}
 
 Rgb BoardRenderer::tone(const BoardConfig& cfg, uint8_t team, uint8_t toneIdx) const {
   const uint8_t k = static_cast<uint8_t>((team & 3) * 2 + (toneIdx & 1));
@@ -133,15 +150,17 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
   smoother_.update(now);
   switch (state_.phase) {
     case 0:  // lobby: roads breathe slowly, stores on, joined players shown where they wait
-      drawRoads(f, kRoad, 0.6f);
+      drawRoads(f, kRoad);
+      drawStations(f, 0.6f);
       drawBikes(f, now, cfg);
       break;
     case 1:  // countdown
       drawCountdown(f, now);
       break;
     case 3: {  // pause: the game stands, dim, and the stores pulse
-      drawRoads(f, kRoad, 0.3f + 0.5f * wave(now, 2000));
+      drawRoads(f, kRoad);
       drawObstacles(f, now);
+      drawStations(f, 0.3f + 0.5f * wave(now, 2000));
       drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
@@ -155,8 +174,9 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
       break;
     case 2:
     default:
-      drawRoads(f, kRoad, 0.7f);
+      drawRoads(f, kRoad);
       drawObstacles(f, now);
+      drawStations(f, 0.7f);  // over the obstacles: a closed road does not hide where the packages are
       drawQuake(f, now);
       drawPoints(f, now, cfg);
       drawBikes(f, now, cfg);
@@ -177,11 +197,16 @@ static bool atCrossing(uint16_t i) {
          (i + 1 < kLedCount && l[i + 1].chain == l[i].chain && l[i + 1].segment >= 0);
 }
 
-void BoardRenderer::drawRoads(Frame& f, Rgb road, float storeLevel) {
+void BoardRenderer::drawRoads(Frame& f, Rgb road) {
   for (uint16_t i = 0; i < kLedCount; i++) {
     const auto& l = mapdata::kLeds[i];
     if (l.segment >= 0 || atCrossing(i)) f[i] = road;
-    else if (l.store >= 0) f[i] = scale(kTeamColours[l.store & 3], storeLevel);
+  }
+}
+
+void BoardRenderer::drawStations(Frame& f, float level) {
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    if (station_[i] >= 0) f[i] = scale(kTeamColours[station_[i] & 3], level * kStationLift);
   }
 }
 
@@ -349,7 +374,8 @@ void BoardRenderer::drawSearching(Frame& f, uint32_t now) {
 void BoardRenderer::drawCountdown(Frame& f, uint32_t now) {
   // Calm copy: no flash, the stores grow brighter to the start.
   const float near = state_.timeLeft <= 1 ? 1.0f : (state_.timeLeft <= 3 ? 0.7f : 0.4f);
-  drawRoads(f, kRoad, near);
+  drawRoads(f, kRoad);
+  drawStations(f, near);
 }
 
 void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
@@ -365,9 +391,9 @@ void BoardRenderer::drawEnd(Frame& f, uint32_t now) {
   const Rgb c = kTeamColours[shown];
   for (uint16_t i = 0; i < kLedCount; i++) {
     const auto& l = mapdata::kLeds[i];
-    if (l.store >= 0) {
-      f[i] = (mask & (1u << (l.store & 3))) ? scale(kTeamColours[l.store & 3], 0.5f + 0.5f * wave(now, 800))
-                                            : scale(kTeamColours[l.store & 3], 0.08f);
+    const uint8_t t = station_[i] & 3;
+    if (station_[i] >= 0) {
+      f[i] = scale(kTeamColours[t], mask & (1u << t) ? 0.5f + 0.5f * wave(now, 800) : 0.08f);
     } else if (l.segment >= 0) {
       const mapdata::SegmentRow& row = mapdata::kSegments[l.segment];
       const uint16_t k = static_cast<uint16_t>(i - row.first);

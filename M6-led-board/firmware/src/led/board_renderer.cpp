@@ -34,13 +34,13 @@ constexpr Rgb kQuake{255, 140, 40};
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
 // brightness (an LED dot is small): light = the team colour, dark = a clearly other hue next to it.
 const Rgb kDefaultTones[8] = {
-    {0, 220, 255},  {0, 255, 170},   // team 0 teal: cyan, aqua
+    {0, 170, 255},  {0, 0, 255},     // team 0 blue: sky blue, deep blue
     {120, 255, 0},  {0, 255, 60},    // team 1 green: lime, green
     {190, 0, 255},  {100, 30, 255},  // team 2 purple: purple, blue violet
     {255, 210, 0},  {255, 90, 0},    // team 3 yellow: yellow, orange
 };
 
-const Rgb kTeamColours[4] = {{0, 210, 190}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos
+const Rgb kTeamColours[4] = {{0, 80, 255}, {0, 255, 60}, {110, 20, 255}, {255, 180, 0}};  // the hues of the logos, blue for Alelade (no dark teal on an LED)
 
 Rgb scale(Rgb c, float k) {
   if (k < 0) k = 0;

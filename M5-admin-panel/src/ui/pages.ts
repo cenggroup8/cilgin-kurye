@@ -2,7 +2,7 @@ import { playerName, playerNames } from './roster.ts';
 import { formatMetric, formatNumber, formatTime, GROUP_LABELS, metricGroup, metricLabel } from './format.ts';
 import { eventItem } from './eventItem.ts';
 import { sparkline } from './sparkline.ts';
-import { playerNet, whenChanged, type AdminStore, type MetricSeries, type PlayerNet } from './store.ts';
+import { PING_MEAN_MS, playerNet, whenChanged, type AdminStore, type MetricSeries, type PlayerNet } from './store.ts';
 import { createTable } from './table.ts';
 import type { AdminConnection } from '../comm/connection.ts';
 
@@ -201,7 +201,7 @@ function netTiles(store: AdminStore, rows: readonly PlayerNet[]): HTMLElement[] 
   const tone = (ms: number | undefined) => (ms === undefined || ms < 60 ? '' : ms > 150 ? 'bad' : 'warn');
   const board = store.board;
   return [
-    tile('Ortalama ping', formatNumber(ping, 'ms'), `${pings.length} telefon ölçülüyor`, tone(ping)),
+    tile('Ortalama ping', formatNumber(ping, 'ms'), `${pings.length} telefon, son ${PING_MEAN_MS / 1000} saniye`, tone(ping)),
     tile('En yüksek ping', formatNumber(worst?.pingMs, 'ms'), worst ? playerName(names, worst.player) : 'Ölçüm yok', tone(worst?.pingMs)),
     tile('Ortalama jitter', formatNumber(mean(rows.map((r) => r.jitterMs)), 'ms'), 'Ping oynaklığı'),
     tile('Paket kaybı', formatNumber(mean(rows.map((r) => r.lossPct)), '%'), rows.some((r) => r.lossPct !== undefined) ? 'Telefonların ortalaması' : 'Henüz ölçülmüyor'),

@@ -28,11 +28,12 @@ export const BOARD_PORT = 47100;
 
 /**
  * Light and dark colour of each team, place = 2 × team + tone (board_protocol.md, `C`).
- * The hues of the logos as an LED can show them (an LED has no dark teal), the same as
+ * The hues of the logos as an LED can show them, but Alelade is blue here: an LED has no dark
+ * teal, and the bright one did not look like the team. The hues are the same as
  * kDefaultTones of the board: two hues per team, so that a small dot can be named.
  */
 export const BOARD_TONES: readonly (readonly [number, number, number])[] = [
-  [0, 220, 255], [0, 255, 170],
+  [80, 160, 255], [0, 60, 220],
   [120, 255, 0], [0, 255, 60],
   [190, 0, 255], [100, 30, 255],
   [255, 210, 0], [255, 90, 0],

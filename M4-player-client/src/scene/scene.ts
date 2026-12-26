@@ -17,10 +17,15 @@ const SKY = "#bfe3ff";
 
 export type CameraMode = "chase" | "overview" | "showroom";
 
+/** How much of the shaking is left at the edge of the area. Past the edge it fades out over a quarter of the radius. */
+const SHAKE_AT_EDGE = 0.7;
+
+/** How hard the earthquake shakes at a place, 0–1. Everybody inside the area feels it clearly, near the centre the most. */
 export function quakeShake(quake: SceneQuake | null, x: number, z: number): number {
   if (!quake || quake.radius <= 0) return 0;
-  const near = 1.25 - Math.hypot(x - quake.x, z - quake.z) / quake.radius;
-  return Math.max(0, Math.min(1, quake.magnitude / 10)) * Math.max(0, Math.min(1, near));
+  const away = Math.hypot(x - quake.x, z - quake.z) / quake.radius;
+  const near = away <= 1 ? 1 - (1 - SHAKE_AT_EDGE) * away : SHAKE_AT_EDGE * Math.max(0, 1 - (away - 1) / 0.25);
+  return Math.max(0, Math.min(1, quake.magnitude / 10)) * near;
 }
 
 const NO_OBSTACLES: readonly [] = [];

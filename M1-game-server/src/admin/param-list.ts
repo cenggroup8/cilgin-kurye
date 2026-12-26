@@ -32,8 +32,8 @@ export const MAX_LANE = 4;
 function game(): ParamDef[] {
   return [
     { name: "game.bots", group: "game", min: 0, max: 8, start: 8, integer: true, owner: "M1", label: "Bots that fill empty places at the start" },
-    // Only in the lobby, and only while no team has more people (`Match.setPerTeam`).
-    { name: "game.team_size", group: "game", min: 1, max: 2, start: 2, integer: true, owner: "M1", label: "Players in a team: 1 = a game for 4, 2 = a game for 8" },
+    // A game for 4 at the start. Only in the lobby, and only while no team has more people (`Match.setPerTeam`).
+    { name: "game.team_size", group: "game", min: 1, max: 2, start: 1, integer: true, owner: "M1", label: "Players in a team: 1 = a game for 4, 2 = a game for 8" },
     { name: "game.penalty_s", group: "game", min: 0, max: 300, start: 3, owner: "M1", label: "Penalty time after a fall (s)" },
     { name: "game.delivery_base", group: "game", min: 0, max: 100000, start: 100, integer: true, owner: "M1", label: "Base points of a delivery" },
     { name: "game.delivery_bonus", group: "game", min: 0, max: 10000, start: 2, owner: "M1", label: "Bonus points per second of expected travel time" },
@@ -43,9 +43,9 @@ function game(): ParamDef[] {
     { name: "game.queue_size", group: "game", min: 1, max: 20, start: 5, integer: true, owner: "M1", label: "Packages that can wait in the queue of a team" },
     { name: "game.queue_start", group: "game", min: 0, max: 20, start: 3, integer: true, owner: "M1", label: "Packages in the queue at the start" },
     { name: "game.queue_every_s", group: "game", min: 5, max: 300, start: 60, owner: "M1", label: "A new package comes to every queue after this time (s)" },
-    // A new player finds the way with the arrow, so a game starts with it. The admin turns it off for
-    // a harder game (panel, "Telefonda yön oku"). The phone (M4-1) only draws it.
-    { name: "game.compass", group: "game", min: 0, max: 1, start: 1, integer: true, owner: "M1", label: "Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)" },
+    // The arrow makes finding the way too easy, so a game starts without it. The admin turns it on
+    // for new players (panel, "Telefonda yön oku"). The phone (M4-1) only draws it.
+    { name: "game.compass", group: "game", min: 0, max: 1, start: 0, integer: true, owner: "M1", label: "Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)" },
   ];
 }
 
@@ -89,7 +89,10 @@ function physics(): ParamDef[] {
 function quake(): ParamDef[] {
   return [
     { name: "quake.strength", group: "quake", min: 0, max: 10, start: 1, owner: "M1", label: "Factor on the strength of every earthquake" },
-    { name: "quake.radius_per_mag_m", group: "quake", min: 2, max: 100, start: 10, owner: "M1", label: "Radius of the earthquake area per strength step (m)" },
+    // A hit by hand is mostly 2 to 5. Every earthquake is a strong one, and 8 x 75 m reaches from the
+    // centre of any zone to the furthest corner (589 m), so everybody feels it and falls.
+    { name: "quake.min_magnitude", group: "quake", min: 0, max: 10, start: 8, owner: "M1", label: "Every earthquake is at least this strong (0–10)" },
+    { name: "quake.radius_per_mag_m", group: "quake", min: 2, max: 100, start: 75, owner: "M1", label: "Radius of the earthquake area per strength step (m)" },
     { name: "quake.duration_s", group: "quake", min: 1, max: 60, start: 10, owner: "M1", label: "How long the earthquake lasts (s)" },
     { name: "quake.road_close_s", group: "quake", min: 5, max: 3600, start: 30, owner: "M1", label: "How long the road work from an earthquake stays (s)" },
     { name: "quake.fall_at", group: "quake", min: 0, max: 1, start: 0.8, owner: "M1", label: "When the motorcycles in the area fall, as a part of the earthquake (0 = at once)" },

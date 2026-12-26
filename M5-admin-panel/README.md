@@ -103,6 +103,8 @@ In a test, `attachFakeServer(server, { autoplay: false })` gives the same server
 timers; `step(ms)` moves the game forward. The fake server sends the state 10 times and the
 metrics twice per second, keeps two minutes of metric history for the snapshot after a
 reconnect, and a delay or loss set in the network table shows up in the measured ping and loss.
+The pages show the mean ping of the last 5 seconds, because single pings over Wi-Fi jump between 10
+and 150 ms; the graphs show every ping.
 
 It answers the admin messages of `contracts/messages.md` (#90): `snapshot_get` with one
 `snapshot` (parameters, state, metric history, board data, log and change marks), `params_get` with `params`,
@@ -119,6 +121,9 @@ until M1, M2 and M3 publish their metric lists with #35.
 The panel has the look of the game on the phones (`hud.css` and `end.css` in M4): flat colours, ink
 lines, leaning plates and the font Rowdies, which the build takes from `M4-player-client/assets/fonts`
 and puts into `main.css`. The colours are the variables at the top of `src/admin.css`.
+
+At the end of a game a yellow plate with the winner drops in from the top on every page
+(`src/ui/gameOver.ts`). It lies over the page and stays until it is closed or the next game is set up.
 
 ## M5-3: live map
 

@@ -67,7 +67,8 @@ it("a hit on the board starts the earthquake in M1 and reaches the admin and the
 
   emu.hit(6, 2);
   await waitFor(() => (server.world.quake ? true : undefined));
-  expect(server.world.quake).toMatchObject({ magnitude: 6 });
+  // Every earthquake is a strong one (quake.min_magnitude), and it reaches the whole city.
+  expect(server.world.quake).toMatchObject({ magnitude: 8, radius: 600 });
   expect(server.admin.hazards.quakes.active).toMatchObject({ source: "hand", zone: 2 });
   const board = await waitFor(() => panel.messages.find((m) => m.t === "board" && m.board?.quake));
   expect(board.board.quake).toMatchObject({ mag: 6, zone: 2 });
@@ -86,7 +87,7 @@ it("the admin earthquake makes the board shake; with no board event M1 starts it
   expect(server.admin.hazards.quakes.active).toBeNull(); // waits for the board
   // The emulator sends no motor event: after 1.5 s of game time the quake starts anyway.
   await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000);
-  expect(server.admin.hazards.quakes.active).toMatchObject({ source: "admin", zone: 8, magnitude: 5 });
+  expect(server.admin.hazards.quakes.active).toMatchObject({ source: "admin", zone: 8, magnitude: 8 }); // raised from 5 (quake.min_magnitude)
 });
 
 it("a pause stops the motors, and they shake on for the rest of the earthquake after it", async ({ onTestFinished }) => {

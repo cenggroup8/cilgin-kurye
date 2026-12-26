@@ -120,6 +120,7 @@ export const MAX_MAGNITUDE = 10;
 /** Parameters of the earthquake (M1-5 `quake.*`). */
 export const QUAKE_PARAMS = {
   strength: "quake.strength",
+  minMagnitude: "quake.min_magnitude",
   radiusPerMag: "quake.radius_per_mag_m",
   duration: "quake.duration_s",
   roadClose: "quake.road_close_s",
@@ -209,10 +210,14 @@ export const ALL_MOTORS = 15;
 // length of the earthquake the damage shows up, one thing after the other. The shaking goes on
 // to the end. Not every road is hit: the chance is QUAKE_HIT_BASE at a light earthquake and
 // QUAKE_HIT_BASE + QUAKE_HIT_STRONG at the strongest one, and half of it at the edge of the area.
+// An earthquake of a zone shakes the whole city too, but its damage stays around the zone: the
+// chance goes down to QUAKE_FAR over QUAKE_NEAR_M. For the whole board it is spread over the city.
 export const QUAKE_FIRST_AT = 0.25;
 export const QUAKE_LAST_AT = 0.65;
 export const QUAKE_HIT_BASE = 0.35;
 export const QUAKE_HIT_STRONG = 0.45;
+export const QUAKE_NEAR_M = 300;
+export const QUAKE_FAR = 0.2;
 /** A thing stays between these parts of `quake.road_close_s`, so they do not all end together. */
 export const QUAKE_STAY_MIN = 0.5;
 export const QUAKE_STAY_MAX = 1.5;

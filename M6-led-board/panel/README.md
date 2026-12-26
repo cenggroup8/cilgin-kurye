@@ -27,6 +27,11 @@ Tahtaya güç kaynağı sağında kalacak şekilde bakınca haritanın kuzeyi ü
   Oyun mantığı canlandırmadır: teslimatlar zamanla olur, motorlar engellerin içinden geçer.
 - **LED testleri:** 10 test; her adımda tahtada ne yanması gerektiği yazar.
 
+## Takım istasyonları
+
+Sunucudan gelen oyunda her takımın köşesinde köşe LED'i ve iki yola doğru üçer LED takım renginde
+yanar. Yol kapansa da görünür, kuryeler ve teslimat noktaları üstüne çizilir (testi: `test/test_station.cpp`).
+
 ## Vuruş sensörleri (Sensörler sekmesi)
 
 İki MPU-6050 aynı I2C hattında: SDA GPIO21, SCL GPIO22, 3,3 V. AD0'ı GND'de olan 0x68,
@@ -93,7 +98,8 @@ akımını veremez.
 
 Gösterim sekmesi, "Motorlar" bölümü:
 - **Motorlar: açık / kapalı** (açılışta açık). Açıkken her deprem (panelden, seri porttan ya da
-  vuruştan) motorları da çalıştırır: yumuşakça açılır, ilk 0,5 sn tam güçle kalkar, sonra depremin
+  vuruştan) motorları da çalıştırır: duran motor yerinden kopsun diye önce 0,8 sn ileri-geri
+  sarsılır, 0,4 sn tam güçle ileri döner (`src/motor_kick.h`), sonra depremin
   gücüne göre en yüksek gücün %70-100'ü arasında döner, deprem bitince durur.
 - **Motoru test et (3 sn):** anahtardan bağımsız, en yüksek güçte; tekrar basınca durur.
 - **Motor gücü:** %20-100, en yüksek güç.

@@ -52,6 +52,9 @@ function setup(options: { rates?: number; seed?: number; fallAt?: number } = {})
   for (const t of ["heavy_traffic", "road_work", "accident", "puddle"]) params.set(`obstacles.${t}.rate_per_min`, options.rates ?? 0);
   // These tests look at the fall at the start of the earthquake; the fall near the end has its own tests.
   params.set("quake.fall_at", options.fallAt ?? 0);
+  // A small area, so that some players are outside it. At the start values an earthquake reaches everybody.
+  params.set("quake.min_magnitude", 0);
+  params.set("quake.radius_per_mag_m", 10);
   const board = new FakeBoard();
   board.connected = false;
   const hazards = createHazards({ params, plan: PLAN, board });

@@ -8,9 +8,10 @@ import { serverError } from './params/paramModel.ts';
 import { bindTopbar, commandLabel } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
 import { bindDashboard } from './ui/dashboard.ts';
+import { bindGameOver } from './ui/gameOver.ts';
 import { bindJoinToasts } from './ui/joinToasts.ts';
 import { playerNames } from './ui/roster.ts';
-import { formatTime, markLabel } from './ui/format.ts';
+import { markLabel } from './ui/format.ts';
 import { bindHitSensor } from './ui/hitSensor.ts';
 import { bindTeamSize } from './ui/teamSize.ts';
 import { mountPageIcons } from './ui/icons.ts';
@@ -114,7 +115,6 @@ const SERVER_TEXT = {
   connected: 'Sunucu çevrimiçi', replaced: 'Başka yönetici bağlandı',
 } as const;
 
-const lastMark = document.querySelector<HTMLElement>('#last-mark')!;
 const views: Partial<Record<Page, { render(): void }>> = {
   panel: bindDashboard(store, page('panel')),
   ag: bindNetworkPage(store, page('ag'), connection, (player) => { netPlayer = player; netGraphs.refresh(); }),
@@ -152,12 +152,11 @@ store.subscribe(() => {
   document.body.classList.toggle('is-stale', store.synced && store.status !== 'connected');
   serverPill.dataset.state = store.status;
   setLive(serverPill, SERVER_TEXT[store.status]);
-  setLive(lastMark, store.lastMark
-    ? `Son değişiklik ${formatTime(store.lastMark.time)}: ${markLabel(store.lastMark.name, commandLabel)}` : '');
   // Only the page on screen is drawn.
   views[router.current()]?.render();
 });
 
 bindJoinToasts(store);
+bindGameOver(store);
 
 connection.start();

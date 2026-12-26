@@ -94,6 +94,17 @@ test('network rows per player and the average ping', () => {
   assert.equal(average([undefined]), undefined);
 });
 
+test('the ping of a player is the mean of the last 5 seconds, so one slow packet does not make it jump', () => {
+  const store = new AdminStore((run) => run());
+  const ping = (time: number, value: number) => store.apply({ t: 'metrics', samples: [{ name: 'net.0.ping_ms', time, value }] });
+  ping(0, 900); // too old for the mean
+  for (let i = 1; i <= 9; i++) ping(10_000 + i * 500, 20);
+  assert.equal(playerNet(store)[0]!.pingMs, 20);
+  ping(15_000, 160);
+  assert.equal(playerNet(store)[0]!.pingMs, 34);
+  assert.equal(store.value('net.0.ping_ms'), 160, 'the newest ping itself is still there');
+});
+
 test('podium: the leader is full height, others in proportion, no score no height', () => {
   assert.deepEqual(podiumHeights([300, 150, undefined, 0]), [100, 50, 0, 0]);
   assert.deepEqual(podiumHeights([1, 1000]), [1, 100], 'a team with points is never flat');

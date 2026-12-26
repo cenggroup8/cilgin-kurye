@@ -22,7 +22,6 @@
       <div><dt>Kalan süre</dt><dd id="remaining" class="timer">—</dd></div>
       <div><dt>Oyun kodu</dt><dd id="game-code">—</dd></div>
     </dl>
-    <p class="mark" id="last-mark" aria-live="polite"></p>
     <p class="server-pill" id="server-pill" data-state="connecting" role="status">Sunucuya bağlanıyor</p>
     <div class="match-controls" aria-label="Maç kontrolleri" role="group">
       <button type="button" data-command="start" disabled>Başlat</button>
@@ -99,7 +98,7 @@
                 <div class="quake-actions">
                   <label class="quake-zone-field"><span class="visually-hidden">Deprem bölgesi</span><select id="quake-quick-zone"></select></label>
                   <button type="button" id="quake-quick" class="quake-button" aria-describedby="quake-quick-preset" disabled>Deprem başlat</button>
-                  <p id="quake-quick-preset" class="quake-detail">Büyüklük 5</p>
+                  <p id="quake-quick-preset" class="quake-detail">Büyüklük 8</p>
                   <button type="button" data-hit-sensor aria-pressed="false" disabled>Tahta sensörü: kapalı</button>
                 </div>
                 <p id="quake-quick-feedback" class="quake-detail" role="status"></p>
@@ -198,7 +197,7 @@
             <section class="card quake-card" aria-labelledby="h-quake-start">
               <h2 id="h-quake-start">Deprem başlat</h2>
               <form id="quake" class="quake-form">
-                <label>Büyüklük (0–10)<input name="mag" type="number" value="5" min="0" max="10" step="0.1" required></label>
+                <label>Büyüklük (0–10)<input name="mag" type="number" value="8" min="0" max="10" step="0.1" required></label>
                 <label>Bölge
                   <select name="zone">
                     <option value="-1">Tüm tahta</option>

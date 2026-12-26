@@ -31,7 +31,9 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const brand = el(doc, "header", { class: "join-brand" });
   const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye.svg", width: "60", height: "60" });
   const wordmark = el(doc, "div");
-  wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"), el(doc, "small", {}, "Board&Byte Games"));
+  const name = el(doc, "strong");
+  name.append(el(doc, "span", {}, "Çılgın"), el(doc, "b", {}, " Kurye"));
+  wordmark.append(name);
   brand.append(mark, wordmark);
   const title = el(doc, "h1", {}, TEXT.join.title);
 

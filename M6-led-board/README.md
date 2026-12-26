@@ -178,7 +178,7 @@ game, pause (the game dimmed, stores pulse), end (a chase in the winner colour; 
 The board state has no scores, so the winner teams are set with `renderer.setWinners(mask)`;
 until the protocol carries them the end view shows all four teams.
 
-Default player tones (when the config sends none): light/dark = cyan/aqua, lime/green,
+Default player tones (when the config sends none): light/dark = sky blue/deep blue, lime/green,
 purple/blue violet, yellow/orange. They differ by hue, so a small dot can be named. The "three people
 name all 8 colours" check must be done on the real board.
 

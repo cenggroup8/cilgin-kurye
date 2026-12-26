@@ -2,8 +2,9 @@
 //
 // Five layers, from the bottom to the top. A higher layer covers a lower one
 // on the same LED; the short effects are added on top of everything.
-//   1 roads              dim white, the stores in their team colour
-//   2 obstacles          a red pattern for each of the three road obstacles, light blue for a puddle
+//   1 roads              dim white
+//   2 obstacles          a red pattern for each of the three road obstacles, light blue for a puddle;
+//                        over them the stations: the store corner and 3 LEDs of both roads, team colour
 //   3 delivery points    blink in the colour of their player, a short flash when delivered
 //   4 motorcycles        dot and short tail in the player colour; white for 1 s on "Find me";
 //                        two dots on one LED take turns
@@ -64,7 +65,8 @@ class BoardRenderer {
   const MotionSmoother& smoother() const { return smoother_; }
 
  private:
-  void drawRoads(Frame& f, Rgb road, float storeLevel);
+  void drawRoads(Frame& f, Rgb road);
+  void drawStations(Frame& f, float level);
   void drawObstacles(Frame& f, uint32_t now);
   void drawPoints(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
   void drawBikes(Frame& f, uint32_t now, const boardlink::BoardConfig& cfg);
@@ -93,6 +95,7 @@ class BoardRenderer {
   bool findMeOn_[kMaxPlayers] = {};
   bool findMeSeen_[kMaxPlayers] = {};  // findMeStart_ is set
   std::array<Use, kLedCount> use_{};
+  std::array<int8_t, kLedCount> station_{};  // team of a station LED, or -1
   float quakeShare_ = 0;
   uint32_t covered_ = 0;
   uint32_t lastDrawMs_ = 0;

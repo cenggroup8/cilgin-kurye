@@ -22,8 +22,8 @@ export interface ViewInput {
 }
 
 export const DEFAULT_TONES: Rgb[] = [
-  [0, 220, 255],
-  [0, 255, 170],
+  [80, 160, 255],
+  [0, 60, 220],
   [120, 255, 0],
   [0, 255, 60],
   [190, 0, 255],

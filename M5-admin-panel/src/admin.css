@@ -104,9 +104,9 @@
 .ck-admin .match > div:has([data-urgent="true"]) { background: var(--red); color: var(--cream); }
 .ck-admin .match > div:has([data-urgent="true"]) dt { color: var(--cream); }
 .ck-admin .match #game-code { color: var(--gold); letter-spacing: .04em; }
-.ck-admin .mark { flex: 1 1 8rem; min-width: 0; color: var(--muted); font-size: .8rem; line-height: 1.35; text-align: right; }
 .ck-admin .server-pill, .ck-admin .board-pill { display: flex; align-items: center; gap: var(--s2); font-size: .84rem; color: var(--soft); }
 .ck-admin :is(.server-pill, .board-pill)::before { content: ""; width: .65rem; height: .65rem; flex: none; border-radius: 50%; background: var(--warn); }
+.ck-admin .server-pill { margin-left: auto; }
 .ck-admin .server-pill[data-state="connected"]::before { background: var(--good); }
 .ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"]) { color: var(--bad); }
 .ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"])::before { background: var(--bad); }
@@ -267,7 +267,8 @@
 .ck-admin .eq-bar[data-level="bad"] { --c: var(--bad); }
 .ck-admin .eq-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ck-admin .eq-value { font-weight: 700; font-variant-numeric: tabular-nums; }
-.ck-admin .eq-meter { grid-column: 1 / -1; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--c, var(--muted)) var(--fill), var(--well) var(--fill)); }
+.ck-admin .eq-meter { grid-column: 1 / -1; height: 8px; border-radius: 2px; overflow: hidden; background: var(--well); }
+.ck-admin .eq-meter::before { content: ""; display: block; height: 100%; width: var(--fill); background: var(--c, var(--muted)); transition: width .5s linear, background-color .5s linear; }
 
 /* ── Earthquake ─────────────────────────────────────────────────────────── */
 .ck-admin .quake-body { display: grid; gap: 2px; }
@@ -417,6 +418,20 @@
 @keyframes ck-toast-in { from { opacity: 0; transform: translateY(-40px) skewX(-7deg); } }
 @keyframes ck-toast-out { to { opacity: 0; transform: translateY(-20px) skewX(-7deg); } }
 
+/* ── The end of a game: over the page, on every page ────────────────────── */
+.ck-admin .game-over-host { position: fixed; top: calc(var(--bar) + 10px); inset-inline: var(--s4); z-index: 39; display: flex; justify-content: center; pointer-events: none; }
+.ck-admin .game-over {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px var(--s4); padding: 9px 10px 9px var(--s5);
+  border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--gold); color: var(--ink);
+  box-shadow: 0 4px 0 var(--ink), 0 10px 28px rgba(0, 0, 0, .45); transform: skewX(-7deg); pointer-events: auto;
+  animation: ck-toast-in .45s cubic-bezier(.3, 1.35, .5, 1) both;
+}
+.ck-admin .game-over-title { font: 700 1.35rem/1.1 var(--display); }
+.ck-admin .game-over-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }
+.ck-admin .game-over-result b { font: 700 1.1rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.ck-admin .game-over .team-wide { --wide: 1.9rem; border: 1.5px solid var(--ink); border-radius: 5px; background-size: cover; }
+.ck-admin .game-over-close { min-height: 0; width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+
 /* ── Confirmation ───────────────────────────────────────────────────────── */
 .ck-admin dialog.confirm { max-width: 28rem; padding: var(--s5); color: var(--cream); background: var(--card); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 6px 0 var(--ink); }
 .ck-admin dialog.confirm[open] { animation: ck-drop .18s var(--ease); }
@@ -444,10 +459,6 @@
 .ck-admin .net-preset small { color: var(--soft); font-size: .78rem; font-weight: 400; }
 
 /* ── Narrow screens ─────────────────────────────────────────────────────── */
-@media (max-width: 80rem) {
-  .ck-admin .mark { display: none; }
-  .ck-admin .server-pill { margin-left: auto; }
-}
 @media (max-width: 68rem) {
   .ck-admin .dash { grid-template-columns: minmax(0, 1fr); }
   .ck-admin :is(.dash-main, .dash-aside) { display: contents; }
@@ -475,6 +486,10 @@
   .ck-admin .board-pill { display: none; }
   .ck-admin main { padding: var(--s4) var(--s3) var(--s6); }
   .ck-admin .banner { margin-inline: var(--s3); }
+  /* The buttons of the match are at the top here: the end of the game is told at the bottom. */
+  .ck-admin .game-over-host { top: auto; bottom: var(--s4); }
+  .ck-admin .game-over { position: relative; padding-right: 3.2rem; }
+  .ck-admin .game-over-close { position: absolute; top: 9px; right: 10px; }
   .ck-admin .log li { grid-template-columns: .65rem auto 1fr; }
   .ck-admin .log .msg { grid-column: 2 / -1; }
   .ck-admin .toolbar .ghost { margin-left: 0; }
@@ -489,6 +504,6 @@
   .ck-admin *, .ck-admin *::before, .ck-admin *::after { transition: none !important; animation: none !important; }
 }
 @media (forced-colors: active) {
-  .ck-admin :is(.podium-column, .queue-slot, .eq-meter, .lobby-dot), .ck-admin :is(.board-pill, .server-pill, .log li)::before { forced-color-adjust: none; }
+  .ck-admin :is(.podium-column, .queue-slot, .eq-meter, .lobby-dot), .ck-admin :is(.board-pill, .server-pill, .log li, .eq-meter)::before { forced-color-adjust: none; }
   .ck-admin .nav a[aria-current="page"], .ck-admin button[aria-pressed="true"] { outline: 2px solid CanvasText; }
 }

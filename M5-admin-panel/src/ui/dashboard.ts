@@ -5,7 +5,7 @@ import { toShown } from '../params/paramModel.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import type { TeamQueue } from '../comm/protocol.ts';
-import { average, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
+import { average, couriers, PING_MEAN_MS, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
 
 // The dashboard: the podium of the four teams (as on the end screen of the phones), one strip of
 // numbers, the ping of every phone, the earthquake card and the newest events. Every number comes
@@ -13,6 +13,8 @@ import { average, couriers, playerNet, teamRows, whenChanged, type AdminStore } 
 
 const PING_GOOD_BELOW_MS = 60;
 const PING_WARN_MAX_MS = 150;
+/** A ping has to be this far past a limit before its bar changes colour. */
+const PING_LEVEL_GAP_MS = 8;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -33,6 +35,15 @@ export function pingBars(pings: readonly (number | undefined)[]): number[] {
   return pings.map((p) => (!p || p <= 0 ? 0 : Math.max(1, Math.round((p / top) * 100))));
 }
 
+type PingLevel = 'good' | 'warn' | 'bad';
+
+/** Colour of a ping. Next to a limit it keeps the colour it had (`before`), so it does not blink. */
+export function pingLevel(ping: number, before?: PingLevel): PingLevel {
+  const at = (ms: number): PingLevel => (ms < PING_GOOD_BELOW_MS ? 'good' : ms <= PING_WARN_MAX_MS ? 'warn' : 'bad');
+  if (before && (at(ping - PING_LEVEL_GAP_MS) === before || at(ping + PING_LEVEL_GAP_MS) === before)) return before;
+  return at(ping);
+}
+
 export function bindDashboard(store: AdminStore, root: HTMLElement) {
   const strip = root.querySelector<HTMLElement>('#match-strip')!;
   const kpis = root.querySelector<HTMLElement>('#kpi-tiles')!;
@@ -41,6 +52,8 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
   const quake = root.querySelector<HTMLElement>('#quake-alert')!;
   const recent = root.querySelector<HTMLOListElement>('#recent-events')!;
   const eventCount = root.querySelector<HTMLElement>('#event-count')!;
+
+  const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
   // The match clock and current phase live in the command bar.
   const teams = el('ol', 'podium');
@@ -150,6 +163,20 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
   }
 
   // ── Round-trip latency by player ──
+  // The rows stay in the page and only their values change, so a bar slides to its new length.
+  const eqList = el('ol', 'eq');
+  const eqRows = new Map<number, { li: HTMLLIElement; label: HTMLElement; value: HTMLElement; level?: PingLevel }>();
+
+  function eqRow(player: number) {
+    let row = eqRows.get(player);
+    if (!row) {
+      row = { li: el('li', 'eq-bar'), label: el('span', 'eq-label'), value: el('span', 'eq-value') };
+      row.li.append(row.label, row.value, el('span', 'eq-meter'));
+      eqRows.set(player, row);
+    }
+    return row;
+  }
+
   function renderEq() {
     const net = playerNet(store);
     if (net.length === 0) {
@@ -158,26 +185,28 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
         ? 'Telefonlar bağlanınca gecikme burada görünür.' : 'Sunucudan ilk veriler bekleniyor…'));
       return;
     }
-    eqMean.textContent = `Ortalama ${formatNumber(average(net.map((n) => n.pingMs)), 'ms')}`;
+    const mean = average(net.map((n) => n.pingMs));
+    eqMean.textContent = `Son ${PING_MEAN_MS / 1000} saniye, ortalama ${formatNumber(mean && Math.round(mean), 'ms')}`;
     const bars = pingBars(net.map((n) => n.pingMs));
     const names = new Map(roster(store.state).map((p) => [p.id, p.name]));
-    const list = el('ol', 'eq');
     net.forEach((n, i) => {
-      const li = el('li', 'eq-bar');
-      const ping = n.pingMs;
-      if (ping !== undefined) li.dataset.level = ping < PING_GOOD_BELOW_MS ? 'good' : ping <= PING_WARN_MAX_MS ? 'warn' : 'bad';
-      li.style.setProperty('--fill', `${bars[i]}%`);
-      li.append(el('span', 'eq-label', names.get(n.player) ?? `Oyuncu ${n.player + 1}`), el('span', 'eq-value', formatNumber(ping, 'ms')), el('span', 'eq-meter'));
-      list.append(li);
+      const row = eqRow(n.player);
+      row.level = n.pingMs === undefined ? undefined : pingLevel(n.pingMs, row.level);
+      if (row.level) row.li.dataset.level = row.level;
+      else delete row.li.dataset.level;
+      row.li.style.setProperty('--fill', `${bars[i]}%`);
+      setText(row.label, names.get(n.player) ?? `Oyuncu ${n.player + 1}`);
+      setText(row.value, formatNumber(n.pingMs && Math.round(n.pingMs), 'ms'));
+      if (eqList.children[i] !== row.li) eqList.insertBefore(row.li, eqList.children[i] ?? null);
     });
-    eq.replaceChildren(list);
+    while (eqList.children.length > net.length) eqList.lastElementChild!.remove();
+    if (eqList.parentElement !== eq) eq.replaceChildren(eqList);
   }
 
   // ── Earthquake card ──
   const quakeState = el('p', 'quake-state');
   const quakeLast = el('p', 'quake-detail');
   quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast);
-  const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
   function renderQuake() {
     const phaseNow = store.state?.phase;

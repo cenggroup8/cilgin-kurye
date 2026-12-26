@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pingBars } from '../../src/ui/dashboard.ts';
+import { pingBars, pingLevel } from '../../src/ui/dashboard.ts';
 import { eventTone } from '../../src/ui/format.ts';
 import { AdminStore, couriers } from '../../src/ui/store.ts';
 
@@ -8,6 +8,16 @@ test('ping bars: percent of a scale of at least 150 ms, no ping no bar', () => {
   assert.deepEqual(pingBars([75, 150, undefined, 0]), [50, 100, 0, 0]);
   assert.deepEqual(pingBars([300, 150]), [100, 50], 'a slow phone moves the scale up');
   assert.deepEqual(pingBars([.1]), [1], 'a measured phone always shows a bar');
+});
+
+test('ping colour: changes only when the ping is clearly past a limit', () => {
+  assert.deepEqual([20, 100, 200].map((p) => pingLevel(p)), ['good', 'warn', 'bad']);
+  assert.equal(pingLevel(64, 'good'), 'good');
+  assert.equal(pingLevel(56, 'warn'), 'warn');
+  assert.equal(pingLevel(70, 'good'), 'warn');
+  assert.equal(pingLevel(50, 'warn'), 'good');
+  assert.equal(pingLevel(155, 'warn'), 'warn');
+  assert.equal(pingLevel(300, 'good'), 'bad');
 });
 
 test('event colours come from the wording of the message', () => {

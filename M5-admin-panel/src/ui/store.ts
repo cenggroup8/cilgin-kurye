@@ -1,5 +1,5 @@
 import type { AdminUpdate, ConnectionStatus } from '../comm/connection.ts';
-import type { AdminState, BoardData, ChangeMark, LogEntry, MetricSample } from '../comm/protocol.ts';
+import type { AdminState, BoardData, LogEntry, MetricSample } from '../comm/protocol.ts';
 import { roster, type RosterPlayer } from './roster.ts';
 
 // What the admin page knows, built only from the messages of the communication manager (M5-1).
@@ -20,14 +20,13 @@ export class AdminStore {
   status: ConnectionStatus = 'connecting';
   state?: AdminState;
   board?: BoardData;
-  lastMark?: ChangeMark;
   /** A full snapshot has come since the page opened. */
   synced = false;
   /**
    * Grows by one each time that part of the data changes, so a view can skip a redraw when
    * its own data is the same (a state comes 10 times per second, metrics only twice).
    */
-  readonly versions = { status: 0, state: 0, metrics: 0, board: 0, events: 0, mark: 0 };
+  readonly versions = { status: 0, state: 0, metrics: 0, board: 0, events: 0 };
   readonly metrics = new Map<string, MetricSeries>();
   readonly events: LogEntry[] = [];
   private readonly listeners = new Set<() => void>();
@@ -78,12 +77,8 @@ export class AdminStore {
         this.addEvents([update.entry]);
         this.versions.events++;
         break;
-      case 'mark':
-        this.lastMark = update.mark;
-        this.versions.mark++;
-        break;
       default:
-        return; // params and param belong to the parameter manager
+        return; // params and param belong to the parameter manager, mark to the graphs
     }
     this.changed();
   }
@@ -102,6 +97,13 @@ export class AdminStore {
 
   value(name: string): number | undefined {
     return this.metrics.get(name)?.latest.value;
+  }
+
+  /** Mean of the samples of the last `ms` milliseconds before the newest one. */
+  recentMean(name: string, ms: number): number | undefined {
+    const series = this.metrics.get(name);
+    if (!series) return undefined;
+    return average(series.samples.filter((s) => s.time > series.latest.time - ms).map((s) => s.value));
   }
 
   /** Values of every metric whose name matches, for example `net.<p>.ping_ms`. */
@@ -180,8 +182,15 @@ export function teamRows(store: AdminStore): TeamRow[] {
   return rows;
 }
 
+/**
+ * One ping over Wi-Fi is easily 20 ms and the next one 150 ms: the phone lets its radio sleep between
+ * two packets. The pages show the mean of this long; the graphs show every ping.
+ */
+export const PING_MEAN_MS = 5000;
+
 export interface PlayerNet {
   player: number;
+  /** Mean of the last `PING_MEAN_MS`. */
   pingMs?: number;
   jitterMs?: number;
   lossPct?: number;
@@ -191,10 +200,10 @@ export interface PlayerNet {
 /** Measured network values per player (`net.<p>.ping_ms|jitter_ms|loss_pct|fps`). */
 export function playerNet(store: AdminStore): PlayerNet[] {
   const rows = new Map<number, PlayerNet>();
-  for (const { match, value } of store.matching(/^net\.(\d+)\.(ping_ms|jitter_ms|loss_pct|fps)$/)) {
+  for (const { name, match, value } of store.matching(/^net\.(\d+)\.(ping_ms|jitter_ms|loss_pct|fps)$/)) {
     const player = Number(match[1]);
     const row = rows.get(player) ?? { player };
-    if (match[2] === 'ping_ms') row.pingMs = value;
+    if (match[2] === 'ping_ms') row.pingMs = store.recentMean(name, PING_MEAN_MS);
     else if (match[2] === 'jitter_ms') row.jitterMs = value;
     else if (match[2] === 'loss_pct') row.lossPct = value;
     else row.fps = value;

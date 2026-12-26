@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer, type GameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 let server: GameServer | null = null;
 let links: TestLink[] = [];
@@ -18,6 +19,7 @@ afterEach(async () => {
 describe("bots in a full game (#160)", () => {
   it("1 phone + 7 bots: the game runs to the end and every bot delivers", async () => {
     server = await startGameServer({ port: 0, seed: 1, run: false, match: { countdownTicks: 1 } });
+    gameForEight(server);
     const s = server;
     const phone = await TestLink.open(s.m2.port);
     links.push(phone);

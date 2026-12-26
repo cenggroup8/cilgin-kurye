@@ -13,6 +13,8 @@ const START: Record<string, number> = {
   "obstacles.accident.rate_per_min": 1,
   "obstacles.puddle.rate_per_min": 1,
   "quake.strength": 1,
+  // The rules of strength and radius are tested one by one; "the start values" has its own test.
+  "quake.min_magnitude": 0,
   "quake.radius_per_mag_m": 10,
   "quake.duration_s": 5,
   "quake.road_close_s": 30,

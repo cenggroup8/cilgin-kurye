@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer, type GameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 let server: GameServer;
 let links: TestLink[] = [];
@@ -28,6 +29,7 @@ beforeEach(async () => {
     logDir: false,
     paths: { modelsDir: join(dir, "models"), cityPlanFile: join(dir, "city_plan.json") },
   });
+  gameForEight(server);
 });
 
 afterEach(async () => {

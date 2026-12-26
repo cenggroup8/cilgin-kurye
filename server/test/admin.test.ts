@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 it("shares admin commands, hazards and live metrics with the panel and the joined phone", async ({ onTestFinished }) => {
   const server = await startGameServer({ port: 0, seed: 1, match: { countdownTicks: 1 }, logDir: false });
@@ -25,7 +26,7 @@ it("shares admin commands, hazards and live metrics with the panel and the joine
     expect(reply).toEqual(error ? { t: "reply", id, ok: false, error } : { t: "reply", id, ok: true });
   }
 
-  const quake = { mag: 5, zone: 4 };
+  const quake = { mag: 9, zone: 4 };
   await command("quake", quake, "wrong_phase");
   await command("new_code");
   expect(server.m2.gameCode.value).not.toBe(initial.state.gameCode);
@@ -33,13 +34,13 @@ it("shares admin commands, hazards and live metrics with the panel and the joine
   expect(await panel.next("param")).toMatchObject({ name: "game.bots", value: 0 });
   await command("start");
   expect(server.match.roster).toHaveLength(1);
-  // The arrow to the target: on in a new game, the admin turns it off, and on again.
+  // The arrow to the target: off in a new game, the admin turns it on, and off again.
   const arrow = (on: boolean) => waitFor(() => phone.messages.filter(m => m.t === "state").at(-1)?.s.compass === on || undefined);
-  await arrow(true);
-  await command("param_set", { name: "game.compass", value: 0 });
   await arrow(false);
   await command("param_set", { name: "game.compass", value: 1 });
   await arrow(true);
+  await command("param_set", { name: "game.compass", value: 0 });
+  await arrow(false);
   await command("pause");
   expect(server.world.phase).toBe("paused");
   await command("resume");
@@ -53,7 +54,7 @@ it("shares admin commands, hazards and live metrics with the panel and the joine
   await command("quake", quake);
   expect((await panel.next("board")).board.quake).toMatchObject(quake);
   const frame = await waitFor(() => phone.messages.find(m => m.s?.quake?.active));
-  expect(frame.s.quake).toMatchObject({ magnitude: 5, centerX: 250, centerZ: 250 });
+  expect(frame.s.quake).toMatchObject({ magnitude: 9, centerX: 250, centerZ: 250 });
   expect((await panel.next("metrics")).samples).toContainEqual(expect.objectContaining({ name: "score.0" }));
 
   const second = await TestLink.open(server.m2.port, "/ws/admin");
@@ -149,14 +150,15 @@ it("a game for 4: the phones see one place in a team, the second one is refused 
   const places = (n: number) => waitFor(() => phones[1]!.messages.filter(m => m.t === "state").at(-1)?.s.teamSize === n || undefined);
   const size = (value: number) => command("param_set", { name: "game.team_size", value });
 
-  await places(2);
-  expect(await size(1)).toMatchObject({ ok: true });
+  // A game for 4 is the start value, for the match as well as for the admin page.
+  expect(server.admin.params.get("game.team_size")).toBe(1);
   await places(1);
   phones[0]!.send({ t: "join", team: 0 });
   await phones[0]!.next("joined");
   phones[1]!.send({ t: "join", team: 0 });
   expect(await phones[1]!.next("error")).toMatchObject({ ref: "join" });
   expect(await size(2)).toMatchObject({ ok: true });
+  await places(2);
   phones[1]!.send({ t: "join", team: 0 });
   await phones[1]!.next("joined");
   // Two people in a team: refused, and the parameter keeps its value.
@@ -167,13 +169,19 @@ it("a game for 4: the phones see one place in a team, the second one is refused 
   expect(await size(1)).toMatchObject({ ok: true });
   expect(await command("start")).toMatchObject({ ok: true });
   expect(server.match.roster.map(p => p.team).sort()).toEqual([0, 1, 2, 3]);
-  // Back to the start values during a game: the game stays for 4, and so does the list.
+  // Back to the start values during a game for 8: the game stays for 8, and so does the list.
+  await command("end");
+  await command("reset");
+  expect(await size(2)).toMatchObject({ ok: true });
+  expect(await command("start")).toMatchObject({ ok: true });
+  expect(server.match.roster).toHaveLength(8);
   expect(await command("param_reset")).toMatchObject({ ok: true });
-  expect(server.admin.params.get("game.team_size")).toBe(1);
+  expect(server.admin.params.get("game.team_size")).toBe(2);
 });
 
 it("a phone that leaves the lobby frees its place at once: the others see it and the game can go to 4", async ({ onTestFinished }) => {
   const server = await startGameServer({ port: 0, seed: 1, logDir: false });
+  gameForEight(server);
   onTestFinished(() => server.close());
   const phones: TestLink[] = [];
   for (const team of [0, 1, 2, 3, 0]) {

@@ -55,6 +55,8 @@ export function createAdmin(
   board: { sink: ParamSink } | null = null,
 ) {
   const params = new ParamRegistry(PARAMS);
+  // The match has its own number of places; from the start it is the one the admin page shows.
+  match.setPerTeam(params.get("game.team_size"));
   const hazards = createHazards({
     params, plan,
     // The board shakes first and its event starts the quake; no event in time, M1 starts it (K11).

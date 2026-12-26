@@ -204,7 +204,7 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   };
   const publish: PostTickHook = {
     afterTick(w) {
-      // `compass`: whether the phones show the arrow to the target (admin parameter, on at the start).
+      // `compass`: whether the phones show the arrow to the target (admin parameter, off at the start).
       // `teamSize`: places in a team, for the lobby of the phones.
       const compass = registry.get("game.compass") === 1;
       h.publish({ tick: w.tick, game: { ...buildGameState(w), physics: physics(), compass, teamSize: match.perTeam } });

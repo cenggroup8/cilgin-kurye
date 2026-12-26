@@ -9,6 +9,7 @@ import { PARAMS } from "../../M1-game-server/src/admin/param-list.js";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { DEFAULT_PATHS } from "../../M2-network/src/server.js";
 import { startGameServer, type GameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 type Pt = [number, number];
 interface Plan {
@@ -59,6 +60,7 @@ afterEach(async () => {
 /** One running game with one phone and one admin. The loop is stepped by hand. */
 async function boot(teams: number[]) {
   server = await startGameServer({ port: 0, seed: 1, run: false, match: { countdownTicks: 1 } });
+  gameForEight(server);
   const s = server;
   const phones: TestLink[] = [];
   for (const [i, team] of teams.entries()) {

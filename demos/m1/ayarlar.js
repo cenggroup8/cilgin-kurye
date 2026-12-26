@@ -24,6 +24,7 @@ const SABIT = {
   "physics.npc_hit_stop_s": ["Vurulan araç bekleme süresi (s)", "Motorun vurduğu araç bu kadar durur.", "Çarpışmadan sonra trafik."],
   "physics.bot_skill": ["Bot becerisi (0–1)", "0: yavaş ve geç tepki veren; 1: hızlı ve düzgün süren bot.", "Botların hızı, tepki süresi ve direksiyon titremesi."],
   "quake.strength": ["Deprem güç çarpanı", "Her depremin gücü bu sayıyla çarpılır.", "Depremin şiddeti."],
+  "quake.min_magnitude": ["En küçük deprem gücü", "Daha zayıf bir deprem bu güce yükseltilir.", "Hafif bir vuruşun da herkese ulaşması."],
   "quake.radius_per_mag_m": ["Deprem alanı (güç başına metre)", "Güç arttıkça deprem alanının yarıçapı bu kadar büyür.", "Depremden etkilenen alan."],
   "quake.duration_s": ["Deprem süresi (s)", "Depremin ne kadar sürdüğü.", "Kaygan zeminin süresi."],
   "quake.road_close_s": ["Depremde yol kapanma süresi (s)", "Depremin kapattığı yolun kapalı kalma süresi.", "Rotaların ne kadar süre değiştiği."],

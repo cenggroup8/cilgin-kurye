@@ -298,7 +298,8 @@ describe("earthquake parameters", () => {
   it("radius, duration and road closing time are M1 values", () => {
     const p = new ParamRegistry(PARAMS);
     for (const [name, start] of [
-      ["quake.radius_per_mag_m", 10],
+      ["quake.min_magnitude", 8],
+      ["quake.radius_per_mag_m", 75],
       ["quake.duration_s", 10],
       ["quake.road_close_s", 30],
     ] as const) {

@@ -45,6 +45,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'physics.npc_hit_stop_s': 'Çarpışma sonrası trafik aracının durma süresi (s)',
   'physics.bot_skill': 'Bot becerisi (0 düşük, 1 yüksek)',
   'quake.strength': 'Deprem şiddeti çarpanı',
+  'quake.min_magnitude': 'En küçük deprem büyüklüğü (daha zayıfı buna yükseltilir)',
   'quake.radius_per_mag_m': 'Şiddet kademesi başına etki yarıçapı (m)',
   'quake.duration_s': 'Deprem süresi (s)',
   'quake.road_close_s': 'Deprem sonrası yolun kapalı kalma süresi (s)',

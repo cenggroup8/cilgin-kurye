@@ -82,6 +82,8 @@ test("the earthquake shakes more near its centre and not at all far away", () =>
   assert.ok(quakeShake(q, 250, 250) > quakeShake(q, 340, 250));
   assert.ok(quakeShake(q, 250, 250) <= 0.7 + 1e-9);
   assert.equal(quakeShake(q, 0, 0), 0);
+  close(quakeShake(q, 390, 250), 0.49); // at the edge of the area it is still clear to see
+  assert.ok(quakeShake(q, 400, 250) < 0.49 && quakeShake(q, 400, 250) > 0); // and it does not stop at a line
   assert.equal(quakeShake(null, 250, 250), 0);
 });
 

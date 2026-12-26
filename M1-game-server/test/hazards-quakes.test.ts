@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { HazardControl } from "../src/admin/admin.js";
+import { PARAMS } from "../src/admin/param-list.js";
 import type { ActiveQuake, BoardQuakeEvent } from "../src/hazards/estimates.js";
 import { ObstacleList } from "../src/hazards/obstacles.js";
 import { Penalties } from "../src/hazards/penalties.js";
@@ -57,6 +58,48 @@ it("the radius is radius_per_mag_m × min(10, strength × quake.strength)", () =
   expect(quakes.radiusOf(8, 4)).toBe(40);
   params.set("quake.radius_per_mag_m", 20);
   expect(quakes.radiusOf(8, 4)).toBe(80);
+});
+
+it("a weak earthquake is raised to quake.min_magnitude, from every source", () => {
+  for (const source of ["hand", "motors", "admin"] as const) {
+    const { quakes, board, params } = setup();
+    params.set("quake.min_magnitude", 8);
+    board.connected = false;
+    if (source === "admin") quakes.quake(2, 4);
+    else quakes.onBoardEvent(hit(2, 4, source));
+    expect(quakes.active).toMatchObject({ source, magnitude: 8, radius: 80 });
+    quakes.clear();
+    quakes.quake(9, 4); // a stronger one stays as it is
+    expect(quakes.active).toMatchObject({ magnitude: 9 });
+  }
+});
+
+it("with the start values a light hit anywhere reaches everybody, and the damage is around the hit", () => {
+  const start = (name: string) => PARAMS.find((p) => p.name === name)!.start;
+  for (let zone = 0; zone <= 8; zone++) {
+    const { quakes, players, params, obstacles } = setup();
+    for (const name of ["quake.min_magnitude", "quake.radius_per_mag_m"]) params.set(name, start(name));
+    params.set("quake.hit_gap_s", 0);
+    [[0, 0], [500, 0], [0, 500], [500, 500]].forEach(([x, z], i) => (players[i] = { x: x!, z: z!, fallen: false }));
+    let near = 0;
+    let far = 0;
+    const roads = [0, 0];
+    for (let i = 0; i < 40; i++) {
+      quakes.onBoardEvent(hit(1.7 + i / 100, zone));
+      if (i === 0) expect(quakes.takeFalls()).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      const hits = new Set(quakes.active!.roads);
+      const c = zoneCenter(zone);
+      const at = new Map(PLAN.nodes.map((n) => [n.id, n]));
+      for (const s of PLAN.segments) {
+        const [a, b] = [at.get(s.a)!, at.get(s.b)!];
+        const isNear = Math.hypot((a.x + b.x) / 2 - c.x, (a.z + b.z) / 2 - c.z) < 125;
+        roads[isNear ? 0 : 1]!++;
+        if (hits.has(s.id)) isNear ? near++ : far++;
+      }
+      while (quakes.active) run(quakes, obstacles, 1); // the next one gets other random numbers
+    }
+    expect(near / roads[0]!).toBeGreaterThan(2 * (far / roads[1]!));
+  }
 });
 
 it("a whole-board earthquake (zone −1) covers the whole city, at any strength", () => {

@@ -3,9 +3,11 @@
 import { expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 it("a phone without a team cannot stop the bot that rides with its number", async ({ onTestFinished }) => {
   const server = await startGameServer({ port: 0, seed: 7, logDir: false, run: false, match: { countdownTicks: 1 } });
+  gameForEight(server);
   onTestFinished(() => server.close());
   const link = async (key: string) => {
     const l = await TestLink.open(server.m2.port);

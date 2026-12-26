@@ -188,7 +188,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     });
   });
   quickQuake.addEventListener('click', () => {
-    if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 5, zone: Number(quickZone.value) } }, quickQuakeFeedback);
+    if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 8, zone: Number(quickZone.value) } }, quickQuakeFeedback);
   });
   quickZone.addEventListener('change', () => { quickQuakeFeedback.textContent = ''; });
 

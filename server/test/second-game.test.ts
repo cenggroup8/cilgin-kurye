@@ -2,11 +2,13 @@
 import { expect, it } from "vitest";
 import { TestLink, waitFor } from "../../M2-network/test/helpers.js";
 import { startGameServer } from "../src/game-server.js";
+import { gameForEight } from "./game-size.js";
 
 it("a phone that is new in the second game drives from its first control", async ({ onTestFinished }) => {
   const server = await startGameServer({
     port: 0, publicHost: "127.0.0.1", seed: 7, run: false, logDir: false, match: { countdownTicks: 3 },
   });
+  gameForEight(server);
   onTestFinished(() => server.close());
   const links: TestLink[] = [];
   onTestFinished(() => links.forEach((l) => l.close()));

@@ -7,7 +7,9 @@
 // is connected (or it refuses the command) the button starts it directly; when the board
 // took the command but no event comes in `BOARD_WAIT_S`, the button's earthquake starts
 // anyway (K11).
-// All of them end in `request`, so the same strength gives the same radius.
+// All of them end in `request`, so the same strength gives the same radius. There a weak one is
+// raised to `quake.min_magnitude`: the board measures most hits by hand at 2 to 5, and with the
+// radius of such a strength the board shook but no phone noticed it.
 //
 // An earthquake has a centre (the centre of the zone) and a radius (from the strength).
 // At the start the board shakes and the motorcycles inside the radius shake with it. Near the
@@ -31,10 +33,12 @@ import {
   MAX_MAGNITUDE,
   MOTOR_BIT_OF_ZONE,
   QUAKE_DAMAGE,
+  QUAKE_FAR,
   QUAKE_FIRST_AT,
   QUAKE_HIT_BASE,
   QUAKE_HIT_STRONG,
   QUAKE_LAST_AT,
+  QUAKE_NEAR_M,
   QUAKE_PARAMS,
   QUAKE_STAY_MAX,
   QUAKE_STAY_MIN,
@@ -127,6 +131,11 @@ export class Quakes {
     return this.tickCount;
   }
 
+  /** The strength that counts: at least `quake.min_magnitude`. */
+  private raised(magnitude: number): number {
+    return Math.min(MAX_MAGNITUDE, Math.max(magnitude, this.deps.params.get(QUAKE_PARAMS.minMagnitude)));
+  }
+
   /** Radius in metres for a strength and a zone. The same for every source. */
   radiusOf(magnitude: number, zone: number): number {
     if (zone === WHOLE_BOARD) return WHOLE_CITY_RADIUS_M;
@@ -173,10 +182,11 @@ export class Quakes {
    * The one way in. Ignored while an earthquake goes on. `fromButton`: the strength and zone
    * come from the admin button (also when the motors answer it), so the whole board is allowed.
    */
-  request(magnitude: number, zone: number, source: QuakeSource, fromButton = source === "admin"): Result {
+  request(asked: number, zone: number, source: QuakeSource, fromButton = source === "admin"): Result {
     // A board event never names the whole board; only the admin button does.
-    const bad = check(magnitude, zone, fromButton ? WHOLE_BOARD : 0);
+    const bad = check(asked, zone, fromButton ? WHOLE_BOARD : 0);
     if (bad) return bad;
+    const magnitude = this.raised(asked);
     if (this.current) return { ok: false, error: "quake_active" };
 
     const { x, z } = zoneCenter(zone);
@@ -291,7 +301,8 @@ export class Quakes {
       const whenDraw = rand();
       const stayDraw = rand();
       if (distance > radius) continue;
-      const near = radius > 0 ? 1 - 0.5 * (distance / radius) : 1;
+      const inArea = radius > 0 ? 1 - 0.5 * (distance / radius) : 1;
+      const near = zone === WHOLE_BOARD ? inArea : Math.min(inArea, Math.max(QUAKE_FAR, 1 - distance / QUAKE_NEAR_M));
       const chance = (QUAKE_HIT_BASE + QUAKE_HIT_STRONG * (effective / MAX_MAGNITUDE)) * near;
       if (!(hit < chance)) continue;
       const type = (QUAKE_DAMAGE.find((d) => kind < d.upTo) ?? QUAKE_DAMAGE[QUAKE_DAMAGE.length - 1]!).type;
@@ -327,7 +338,7 @@ export class Quakes {
    * full power, however strong the earthquake is; the time is the time of the earthquake.
    */
   private vibrateFor(magnitude: number, zone: number): VibrateCommand {
-    const effective = Math.min(MAX_MAGNITUDE, magnitude * this.deps.params.get(QUAKE_PARAMS.strength));
+    const effective = this.raised(magnitude) * this.deps.params.get(QUAKE_PARAMS.strength);
     return {
       mask: MOTOR_BIT_OF_ZONE[zone] ?? ALL_MOTORS,
       duty: effective > 0 ? 1 : 0,

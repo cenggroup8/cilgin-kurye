@@ -9,6 +9,8 @@ import { checkJoinForm, CODE_LENGTH, formErrorText, NAME_MAX, normalizeCode, ref
 import type { JoinRefusal } from "./placeholder-types.ts";
 import { TEXT } from "./texts.ts";
 
+const NAME = "Çılgın Kurye";
+
 export interface JoinViewOptions {
   /** From `initialJoinValues`. */
   initialName: string;
@@ -29,9 +31,15 @@ export function createJoinView(root: HTMLElement, options: JoinViewOptions): Joi
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
   const brand = el(doc, "header", { class: "join-brand" });
-  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye.svg", width: "60", height: "60" });
+  const mark = el(doc, "img", { alt: NAME, src: "./cilgin-kurye.svg", width: "60", height: "60" });
   const wordmark = el(doc, "div");
-  wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"));
+  // Each letter has its place on the bow of the ribbon. The picture has the name for a screen reader.
+  const ribbon = el(doc, "strong", { "aria-hidden": "true" });
+  [...NAME].forEach((letter, index) => {
+    const place = (index - (NAME.length - 1) / 2) / ((NAME.length - 1) / 2); // -1 (left) to 1 (right)
+    ribbon.append(el(doc, "span", { style: `--place:${place.toFixed(3)};--bow:${(place * place).toFixed(3)}` }, letter));
+  });
+  wordmark.append(ribbon);
   brand.append(mark, wordmark);
   const title = el(doc, "h1", {}, TEXT.join.title);
 

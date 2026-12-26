@@ -30,30 +30,35 @@
   box-shadow: 0 0 0 4px var(--cream), 0 0 0 7px var(--ink), 0 13px 0 var(--ink);
   transform: rotate(-3deg);
 }
-/* The name of the game: a badge on the frame of the picture, with the red stroke of the logo. */
+/* The name of the game on a ribbon around the frame of the picture. All sizes follow the picture. */
 .join-brand strong {
   position: relative;
-  display: block;
-  margin-top: -4px;
-  padding: 7px 18px 15px;
-  border: 3px solid var(--cream);
-  border-radius: 11px;
-  background: var(--ink);
-  box-shadow: 0 0 0 3px var(--ink), 0 7px 0 var(--ink);
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 11.6em;
+  height: 2.965em;
+  margin-top: -.72em;
+  padding-top: .43em;
+  background: url("../../assets/ribbon.svg") center / 100% 100% no-repeat;
   color: var(--cream);
-  font-size: 1.15rem;
+  font-size: clamp(1.05rem, calc(var(--logo) * .096), 2.2rem);
   line-height: 1;
-  white-space: nowrap;
-  transform: skewX(-7deg);
+  white-space: pre;
 }
-.join-brand strong::after {
-  content: "";
-  position: absolute;
-  right: 14px;
-  bottom: 4px;
-  left: 14px;
-  height: 9px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 9' preserveAspectRatio='none'%3E%3Cpath d='M0 7C34 1 60 0 78 2L70 5C88 2 104 1 120 1 102 4 80 6 58 9L66 5C44 4 22 5 0 7Z' fill='%23f0403a'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+.join-brand strong span {
+  display: block;
+  margin: 0 .01em;
+  font-size: 1.15em;
+  text-shadow: .07em 0 var(--ink), -.07em 0 var(--ink), 0 -.07em var(--ink), .05em .05em var(--ink), -.05em .05em var(--ink),
+    .05em -.05em var(--ink), -.05em -.05em var(--ink), 0 .09em var(--ink), .05em .13em var(--ink), -.05em .13em var(--ink), 0 .17em var(--ink);
+  transform: translateY(calc(var(--bow) * .39em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg);
+  animation: join-letter 5s calc(1s + var(--place) * .35s) ease-in-out infinite;
+}
+/* A small wave runs through the letters now and then. */
+@keyframes join-letter {
+  0%, 9%, 100% { transform: translateY(calc(var(--bow) * .39em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg); }
+  4.5% { transform: translateY(calc(var(--bow) * .39em - .2em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg) scale(1.1); color: #fff; }
 }
 
 .join-screen h1 {
@@ -170,4 +175,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .join-screen button.primary { transition: none; }
+  .join-brand strong span { animation: none; }
 }

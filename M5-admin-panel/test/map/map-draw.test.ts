@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AdminState } from '../../src/comm/protocol.ts';
-import { MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
+import { segmentToWorld } from '../../src/map/city.ts';
+import { dragPreview, onStretch, MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
 import { mapError, nearestPlayer } from '../../src/map/map-model.ts';
 import { hintFor } from '../../src/map/toolbar.ts';
 
@@ -65,4 +66,30 @@ test('every tool says what to do', () => {
   assert.doesNotMatch(hintFor({ kind: 'brush', obstacle: 'heavy_traffic' }), /sürükle/);
   assert.match(hintFor({ kind: 'obstacle_ahead', obstacle: 'puddle' }), /oyuncunun üzerine/i);
   assert.equal(hintFor({ kind: 'none' }), '');
+});
+
+test('the lens stays on the pressed lane and follows the capped end in both directions', () => {
+  for (const segment of [0, 30]) {
+    for (const lane of [0, 1, 4]) {
+      for (const [from, to, end] of [[0.05, 1, 0.95], [0.95, 0, 0.05], [0.5, 0.48, 0.5], [0.6, 0.2, 0.2]]) {
+        const preview = dragPreview({ segment, lane, from, to });
+        const expected = segmentToWorld(segment, lane, end);
+        assert.ok(Math.abs(preview.point.x - expected.x) < 1e-8);
+        assert.ok(Math.abs(preview.point.z - expected.z) < 1e-8);
+        assert.equal(preview.length, spanOf(from, to).length);
+        assert.ok(Math.abs((from + preview.end) / 2 - preview.pos) < 1e-8);
+      }
+    }
+  }
+});
+
+test('the eraser finds a long obstacle anywhere on it, only on its own lane and road', () => {
+  const long = { segment: 12, lane: 1, pos: 0.5, length: 40 };
+  assert.ok(onStretch({ segment: 12, lane: 1, pos: 0.32 }, long));
+  assert.ok(onStretch({ segment: 12, lane: 0, pos: 0.68 }, long));
+  assert.ok(onStretch({ segment: 12, lane: 4, pos: 0.5 }, { ...long, lane: 0 }));
+  assert.ok(!onStretch({ segment: 12, lane: 2, pos: 0.5 }, long));
+  assert.ok(!onStretch({ segment: 13, lane: 1, pos: 0.5 }, long));
+  assert.ok(!onStretch({ segment: 12, lane: 1, pos: 0.75 }, long));
+  assert.ok(!onStretch({ segment: 12, lane: 1, pos: 0.5 }, { segment: 12, lane: 1, pos: 0.5 }));
 });

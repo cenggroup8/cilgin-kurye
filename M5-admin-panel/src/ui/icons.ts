@@ -1,15 +1,14 @@
 import {
-  Activity, CarFront, ChartNoAxesColumnIncreasing, CircuitBoard, LayoutDashboard, List,
-  Map as MapIcon, MapPin, Package, QrCode, Scooter, SlidersHorizontal, Wifi, ZoomIn, createElement, createIcons,
+  Activity, CarFront, ChartNoAxesColumnIncreasing, CircuitBoard, Construction, LayoutDashboard, List,
+  Map as MapIcon, Maximize2, Package, Scooter, SlidersHorizontal, Wifi, createElement, createIcons,
 } from 'lucide';
 
 const metricIcons = {
   courier: Scooter,
-  signal: Wifi,
   traffic: CarFront,
   board: CircuitBoard,
-  quake: Activity,
-  pin: MapPin,
+  package: Package,
+  obstacle: Construction,
 } as const;
 
 export type IconName = keyof typeof metricIcons;
@@ -20,7 +19,7 @@ export function icon(name: IconName): SVGElement {
 
 export function mountPageIcons(): void {
   createIcons({
-    icons: { Activity, ChartNoAxesColumnIncreasing, LayoutDashboard, List, Map: MapIcon, Package, QrCode, SlidersHorizontal, Wifi, ZoomIn },
+    icons: { Activity, ChartNoAxesColumnIncreasing, LayoutDashboard, List, Map: MapIcon, Maximize2, SlidersHorizontal, Wifi },
     attrs: { 'aria-hidden': 'true' },
   });
 }

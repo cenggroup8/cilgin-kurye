@@ -96,7 +96,7 @@ test('a card drops in for a new player, not for the ones who were there, and goe
     store.apply({ t: 'state', state: lobby(person(0, 0, 'Ayşe'), person(1, 3, 'Mehmet')) });
     assert.equal(host.children.length, 1);
     assert.equal(host.children[0]!.children[1]!.children[0]!.textContent, 'Mehmet bağlandı');
-    assert.equal(host.children[0]!.props.get('--team'), '#f1c40f');
+    assert.equal(host.children[0]!.props.get('--team'), '#ffc21a');
     assert.ok(store.events.some((e) => e.message.startsWith('Mehmet bağlandı')), 'it is in the event list too');
     store.apply({ t: 'state', state: lobby(person(0, 0, 'Ayşe'), person(1, 3, 'Mehmet')) });
     assert.equal(host.children.length, 1, 'no second card for the same news');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Snapshot } from '../../src/comm/protocol.ts';
-import { litDots } from '../../src/ui/dashboard.ts';
+import { podiumHeights } from '../../src/ui/dashboard.ts';
 import { formatClock, formatNumber, metricGroup, metricLabel, metricUnit } from '../../src/ui/format.ts';
 import { pageFromHash } from '../../src/ui/router.ts';
 import { sparkPath } from '../../src/ui/sparkline.ts';
@@ -94,10 +94,10 @@ test('network rows per player and the average ping', () => {
   assert.equal(average([undefined]), undefined);
 });
 
-test('LED meter: the leader fills it, others in proportion, no score no light', () => {
-  assert.deepEqual(litDots([300, 150, undefined, 0], 30), [30, 15, 0, 0]);
-  assert.deepEqual(litDots([1, 1000], 30), [1, 30], 'a team with points always gets one dot');
-  assert.deepEqual(litDots([undefined, undefined], 30), [0, 0]);
+test('podium: the leader is full height, others in proportion, no score no height', () => {
+  assert.deepEqual(podiumHeights([300, 150, undefined, 0]), [100, 50, 0, 0]);
+  assert.deepEqual(podiumHeights([1, 1000]), [1, 100], 'a team with points is never flat');
+  assert.deepEqual(podiumHeights([undefined, undefined]), [0, 0]);
 });
 
 test('formatting: dashes for missing values, units, labels', () => {

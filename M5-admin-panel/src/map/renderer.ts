@@ -1,21 +1,35 @@
 // Canvas 2D renderer for the admin live map (M5-3).
 
 import {
-  NODES, SEGMENTS, STORES, TEAM_COLORS,
+  GRID_LINES, PITCH, SEGMENTS, STORES, TEAM_COLORS,
   SEGMENT_LENGTH, segmentById, segmentToWorld, WORLD_SIZE,
 } from './city.ts';
 import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
+import type { IconNode } from 'lucide';
 import type { AdminState } from '../comm/protocol.ts';
 import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { MAX_DRAW_LENGTH_M, MIN_DRAG_M } from './hit-test.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
-const BG_COLOR = '#2e4a2e';
-const ROAD_COLOR = '#3a3a3a';
+// The city of the game (CITY_COLORS in M4), a little darker, so names and plates stand out.
+const INK = '#17141f';
+const CREAM = '#fff4dc';
+const BG_COLOR = '#4d6b3c';
+const ROAD_COLOR = '#3a3f47';
+const BLOCK_COLOR = '#6d9150';
+const TREE_COLOR = '#4f7238';
+const ROOF_COLORS = ['#b8674a', '#a99f8d', '#8d7f9c'];
+const NAME_FONT = 'Rowdies, system-ui, sans-serif';
 const LANE_DASH = [4, 6];                      // in metres — scaled later
-const LANE_CENTER_COLOR = '#cccc44';
-const LANE_EDGE_COLOR = '#cccccc';
+const LANE_CENTER_COLOR = '#f2c94c';
+const LANE_EDGE_COLOR = 'rgba(244, 244, 240, .55)';
+
+/** The box of the HUD (`hud-load-icon` in M4): sides and lid. */
+const BOX: ReadonlyArray<readonly [Path2D, string]> = typeof Path2D === 'undefined' ? [] : [
+  [new Path2D('M12 2 22 7v10l-10 5L2 17V7Z'), '#b9732f'],
+  [new Path2D('M12 2 22 7l-10 5L2 7Z'), '#f0c08a'],
+];
 
 /** What is drawn above the city for the tool in hand. */
 export interface MapOverlay {
@@ -110,10 +124,7 @@ export class MapRenderer {
     // 2. Roads
     this.drawRoads(ctx);
 
-    // 3. Intersections
-    this.drawIntersections(ctx);
-
-    // 4. Lane markings remain readable above the earthquake region.
+    // 3. Lane markings remain readable above the earthquake region.
     if (quakeZone !== undefined) this.drawQuakeZone(ctx, quakeZone);
     this.drawLaneMarkings(ctx);
     if (target) {
@@ -129,12 +140,12 @@ export class MapRenderer {
 
     // 6. Delivery points
     for (const dp of state.deliveryPoints) {
-      this.drawDiamond(ctx, dp.x, dp.z, 6, '#ff9800');
+      this.drawPackage(ctx, dp.x, dp.z);
     }
 
     // 7. NPC cars
     for (const car of state.npcCars) {
-      this.drawRect(ctx, car.x, car.z, 3, 2, '#78909c');
+      this.drawDot(ctx, car.x, car.z, 3, '#d9dde2', 1);
     }
 
     // 8. Players: only those in the game (the server sends eight places, the empty ones have no name).
@@ -143,17 +154,9 @@ export class MapRenderer {
       const name = this.overlay.players.get(p.id);
       if (name === undefined) continue;
       const color = TEAM_COLORS[p.team] ?? '#ffffff';
-      if (p.fallen) {
-        this.drawX(ctx, p.x, p.z, 5, '#f44336');
-      }
       if (pick) this.drawPickRing(ctx, p.x, p.z);
-      this.drawCircle(ctx, p.x, p.z, 4, color);
-      // Player id label
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `${Math.max(10, this.wLen(3))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(p.id), this.wx(p.x), this.wz(p.z));
+      this.drawDot(ctx, p.x, p.z, 7, color, 2.5, CREAM);
+      if (p.fallen) this.drawX(ctx, p.x, p.z);
       // The name next to the player, always: who is who on the map.
       this.drawName(ctx, p.x, p.z, name, pick);
     }
@@ -184,47 +187,64 @@ export class MapRenderer {
     ctx.strokeRect(this.wx(x), this.wz(z), size, size);
   }
 
+  /** One plate of asphalt with the 25 blocks on it; the roads are what stays between them. */
   private drawRoads(ctx: CanvasRenderingContext2D): void {
+    const { dpr } = this;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
     ctx.fillStyle = ROAD_COLOR;
-    for (const seg of SEGMENTS) {
-      if (seg.dir === 'EW') {
-        ctx.fillRect(
-          this.wx(seg.ax), this.wz(seg.az - ROAD_HALF),
-          this.wLen(SEGMENT_LENGTH), this.wLen(ROAD_WIDTH),
-        );
-      } else {
-        ctx.fillRect(
-          this.wx(seg.ax - ROAD_HALF), this.wz(seg.az),
-          this.wLen(ROAD_WIDTH), this.wLen(SEGMENT_LENGTH),
-        );
+    ctx.lineWidth = 2.5 * dpr;
+    this.roundRect(ctx, -ROAD_HALF, -ROAD_HALF, WORLD_SIZE + ROAD_WIDTH, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 1.5 * dpr;
+    for (let row = 0; row < GRID_LINES - 1; row++) {
+      for (let col = 0; col < GRID_LINES - 1; col++) {
+        const x = col * PITCH + ROAD_HALF;
+        const z = row * PITCH + ROAD_HALF;
+        ctx.fillStyle = BLOCK_COLOR;
+        this.roundRect(ctx, x, z, PITCH - ROAD_WIDTH, 6);
+        ctx.fill();
+        ctx.stroke();
+        // Four plots: a roof or a tree, always the same ones.
+        for (let k = 0; k < 4; k++) {
+          const px = x + 12 + (k % 2) * 36;
+          const pz = z + 12 + (k >> 1) * 36;
+          const kind = (row * 7 + col * 3 + k * 5) % 6;
+          ctx.fillStyle = ROOF_COLORS[kind] ?? TREE_COLOR;
+          ctx.globalAlpha = 0.75;
+          if (kind < ROOF_COLORS.length) this.roundRect(ctx, px, pz, 26, 3);
+          else {
+            ctx.beginPath();
+            ctx.arc(this.wx(px + 13), this.wz(pz + 13), this.wLen(8 + kind), 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
       }
     }
+    ctx.restore();
   }
 
-  private drawIntersections(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = ROAD_COLOR;
-    for (const node of NODES) {
-      ctx.fillRect(
-        this.wx(node.x - ROAD_HALF), this.wz(node.z - ROAD_HALF),
-        this.wLen(ROAD_WIDTH), this.wLen(ROAD_WIDTH),
-      );
-    }
+  /** The path of a square with round corners, in metres. */
+  private roundRect(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, radius: number): void {
+    ctx.beginPath();
+    ctx.roundRect(this.wx(x), this.wz(z), this.wLen(size), this.wLen(size), this.wLen(radius));
   }
 
   private drawLaneMarkings(ctx: CanvasRenderingContext2D): void {
     const dash = LANE_DASH.map((d) => this.wLen(d));
-
+    // The lanes matter only while a tool is in hand or in the lens; without them the map is calm.
+    const lanes = ctx !== this.ctx || this.overlay.tool !== 'none';
+    ctx.setLineDash(dash);
     for (const seg of SEGMENTS) {
-      // Centre line (yellow, solid)
       ctx.strokeStyle = LANE_CENTER_COLOR;
-      ctx.lineWidth = Math.max(1, this.wLen(0.3));
-      ctx.setLineDash([]);
+      ctx.lineWidth = Math.max(this.dpr, this.wLen(0.6));
       this.strokeSegmentLine(ctx, seg, 0);
-
-      // Edge lane dividers (white, dashed)
+      if (!lanes) continue;
       ctx.strokeStyle = LANE_EDGE_COLOR;
-      ctx.lineWidth = Math.max(1, this.wLen(0.2));
-      ctx.setLineDash(dash);
+      ctx.lineWidth = Math.max(1, this.wLen(0.3));
       for (const offset of [LANE_WIDTH, -LANE_WIDTH]) {
         this.strokeSegmentLine(ctx, seg, offset);
       }
@@ -244,42 +264,55 @@ export class MapRenderer {
     ctx.stroke();
   }
 
+  /** The store of a team: a plate in its colour with a striped awning. */
   private drawStores(ctx: CanvasRenderingContext2D): void {
-    const size = 12;
+    const { dpr } = this;
+    const half = Math.max(9 * dpr, this.wLen(10));
     for (const store of STORES) {
-      this.drawRect(ctx, store.x, store.z, size, size, store.color);
+      const left = this.wx(store.x) - half;
+      const top = this.wz(store.z) - half;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(left, top, half * 2, half * 2, 4 * dpr);
+      ctx.fillStyle = store.color;
+      ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = CREAM;
+      for (const k of [0, 2]) ctx.fillRect(left + (k + 0.5) * half * 0.5, top, half * 0.5, half * 0.75);
+      ctx.fillStyle = INK;
+      ctx.fillRect(left, top + half * 0.75, half * 2, 1.5 * dpr);
+      ctx.fillRect(left + half * 0.65, top + half * 1.2, half * 0.7, half);
+      ctx.restore();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.beginPath();
+      ctx.roundRect(left, top, half * 2, half * 2, 4 * dpr);
+      ctx.stroke();
     }
   }
 
+  /** A sign on a pole: the colour and the picture of the obstacle. */
   private drawObstacle(ctx: CanvasRenderingContext2D, x: number, z: number, type: string): void {
     const { color, icon } = obstacleAppearance(type);
     const { dpr } = this;
-    const r = 9 * dpr;
     const px = this.wx(x);
     const pz = this.wz(z);
-    const badgeY = pz - 12 * dpr;
-
+    const r = 11 * dpr;
+    const top = pz - 8 * dpr - 2 * r;
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.25 * dpr;
+    ctx.fillStyle = INK;
+    ctx.fillRect(px - 1.5 * dpr, pz - 9 * dpr, 3 * dpr, 9 * dpr);
     ctx.beginPath();
-    ctx.moveTo(px, badgeY + r);
-    ctx.lineTo(px, pz);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(px, pz, 1.5 * dpr, 0, Math.PI * 2);
+    ctx.roundRect(px - r, top, 2 * r, 2 * r, 5 * dpr);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(px, badgeY, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#101820';
-    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5 * dpr;
     ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `${12 * dpr}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(icon, px, badgeY);
+    const size = 15 * dpr;
+    ctx.translate(px - size / 2, top + r - size / 2);
+    ctx.scale(size / 24, size / 24);
+    strokeIcon(ctx, icon);
     ctx.restore();
   }
 
@@ -368,59 +401,98 @@ export class MapRenderer {
   }
 
   private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, emphasis: boolean): void {
+    const { dpr } = this;
     ctx.save();
-    ctx.font = `${emphasis ? 'bold ' : ''}${(emphasis ? 12 : 10) * this.dpr}px sans-serif`;
+    ctx.font = `700 ${(emphasis ? 13 : 11) * dpr}px ${NAME_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const px = this.wx(x) + this.wLen(5.5);
-    const pz = this.wz(z) - this.wLen(5.5);
-    const w = ctx.measureText(name).width + 8 * this.dpr;
-    ctx.fillStyle = 'rgba(16, 24, 32, .78)';
-    ctx.fillRect(px - 3 * this.dpr, pz - 7 * this.dpr, w, 14 * this.dpr);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(name, px + this.dpr, pz);
+    const h = (emphasis ? 20 : 17) * dpr;
+    const w = ctx.measureText(name).width + 12 * dpr;
+    // Above the player, but never outside the map.
+    const left = Math.min(Math.max(2 * dpr, this.wx(x) - w / 2), this.canvas.width - w - 2 * dpr);
+    const above = this.wz(z) - Math.max(7 * dpr, this.wLen(7)) - 5 * dpr - h;
+    const top = above < 2 * dpr ? this.wz(z) + Math.max(7 * dpr, this.wLen(7)) + 5 * dpr : above;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, 5 * dpr);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    ctx.fillStyle = CREAM;
+    ctx.fillText(name, left + 6 * dpr, top + h / 2 + dpr);
     ctx.restore();
   }
 
   // ── Primitive helpers ─────────────────────────────────────────
 
-  private drawCircle(ctx: CanvasRenderingContext2D, x: number, z: number, radius: number, color: string): void {
-    ctx.fillStyle = color;
+  /** A dot of `radius` metres, but never too small to see, with an ink line (and a light ring inside it). */
+  private drawDot(ctx: CanvasRenderingContext2D, x: number, z: number, radius: number, color: string, line: number, ring?: string): void {
+    const { dpr } = this;
+    const r = Math.max(radius * dpr, this.wLen(radius));
     ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), this.wLen(radius), 0, Math.PI * 2);
+    ctx.arc(this.wx(x), this.wz(z), r, 0, Math.PI * 2);
+    ctx.fillStyle = ring ?? color;
     ctx.fill();
-  }
-
-  private drawDiamond(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, color: string): void {
-    const r = this.wLen(size / 2);
-    const px = this.wx(x);
-    const pz = this.wz(z);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(px, pz - r);
-    ctx.lineTo(px + r, pz);
-    ctx.lineTo(px, pz + r);
-    ctx.lineTo(px - r, pz);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  private drawRect(ctx: CanvasRenderingContext2D, x: number, z: number, w: number, h: number, color: string): void {
-    ctx.fillStyle = color;
-    ctx.fillRect(this.wx(x) - this.wLen(w / 2), this.wz(z) - this.wLen(h / 2), this.wLen(w), this.wLen(h));
-  }
-
-  private drawX(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, color: string): void {
-    const r = this.wLen(size / 2);
-    const px = this.wx(x);
-    const pz = this.wz(z);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(2, this.wLen(0.8));
-    ctx.beginPath();
-    ctx.moveTo(px - r, pz - r);
-    ctx.lineTo(px + r, pz + r);
-    ctx.moveTo(px + r, pz - r);
-    ctx.lineTo(px - r, pz + r);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = line * dpr;
     ctx.stroke();
+    if (!ring) return;
+    ctx.beginPath();
+    ctx.arc(this.wx(x), this.wz(z), r - 2.5 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  /** A delivery point: the cardboard box of the game screen. */
+  private drawPackage(ctx: CanvasRenderingContext2D, x: number, z: number): void {
+    const size = Math.max(15 * this.dpr, this.wLen(14));
+    ctx.save();
+    ctx.translate(this.wx(x) - size / 2, this.wz(z) - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    for (const [d, fill] of BOX) {
+      ctx.fillStyle = fill;
+      ctx.fill(d);
+      ctx.stroke(d);
+    }
+    ctx.restore();
+  }
+
+  /** A fallen courier: a cross over the dot. */
+  private drawX(ctx: CanvasRenderingContext2D, x: number, z: number): void {
+    const r = Math.max(5 * this.dpr, this.wLen(5));
+    const px = this.wx(x);
+    const pz = this.wz(z);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const [color, width] of [[INK, 6], [CREAM, 2.5]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * this.dpr;
+      ctx.beginPath();
+      ctx.moveTo(px - r, pz - r);
+      ctx.lineTo(px + r, pz + r);
+      ctx.moveTo(px + r, pz - r);
+      ctx.lineTo(px - r, pz + r);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+/** Draws a lucide icon (24 × 24) with ink lines. The obstacle icons are made of paths, boxes and circles. */
+function strokeIcon(ctx: CanvasRenderingContext2D, icon: IconNode): void {
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const [tag, a] of icon) {
+    const path = new Path2D(tag === 'path' ? String(a.d) : undefined);
+    if (tag === 'rect') path.roundRect(Number(a.x), Number(a.y), Number(a.width), Number(a.height), Number(a.rx ?? 0));
+    else if (tag === 'circle') path.arc(Number(a.cx), Number(a.cy), Number(a.r), 0, Math.PI * 2);
+    else if (tag === 'line') {
+      path.moveTo(Number(a.x1), Number(a.y1));
+      path.lineTo(Number(a.x2), Number(a.y2));
+    }
+    ctx.stroke(path);
   }
 }

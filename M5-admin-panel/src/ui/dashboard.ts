@@ -3,17 +3,13 @@ import { roster } from './roster.ts';
 import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
-import { areaSparkline } from './sparkline.ts';
 import type { TeamQueue } from '../comm/protocol.ts';
-import { average, averageSeries, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
+import { average, couriers, playerNet, teamRows, whenChanged, type AdminStore } from './store.ts';
 
-// The dashboard of the command center: the team scores, telemetry cards, the couriers,
-// the ping of every phone, the earthquake card and the newest events. Every number comes
-// from the server; a value that has not come yet is a dash, and a trend line is drawn only
-// when there are real samples behind it.
+// The dashboard: the podium of the four teams (as on the end screen of the phones), one strip of
+// numbers, the ping of every phone, the earthquake card and the newest events. Every number comes
+// from the server; a value that has not come yet is a dash.
 
-const DOTS = 30;
-const EQ_SEGMENTS = 12;
 const PING_GOOD_BELOW_MS = 60;
 const PING_WARN_MAX_MS = 150;
 
@@ -24,47 +20,44 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return e;
 }
 
-/** How many of the dots of each team are lit: the leader fills the meter. */
-export function litDots(scores: readonly (number | undefined)[], dots = DOTS): number[] {
+/** Height of each column of the podium in percent of the leader. A team with points is never flat. */
+export function podiumHeights(scores: readonly (number | undefined)[]): number[] {
   const best = Math.max(0, ...scores.map((s) => s ?? 0));
-  return scores.map((s) => (best <= 0 || !s || s <= 0 ? 0 : Math.max(1, Math.round((s / best) * dots))));
+  return scores.map((s) => (!s || s <= 0 ? 0 : Math.max(1, Math.round((s / best) * 100))));
 }
 
-/** Lit segments of each equaliser bar: the ping against a scale of at least 150 ms. */
-export function eqSegments(pings: readonly (number | undefined)[], segments = EQ_SEGMENTS): number[] {
+/** Length of each ping bar in percent of a scale of at least 150 ms. */
+export function pingBars(pings: readonly (number | undefined)[]): number[] {
   const top = Math.max(PING_WARN_MAX_MS, ...pings.map((p) => p ?? 0));
-  return pings.map((p) => (p === undefined || p <= 0 ? 0 : Math.max(1, Math.min(segments, Math.round((p / top) * segments)))));
+  return pings.map((p) => (!p || p <= 0 ? 0 : Math.max(1, Math.round((p / top) * 100))));
 }
 
 export function bindDashboard(store: AdminStore, root: HTMLElement) {
   const strip = root.querySelector<HTMLElement>('#match-strip')!;
   const kpis = root.querySelector<HTMLElement>('#kpi-tiles')!;
-  const entity = root.querySelector<HTMLElement>('#entity-status')!;
   const eq = root.querySelector<HTMLElement>('#net-eq')!;
+  const eqMean = root.querySelector<HTMLElement>('#net-mean')!;
   const quake = root.querySelector<HTMLElement>('#quake-alert')!;
   const recent = root.querySelector<HTMLOListElement>('#recent-events')!;
   const eventCount = root.querySelector<HTMLElement>('#event-count')!;
 
   // The match clock and current phase live in the command bar.
-  const teams = el('ol', 'teams');
-  const meters: Array<{ score: HTMLElement; meta: HTMLElement; names: HTMLElement; dots: HTMLElement[]; queue: HTMLElement }> = [];
-  TEAM_NAMES.forEach((name, team) => {
-    const li = el('li', 'team');
+  const teams = el('ol', 'podium');
+  const columns = TEAM_NAMES.map((name, team) => {
+    const li = el('li', 'podium-team');
+    li.dataset.team = String(team);
     li.style.setProperty('--team', TEAM_TONES[team]!);
-    const head = el('div', 'team-head');
-    const label = el('span', 'team-name', name);
-    const score = el('span', 'team-score', '—');
-    head.append(label, score);
-    const meter = el('div', 'led-meter');
-    meter.setAttribute('aria-hidden', 'true');
-    const dots = Array.from({ length: DOTS }, () => meter.appendChild(el('span', 'led')));
-    const meta = el('p', 'team-meta', '');
+    const score = el('span', 'podium-score', '—');
+    const column = el('div', 'podium-column');
+    column.append(el('span', 'podium-crown'), el('span', 'podium-name', name), score);
+    const space = el('div', 'podium-space');
+    space.append(column);
+    const queue = el('div', 'team-queue');
     const names = el('ul', 'team-names');
     names.setAttribute('aria-label', `${name} takımının oyuncuları`);
-    const queue = el('div', 'team-queue');
-    li.append(head, meter, meta, queue, names);
+    li.append(space, queue, names);
     teams.append(li);
-    meters.push({ score, meta, names, dots, queue });
+    return { li, column, score, queue, names };
   });
   strip.append(teams);
 
@@ -77,16 +70,18 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       + JSON.stringify(queues);
     if (key === stripKey) return;
     stripKey = key;
-    const lit = litDots(rows.map((r) => r.score));
+    const heights = podiumHeights(rows.map((r) => r.score));
     rows.forEach((row, i) => {
-      const m = meters[i]!;
+      const m = columns[i]!;
       m.score.textContent = formatNumber(row.score);
-      m.meta.textContent = row.players === 0 ? 'Oyuncu yok'
-        : `${row.players} oyuncu${row.fallen > 0 ? `, ${row.fallen} düşmüş` : ''}`;
-      m.dots.forEach((d, k) => d.classList.toggle('on', k < lit[i]!));
+      m.score.dataset.digits = String(m.score.textContent.length);
+      m.column.style.setProperty('--share', String(heights[i]! / 100));
+      m.li.dataset.leader = String(heights[i] === 100);
       m.names.replaceChildren(...row.members.map((p) => {
-        const item = el('li', `team-player${p.connected ? '' : ' is-lost'}${p.fallen ? ' is-down' : ''}`);
-        item.append(el('span', 'player-name', p.name));
+        const item = el('li', `team-player${p.connected ? '' : ' is-lost'}`);
+        const name = el('span', 'player-name', p.name);
+        name.title = p.name;
+        item.append(name);
         if (p.bot) item.append(el('span', 'player-tag', 'bot'));
         else if (!p.connected) item.append(el('span', 'player-tag', 'koptu'));
         else if (p.fallen) item.append(el('span', 'player-tag', 'düştü'));
@@ -96,10 +91,10 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     });
   }
 
-  // The package queue of a team: one box for every place, full boxes are waiting packages.
+  // The package queue of a team: one place for every box, full boxes are waiting packages.
   function renderQueue(box: HTMLElement, q: TeamQueue | undefined, team: string) {
     if (!q) {
-      box.replaceChildren(el('p', 'queue-line muted', 'Paket kuyruğu oyun başlayınca görünür'));
+      box.replaceChildren();
       return;
     }
     const state = q.waiting === 0 ? 'empty' : q.waiting >= q.size ? 'full' : 'ok';
@@ -108,173 +103,85 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     slots.setAttribute('role', 'img');
     slots.setAttribute('aria-label', `${team} kuyruğu: ${q.size} yerden ${q.waiting} paket bekliyor`);
     for (let k = 0; k < q.size; k++) slots.append(el('span', `queue-slot${k < q.waiting ? ' on' : ''}`));
-    const count = el('span', 'queue-count', `${q.waiting}/${q.size}`);
-    const head = el('div', 'queue-head');
-    head.append(el('span', 'queue-label', 'Kuyruk'), count);
-    const note = state === 'full' ? 'Kuyruk dolu: gelen paket kaçar'
+    const line = el('p', 'queue-line', state === 'full' ? 'Kuyruk dolu' : state === 'empty' ? `Boş, ${q.nextInSeconds} sn` : `Yeni: ${q.nextInSeconds} sn`);
+    line.title = state === 'full' ? 'Kuyruk dolu: gelen paket kaçar'
       : state === 'empty' ? `Kuyruk boş: kuryeler ${q.nextInSeconds} sn bekler`
       : `Yeni paket: ${q.nextInSeconds} sn`;
-    const line = el('p', 'queue-line', note);
-    const tally = el('p', 'queue-line muted', `Teslim ${q.delivered} / ${q.total}${q.missed > 0 ? ` · kaçan ${q.missed}` : ''}`);
-    box.replaceChildren(head, slots, line, tally);
+    const tally = el('p', 'queue-line muted', `${q.delivered}/${q.total} teslim`);
+    box.replaceChildren(slots, line, tally);
+    if (q.missed > 0) box.append(el('p', 'queue-line muted', `${q.missed} kaçan`));
   }
 
-  // ── Telemetry cards ──
-  function kpi(opts: {
-    title: string; iconName: IconName; value: string; detail: string;
-    tone: 'blue' | 'cyan' | 'green' | 'amber' | 'red' | 'purple'; extra?: Node;
-  }) {
-    const card = el('article', `kpi tone-${opts.tone}`);
-    const head = el('div', 'kpi-head');
-    head.append(icon(opts.iconName), el('h3', undefined, opts.title));
-    card.append(head, el('p', 'kpi-value', opts.value), el('p', 'kpi-detail', opts.detail));
-    if (opts.extra) card.append(opts.extra);
-    return card;
-  }
-
-  function bar(part: number, whole: number, label: string): HTMLElement {
-    const track = el('div', 'kpi-bar');
-    track.setAttribute('role', 'img');
-    track.setAttribute('aria-label', label);
-    const fill = el('span');
-    fill.style.width = `${whole > 0 ? (part / whole) * 100 : 0}%`;
-    track.append(fill);
-    return track;
+  // ── The strip of numbers ──
+  function kpi(iconName: IconName, title: string, value: string, detail: string, tone = '') {
+    const cell = el('article', 'kpi');
+    if (tone) cell.dataset.tone = tone;
+    const number = el('p', 'kpi-value');
+    number.append(icon(iconName), value);
+    cell.append(el('h3', undefined, title), number, el('p', 'kpi-detail', detail));
+    return cell;
   }
 
   function renderKpis() {
     const c = couriers(store);
-    const net = playerNet(store);
-    const ping = average(net.map((n) => n.pingMs));
-    const pingTrend = areaSparkline(averageSeries(store, /^net\.\d+\.ping_ms$/), 'Ortalama telefon gecikmesi eğilimi');
-    const npcSpeed = store.metrics.get('traffic.npc_speed_mps');
+    const obstacles = [...(c?.obstacles ?? [])];
     const board = store.board;
-    const delay = store.metrics.get('board.delay_ms');
+    const delay = store.value('board.delay_ms');
     kpis.replaceChildren(
-      kpi({
-        title: 'Yoldaki kuryeler', iconName: 'courier', tone: c && c.fallen > 0 ? 'amber' : 'green',
-        value: c ? `${c.riding} / ${c.total}` : '—',
-        detail: c ? (c.fallen > 0 ? `${c.fallen} kurye cezada` : 'Cezada kurye yok') : 'Durum bekleniyor',
-        extra: c && c.total > 0 ? bar(c.riding, c.total, `${c.total} kuryeden ${c.riding} yolda`) : undefined,
-      }),
-      kpi({
-        title: 'Ortalama gecikme', iconName: 'signal',
-        tone: ping === undefined || ping < PING_GOOD_BELOW_MS ? 'cyan' : ping > PING_WARN_MAX_MS ? 'red' : 'amber',
-        value: formatNumber(ping, 'ms'),
-        detail: net.length > 0 ? `${net.length} telefon ölçülüyor` : 'Ölçüm yok',
-        extra: pingTrend,
-      }),
-      kpi({
-        title: 'NPC trafiği', iconName: 'traffic', tone: 'blue',
-        value: store.state ? `${store.state.npcCars.length} araç` : '—',
-        detail: `Ortalama hız ${formatNumber(npcSpeed?.latest.value, 'm/s')}`,
-        extra: npcSpeed ? areaSparkline(npcSpeed.samples, 'NPC ortalama hızı eğilimi') : undefined,
-      }),
-      kpi({
-        title: 'LED tahta', iconName: 'board', tone: !board ? 'cyan' : board.connected ? 'green' : 'red',
-        value: !board ? '—' : board.connected ? 'Bağlı' : 'Bağlı değil',
-        detail: board?.connected ? `Gecikme ${formatNumber(delay?.latest.value, 'ms')}` : board ? 'Durum raporu gelmiyor' : 'Tahta verisi bekleniyor',
-        extra: board?.connected && delay ? areaSparkline(delay.samples, 'Tahta gecikmesi eğilimi') : undefined,
-      }),
+      kpi('courier', 'Yoldaki kurye', c ? `${c.riding}/${c.total}` : '—', !c ? 'Bekleniyor' : c.fallen > 0 ? `${c.fallen} cezada` : 'Cezada yok', c && c.fallen > 0 ? 'warn' : ''),
+      kpi('package', 'Teslimat noktası', c ? String(c.points) : '—', 'Şu an açık'),
+      kpi('obstacle', 'Yoldaki engel', c ? String(obstacles.reduce((sum, [, n]) => sum + n, 0)) : '—',
+        obstacles.length === 0 ? 'Yollar açık' : obstacles.map(([type, n]) => `${n} ${obstacleAppearance(type).label.toLocaleLowerCase('tr')}`).join(', ')),
+      kpi('traffic', 'Trafikteki araç', store.state ? String(store.state.npcCars.length) : '—', `Ortalama ${formatNumber(store.value('traffic.npc_speed_mps'), 'm/s')}`),
+      kpi('board', 'LED tahta', !board ? '—' : board.connected ? `${formatNumber(delay && Math.round(delay))} ms` : 'Yok',
+        !board ? 'Bekleniyor' : board.connected ? 'Bağlı, gecikme' : 'Bağlı değil', board && !board.connected ? 'bad' : ''),
     );
-  }
-
-  // ── Couriers and things on the roads ──
-  function statusRow(tone: string, label: string, value: string) {
-    const li = el('li', `status-row tone-${tone}`);
-    li.append(el('span', 'dot'), el('span', 'status-label', label), el('span', 'status-value', value));
-    return li;
-  }
-
-  function renderEntity() {
-    const c = couriers(store);
-    const list = el('ul', 'status-list');
-    list.append(
-      statusRow('green', 'Yolda', c ? String(c.riding) : '—'),
-      statusRow('red', 'Düşmüş, cezada', c ? String(c.fallen) : '—'),
-      statusRow('purple', 'Açık teslimat noktası', c ? String(c.points) : '—'),
-      statusRow('amber', 'Yoldaki engel', c ? String([...c.obstacles.values()].reduce((a, b) => a + b, 0)) : '—'),
-    );
-    const parts: Node[] = [list];
-    if (c && c.obstacles.size > 0) {
-      const chips = el('p', 'chips');
-      for (const [type, n] of c.obstacles) {
-        const { label, icon } = obstacleAppearance(type);
-        const glyph = el('span', 'map-tool-icon', icon);
-        glyph.setAttribute('aria-hidden', 'true');
-        const chip = el('span', 'chip obstacle-chip');
-        chip.append(glyph, `${label}: ${n}`);
-        chips.append(chip);
-      }
-      parts.push(chips);
-    }
-    entity.replaceChildren(...parts);
   }
 
   // ── Round-trip latency by player ──
-  const eqIntro = el('p', 'eq-intro', 'Telefon ile sunucu arasındaki gidiş-dönüş süresi.');
-  const eqScale = el('ul', 'eq-scale');
-  eqScale.setAttribute('aria-label', 'Gecikme aralıkları');
-  ([
-    ['good', `İyi <${PING_GOOD_BELOW_MS} ms`],
-    ['warn', `Orta ${PING_GOOD_BELOW_MS}–${PING_WARN_MAX_MS} ms`],
-    ['bad', `Yüksek >${PING_WARN_MAX_MS} ms`],
-  ] as const).forEach(([level, label]) => {
-    const item = el('li', undefined, label);
-    item.dataset.level = level;
-    eqScale.append(item);
-  });
-
   function renderEq() {
     const net = playerNet(store);
     if (net.length === 0) {
+      eqMean.textContent = '';
       eq.replaceChildren(el('p', 'empty', store.synced
         ? 'Telefonlar bağlanınca gecikme burada görünür.' : 'Sunucudan ilk veriler bekleniyor…'));
       return;
     }
-    const lit = eqSegments(net.map((n) => n.pingMs));
+    eqMean.textContent = `Ortalama ${formatNumber(average(net.map((n) => n.pingMs)), 'ms')}`;
+    const bars = pingBars(net.map((n) => n.pingMs));
     const names = new Map(roster(store.state).map((p) => [p.id, p.name]));
-    const bars = el('ol', 'eq');
+    const list = el('ol', 'eq');
     net.forEach((n, i) => {
       const li = el('li', 'eq-bar');
       const ping = n.pingMs;
       if (ping !== undefined) li.dataset.level = ping < PING_GOOD_BELOW_MS ? 'good' : ping <= PING_WARN_MAX_MS ? 'warn' : 'bad';
-      const who = names.get(n.player);
-      const label = el('span', 'eq-label', who ?? `O${n.player + 1}`);
-      label.setAttribute('aria-hidden', 'true');
-      const playerName = el('span', 'visually-hidden', who ?? `Oyuncu ${n.player + 1}`);
-      const meter = el('div', 'eq-meter');
-      meter.setAttribute('aria-hidden', 'true');
-      for (let k = 0; k < EQ_SEGMENTS; k++) meter.append(el('span', k < lit[i]! ? 'seg on' : 'seg'));
-      li.append(label, playerName, el('span', 'eq-value', formatNumber(ping, 'ms')), meter);
-      bars.append(li);
+      li.style.setProperty('--fill', `${bars[i]}%`);
+      li.append(el('span', 'eq-label', names.get(n.player) ?? `Oyuncu ${n.player + 1}`), el('span', 'eq-value', formatNumber(ping, 'ms')), el('span', 'eq-meter'));
+      list.append(li);
     });
-    eq.replaceChildren(eqIntro, bars, eqScale);
+    eq.replaceChildren(list);
   }
 
   // ── Earthquake card ──
   const quakeState = el('p', 'quake-state');
   const quakeLast = el('p', 'quake-detail');
-  const quakeBoard = el('p', 'quake-detail');
-  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast, quakeBoard);
+  quake.querySelector('.quake-body')!.replaceChildren(quakeState, quakeLast);
   const setText = (e: HTMLElement, text: string) => { if (e.textContent !== text) e.textContent = text; };
 
   function renderQuake() {
     const phaseNow = store.state?.phase;
     const canStart = phaseNow === 'playing' || phaseNow === 'paused';
-    const b = store.board;
-    const last = b?.quake;
+    const last = store.board?.quake;
     setText(quakeState, store.status !== 'connected' ? 'Sunucu bağlantısı bekleniyor.'
       : canStart ? '' : 'Oyun sürerken ya da duraklatılmışken başlatılabilir.');
     setText(quakeLast, last
       ? `Son deprem: büyüklük ${formatNumber(last.mag)}, ${last.zone < 0 ? 'tüm tahta' : `bölge ${last.zone}`}`
       : 'Bu oturumda deprem olmadı.');
-    setText(quakeBoard, !b ? 'Tahta verisi bekleniyor.' : b.connected ? 'Tahta bağlı: elle vuruş da deprem başlatır.' : 'Tahta bağlı değil.');
   }
 
   function renderRecent() {
     eventCount.textContent = store.events.length > 0 ? `${store.events.length} olay` : '';
-    const lines = store.events.slice(0, 6);
+    const lines = store.events.slice(0, 5);
     if (lines.length === 0) {
       recent.replaceChildren(el('li', 'empty', store.synced
         ? 'Henüz olay yok. Maç başlayınca komutlar ve tahta olayları burada görünür.' : 'Sunucudan ilk veriler bekleniyor…'));
@@ -292,15 +199,13 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     return c ? `${c.total}/${c.riding}/${c.points}/${[...c.obstacles].join(',')}/${store.state!.npcCars.length}` : '-';
   };
   const drawKpis = whenChanged(() => `${v.metrics}|${v.board}|${v.status}|${counts()}`, renderKpis);
-  const drawEntity = whenChanged(counts, renderEntity);
   const drawEq = whenChanged(() => `${v.metrics}|${store.synced}|${roster(store.state).map((p) => p.name).join(',')}`, renderEq);
   const drawRecent = whenChanged(() => `${v.events}|${store.synced}`, renderRecent);
 
   return {
     render() {
-      renderStrip(); // only text and lit segments change, no elements are rebuilt
+      renderStrip(); // only when a score, a queue or a player changed
       drawKpis();
-      drawEntity();
       drawEq();
       renderQuake();
       drawRecent();

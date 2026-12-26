@@ -10,11 +10,11 @@ export const PHASE_LABELS: Record<Phase, string> = {
 export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'] as const;
 
 /**
- * Team colours: the LED colours of the board (blue, green, purple, yellow). Each one is at
- * least 3:1 against the dark surface; colour is never the only mark, since every team has its
- * name and score as text next to it.
+ * Team colours for thin marks (lines, dots, borders): the colours of the game screen, a step
+ * lighter so each one is at least 3:1 on the dark surface. Filled plates use the deeper
+ * colours of the game (admin.css). Colour is never the only mark: the team name is next to it.
  */
-export const TEAM_TONES = ['#3498db', '#2ecc71', '#9b59b6', '#f1c40f'] as const;
+export const TEAM_TONES = ['#4f86ff', '#2fa85a', '#a86bf0', '#ffc21a'] as const;
 
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 

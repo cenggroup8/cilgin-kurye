@@ -114,6 +114,12 @@ The metric names (`score.<team>`, `traffic.*`, `speed.mean_mps`, `falls.total`,
 `board.accel_g`, `quake.mag`, `delivery.time_s`, `delivery.distance_m`) are provisional
 until M1, M2 and M3 publish their metric lists with #35.
 
+## Look of the page
+
+The panel has the look of the game on the phones (`hud.css` and `end.css` in M4): flat colours, ink
+lines, leaning plates and the font Rowdies, which the build takes from `M4-player-client/assets/fonts`
+and puts into `main.css`. The colours are the variables at the top of `src/admin.css`.
+
 ## M5-3: live map
 
 Open **Canlı harita** to try the obstacle brushes, eraser, road closure and
@@ -126,7 +132,7 @@ player tools. The dashboard and the map page share the same live canvas.
 | Data of the graphs: every metric and board sample as a time series (15 minutes kept), change marks at server time, earthquake marks with strength, zone and source; history after a reconnect is merged, never twice | `src/graphs/model.ts` |
 | Which metric goes in which graph (one table; a metric no graph knows gets a graph of its own) and the data of one graph for a time window | `src/graphs/charts.ts` |
 | CSV file from the same data the graphs draw: one row per value, change and earthquake | `src/graphs/csv.ts` |
-| Drawing with uPlot: live graphs, a thin vertical line with the name on every graph for each change, the seismic graph with the earthquake marks; 1, 2, 5 minutes or all; game or network graphs; CSV button | `src/graphs/view.ts`, `src/graphs/graphs.css` |
+| Drawing with uPlot: live graphs with one main line and its newest value as a big number; **Oyuncular** opens the lines of the players; a small tick on every graph for each change (its name is in the tip under the pointer), the seismic graph with the earthquake flags; 1, 2, 5 minutes or all; game or network graphs; CSV button | `src/graphs/view.ts`, `src/graphs/graphs.css` |
 
 ```ts
 mountGraphs({ root, seismicRoot, connection });   // connection: AdminConnection of M5-1

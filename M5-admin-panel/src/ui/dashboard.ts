@@ -1,6 +1,7 @@
 import { eventItem } from './eventItem.ts';
 import { roster } from './roster.ts';
 import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { teamLogo, teamWord } from './teamBadge.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import { areaSparkline } from './sparkline.ts';
@@ -52,7 +53,8 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const li = el('li', 'team');
     li.style.setProperty('--team', TEAM_TONES[team]!);
     const head = el('div', 'team-head');
-    const label = el('span', 'team-name', name);
+    const label = el('span', 'team-name');
+    label.append(teamLogo(team), teamWord(team));
     const score = el('span', 'team-score', '—');
     head.append(label, score);
     const meter = el('div', 'led-meter');

@@ -3,6 +3,7 @@ import { roadWidth, teamColor } from "./pose.ts";
 import { Props } from "./props.ts";
 import { cityMaterial, texture } from "./textures.ts";
 import { buildFence, buildMeadow, outside } from "./meadow.ts";
+import { buildTeamSigns, SIGN_M, SIGN_Y, signPlace } from "./team-signs.ts";
 import { buildTown, CHUNK_M, modelPart, Town, type V } from "./town.ts";
 import type { CityPlan } from "./types.ts";
 
@@ -138,15 +139,12 @@ function buildStore(store: CityPlan["stores"][number], size: number, town: Town)
   ring.name = "ring";
   g.add(pad, ring);
 
-  const ox = store.pickup.x < size / 2 ? -1 : 1;
-  const oz = store.pickup.z < size / 2 ? -1 : 1;
+  // The board of the sign in the team colour; the logo on it is in team-signs.ts.
   const sign = [
-    modelPart(new THREE.CylinderGeometry(0.22, 0.28, 8, 8, 1, true).translate(0, 4, 0), "#e8e8e8"),
-    modelPart(new THREE.BoxGeometry(4.2, 2.6, 0.4).translate(0, 8.6, 0), color),
-    modelPart(new THREE.BoxGeometry(1.4, 1.1, 0.2).translate(0, 8.6, 0.3), "#c8955b"),
-    modelPart(new THREE.BoxGeometry(0.25, 1.1, 0.22).translate(0, 8.6, 0.31), "#e9d3a6"),
+    modelPart(new THREE.CylinderGeometry(0.22, 0.28, 3, 8, 1, true).translate(0, 1.5, 0), "#e8e8e8"),
+    modelPart(new THREE.BoxGeometry(SIGN_M, SIGN_M, 0.4).translate(0, SIGN_Y, 0), color),
   ];
-  town.add(sign, new THREE.Matrix4().makeRotationY(Math.atan2(-ox, -oz)).setPosition(store.pickup.x + ox * 7, 0, store.pickup.z + oz * 7));
+  town.add(sign, signPlace(store, size));
   return g;
 }
 
@@ -189,7 +187,7 @@ export function buildCity(plan: CityPlan): CityParts {
   const material = cityMaterial();
   const parts = town.meshes("city", material);
   const details = small.meshes("detail", material);
-  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores);
+  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores, buildTeamSigns(plan));
   return { group, parts, details, town, small, markings, stores, props, triangles: town.triangles + small.triangles };
 }
 

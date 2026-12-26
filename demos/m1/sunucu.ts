@@ -97,7 +97,7 @@ const SEBEP: Record<string, string> = {
   unknown_param: "böyle bir ayar yok", bad_value: "geçersiz değer", no_players: "oyuncu yok", not_paused: "oyun duraklatılmamış",
   cannot_pause: "şu an duraklatılamaz", not_running: "çalışan bir maç yok", unknown_obstacle: "böyle bir engel yok", unknown_lane: "böyle bir şerit yok", bad_team: "böyle bir takım yok", full: "oyun dolu",
 };
-const TAKIM_ADI = ["mavi", "yeşil", "mor", "sarı"];
+const TAKIM_ADI = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"];
 const sebep = (e: string) => `${SEBEP[e] ?? e} (${e})`;
 let tikNo = 0;
 const ASAMA: Record<string, string> = { lobby: "lobi", countdown: "geri sayım", playing: "oyun", paused: "duraklatıldı", ended: "bitti" };
@@ -196,7 +196,7 @@ function tik(): void {
   for (const e of match.tick(deliveries.scores())) {
     demo?.say("o-olay", e);
     if (e.type === "phase") olay("asama", `Aşama: ${ASAMA[e.from]} → ${ASAMA[e.to]}`, "iyi");
-    else if (e.type === "game_over") olay("bitti", `Oyun bitti. ${e.draw ? "Beraberlik" : "Kazanan"}: ${e.winners.map((w) => TAKIM_ADI[w]).join(", ")} takım`, "iyi");
+    else if (e.type === "game_over") olay("bitti", `Oyun bitti. ${e.draw ? "Beraberlik" : "Kazanan"}: ${e.winners.map((w) => TAKIM_ADI[w]).join(", ")}`, "iyi");
     else if (e.type === "bot_took_over") olay("bot", `${isim(e.playerNo)} 30 saniyedir yok: motorunu bot devraldı`, "hata");
     else olay("dondu", `${isim(e.playerNo)} geri döndü${e.fromBot ? ", motorunu bottan geri aldı" : ""}`, "iyi");
   }
@@ -250,8 +250,8 @@ function kuyrukRaporu(once: readonly TeamQueue[], sonra: readonly TeamQueue[]): 
   const kacan = gelen.filter((q) => q.missed > once[q.team]!.missed);
   const giren = gelen.filter((q) => !kacan.includes(q));
   const adlar = (x: readonly TeamQueue[]) => x.map((q) => TAKIM_ADI[q.team]).join(", ");
-  if (giren.length) olay("kuyruk", `Kuyruğa yeni paket geldi: ${adlar(giren)} takım`);
-  if (kacan.length) olay("kuyrukKacti", `Kuyruk dolu, gelen paket kaçtı: ${adlar(kacan)} takım`, "hata");
+  if (giren.length) olay("kuyruk", `Kuyruğa yeni paket geldi: ${adlar(giren)}`);
+  if (kacan.length) olay("kuyrukKacti", `Kuyruk dolu, gelen paket kaçtı: ${adlar(kacan)}`, "hata");
 }
 
 function durum() {
@@ -307,7 +307,7 @@ demo = await demoBaslat({
         insanlar.set(ad, { no, ad, bagli: true });
         insanNo++;
       }
-      olay(r.ok ? "katildi" : "katilRed", r.ok ? `${ad}, ${TAKIM_ADI[int(a.takim)]} takıma katıldı` : `${ad}, ${TAKIM_ADI[int(a.takim)]} takıma katılamadı: ${sebep(r.error)}`, r.ok ? "iyi" : "hata");
+      olay(r.ok ? "katildi" : "katilRed", r.ok ? `${ad}, ${TAKIM_ADI[int(a.takim)]} takımına katıldı` : `${ad}, ${TAKIM_ADI[int(a.takim)]} takımına katılamadı: ${sebep(r.error)}`, r.ok ? "iyi" : "hata");
       return r;
     },
     kopma: (a) => {

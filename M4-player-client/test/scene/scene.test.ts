@@ -5,6 +5,7 @@ import { BikeModel, shownLean } from "../../src/scene/bike.ts";
 import { ChaseCamera, chaseSpot } from "../../src/scene/camera.ts";
 import { CarLayer } from "../../src/scene/cars.ts";
 import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/constants.ts";
+import { buildTeamSigns, logoCorner } from "../../src/scene/team-signs.ts";
 import { buildCity, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
 import { buildFence, FENCE_M, FENCE_TOP_M, MEADOW_M, meadowHeight, outside } from "../../src/scene/meadow.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
@@ -146,6 +147,29 @@ test("one store per team at its pickup point", () => {
     assert.equal(city.stores[i].position.x, s.pickup.x);
     assert.equal(city.stores[i].position.z, s.pickup.z);
   });
+});
+
+test("the logo of each team is on both sides of the sign of its store", () => {
+  const signs = buildTeamSigns(plan);
+  const place = signs.geometry.getAttribute("position");
+  const uv = signs.geometry.getAttribute("uv");
+  assert.equal(place.count, 4 * 2 * 4);
+  plan.stores.forEach((s, i) => {
+    const [left, bottom, right, top] = logoCorner(s.team);
+    for (let side = 0; side < 2; side++) {
+      const first = i * 8 + side * 4;
+      for (let k = first; k < first + 4; k++) {
+        assert.ok(Math.hypot(place.getX(k) - s.pickup.x, place.getZ(k) - s.pickup.z) < 14);
+        assert.ok(uv.getX(k) >= left && uv.getX(k) <= right && uv.getY(k) >= bottom && uv.getY(k) <= top);
+      }
+      // Seen from its own side the left edge of the logo is on the left, so the letters are not mirrored.
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(place, first + k));
+      const out = b!.clone().sub(a!).cross(c!.clone().sub(a!));
+      const inward = new THREE.Vector3(plan.world.size_m / 2 - s.pickup.x, 0, plan.world.size_m / 2 - s.pickup.z);
+      assert.equal(Math.sign(out.dot(inward)), side === 0 ? 1 : -1);
+    }
+  });
+  assert.equal(new Set(plan.stores.map((s) => logoCorner(s.team).join())).size, 4);
 });
 
 test("lane marks stay off the intersections", () => {

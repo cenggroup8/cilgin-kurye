@@ -10,7 +10,7 @@ export class FakeElement {
   readonly children: FakeElement[] = [];
   readonly listeners = new Map<string, Listener[]>();
   parent: FakeElement | null = null;
-  textContent = "";
+  private text = "";
   value = "";
   disabled = false;
 
@@ -20,6 +20,16 @@ export class FakeElement {
   constructor(tag: string, ownerDocument: FakeDocument) {
     this.tag = tag;
     this.ownerDocument = ownerDocument;
+  }
+
+  /** As in a browser: the text of an element is its own text and that of the elements in it. */
+  get textContent(): string {
+    return this.text + this.children.map((child) => child.textContent).join("");
+  }
+
+  set textContent(value: string) {
+    this.children.length = 0;
+    this.text = value;
   }
 
   setAttribute(name: string, value: string): void {

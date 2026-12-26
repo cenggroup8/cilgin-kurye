@@ -21,7 +21,7 @@ export interface ChartDef {
   hint?: string;
 }
 
-export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'];
+export const TEAM_NAMES = ['Alelade', 'Über Eats', 'Götür', 'Zigros Yemek'];
 /** Team colours as on the board and the map (contracts/README.md). */
 export const TEAM_COLORS = ['#3b82f6', '#22c55e', '#a855f7', '#eab308'];
 

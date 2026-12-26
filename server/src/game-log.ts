@@ -34,7 +34,7 @@ const PHASES: Record<string, string> = {
   paused: "duraklatıldı",
   ended: "bitti",
 };
-const TEAMS = ["Mavi", "Yeşil", "Mor", "Sarı"];
+const TEAMS = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"];
 
 export interface GameLogOptions {
   seed: number;
@@ -116,7 +116,7 @@ export class GameLog {
     for (const a of world.joinAnswers) {
       const slot = world.players.find((p) => p.playerKey === a.playerKey);
       const name = slot?.name || "Bir oyuncu";
-      if (a.ok) this.add(`${name} ${TEAMS[a.team ?? 0] ?? "?"} takıma katıldı`);
+      if (a.ok) this.add(`${name} ${TEAMS[a.team ?? 0] ?? "?"} takımına katıldı`);
       else this.add(`${name} katılamadı (takım dolu ya da oyun lobide değil)`);
     }
     for (const d of input.disconnects) this.add(`${this.nameOf(world, d.playerKey)} ${d.left ? "oyundan çıktı" : "bağlantısı koptu"}`);

@@ -25,7 +25,7 @@ export const scenarios = [
     takeaway: 'Gaz ve sağ dönüşte throttle ve steer 1 olur. Yalnız fren basılıyken brake 1, gaz ve yön 0 olur.' },
   { name: 'network', code: 'M4-3', ...network,
     functions: ['NetClient.hello()', 'NetClient.join()'],
-    takeaway: 'Hatalı kod reddedilir. Doğru kodla bağlanan oyuncu seçtiği mor takıma katılır.' },
+    takeaway: 'Hatalı kod reddedilir. Doğru kodla bağlanan oyuncu seçtiği Götür takımına katılır.' },
   { name: 'prediction', code: 'M4-4', ...prediction,
     functions: ['BikePredictor.track()', 'BikePredictor.onServerState()'],
     takeaway: 'Sunucu ilk 20 kontrolü onaylayınca kalan 10 kontrol yeniden uygulanır. Çizilen konum sıçramaz.' },

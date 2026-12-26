@@ -19,7 +19,7 @@ export const TEXT = {
   lobby: {
     title: "Takımını seç!",
     pick: "Bir kuryeye dokun, takımına katıl",
-    inTeam: "takımdasın!",
+    inTeam: "takımındasın!",
     waiting: "Oyunun başlaması bekleniyor…",
     full: "Dolu",
     allFull: "Bütün takımlar dolu. Yer açılınca takım seçebilirsin.",
@@ -32,7 +32,7 @@ export const TEXT = {
   },
   end: {
     title: "Oyun bitti",
-    wins: (team: string) => `${team} kazandı!`,
+    won: "kazandı!",
     draw: (teams: string) => `Berabere: ${teams}`,
     drawShort: "Berabere!",
     and: "ve",

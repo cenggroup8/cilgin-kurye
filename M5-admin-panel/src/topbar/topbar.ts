@@ -2,7 +2,8 @@ import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
 import { TEAM_TONES } from '../ui/format.ts';
-import { people, roster, teamName } from '../ui/roster.ts';
+import { people, roster } from '../ui/roster.ts';
+import { teamLogo, teamWord } from '../ui/teamBadge.ts';
 import { JoinAddress, shortAddress } from './joinAddress.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
@@ -103,7 +104,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
       name.textContent = p.name;
       const team = document.createElement('span');
       team.className = 'lobby-team';
-      team.textContent = p.connected ? teamName(p.team) : `${teamName(p.team)} · koptu`;
+      team.append(teamLogo(p.team), teamWord(p.team), p.connected ? '' : ' · koptu');
       li.append(dot, name, team);
       return li;
     }));

@@ -87,7 +87,7 @@ it("tells the admin what happened, live and again for log_get", async ({ onTestF
   await waitFor(() => (live().some((m) => m.includes("oyun")) ? true : undefined));
   expect(live()).toEqual(
     expect.arrayContaining([
-      "Ayşe Yeşil takıma katıldı",
+      "Ayşe Über Eats takımına katıldı",
       "Parametre: game.bots = 0",
       "Admin oyunu başlattı",
       "Aşama: lobi → geri sayım",

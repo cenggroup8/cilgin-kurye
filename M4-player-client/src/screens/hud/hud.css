@@ -106,6 +106,27 @@
   font-size: max(9px, calc(var(--u) * 1.6 * var(--size)));
   line-height: 1;
 }
+/* The names have the letters of the logos (teams.css); each one fits between the edges of its team. */
+.hud-score-name[data-team="0"] { --word: 1.38; }
+.hud-score-name[data-team="1"] { --word: 1.5; }
+.hud-score-name[data-team="2"] { --word: 1.85; line-height: .86; }
+.hud-score-name[data-team="3"] { --word: 1.2; }
+.hud-score[data-team] .hud-score-name { font-size: max(7.5px, calc(var(--u) * var(--word) * var(--size))); }
+.hud-score-rank:not([data-hidden="true"]) + .hud-score-name { padding-left: calc(var(--u) * 1.1); }
+/* The logo hangs on the lower left corner, like the crown on the upper right one. */
+.hud-score-logo {
+  position: absolute;
+  bottom: calc(var(--u) * -0.75);
+  left: calc(var(--u) * -0.45);
+  width: calc(var(--u) * 3.1 * var(--size));
+  height: calc(var(--u) * 3.1 * var(--size));
+  border-radius: 26%;
+  box-shadow: 0 0 0 2.5px var(--ink);
+  transform: rotate(-6deg);
+}
+/* The digits stand to the right of the logo. */
+.hud-score .hud-counter[data-digits="3"], .hud-score .hud-counter[data-digits="4"] { padding-left: calc(var(--u) * 1.7); }
+.hud-score .hud-counter[data-digits="5"] { padding-left: calc(var(--u) * 2.2); }
 .hud-score-name, .hud-counter { text-shadow: 0 0.07em 0 #0000004d; }
 .hud-score[data-team="3"] .hud-score-name, .hud-score[data-team="3"] .hud-counter { text-shadow: none; }
 .hud-counter {
@@ -162,8 +183,8 @@
 /* The crown sits on the right corner of the first team; the place is in the left one. */
 .hud-score-crown {
   position: absolute;
-  top: calc(var(--u) * -0.55);
-  right: calc(var(--u) * -0.9);
+  top: calc(var(--u) * -0.75);
+  right: calc(var(--u) * -1.75);
   display: none;
   width: calc(var(--u) * 2.9);
   height: calc(var(--u) * 2.3);

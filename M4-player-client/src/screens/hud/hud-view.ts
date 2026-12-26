@@ -89,13 +89,14 @@ export function createHudView(root: HTMLElement): HudView {
     const node = el(doc, "div", { class: "hud-score", role: "img" });
     const body = el(doc, "span", { class: "hud-score-body" });
     const rank = el(doc, "span", { class: "hud-score-rank" });
-    const name = el(doc, "span", { class: "hud-score-name" });
+    const name = el(doc, "span", { class: "hud-score-name team-word" });
+    const logo = el(doc, "span", { class: "hud-score-logo team-logo" });
     const counter = createCounter(doc);
     const gain = el(doc, "span", { class: "hud-score-gain" });
     body.append(rank, name, counter.node);
-    node.append(body, el(doc, "span", { class: "hud-score-crown" }), el(doc, "span", { class: "hud-score-you" }, TEXT.hud.yourTeam), gain);
+    node.append(body, logo, el(doc, "span", { class: "hud-score-crown" }), el(doc, "span", { class: "hud-score-you" }, TEXT.hud.yourTeam), gain);
     bar.append(node);
-    return { node, rank, name, counter, gain, score: 0, beat: 0, slot: index };
+    return { node, rank, name, logo, counter, gain, score: 0, beat: 0, slot: index };
   });
 
   const penalty = el(doc, "div", { class: "hud-penalty", role: "status" });
@@ -145,6 +146,8 @@ export function createHudView(root: HTMLElement): HudView {
       const team = teams[index]!;
       const { rank, slot } = places[index]!;
       setText(team.name, row.name);
+      setAttribute(team.name, "data-team", String(row.team));
+      setAttribute(team.logo, "data-team", String(row.team));
       setText(team.rank, started ? String(rank) : "");
       setHidden(team.rank, !started);
       team.counter.show(row.score);

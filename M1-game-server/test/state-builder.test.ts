@@ -118,6 +118,13 @@ describe("buildBoardState", () => {
     expect(bs.obstacles[0]).toEqual({ type: "puddle", segment: 3, lane: 2 });
   });
 
+  it("an obstacle on a whole junction lights every road of it", () => {
+    const world = createInitialWorld();
+    world.obstacles.push({ id: 1, type: "road_work", segment: 1, lane: 0, pos: 0, endTick: 500, source: "admin" });
+    const segments = [{ id: 0, a: 0, b: 1 }, { id: 1, a: 1, b: 2 }, { id: 2, a: 1, b: 4 }, { id: 3, a: 2, b: 5 }];
+    expect(buildBoardState(world, [], segments).obstacles.map((o) => o.segment)).toEqual([0, 1, 2]);
+  });
+
   it("delivery points use correct player index after filter", () => {
     const world = createInitialWorld();
     // Player 0 has no delivery, player 1 has one

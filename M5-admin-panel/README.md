@@ -135,6 +135,7 @@ player tools. The dashboard and the map page share the same live canvas.
 - Team mates have the light and the dark colour of their team, and a package has the tint of its player.
   A name shows only under the mouse.
 - A click outside the map, or Esc, puts the tool away.
+- With an obstacle in hand a junction is one place: the lens tints the whole square, and one click fills it.
 - The eraser takes the sign under the mouse, or a long obstacle anywhere on its stretch.
 
 ## M5-4: graph engine

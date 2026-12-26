@@ -10,7 +10,7 @@ import type { IconNode } from 'lucide';
 import type { AdminState } from '../comm/protocol.ts';
 import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
-import { dragPreview, hitTest, onStretch } from './hit-test.ts';
+import { dragPreview, hitTest, isJunction, onStretch } from './hit-test.ts';
 import { loadStoreLogos } from './store-logos.ts';
 import { paintTown, type Paint } from './town.ts';
 import { nearestPlayer } from './map-model.ts';
@@ -126,12 +126,13 @@ export class MapRenderer {
     let nearest: AdminState['obstacles'][number] | undefined;
     let best = BADGE_RADIUS + 2;
     const hit = hitTest(x, z);
+    const inside = (at: { x: number; z: number }) => Math.abs(x - at.x) <= ROAD_HALF && Math.abs(z - at.z) <= ROAD_HALF;
     for (const obstacle of obstacles) {
       const point = segmentToWorld(obstacle.segment, obstacle.lane, obstacle.pos);
       const { px, py } = this.badgePosition(point.x, point.z);
       const distance = Math.min(
         // A sign that is under the mouse wins over the long obstacle below it.
-        hit && onStretch(hit, obstacle) ? BADGE_RADIUS + 2 : Infinity,
+        (isJunction(obstacle) ? inside(point) : hit && onStretch(hit, obstacle)) ? BADGE_RADIUS + 2 : Infinity,
         this.screenDistance(x, z, point.x, point.z),
         Math.hypot(this.wx(x) - px, this.wz(z) - py) / this.dpr,
       );
@@ -233,7 +234,9 @@ export class MapRenderer {
 
     // 9. Obstacle badges stay legible over moving traffic.
     for (const obs of state.obstacles) {
-      if (obs.length !== undefined && obs.length > 0) {
+      if (isJunction(obs)) {
+        this.drawJunction(ctx, obs.segment, obs.pos, obstacleAppearance(obs.type).color, 0.55);
+      } else if (obs.length !== undefined && obs.length > 0) {
         const half = obs.length / 2 / SEGMENT_LENGTH;
         this.drawStretch(ctx, obs.segment, obs.lane, obs.pos - half, obs.pos + half, obstacleAppearance(obs.type).color, 0.55);
       }
@@ -480,6 +483,7 @@ export class MapRenderer {
 
   /** The road under the mouse, only in the lens: the whole road is tinted gold, its lane more. */
   private drawHoverHighlight(ctx: CanvasRenderingContext2D, hit: HitResult): void {
+    if (hit.node !== undefined) return this.drawJunction(ctx, hit.segment, hit.pos, '#ffc21a', 0.55);
     const road = this.roadBox(hit.segment);
     const lane = this.roadBox(hit.segment, hit.lane);
     if (!road || !lane) return;
@@ -488,6 +492,17 @@ export class MapRenderer {
     ctx.fillRect(road.x, road.y, road.w, road.h);
     ctx.fillStyle = 'rgba(255, 194, 26, .55)';
     ctx.fillRect(lane.x, lane.y, lane.w, lane.h);
+    ctx.restore();
+  }
+
+  /** The square where the roads cross, at the end of a road. */
+  private drawJunction(ctx: CanvasRenderingContext2D, segment: number, end: number, color: string, alpha: number): void {
+    const { x, z } = segmentToWorld(segment, 0, end);
+    const half = this.wLen(STREET_HALF);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(this.wx(x) - half, this.wz(z) - half, 2 * half, 2 * half);
     ctx.restore();
   }
 

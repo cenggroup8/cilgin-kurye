@@ -13,6 +13,7 @@ import type {
   TeamQueueState,
   TeamScore,
 } from "../loop/types.js";
+import { isJunction } from "../hazards/estimates.js";
 import type { WorldState } from "./world.js";
 import { TICK_RATE, MATCH_DURATION_TICKS } from "./world.js";
 
@@ -121,8 +122,14 @@ export function buildGameState(world: Readonly<WorldState>): GameState {
  * `stores`: the store of each team (index = team), metres. Before the game M3 has not placed the
  * motorcycles yet and every pose is (0, 0), so in the lobby and the countdown the board shows
  * each player at the store of the team, where the game starts.
+ * `segments`: the roads of the city plan. The board draws whole roads, so an obstacle on a junction
+ * goes to it as one entry for each road of that junction.
  */
-export function buildBoardState(world: Readonly<WorldState>, stores: readonly { x: number; z: number }[] = []): BoardState {
+export function buildBoardState(
+  world: Readonly<WorldState>,
+  stores: readonly { x: number; z: number }[] = [],
+  segments: readonly { id: number; a: number; b: number }[] = [],
+): BoardState {
   const waiting = world.phase === "lobby" || world.phase === "countdown";
   const placeOf = (pl: Readonly<PlayerSlot>) => (waiting ? stores[pl.team] : undefined) ?? world.poses[pl.index]!;
   const timeLeft_s = Math.max(0, (MATCH_DURATION_TICKS - world.gameTimeTicks) / TICK_RATE);
@@ -156,11 +163,12 @@ export function buildBoardState(world: Readonly<WorldState>, stores: readonly { 
       delivered: false, // M1-3 teslimatı işaretler
     }));
 
-  const obstacles: BoardObstacle[] = world.obstacles.map((o) => ({
-    segment: o.segment,
-    type: o.type,
-    lane: o.lane,
-  }));
+  const obstacles: BoardObstacle[] = world.obstacles.flatMap((o) => {
+    const road = isJunction(o) ? segments.find((s) => s.id === o.segment) : undefined;
+    const node = road && (o.pos === 0 ? road.a : road.b);
+    const roads = road ? segments.filter((s) => s.a === node || s.b === node).map((s) => s.id) : [o.segment];
+    return roads.map((segment) => ({ segment, type: o.type, lane: o.lane }));
+  });
 
   const quake = world.quake
     ? {

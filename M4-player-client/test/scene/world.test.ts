@@ -202,6 +202,35 @@ test("a drawn obstacle: a puddle as long as drawn, a row of crashed cars, a long
   close(scale.x, 30, 1e-9);
 });
 
+test("an obstacle on a whole junction: the water lies where the physics is slippery, barriers and wrecks fill the block", () => {
+  const world = cityWorld(plan as unknown as WorldPlan);
+  for (const [segment, pos] of [[6, 0], [5, 1], [0, 0], [59, 1]] as const) {
+    const puddle = { id: 1, type: "puddle" as const, segment, lane: 0, pos };
+    const layer = new ObstacleLayer(plan);
+    layer.update([puddle]);
+    const p = placeObstacle(plan, puddle)!;
+    const scene = { obstacles: worldObstacles(world, [puddle]), quake: null };
+    for (let dx = -9.05; dx < 9.1; dx += 0.9) {
+      for (let dz = -9.05; dz < 9.1; dz += 0.9) {
+        const at = fromContractPoint(p.x + dx, p.z + dz);
+        assert.equal(layer.inPuddle(p.x + dx, p.z + dz), world.surfaceAt(at.x, at.y, world.params, scene).grip < world.params.grip, `${segment}: ${dx}, ${dz}`);
+      }
+    }
+  }
+  const layer = new ObstacleLayer(plan);
+  layer.update([{ id: 1, type: "road_work", segment: 6, lane: 0, pos: 0 }], 0);
+  assert.equal(layer.counts.board, 4 * 40); // a barrier on each side
+  const m = new THREE.Matrix4();
+  const at = new THREE.Vector3();
+  for (let i = 0; i < 160; i++) {
+    (layer as unknown as { meshes: Record<string, THREE.InstancedMesh> }).meshes.board!.getMatrixAt(i, m);
+    at.setFromMatrixPosition(m);
+    close(Math.max(Math.abs(at.x - 100), Math.abs(at.z - 100)), 9.9, 1e-3);
+  }
+  layer.update([{ id: 2, type: "accident", segment: 6, lane: 0, pos: 0 }], 0);
+  assert.equal(layer.counts.body, 5);
+});
+
 test("many obstacles at once (an earthquake): the layers hold them all", () => {
   const layer = new ObstacleLayer(plan);
   const many = Array.from({ length: 30 }, (_, i) => ({ id: i, type: "road_work" as const, segment: i, lane: 0, pos: 0.5 }));

@@ -43,6 +43,11 @@ export interface Obstacle {
    * Missing: the usual size of the type.
    */
   length?: number;
+  /**
+   * Set when the obstacle fills a whole junction: the node it stands on. The list then has one entry
+   * for each road of the junction, all with the same id, at the stop line of that road.
+   */
+  nodeId?: number;
 }
 
 export interface PlayerPose {

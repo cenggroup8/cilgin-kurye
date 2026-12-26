@@ -49,6 +49,8 @@ export interface BoardOptions {
   plan: string;
   /** The store of each team (index = team), metres: the players wait there before the game. */
   stores: readonly { x: number; z: number }[];
+  /** The roads of the city plan: an obstacle on a junction lights all of its roads. */
+  segments?: readonly { id: number; a: number; b: number }[];
   /** Start values of `board.brightness` and `board.max_ma`. */
   brightness: number;
   maxMa: number;
@@ -126,7 +128,7 @@ export async function startBoard(sink: BoardSink, queue: InputQueue, match: Matc
   const hook: PostTickHook = {
     afterTick(w) {
       followGame(w.phase);
-      const state = buildBoardState(w, opts.stores);
+      const state = buildBoardState(w, opts.stores, opts.segments);
       link.setWorldState({ ...state, winners: w.phase === "ended" ? match.winners : undefined });
     },
   };

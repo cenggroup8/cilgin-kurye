@@ -259,6 +259,14 @@ export const SPAWN_TRIES = 10;
 export const SPAWN_POS_MIN = 0.15;
 export const SPAWN_POS_MAX = 0.85;
 
+/** Where a junction ends on a segment: half a road (7 m) of the 100 m. */
+export const JUNCTION_POS = 0.07;
+
+/** The whole junction at an end of the segment (contracts/README.md, Lanes): the whole road, exactly at 0 or 1. */
+export function isJunction(o: { lane: number; pos: number }): boolean {
+  return o.lane === 0 && (o.pos === 0 || o.pos === 1);
+}
+
 /** Name of the parameter for how often an obstacle of this type appears by itself, per minute. */
 export function rateParam(type: ObstacleType): string {
   return `obstacles.${type}.rate_per_min`;

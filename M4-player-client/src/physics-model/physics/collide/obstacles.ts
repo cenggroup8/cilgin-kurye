@@ -27,6 +27,7 @@ import {
   ACCIDENT_LANE_BLOCK_LENGTH_M,
   ACCIDENT_LANE_BLOCK_WIDTH_M,
   BARRIER_THICKNESS_M,
+  JUNCTION_BACK_M,
   PUDDLE_LANE_WIDTH_M,
   ROAD_BLOCK_WIDTH_M,
 } from './constants.ts';
@@ -45,6 +46,8 @@ export interface ObstacleSite {
   heading: number;
   /** Metres along the road when the admin drew it long; missing: the usual size of the type. */
   length?: number;
+  /** The junction that the obstacle fills; `x`, `y` are then its middle. */
+  nodeId?: number;
 }
 
 /**
@@ -56,8 +59,17 @@ export interface ObstacleSite {
 export function obstacleSites(obstacles: readonly Obstacle[], graph: RoadGraph | null): ObstacleSite[] {
   if (!graph) return [];
   const sites: ObstacleSite[] = [];
+  const junctions = new Set<number>();
   for (const o of obstacles) {
     if (o.type !== 'roadWork' && o.type !== 'accident' && o.type !== 'puddle') continue;
+    if (o.nodeId !== undefined) {
+      // One site for the whole junction, though the list has an entry for each of its roads.
+      const node = graph.nodes[o.nodeId];
+      if (!node || junctions.has(o.id)) continue;
+      junctions.add(o.id);
+      sites.push({ id: o.id, type: o.type, wholeRoad: true, x: node.x, y: node.y, heading: 0, length: 2 * graph.intersectionHalfSize, nodeId: o.nodeId });
+      continue;
+    }
     const road = graph.roads[o.roadId];
     if (!road) continue;
     const ref =
@@ -103,12 +115,27 @@ export interface ObstacleShape {
   box: Obb;
 }
 
+/** The block of a closed junction: from building to building, and further on a side without a road. */
+function junctionBox(graph: RoadGraph, nodeId: number): Obb {
+  const node = graph.nodes[nodeId]!;
+  const reach = (dx: number, dy: number) => ROAD_BLOCK_WIDTH_M / 2 + (graph.outgoing(nodeId).some((e) => {
+    const to = graph.nodes[e.to]!;
+    return (to.x - node.x) * dx + (to.y - node.y) * dy > 0;
+  }) ? 0 : JUNCTION_BACK_M);
+  const [west, east, south, north] = [reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1)];
+  return { x: node.x + (east - west) / 2, y: node.y + (north - south) / 2, length: west + east, width: south + north, heading: 0 };
+}
+
 /** The solid shapes of the sites (road work and accident), in the order of the list. */
 export function obstacleShapes(obstacles: readonly Obstacle[], graph: RoadGraph | null): ObstacleShape[] {
   const shapes: ObstacleShape[] = [];
   for (const site of obstacleSites(obstacles, graph)) {
     if (site.type === 'puddle') continue; // not solid
     const hit: HitKind = site.type === 'roadWork' ? 'barrier' : 'obstacle';
+    if (site.nodeId !== undefined) {
+      shapes.push({ id: site.id, hit, box: junctionBox(graph!, site.nodeId) });
+      continue;
+    }
     if (site.wholeRoad) {
       // A drawn road work block is as thick as it is long (a thin one stays thin).
       const length = Math.max(BARRIER_THICKNESS_M, site.length ?? 0);

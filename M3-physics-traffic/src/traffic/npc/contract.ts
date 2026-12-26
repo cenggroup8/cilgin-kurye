@@ -17,6 +17,7 @@
  */
 import { fromContractHeading, fromContractPoint, toContractHeading, toContractPoint } from '../../common/coords.js';
 import type { Obstacle, ObstacleType, PlayerPose } from '../../common/types.js';
+import { ROAD_BLOCK_WIDTH_M } from '../../physics/collide/constants.js';
 import type { RoadGraph } from '../graph/types.js';
 import type { NpcCarPose, NpcState } from './types.js';
 
@@ -98,7 +99,20 @@ export function fromContractObstacle(o: ContractObstacle, g: RoadGraph): Obstacl
 }
 
 export function fromContractObstacles(list: readonly ContractObstacle[], g: RoadGraph): Obstacle[] {
-  return list.map((o) => fromContractObstacle(o, g));
+  return list.flatMap((o) => {
+    const one = fromContractObstacle(o, g);
+    if (!isJunction(o)) return [one];
+    const road = g.roads[o.segment];
+    const nodeId = o.pos === 0 ? road.a : road.b;
+    // The solid block is wider than the junction: this much of it stands on each road.
+    const length = ROAD_BLOCK_WIDTH_M - 2 * g.intersectionHalfSize;
+    return g.outgoing(nodeId).map((e): Obstacle => ({ id: o.id, type: one.type, roadId: e.roadId, edgeId: e.id, s: 0, length, nodeId }));
+  });
+}
+
+/** The whole junction at an end of the segment (contracts/README.md, Lanes): the whole road, exactly at 0 or 1. */
+export function isJunction(o: Pick<ContractObstacle, 'lane' | 'pos'>): boolean {
+  return o.lane === 0 && (o.pos === 0 || o.pos === 1);
 }
 
 /** M3 car -> contracts car (coordinates, segment and lane numbering of contracts/). */

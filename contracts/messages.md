@@ -69,7 +69,7 @@ Commands (`name` and `args`), checked again by M1-5:
 |---|---|
 | `start`, `pause`, `resume`, `end`, `reset`, `new_code`, `param_reset` | none |
 | `param_set` | `name` string, `value` number |
-| `obstacle_add` | `type` one of `heavy_traffic`, `road_work`, `accident`, `puddle`; `segment` integer 0–59; `lane` integer 0–4; `pos` 0–1 (the middle of the obstacle); optional `length` 0–90, metres along the road, when the admin drew it long |
+| `obstacle_add` | `type` one of `heavy_traffic`, `road_work`, `accident`, `puddle`; `segment` integer 0–59; `lane` integer 0–4; `pos` 0–1 (the middle of the obstacle; exactly 0 or 1 with lane 0 is the whole junction there, `README.md`, Lanes); optional `length` 0–90, metres along the road, when the admin drew it long |
 | `obstacle_remove` | `id` integer ≥ 0 |
 | `road_close` | `segment` integer 0–59 |
 | `obstacle_ahead` | `player` integer 0–7; `type` as above |

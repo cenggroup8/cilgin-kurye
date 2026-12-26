@@ -355,11 +355,18 @@ export class BotFleet {
     // the road, but a bot on it (or with its goal on it) must not ride into the barrier. The bot
     // sees each end of it in every lane, as something that never moves and that it cannot ride round.
     this.barriers = new Map();
-    for (const { id, box } of shapes.filter((shape) => across.has(shape.id))) {
+    // A closed junction is a barrier at that end of each of its roads.
+    const junctions = obstacles.filter((o) => o.nodeId !== undefined);
+    const ids = new Set(junctions.map((o) => o.id));
+    const bars = [
+      ...shapes.filter((shape) => across.has(shape.id) && !ids.has(shape.id)).map(({ id, box }) => ({ road: roadOf.get(id), node: undefined, box })),
+      ...junctions.filter((o) => across.has(o.id) && o.type !== 'puddle').map((o) => ({ road: o.roadId, node: o.nodeId, box: { x: 0, y: 0, length: o.length! } })),
+    ];
+    for (const { road, node, box } of bars) {
       for (const e of graph.edges) {
-        if (e.roadId !== roadOf.get(id)) continue;
+        if (e.roadId !== road) continue;
         const f = this.frames[e.id];
-        const s = (box.x - f.start.x) * f.dir.x + (box.y - f.start.y) * f.dir.y;
+        const s = node === undefined ? (box.x - f.start.x) * f.dir.x + (box.y - f.start.y) * f.dir.y : e.from === node ? 0 : f.length;
         const from = s - box.length / 2;
         const to = s + box.length / 2;
         this.barriers.set(e.id, [...(this.barriers.get(e.id) ?? []), { from, to }]);

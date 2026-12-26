@@ -9,6 +9,7 @@
 
 import {
   durationParam,
+  isJunction,
   LANE_MAX,
   OBSTACLE_TYPES,
   MAX_OBSTACLE_LENGTH_M,
@@ -104,7 +105,7 @@ export class ObstacleList {
    */
   closeRoad(segment: number, opts: { durationTicks?: number; source?: ObstacleSource } = {}): AddResult {
     if (!validSegment(segment)) return { ok: false, error: "unknown_road" };
-    const closed = this.list.find((x) => x.type === "road_work" && x.segment === segment && x.lane === 0);
+    const closed = this.list.find((x) => x.type === "road_work" && x.segment === segment && x.lane === 0 && !isJunction(x));
     if (closed !== undefined) return { ok: true, id: closed.id };
     return this.add({
       type: "road_work",
@@ -140,8 +141,8 @@ export class ObstacleList {
       segment: o.segment,
       lane: o.lane,
       pos: o.pos,
-      // A length of 0 is the same as none: the usual size.
-      ...(o.length !== undefined && o.length > 0 ? { length: Math.round(o.length * 10) / 10 } : {}),
+      // A length of 0 is the same as none: the usual size. A junction has one size.
+      ...(o.length !== undefined && o.length > 0 && !isJunction(o) ? { length: Math.round(o.length * 10) / 10 } : {}),
       source: o.source ?? "admin",
       endTick: this.tickCount + Math.max(1, duration),
     });

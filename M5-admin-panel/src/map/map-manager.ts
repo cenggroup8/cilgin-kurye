@@ -4,7 +4,7 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { AdminCommand, AdminState } from '../comm/protocol.ts';
 import type { QuakeCue } from '../ui/quakePreview.ts';
-import { dragPreview, hitTest, posOnSegment } from './hit-test.ts';
+import { dragPreview, hitTest, junctionAt, posOnSegment } from './hit-test.ts';
 import { mapError, nearestPlayer, roadName } from './map-model.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { MapRenderer } from './renderer.ts';
@@ -73,6 +73,8 @@ export function initMapManager(
   /** After a drag ended, the click that follows the mouse button going up is not a new click. */
   let swallowClick = false;
   let dragId: number | null = null;
+  /** The junction the last press began on. */
+  let pressed: number | undefined;
   /** A click on one lane that waits a moment, because it can be the first half of a double click. */
   let waiting: { x: number; y: number; timer: ReturnType<typeof setTimeout>; place(): void } | null = null;
 
@@ -206,13 +208,20 @@ export function initMapManager(
     if (drag ? e.pointerId !== dragId : e.pointerType !== 'mouse') return;
     track(e);
   });
+  function targetAtEvent(e: MouseEvent): HitResult | null {
+    const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
+    return targetAt(x, z);
+  }
+
   /** A brush that can be dragged: not the traffic jam, which is always the whole road. */
   const draggable = (tool: ReturnType<ToolbarHandle['getActiveTool']>) => tool.kind === 'brush' && tool.obstacle !== 'heavy_traffic';
 
-  /** The road under a point, for the tool in hand. A closed road and a traffic jam are always the whole road. */
+  /** The road under a point, for the tool in hand. An obstacle can take a whole junction. A closed road and a traffic jam are always the whole road. */
   function targetAt(x: number, z: number): HitResult | null {
     const hit = hitTest(x, z);
     const tool = toolbar.getActiveTool();
+    const junction = tool.kind === 'brush' ? junctionAt(x, z) : null;
+    if (junction) return junction;
     const whole = tool.kind === 'close_road' || (tool.kind === 'brush' && !draggable(tool));
     return hit && whole ? { ...hit, lane: 0 } : hit;
   }
@@ -257,6 +266,8 @@ export function initMapManager(
   canvas.addEventListener('pointerdown', (e) => {
     if (drag || e.button !== 0) return;
     swallowClick = false;
+    pressed = targetAtEvent(e)?.node;
+    if (pressed !== undefined) return; // a junction has one size: the click places it
     if (e.pointerType === 'touch' || !draggable(toolbar.getActiveTool())) return;
     const point = renderer.canvasToWorld(e.clientX, e.clientY);
     const hit = hitTest(point.x, point.z);
@@ -353,15 +364,15 @@ export function initMapManager(
       return;
     }
     const hit = targetAt(x, z);
-    if (!hit) return;
-    if (tool.kind === 'brush' && draggable(tool)) { // a finger: it scrolls, so it does not drag
+    if (!hit || (tool.kind === 'brush' && hit.node !== pressed)) return; // released on another place than pressed
+    if (hit.node === undefined && tool.kind === 'brush' && draggable(tool)) { // a finger: it scrolls, so it does not drag
       const lane = isSecondClick(e) ? 0 : hit.lane;
       placeSpan(e, { segment: hit.segment, lane, from: hit.pos, to: hit.pos }, tool.obstacle);
       return;
     }
     if (e.detail > 1) return; // these take the whole road already: a double click is one click
     const cmd = buildCommand(hit, tool, toolbar);
-    if (cmd) void send(cmd, tool.kind === 'close_road' ? 'Yol kapatıldı' : `${tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).label : 'Engel'} eklendi`);
+    if (cmd) void send(cmd, tool.kind === 'close_road' ? 'Yol kapatıldı' : `${tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).label : 'Engel'} ${hit.node === undefined ? '' : 'bütün kavşağa '}eklendi`);
   });
 
   // ── Cleanup ─────────────────────────────────────────────────────

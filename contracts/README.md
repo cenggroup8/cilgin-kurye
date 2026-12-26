@@ -65,6 +65,11 @@ Every segment has 2 lanes in each direction. An obstacle or event names a lane w
 1 and 3 are next to the centre line, 2 and 4 are at the side of the road. Traffic drives
 on the right. A module that counts lanes in another way converts at its own border.
 
+An obstacle with lane 0 and `pos` exactly 0 or 1 fills the whole junction at that end of the
+segment, not the road (0 is node a, 1 is node b). Any road of the junction names it. It has no
+`length`. Road work and an accident block the junction, a puddle covers it, and heavy traffic
+comes on all of its roads.
+
 ## Buildings
 
 `buildings` in `city_plan.json` has one entry per block:

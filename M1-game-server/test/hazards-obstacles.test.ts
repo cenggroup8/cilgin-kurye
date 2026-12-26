@@ -227,3 +227,11 @@ it("ObstacleList fits the three calls of HazardControl (PR #61), and takes every
     expect(r.ok, type).toBe(true);
   }
 });
+
+it("a whole junction has one size, and its road work does not count as a closed road", () => {
+  const { list } = setup();
+  expect(list.addObstacle({ type: "road_work", segment: 12, lane: 0, pos: 0, length: 30 })).toStrictEqual({ ok: true, id: 0 });
+  expect(list.items[0]).not.toHaveProperty("length");
+  expect(list.closeRoad(12)).toStrictEqual({ ok: true, id: 1 });
+  expect(list.closeRoad(12)).toStrictEqual({ ok: true, id: 1 });
+});

@@ -219,7 +219,7 @@
   clip-path: polygon(50% 6.5%, 89% 44%, 66.5% 44%, 66.5% 94%, 33.5% 94%, 33.5% 44%, 11% 44%);
 }
 
-/* The next goal: white, and it beats twice every few seconds, so it is seen at once. */
+/* The next goal: it jumps in when the goal changes and leaves the road free again after 2 s. */
 .hud-compass-label {
   display: inline-block;
   padding: 4px 16px 7px;
@@ -231,19 +231,26 @@
   font-size: 0.95rem;
   line-height: 1;
   white-space: nowrap;
-  animation: hud-goal 2.8s ease-in-out infinite;
+  opacity: 0;
 }
-@keyframes hud-goal {
-  0%, 26%, 100% { transform: none; }
-  6%, 19% { transform: scale(1.1); }
-  12% { transform: scale(1); }
+.hud-compass-label[data-beat="1"] { animation: hud-goal-a 2s ease-out; }
+.hud-compass-label[data-beat="2"] { animation: hud-goal-b 2s ease-out; }
+@keyframes hud-goal-a {
+  0% { opacity: 0; transform: scale(0.5); }
+  9% { opacity: 1; transform: scale(1.12); }
+  15%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
 }
-@media (prefers-reduced-motion: reduce) { .hud-compass-label { animation: none; } }
-/* The player waits at the store: the queue is empty. */
+@keyframes hud-goal-b {
+  0% { opacity: 0; transform: scale(0.5); }
+  9% { opacity: 1; transform: scale(1.12); }
+  15%, 90% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+/* The player waits at the store, the queue is empty: this one stays, with the seconds. */
 .hud-compass-label[data-wait="true"] {
-  color: var(--gold);
-  box-shadow: inset 0 0 0 1.5px var(--gold);
-  padding: 5px 10px 6px;
+  opacity: 1;
+  animation: none;
   font-variant-numeric: tabular-nums;
 }
 

@@ -68,6 +68,17 @@ test("the label changes with the package: delivery point with one, store without
   assert.equal(c.box.getAttribute("aria-label"), "Mağazaya git");
 });
 
+test("the label comes again only when the goal changes", () => {
+  const c = setup();
+  const beat = () => c.label.getAttribute("data-beat");
+  c.view.update({ angleDeg: 10, hasPackage: true });
+  const taken = beat();
+  c.view.update({ angleDeg: 50, hasPackage: true });
+  assert.equal(beat(), taken);
+  c.view.update({ angleDeg: 50, hasPackage: false });
+  assert.notEqual(beat(), taken);
+});
+
 test("the compass shows no distance and no numbers in its texts", () => {
   const c = setup();
   c.view.update({ angleDeg: 123, hasPackage: true });

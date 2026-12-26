@@ -2,7 +2,7 @@ import { PITCH, ROAD_HALF } from './grid-constants.ts';
 
 // Keep each junction fixed. Give the lanes more room by compressing the block
 // between the two road edges. The same mapping applies to both axes.
-export const ROAD_SCALE = 3;
+export const ROAD_SCALE = 2;
 const DISPLAY_HALF = ROAD_HALF * ROAD_SCALE;
 
 function remap(value: number, from: number, to: number): number {

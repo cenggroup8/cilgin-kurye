@@ -28,10 +28,20 @@ const BLOCK_COLOR = '#6d9150';
 const TREE_COLOR = '#4f7238';
 const ROOF_COLORS = ['#b8674a', '#a99f8d', '#8d7f9c'];
 const NAME_FONT = 'Rowdies, system-ui, sans-serif';
-const LANE_DASH = [4, 6];                      // in metres — scaled later
-const LANE_CENTER_COLOR = '#f2c94c';
-const LANE_EDGE_COLOR = 'rgba(244, 244, 240, .6)';
-const LANE_FAINT_COLOR = 'rgba(244, 244, 240, .2)';
+const KERB_COLOR = '#c9c4b8';
+const LINE_YELLOW = '#f2c94c';
+const LINE_WHITE = '#f4f4f0';
+
+// The street as it is drawn, in metres of the drawing (a road is ROAD_SCALE times as wide there).
+const STREET_HALF = ROAD_HALF * ROAD_SCALE;
+const STREET_LANE = LANE_WIDTH * ROAD_SCALE;
+/** The concrete edge beside the asphalt, and how round its corners are. */
+const KERB = 2.5;
+const CORNER = 2;
+/** The white line along the edge of the road, this far inside the asphalt. */
+const EDGE_LINE = 1.5;
+const LINES_FROM = STREET_HALF + 3.5;
+const LANE_DASHES = 5;
 
 /** The box of the HUD (`hud-load-icon` in M4): sides and lid. */
 const BOX: ReadonlyArray<readonly [Path2D, string]> = typeof Path2D === 'undefined' ? [] : [
@@ -72,8 +82,8 @@ export class MapRenderer {
     this.dpr = dpr;
     this.canvas.width = rect.width * dpr;
     this.canvas.height = rect.height * dpr;
-    // Fit the 500 m city into the canvas with some padding.
-    const pad = Math.max(20 * dpr, Math.min(this.canvas.width, this.canvas.height) * 0.045);
+    // Fit the 500 m city into the canvas; the padding holds the outer half road and its edge.
+    const pad = Math.min(this.canvas.width, this.canvas.height) * 0.045;
     this.scale = Math.max(0, Math.min(this.canvas.width - pad * 2, this.canvas.height - pad * 2)) / WORLD_SIZE;
     this.ox = (this.canvas.width - WORLD_SIZE * this.scale) / 2;
     this.oz = (this.canvas.height - WORLD_SIZE * this.scale) / 2;
@@ -139,6 +149,11 @@ export class MapRenderer {
     if (this.overlay.span) this.drawSpan(this.ctx, this.overlay.span, this.overlay.spanColor);
   }
 
+  /** So much that a lane is 26 CSS pixels wide: all four lanes fit in the lens, on the small map and on the large one. */
+  lensZoom(): number {
+    return Math.max(2, 26 * this.dpr / this.wLen(STREET_LANE));
+  }
+
   drawMagnified(
     ctx: CanvasRenderingContext2D,
     point: { x: number; z: number },
@@ -176,8 +191,8 @@ export class MapRenderer {
     if (quakeZone !== undefined) this.drawQuakeZone(ctx, quakeZone);
     this.drawLaneMarkings(ctx);
     if (target) {
-      if (ctx !== this.ctx || this.overlay.tool === 'close_road') this.drawHoverHighlight(ctx, target);
-      else if (this.overlay.tool === 'brush' || this.overlay.tool === 'eraser') this.drawCursor(ctx, target);
+      this.drawHoverHighlight(ctx, target);
+      if (ctx === this.ctx && (this.overlay.tool === 'brush' || this.overlay.tool === 'eraser')) this.drawCursor(ctx, target);
     }
 
     // 5. Stores
@@ -235,80 +250,124 @@ export class MapRenderer {
     ctx.strokeRect(this.wx(x), this.wz(z), w, h);
   }
 
-  /** One plate of asphalt with the 25 blocks on it; the roads are what stays between them. */
+  /** One plate of asphalt with a concrete edge around it, and the 25 blocks on it; the roads are what stays between them. */
   private drawRoads(ctx: CanvasRenderingContext2D): void {
     const { dpr } = this;
     ctx.save();
-    ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
-    ctx.fillStyle = ROAD_COLOR;
-    ctx.lineWidth = 2.5 * dpr;
-    this.roundRect(ctx, -ROAD_HALF, -ROAD_HALF, WORLD_SIZE + ROAD_WIDTH, 10);
-    ctx.fill();
-    ctx.stroke();
     ctx.lineWidth = 1.5 * dpr;
+    this.plate(ctx, -STREET_HALF - KERB, WORLD_SIZE + 2 * (STREET_HALF + KERB), CORNER + KERB, KERB_COLOR);
+    this.plate(ctx, -STREET_HALF, WORLD_SIZE + 2 * STREET_HALF, CORNER, ROAD_COLOR);
+    this.edgeLine(ctx, -STREET_HALF + EDGE_LINE, WORLD_SIZE + 2 * (STREET_HALF - EDGE_LINE), CORNER - EDGE_LINE);
+    const block = PITCH - 2 * STREET_HALF;
+    const lawn = block - 2 * KERB;
     for (let row = 0; row < GRID_LINES - 1; row++) {
       for (let col = 0; col < GRID_LINES - 1; col++) {
-        const x = col * PITCH + ROAD_HALF;
-        const z = row * PITCH + ROAD_HALF;
+        const x = col * PITCH + STREET_HALF;
+        const z = row * PITCH + STREET_HALF;
+        this.edgeLine(ctx, x - EDGE_LINE, block + 2 * EDGE_LINE, CORNER + EDGE_LINE, z - EDGE_LINE);
+        this.plate(ctx, x, block, CORNER, KERB_COLOR, z);
         ctx.fillStyle = BLOCK_COLOR;
-        this.roundRect(ctx, x, z, PITCH - ROAD_WIDTH, 6);
+        this.square(ctx, x + KERB, z + KERB, lawn, 1);
         ctx.fill();
-        ctx.stroke();
         // Four plots: a roof or a tree, always the same ones.
+        ctx.globalAlpha = 0.75;
         for (let k = 0; k < 4; k++) {
-          const px = x + 12 + (k % 2) * 36;
-          const pz = z + 12 + (k >> 1) * 36;
+          const cx = x + block / 2 + (k % 2 ? 1 : -1) * lawn * 0.23;
+          const cz = z + block / 2 + (k > 1 ? 1 : -1) * lawn * 0.24;
           const kind = (row * 7 + col * 3 + k * 5) % 6;
           ctx.fillStyle = ROOF_COLORS[kind] ?? TREE_COLOR;
-          ctx.globalAlpha = 0.75;
-          if (kind < ROOF_COLORS.length) this.roundRect(ctx, px, pz, 26, 3);
+          if (kind < ROOF_COLORS.length) this.square(ctx, cx - 12, cz - 12, 24, 2.5);
           else {
             ctx.beginPath();
-            ctx.arc(this.wx(px + 13), this.wz(pz + 13), (this.wx(px + 21 + kind) - this.wx(px + 13)), 0, Math.PI * 2);
+            ctx.arc(this.ox + this.wLen(cx), this.oz + this.wLen(cz), this.wLen(7 + kind), 0, Math.PI * 2);
           }
           ctx.fill();
-          ctx.globalAlpha = 1;
         }
+        ctx.globalAlpha = 1;
       }
     }
     ctx.restore();
   }
 
-  /** The path of a square with round corners, in metres. */
-  private roundRect(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, radius: number): void {
-    ctx.beginPath();
-    ctx.roundRect(this.wx(x), this.wz(z), this.wx(x + size) - this.wx(x), this.wz(z + size) - this.wz(z), this.wLen(radius));
+  /** The white line at the edge of the asphalt. */
+  private edgeLine(ctx: CanvasRenderingContext2D, x: number, size: number, radius: number, z = x): void {
+    ctx.save();
+    ctx.strokeStyle = LINE_WHITE;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = this.wLen(0.9);
+    this.square(ctx, x, z, size, radius);
+    ctx.stroke();
+    ctx.restore();
   }
 
+  /** A filled square with an ink line, in metres of the drawing. */
+  private plate(ctx: CanvasRenderingContext2D, x: number, size: number, radius: number, color: string, z = x): void {
+    this.square(ctx, x, z, size, radius);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  /** The path of a square with round corners, in metres of the drawing. */
+  private square(ctx: CanvasRenderingContext2D, x: number, z: number, size: number, radius: number): void {
+    ctx.beginPath();
+    ctx.roundRect(this.ox + this.wLen(x), this.oz + this.wLen(z), this.wLen(size), this.wLen(size), this.wLen(radius));
+  }
+
+  /** The paint of a highway: a double yellow line, long dashes, stop lines and, where they can be read, arrows. */
   private drawLaneMarkings(ctx: CanvasRenderingContext2D): void {
-    const dash = LANE_DASH.map((d) => this.wLen(d));
-    // The lanes matter while a tool is in hand and in the lens; else they are faint, so the map is calm.
-    const strong = ctx !== this.ctx || this.overlay.tool !== 'none';
-    ctx.setLineDash(dash);
+    const lens = ctx !== this.ctx;
+    const tracks = new Path2D();
+    const yellow = new Path2D();
+    const white = new Path2D();
+    const arrows = new Path2D();
+    const length = PITCH - 2 * LINES_FROM;
+    const dash = length / (LANE_DASHES * 2 - 1);
+    const withArrows = lens || this.wLen(STREET_LANE) >= 8 * this.dpr;
     for (const seg of SEGMENTS) {
-      ctx.strokeStyle = LANE_CENTER_COLOR;
-      ctx.lineWidth = Math.max(this.dpr, this.wLen(0.6));
-      this.strokeSegmentLine(ctx, seg, 0);
-      ctx.strokeStyle = strong ? LANE_EDGE_COLOR : LANE_FAINT_COLOR;
-      ctx.lineWidth = Math.max(1, this.wLen(0.3));
-      for (const offset of [LANE_WIDTH, -LANE_WIDTH]) {
-        this.strokeSegmentLine(ctx, seg, offset);
+      const east = seg.dir === 'EW';
+      /** Canvas place of a point `along` the road and `side` metres to the right of its direction. */
+      const at = (along: number, side: number): [number, number] => [
+        this.ox + this.wLen(east ? seg.ax + along : seg.ax - side),
+        this.oz + this.wLen(east ? seg.az + side : seg.az + along),
+      ];
+      /** A box of paint: from `along`, with its middle at `side`. */
+      const paint = (path: Path2D, along: number, long: number, side: number, wide: number) => {
+        const [x0, z0] = at(along, side - wide / 2);
+        const [x1, z1] = at(along + long, side + wide / 2);
+        path.rect(Math.min(x0, x1), z0, Math.abs(x1 - x0), z1 - z0);
+      };
+      for (const way of [-1, 1]) {
+        paint(yellow, LINES_FROM, length, way * 0.9, 0.9);
+        for (let k = 0; k < LANE_DASHES; k++) paint(white, LINES_FROM + 2 * k * dash, dash, way * STREET_LANE, 0.9);
+        // The cars stop before the junction they drive to.
+        paint(white, way > 0 ? PITCH - LINES_FROM : LINES_FROM - 1.4, 1.4, way * (STREET_HALF + 0.6) / 2, STREET_HALF - EDGE_LINE - 2.4);
+        for (const lane of [0.5, 1.5]) {
+          const side = way * lane * STREET_LANE;
+          paint(tracks, STREET_HALF, PITCH - 2 * STREET_HALF, side, STREET_LANE * 0.5);
+          if (!withArrows) continue;
+          const tip = PITCH / 2 + way * 16;
+          paint(arrows, Math.min(tip - way * 4, tip - way * 9), 5, side, 0.9);
+          arrows.moveTo(...at(tip, side));
+          arrows.lineTo(...at(tip - way * 4, side - 1.7));
+          arrows.lineTo(...at(tip - way * 4, side + 1.7));
+          arrows.closePath();
+        }
       }
     }
-    ctx.setLineDash([]);
-  }
-
-  private strokeSegmentLine(ctx: CanvasRenderingContext2D, seg: typeof SEGMENTS[number], perpOffset: number): void {
-    ctx.beginPath();
-    if (seg.dir === 'EW') {
-      ctx.moveTo(this.wx(seg.ax + ROAD_HALF), this.wz(seg.az + perpOffset));
-      ctx.lineTo(this.wx(seg.bx - ROAD_HALF), this.wz(seg.bz + perpOffset));
-    } else {
-      ctx.moveTo(this.wx(seg.ax - perpOffset), this.wz(seg.az + ROAD_HALF));
-      ctx.lineTo(this.wx(seg.bx - perpOffset), this.wz(seg.bz - ROAD_HALF));
-    }
-    ctx.stroke();
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, .13)'; // the asphalt is darker where the tyres go
+    ctx.fill(tracks);
+    ctx.fillStyle = LINE_YELLOW;
+    ctx.fill(yellow);
+    // The lanes matter most while a tool is in hand and in the lens.
+    ctx.globalAlpha = lens || this.overlay.tool !== 'none' ? 0.95 : 0.75;
+    ctx.fillStyle = LINE_WHITE;
+    ctx.fill(white);
+    ctx.globalAlpha = 0.55;
+    ctx.fill(arrows);
+    ctx.restore();
   }
 
   /** A car of the traffic. The feed has positions only, so it is turned along the closest road. */
@@ -387,23 +446,37 @@ export class MapRenderer {
     ctx.restore();
   }
 
+  /** A road between its two junctions, in canvas pixels: the whole width, or one lane of it. */
+  private roadBox(segment: number, lane = 0): { x: number; y: number; w: number; h: number } | null {
+    const seg = segmentById(segment);
+    if (!seg) return null;
+    const middle = segmentToWorld(segment, lane, 0.5);
+    const long = this.wLen(PITCH - 2 * STREET_HALF);
+    const wide = this.wLen(lane === 0 ? 2 * STREET_HALF : STREET_LANE);
+    const [w, h] = seg.dir === 'EW' ? [long, wide] : [wide, long];
+    return { x: this.wx(middle.x) - w / 2, y: this.wz(middle.z) - h / 2, w, h };
+  }
+
+  /** The same box on the page (CSS pixels), so a name can stand next to its road. */
+  roadOnPage(segment: number): DOMRect | null {
+    const box = this.roadBox(segment);
+    if (!box) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const k = rect.width / this.canvas.width;
+    return new DOMRect(rect.left + box.x * k, rect.top + box.y * k, box.w * k, box.h * k);
+  }
+
+  /** The road under the mouse: the whole road is tinted gold, its lane more. */
   private drawHoverHighlight(ctx: CanvasRenderingContext2D, hit: HitResult): void {
-    const seg = segmentById(hit.segment);
-    if (!seg) return;
-
-    const half = hit.lane === 0 ? ROAD_HALF : LANE_WIDTH / 2;
-    const { x, z } = segmentToWorld(seg.id, hit.lane, 0);
-    const horizontal = seg.dir === 'EW';
-    const left = this.wx(horizontal ? x : x - half);
-    const top = this.wz(horizontal ? z - half : z);
-    const width = this.wLen(horizontal ? SEGMENT_LENGTH : 2 * half * ROAD_SCALE);
-    const height = this.wLen(horizontal ? 2 * half * ROAD_SCALE : SEGMENT_LENGTH);
-
-    ctx.fillStyle = 'rgba(255, 194, 26, .32)';
-    ctx.fillRect(left, top, width, height);
-    ctx.strokeStyle = '#ffc21a';
-    ctx.lineWidth = this.dpr;
-    ctx.strokeRect(left, top, width, height);
+    const road = this.roadBox(hit.segment);
+    const lane = this.roadBox(hit.segment, hit.lane);
+    if (!road || !lane) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 194, 26, .3)';
+    ctx.fillRect(road.x, road.y, road.w, road.h);
+    ctx.fillStyle = 'rgba(255, 194, 26, .55)';
+    ctx.fillRect(lane.x, lane.y, lane.w, lane.h);
+    ctx.restore();
   }
 
   /** A small ring where the brush will put the obstacle. Not the whole lane: the obstacle is a point or a stretch. */

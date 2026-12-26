@@ -5,7 +5,7 @@ import type { AdminConnection } from '../comm/connection.ts';
 import type { AdminCommand, AdminState } from '../comm/protocol.ts';
 import type { QuakeCue } from '../ui/quakePreview.ts';
 import { dragPreview, hitTest, posOnSegment, spanOf } from './hit-test.ts';
-import { mapError, nearestPlayer } from './map-model.ts';
+import { mapError, nearestPlayer, roadName } from './map-model.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { MapRenderer } from './renderer.ts';
 import { roster } from '../ui/roster.ts';
@@ -122,9 +122,8 @@ export function initMapManager(
     const preview = 'pos' in target
       ? { point: { x: target.worldX, z: target.worldZ }, length: undefined }
       : dragPreview(target);
-    const part = target.lane === 0 ? 'Tüm yol' : `Şerit ${target.lane}`;
     const { length } = preview;
-    const label = `Yol ${target.segment} · ${part}${length ? ` · ${length.toLocaleString('tr-TR')} m` : ''}`;
+    const label = `${roadName(target.segment, target.lane)}${length ? ` · ${length.toLocaleString('tr-TR')} m` : ''}`;
     if (lensLabel.textContent !== label) lensLabel.textContent = label;
     const tool = toolbar.getActiveTool();
     view.hidden = !lensContext || tool.kind !== 'brush';
@@ -134,17 +133,28 @@ export function initMapManager(
     const width = lensLabel.offsetWidth;
     const height = lensLabel.offsetHeight;
     const clamp = (p: number, size: number, limit: number) => Math.max(6, Math.min(p, limit - size - 6));
-    let left = clamp(x + 14, width, window.innerWidth);
-    let top = y + 16;
+    let left = x;
+    let top = y;
     if (!view.hidden && lensContext) {
       const size = Math.round(view.clientWidth * (window.devicePixelRatio || 1));
       if (lens.width !== size) lens.width = lens.height = size;
       // Keep the reticle under the pointer. Only the map inside snaps to the lane during a drag.
-      renderer.drawMagnified(lensContext, preview.point, 3, latestState, drag ? null : hoverHit, quakeZone);
+      renderer.drawMagnified(lensContext, preview.point, renderer.lensZoom(), latestState, drag ? null : hoverHit, quakeZone);
       left = clamp(x - width / 2, width, window.innerWidth);
       top = y + view.offsetHeight / 2 + 14;
+      if (top + height + 6 > window.innerHeight) top = y - (top - y) - height;
+    } else {
+      // The name stands next to its own road, not next to the mouse: there it lies on another road.
+      const road = renderer.roadOnPage(target.segment);
+      const map = canvas.getBoundingClientRect();
+      if (road && road.width >= road.height) {
+        left = clamp(road.x + road.width / 2 - width / 2, width, window.innerWidth);
+        top = road.y - height - 6 < map.top ? road.bottom + 6 : road.y - height - 6;
+      } else if (road) {
+        left = road.right + 6 + width > map.right ? road.x - width - 6 : road.right + 6;
+        top = road.y + road.height / 2 - height / 2;
+      }
     }
-    if (top + height + 6 > window.innerHeight) top = y - (top - y) - height;
     loupe.style.transform = `translate(${x}px, ${y}px)`;
     lensLabel.style.transform = `translate(${left - x}px, ${top - y}px)`;
   }
@@ -240,11 +250,24 @@ export function initMapManager(
   canvas.addEventListener('pointercancel', cancelPointer);
   canvas.addEventListener('lostpointercapture', cancelPointer);
   const escape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && drag) {
+    if (e.key !== 'Escape') return;
+    if (drag) {
       cancelDrag();
       toolbar.setStatus('Engel iptal edildi.', 'info');
-    }
+    } else toolbar.dropTool();
   };
+  // A click outside the map and its tools puts the tool away. The press must begin outside too: a drag of a
+  // slider or along a road can end anywhere. A click and not a press, so a finger can scroll to the map.
+  const isMapPart = (target: EventTarget | null) => target instanceof Node && stage.contains(target)
+    || target instanceof Element && toolbar.element.contains(target) && !!target.closest('button, select, input, label');
+  let pressedOutside = false;
+  const press = (e: PointerEvent) => { pressedOutside = !isMapPart(e.target); };
+  const clickOutside = (e: MouseEvent) => {
+    if (pressedOutside && !isMapPart(e.target)) toolbar.dropTool();
+    pressedOutside = false;
+  };
+  document.addEventListener('pointerdown', press, true);
+  document.addEventListener('click', clickOutside, true);
   window.addEventListener('keydown', escape);
   canvas.addEventListener('pointerleave', () => { if (!drag) clearHover(); });
   window.addEventListener('blur', cancelDrag);
@@ -306,6 +329,8 @@ export function initMapManager(
       cancelDrag();
       loupe.remove();
       window.removeEventListener('keydown', escape);
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('click', clickOutside, true);
       document.removeEventListener('visibilitychange', cancelDrag);
       window.removeEventListener('blur', cancelDrag);
       window.removeEventListener('scroll', cancelDrag);

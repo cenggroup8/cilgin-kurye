@@ -22,18 +22,21 @@ export interface ToolbarHandle {
   /** A line under the tools: what the last click did, or why it did not work. It goes away by itself. */
   setStatus(text: string, tone?: 'ok' | 'error' | 'info'): void;
   getActiveTool(): ToolType;
+  /** Puts the tool in hand away. */
+  dropTool(): void;
   element: HTMLElement;
 }
 
 /** What the tool in hand does, in one line under the buttons. */
 export function hintFor(tool: ToolType): string {
+  const drop = ' Bırakmak için harita dışına tıklayın ya da Esc’e basın.';
   switch (tool.kind) {
-    case 'brush': return tool.obstacle === 'heavy_traffic'
+    case 'brush': return (tool.obstacle === 'heavy_traffic'
       ? 'Yola tıklayın: yoğun trafik bütün yolu etkiler.'
-      : 'Yola tıklayın ya da basılı tutup yol boyunca sürükleyerek uzunluğunu belirleyin. Esc iptal eder.';
-    case 'eraser': return 'Silmek istediğiniz engele tıklayın.';
-    case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.';
-    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.`;
+      : 'Yola tıklayın ya da basılı tutup yol boyunca sürükleyerek uzunluğunu belirleyin.') + drop;
+    case 'eraser': return 'Silmek istediğiniz engele tıklayın.' + drop;
+    case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.' + drop;
+    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.${drop}`;
     case 'none': return '';
   }
 }
@@ -213,6 +216,9 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
       if (!densityParam) return;
       densityParam = { ...densityParam, value };
       syncDensity();
+    },
+    dropTool(): void {
+      if (activeTool.kind !== 'none') setActive({ kind: 'none' });
     },
     getActiveTool(): ToolType {
       return activeTool;

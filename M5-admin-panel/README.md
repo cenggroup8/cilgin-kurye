@@ -125,10 +125,12 @@ and puts into `main.css`. The colours are the variables at the top of `src/admin
 Open **Canlı harita** to try the obstacle brushes, eraser, road closure and
 player tools. The dashboard and the map page share the same live canvas.
 
-- The roads are drawn three times as wide as they are and the blocks smaller, so a lane is easy to hit.
+- The roads are drawn twice as wide as they are and the blocks smaller, so a lane is easy to hit.
+  They have the paint of a highway: edge lines, a double yellow line, dashes between the lanes, stop lines and arrows.
   Only the drawing changes (`src/map/projection.ts`); the commands keep the metres of the game.
 - With an obstacle in hand a lens follows the mouse and shows the lane under it. Hold and drag to set the
   length (up to 90 m): the lens stays on the lane where the press began. Esc cancels.
+- A click outside the map, or Esc, puts the tool away.
 - The eraser takes the sign under the mouse, or a long obstacle anywhere on its stretch.
 
 ## M5-4: graph engine

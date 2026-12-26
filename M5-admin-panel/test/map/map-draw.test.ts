@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { AdminState } from '../../src/comm/protocol.ts';
 import { segmentToWorld } from '../../src/map/city.ts';
 import { dragPreview, onStretch, MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
-import { mapError, nearestPlayer } from '../../src/map/map-model.ts';
+import { mapError, nearestPlayer, roadName } from '../../src/map/map-model.ts';
 import { hintFor } from '../../src/map/toolbar.ts';
 
 test('a drag along a road gives the middle and the length of the stretch', () => {
@@ -92,4 +92,12 @@ test('the eraser finds a long obstacle anywhere on it, only on its own lane and 
   assert.ok(!onStretch({ segment: 13, lane: 1, pos: 0.5 }, long));
   assert.ok(!onStretch({ segment: 12, lane: 1, pos: 0.75 }, long));
   assert.ok(!onStretch({ segment: 12, lane: 1, pos: 0.5 }, { segment: 12, lane: 1, pos: 0.5 }));
+});
+
+test('the name of a road says the lane and the way it drives', () => {
+  assert.equal(roadName(13, 0), 'Yol 13 · Tüm yol');
+  assert.equal(roadName(13, 2), 'Yol 13 · Şerit 2, doğuya');
+  assert.equal(roadName(13, 3), 'Yol 13 · Şerit 3, batıya');
+  assert.equal(roadName(45, 1), 'Yol 45 · Şerit 1, güneye');
+  assert.equal(roadName(45, 4), 'Yol 45 · Şerit 4, kuzeye');
 });

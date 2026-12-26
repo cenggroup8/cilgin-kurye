@@ -1,3 +1,4 @@
+import { segmentById } from './city.ts';
 import type { AdminState } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
 
@@ -38,4 +39,12 @@ const MAP_ERRORS: Readonly<Record<string, string>> = {
 /** Text for an error of an obstacle command. */
 export function mapError(error: string): string {
   return MAP_ERRORS[error] ?? serverError(error);
+}
+
+/** The name of a road and a lane for the admin, with the way the lane drives. Lanes 1 and 2 go east or south, 3 and 4 back. */
+export function roadName(segment: number, lane: number): string {
+  if (lane === 0) return `Yol ${segment} · Tüm yol`;
+  const east = segmentById(segment)?.dir === 'EW';
+  const way = lane <= 2 ? (east ? 'doğuya' : 'güneye') : (east ? 'batıya' : 'kuzeye');
+  return `Yol ${segment} · Şerit ${lane}, ${way}`;
 }

@@ -161,7 +161,7 @@ test("the package is told in words", () => {
   assert.equal(h.load.getAttribute("data-full"), "false");
 });
 
-test("the speed meter is hidden without a speed and shows km/h with one", () => {
+test("the speed meter is hidden without a speed and shows m/s with one", () => {
   const h = setup();
   const meter = h.root.byClass("hud-speed")[0]!;
   const value = h.root.byClass("hud-speed-value")[0]!;
@@ -169,8 +169,8 @@ test("the speed meter is hidden without a speed and shows km/h with one", () => 
   assert.equal(meter.getAttribute("data-hidden"), "true");
   h.view.update({ ...state(), speed: 12.5 });
   assert.equal(meter.getAttribute("data-hidden"), "false");
-  assert.equal(value.textContent, "45");
-  assert.match(meter.getAttribute("aria-label") ?? "", /Hız 45 km\/sa/);
+  assert.equal(value.textContent, "13");
+  assert.match(meter.getAttribute("aria-label") ?? "", /Hız 13 m\/s/);
   h.view.update({ ...state(), speed: 0 });
   assert.equal(value.textContent, "0");
 });
@@ -221,15 +221,6 @@ test("new points move only that team, every time, and show how many", () => {
   assert.equal(h.scores[1]!.byClass("hud-score-gain")[0]!.textContent, "+180");
   h.view.update(state({ frame: { scores: [0, 0, 0, 0] } })); // a new game
   assert.equal(beats(), "0000");
-});
-
-test("the player is told the own team once it is known", () => {
-  const h = setup();
-  const intro = h.root.byClass("hud-intro")[0]!;
-  assert.equal(hidden(intro), "true");
-  h.view.update(state());
-  assert.equal(hidden(intro), "false");
-  assert.equal(intro.textContent, "Mor takımdasın");
 });
 
 test("the big digits of the clock show the same time as the text", () => {

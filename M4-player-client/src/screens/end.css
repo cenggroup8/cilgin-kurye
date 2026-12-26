@@ -1,17 +1,13 @@
-/* The end screen: the headline and a podium with the four teams. It continues the look of
-   hud.css (flat colours, thick ink line, leaning shapes, the font Rowdies).
+/* The end screen in the layout of the join screen: at the left the courier of the logo in the colour
+   of the winner with the headline set like the logo, at the right one table with the points, like
+   the high scores of an arcade machine. Behind them is the town (town.css).
 
-   The order of the show: the columns grow from the last team to the first (0 - 2 s), then the
-   crown and the headline come and the page takes the colour of the winner. */
+   The rows come from the last team to the first (0 - 1.6 s), then the winner rides in. */
 
 .end-screen {
-  --ink: #17141f;
-  --cream: #fff4dc;
-  --gold: #ffc21a;
-  --page: #2c2838;
-  --ray: #353043;
-  --reveal: 1.9s;
-  --line: clamp(2.5px, 0.35vw, 4px);
+  --reveal: 1.5s;
+  --row: clamp(33px, 12.5dvh, 74px);
+  --win: min(43vw, 112dvh, 40rem); /* width of the courier and the headline */
   position: fixed;
   top: 0;
   right: 0;
@@ -19,219 +15,156 @@
   left: 0;
   box-sizing: border-box;
   display: flex;
-  gap: 3vw;
-  padding: calc(14px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
-  overflow: hidden;
-  background: var(--page);
-  color: var(--cream);
-  font-family: Rowdies, system-ui, sans-serif;
-  font-weight: 700;
-  animation: end-page 0.35s var(--reveal) ease-out backwards;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 4vw, 64px);
+  padding: calc(10px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
-.end-screen[data-winner="0"] { --page: #17408f; --ray: #1c4ba6; }
-.end-screen[data-winner="1"] { --page: #0f552b; --ray: #146636; }
-.end-screen[data-winner="2"] { --page: #4a2480; --ray: #572c94; }
-.end-screen[data-winner="3"] { --page: #a96f00; --ray: #bd7f06; }
-@keyframes end-page { from { background: #2c2838; } }
 
-/* Rays from behind the podium, as on a comic page. */
-.end-screen::before {
-  content: "";
-  position: absolute;
-  top: -60vmax;
-  right: -60vmax;
-  bottom: -60vmax;
-  left: -60vmax;
-  background: repeating-conic-gradient(from 4deg at 62% 62%, var(--ray) 0 9deg, #0000 9deg 18deg);
-  animation: end-rays 0.6s var(--reveal) ease-out backwards;
+/* ---------- the winner ---------- */
+
+.end-win { flex: none; width: var(--win); }
+.end-riders { display: flex; justify-content: center; }
+.end-rider {
+  flex: none;
+  width: calc(var(--win) * 0.8);
+  height: calc(var(--win) * 0.8 * 740 / 1070);
+  background: url("../../assets/winners.svg") 0 0 / 400% 100% no-repeat;
+  animation: end-ride 0.7s var(--reveal) cubic-bezier(0.2, 0.9, 0.3, 1.08) backwards;
 }
-@keyframes end-rays { from { opacity: 0; transform: scale(0.6) rotate(-12deg); } }
+.end-rider[data-team="1"] { background-position: 33.333% 0; }
+.end-rider[data-team="2"] { background-position: 66.667% 0; }
+.end-rider[data-team="3"] { background-position: 100% 0; }
+.end-riders[data-count="2"] .end-rider { width: calc(var(--win) * 0.56); height: calc(var(--win) * 0.56 * 740 / 1070); margin: 0 calc(var(--win) * -0.03); }
+.end-riders[data-count="3"] .end-rider { width: calc(var(--win) * 0.38); height: calc(var(--win) * 0.38 * 740 / 1070); margin: 0 calc(var(--win) * -0.03); }
+.end-riders[data-count="4"] .end-rider { width: calc(var(--win) * 0.3); height: calc(var(--win) * 0.3 * 740 / 1070); margin: 0 calc(var(--win) * -0.025); }
+@keyframes end-ride { from { transform: translateX(-100vw); } }
 
-.end-text {
+/* The wheels touch the letters, as in the logo. */
+.end-screen .result-title {
   position: relative;
-  flex: 0 1 38%;
+  z-index: 1;
+  margin: calc(var(--win) * -0.035) auto 0;
+  width: min-content;
+  color: var(--gold);
+  font-size: calc(var(--win) * 0.178);
+  line-height: 0.92;
+  text-align: center;
+  text-shadow: none;
+  text-transform: uppercase;
+  transform: rotate(-4deg) skewX(-9deg);
+  animation: end-land 0.35s calc(var(--reveal) + 0.45s) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.end-screen .result-title::first-line { color: var(--cream); }
+.end-screen .result-title::before {
+  content: attr(data-text);
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  left: 0;
+  color: #20132b;
+  /* A ring of shadows: a thick text stroke has spikes at the corners of the letters. */
+  -webkit-text-stroke: 0.09em #20132b;
+  text-shadow: 0.080em 0.000em #20132b, 0.069em 0.040em #20132b, 0.040em 0.069em #20132b, 0.000em 0.080em #20132b, -0.040em 0.069em #20132b, -0.069em 0.040em #20132b, -0.080em 0.000em #20132b, -0.069em -0.040em #20132b, -0.040em -0.069em #20132b, -0.000em -0.080em #20132b, 0.040em -0.069em #20132b, 0.069em -0.040em #20132b, 0 0.11em #20132b, 0.05em 0.14em #20132b, -0.03em 0.14em #20132b;
+}
+.end-screen .result-title[data-result="none"] { font-size: calc(var(--win) * 0.23); }
+.end-screen .result-title[data-result="draw"] { font-size: calc(var(--win) * 0.16); }
+.end-screen .result-title[data-result="draw"]::first-line { color: var(--gold); }
+@keyframes end-land { from { opacity: 0; transform: rotate(-4deg) skewX(-9deg) scale(1.7); } }
+
+/* ---------- the table ---------- */
+
+.end-result {
+  flex: 0 1 30rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
-  gap: clamp(8px, 3dvh, 18px);
   min-width: 0;
+  padding-top: 46px; /* below the buttons of the page */
 }
-.result-title {
-  margin: 0;
-  font-size: clamp(30px, 6.2vw, 68px);
-  line-height: 0.98;
-  text-shadow: 0 0.09em 0 var(--ink);
-  transform: skewX(-7deg);
-  transform-origin: left bottom;
-  animation: end-title 0.55s var(--reveal) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
-}
-.result-title[data-result="draw"] { font-size: clamp(22px, 4.2vw, 46px); line-height: 1.08; }
-@keyframes end-title { from { opacity: 0; transform: skewX(-7deg) scale(0.3); } }
-
-/* What it means for this player, in the cream of the "Takımın" tag. */
 .end-own {
-  margin: 0;
-  padding: 0.4em 0.8em 0.5em;
-  border: var(--line) solid var(--ink);
-  border-radius: 8px;
-  background: var(--cream);
-  box-shadow: 0 3px 0 var(--ink);
-  color: var(--ink);
-  font-size: clamp(13px, 2vw, 21px);
+  margin: 0 0 8px 4px;
+  font-size: clamp(0.95rem, min(2.6vw, 5.6dvh), 1.6rem);
   line-height: 1.1;
-  transform: skewX(-7deg);
-  animation: end-own 0.4s calc(var(--reveal) + 0.35s) ease-out backwards;
+  text-shadow: var(--outline);
+  transform: skewX(-3deg);
 }
 .end-own:empty { display: none; }
-@keyframes end-own { from { opacity: 0; transform: skewX(-7deg) translateY(12px); } }
+/* One board. A row is the place in the colour of the team, the name and the points, from edge to
+   edge: nothing else is on it. */
+.end-table {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 5px 0 var(--ink);
+}
+.end-row {
+  --fill: var(--team-color, #666);
+  --on: var(--cream);
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  padding-right: 0.6em;
+  font-size: calc(var(--row) * 0.5);
+  line-height: 1;
+  animation: end-row 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+.end-row + .end-row { border-top: 3px solid var(--ink); }
+.end-row[data-team="0"] { --fill: #1570ff; }
+.end-row[data-team="1"] { --fill: #0fae3e; }
+.end-row[data-team="2"] { --fill: #8424dc; }
+.end-row[data-team="3"] { --fill: #ffc408; --on: var(--ink); }
+.end-row[data-place="0"] { animation-delay: 1.05s; }
+.end-row[data-place="1"] { animation-delay: 0.7s; }
+.end-row[data-place="2"] { animation-delay: 0.35s; }
+@keyframes end-row { from { opacity: 0; transform: translateX(60px); } }
+.end-rank {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--row) * 1.3);
+  height: 100%;
+  margin-right: 0.5em;
+  background: var(--fill);
+  color: var(--on);
+}
+.end-name { flex: 1; min-width: 0; }
+.end-row .hud-counter { margin: 0; padding: 0; font-size: 1.1em; text-shadow: none; }
+.end-row .hud-wheel-strip { animation: end-roll 1.1s 0.2s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+@keyframes end-roll { from { transform: none; } }
+/* The first row is higher; the own team stands on cream. */
+.end-row[data-place="0"] { height: calc(var(--row) * 1.3); font-size: calc(var(--row) * 0.66); }
+.end-row[data-mine="true"] { background: var(--cream); color: var(--ink); }
 
 .end-replay {
-  padding: 0.6em 1.1em 0.7em;
   min-height: 46px;
-  border: var(--line) solid var(--ink);
-  border-radius: 9px;
+  margin-top: 14px;
+  padding: 0 1.2em 5px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
   background: var(--gold);
-  box-shadow: 0 4px 0 var(--ink);
+  box-shadow: var(--bevel), 0 4px 0 var(--ink);
   color: var(--ink);
   font: inherit;
   font-size: 17px;
   line-height: 1;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
-.end-replay:active { box-shadow: 0 0 0 var(--ink); transform: translateY(4px) skewX(-7deg); }
+.end-replay:active { box-shadow: var(--bevel-pressed); transform: translateY(4px) skewX(-3deg); }
 .end-replay:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 
-/* ---------- podium ---------- */
-
-.podium {
-  position: relative;
-  flex: 1 1 62%;
-  display: flex;
-  gap: clamp(6px, 1.1vw, 14px);
-  min-width: 0;
-}
-.podium-team {
-  --fill: var(--team-color, #666);
-  --on: var(--cream);
-  --wait: 0s;
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.podium-team[data-team="0"] { --fill: #2563d9; }
-.podium-team[data-team="1"] { --fill: #1c8a45; }
-.podium-team[data-team="2"] { --fill: #7b3fc4; }
-.podium-team[data-team="3"] { --fill: #ffc21a; --on: var(--ink); }
-.podium-team[data-place="2"] { --wait: 0.35s; }
-.podium-team[data-place="1"] { --wait: 0.7s; }
-.podium-team[data-place="0"] { --wait: 1.05s; }
-
-/* The room of the columns; at the top it leaves a place for the crown and the page buttons. */
-.podium-space {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding-top: clamp(34px, 13dvh, 60px);
-}
-.podium-column {
-  position: relative;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: var(--height, 40%);
-  min-height: 62px;
-  padding-top: clamp(6px, 2.4dvh, 14px);
-  border: var(--line) solid var(--ink);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  background: var(--fill);
-  color: var(--on);
-  animation: podium-grow 0.7s var(--wait) cubic-bezier(0.25, 1.25, 0.5, 1) backwards;
-}
-@keyframes podium-grow { from { height: 0; min-height: 0; padding-top: 0; opacity: 0; } }
-.podium-name { font-size: clamp(13px, 2vw, 22px); line-height: 1.1; }
-.podium-column .hud-counter {
-  margin: 0;
-  padding: 0;
-  font-size: clamp(22px, 4.1vw, 46px);
-}
-.podium-column .hud-counter[data-digits="5"] { font-size: clamp(17px, 3.1vw, 36px); }
-/* Every digit rolls up from 0 while the column grows. */
-.podium-column .hud-wheel-strip { animation: podium-roll 1.1s var(--wait) cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
-@keyframes podium-roll { from { transform: none; } }
-
-.podium-foot {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35em;
-  box-sizing: border-box;
-  height: clamp(32px, 11dvh, 54px);
-  border: var(--line) solid var(--ink);
-  border-radius: 0 0 10px 10px;
-  background: var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
-  font-size: clamp(18px, 3vw, 32px);
-  line-height: 1;
-}
-.podium-you { display: none; font-size: clamp(11px, 1.55vw, 17px); }
-/* The own team has a cream foot with "Takımın", the winner a gold one. */
-.podium-team[data-winner="true"] .podium-foot { background: var(--gold); color: var(--ink); }
-.podium-team[data-mine="true"] .podium-foot { background: var(--cream); color: var(--ink); }
-.podium-team[data-mine="true"] .podium-you { display: inline; }
-
-.podium-crown {
-  position: absolute;
-  bottom: calc(100% - 0.1em);
-  left: 50%;
-  display: none;
-  width: clamp(32px, 5.6vw, 62px);
-  height: clamp(26px, 4.5vw, 50px);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath d='M4 20 2.5 6.5l7 5L15 2.5l5.5 9 7-5L26 20Z' fill='%23ffc21a' stroke='%2317141f' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M5 16.5h20' stroke='%23e3262e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat;
-  transform: translateX(-50%) rotate(-6deg);
-}
-.podium-team[data-winner="true"] .podium-crown { display: block; animation: podium-crown 0.6s var(--reveal) cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
-@keyframes podium-crown { from { opacity: 0; transform: translate(-50%, -90px) rotate(25deg); } }
-
-/* The buttons of the page (full screen, leave) in the same look while this screen is open. */
-body:has(.end-screen) #session-actions button {
-  margin-right: 6px;
-  border: 0;
-  border-radius: 9px;
-  background: #17141f;
-  color: #fff4dc;
-  font-family: Rowdies, system-ui, sans-serif;
-}
-
-/* Sideways they go to the left, above the headline: the podium needs the whole right side. */
-@media (orientation: landscape) {
-  body:has(.end-screen) #session-actions { right: auto; left: max(22px, env(safe-area-inset-left)); }
-  body:has(.end-screen) #fullscreen-help { right: auto; left: 0; }
-  .end-text { padding-top: 48px; }
-}
-
-/* A phone held upright: the text above, the podium below. */
+/* A phone held upright: the winner above, the table below. */
 @media (orientation: portrait) {
-  .end-screen { flex-direction: column; padding-top: calc(70px + env(safe-area-inset-top)); }
-  .end-text { flex: 0 0 auto; }
-  .result-title { font-size: clamp(34px, 13vw, 84px); }
-  .result-title[data-result="draw"] { font-size: clamp(24px, 8vw, 54px); }
-  .end-own { font-size: clamp(14px, 4.4vw, 26px); }
-  .podium { flex: 1 1 0; }
-  .podium-name { font-size: clamp(12px, 3.8vw, 26px); }
-  .podium-column .hud-counter { font-size: clamp(18px, 6.2vw, 46px); }
-  .podium-column .hud-counter[data-digits="5"] { font-size: clamp(14px, 4.8vw, 36px); }
-  .podium-foot { font-size: clamp(17px, 5.5vw, 34px); }
-  .podium-you { font-size: clamp(10px, 2.9vw, 18px); }
+  .end-screen { --win: min(82vw, 46dvh); --row: clamp(34px, 7dvh, 72px); flex-direction: column; gap: 4dvh; padding-top: calc(62px + env(safe-area-inset-top)); }
+  .end-result { flex: none; width: min(100%, 32rem); padding-top: 0; }
+  .end-own { font-size: clamp(1rem, 4.6vw, 1.7rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .end-screen, .end-screen::before, .end-screen * { animation: none !important; transition: none !important; }
+  .end-screen * { animation: none !important; transition: none !important; }
 }

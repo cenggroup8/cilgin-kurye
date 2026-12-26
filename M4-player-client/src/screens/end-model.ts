@@ -16,8 +16,6 @@ export interface ScoreRow {
   mine: boolean;
   /** 1 for the most points; teams with the same points share a place. */
   rank: number;
-  /** Height of the column of the team in percent; the best team has 100. */
-  height: number;
   /** For example "Blue · 12 · Winner · Your team". */
   label: string;
 }
@@ -43,9 +41,6 @@ export function listNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} ${TEXT.end.and} ${names[names.length - 1]}`;
 }
 
-/** The lowest column still has room for the name and the points. */
-const LOWEST = 40;
-
 function ownLine(kind: EndResult["kind"], mine: ScoreRow | undefined): string {
   if (!mine || kind === "none") return "";
   if (!mine.winner) return TEXT.end.yourRank(mine.rank);
@@ -57,7 +52,6 @@ export function endResult(scores: TeamScores, winners: Winners, myTeam: TeamId |
   const winningIds = winning.map((t) => t.id);
 
   const all = TEAMS.map(({ id }) => cleanScore(scores[id]));
-  const best = Math.max(...all);
 
   const rows: ScoreRow[] = TEAMS.map(({ id, name, color }) => {
     const score = cleanScore(scores[id]);
@@ -67,8 +61,7 @@ export function endResult(scores: TeamScores, winners: Winners, myTeam: TeamId |
     if (winner) label += ` · ${TEXT.end.winner}`;
     if (mine) label += ` · ${TEXT.end.yours}`;
     const rank = 1 + all.filter((other) => other > score).length;
-    const height = Math.round(best === 0 ? LOWEST : LOWEST + ((100 - LOWEST) * score) / best);
-    return { team: id, name, color, score, winner, mine, rank, height, label };
+    return { team: id, name, color, score, winner, mine, rank, label };
   }).sort((a, b) => b.score - a.score || a.team - b.team);
 
   const kind = winning.length === 0 ? "none" : winning.length === 1 ? "win" : "draw";

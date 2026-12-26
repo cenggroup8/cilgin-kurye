@@ -51,7 +51,7 @@ function endSetup() {
   const root = fakeRoot();
   const view = createEndView(root as unknown as HTMLElement);
   const headline = root.byClass("result-title")[0]!;
-  const rows = root.byClass("podium-team");
+  const rows = root.byClass("end-row");
   return { root, view, headline, rows };
 }
 
@@ -81,7 +81,9 @@ test("end: the winner and all scores are shown, best first", () => {
 test("end: a draw names every winner and marks every winner row", () => {
   const e = endSetup();
   e.view.update([20, 5, 20, 0], [0, 2], null);
-  assert.equal(e.headline.textContent, "Berabere: Mavi ve Mor");
+  assert.equal(e.headline.textContent, "Berabere!");
+  assert.equal(e.headline.getAttribute("aria-label"), "Berabere: Mavi ve Mor");
+  assert.deepEqual(e.root.byClass("end-rider").map((n) => n.getAttribute("data-hidden")), ["false", "true", "false", "true"]);
   assert.equal(e.headline.getAttribute("data-result"), "draw");
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("data-winner")),

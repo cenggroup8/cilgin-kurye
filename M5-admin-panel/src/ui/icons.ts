@@ -4,7 +4,7 @@ import {
 } from 'lucide';
 
 /** The motorcycle of a courier with the delivery box on its back, on the 24 x 24 grid of lucide. */
-const CourierBike: IconNode = [
+export const CourierBike: IconNode = [
   ['rect', { x: 1.5, y: 3.5, width: 8.5, height: 7.5, rx: 1, fill: 'currentColor' }],
   ['path', { d: 'M2.5 14.5h9.5v4' }],
   ['path', { d: 'M8.3 18.5h5.2c2.4 0 4-1.6 4.7-4.8' }],

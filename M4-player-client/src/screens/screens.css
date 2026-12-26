@@ -125,7 +125,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 99px;
   background: var(--panel);
-  box-shadow: inset 2px 2px 0 #ffffff33, 0 2px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
   color: var(--cream);
   font-size: 1.15rem;
   line-height: 1;
@@ -213,7 +213,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 99px;
   background: #ff7a00;
-  box-shadow: inset 2px 2px 0 #ffffff73, inset -2px -3px 0 #00000033, 0 2px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
   color: #fff;
   font-size: 0.95rem;
   line-height: 1;

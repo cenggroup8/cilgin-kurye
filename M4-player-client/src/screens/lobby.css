@@ -78,8 +78,7 @@
   border: 3px solid var(--ink);
   border-radius: 18px;
   position: relative;
-  background: var(--dots), var(--fill);
-  background-position: 0 calc(100% - 7px), 4px calc(100% - 13px), 0 calc(100% - 19px), 4px calc(100% - 25px), 0 0;
+  background: var(--fill);
   box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
   color: #0000;
   font-size: 1px;

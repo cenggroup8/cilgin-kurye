@@ -71,8 +71,7 @@
   padding: 0;
   border: 3px solid var(--ink);
   border-radius: 18px;
-  background: var(--dots), var(--gold);
-  background-position: 0 calc(100% - 7px), 4px calc(100% - 13px), 0 calc(100% - 19px), 4px calc(100% - 25px), 0 0;
+  background: var(--gold);
   box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
   color: var(--ink);
   font: 700 1.5rem/1 Rowdies, system-ui, sans-serif;

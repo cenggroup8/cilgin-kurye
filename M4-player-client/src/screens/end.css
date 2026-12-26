@@ -150,7 +150,6 @@
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
   background: var(--fill);
-  box-shadow: inset 3px 4px 0 #ffffff66, inset -3px 0 0 #00000033;
   color: var(--on);
   animation: podium-grow 0.7s var(--wait) cubic-bezier(0.25, 1.25, 0.5, 1) backwards;
 }
@@ -207,7 +206,7 @@ body:has(.end-screen) #session-actions button {
   border: 3px solid #14123a;
   border-radius: 14px;
   background: var(--panel);
-  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 #14123a;
+  box-shadow: 0 3px 0 #14123a;
   color: #fff4dc;
   font-family: Rowdies, system-ui, sans-serif;
 }

@@ -79,7 +79,7 @@ body:has(.join-screen) #session-actions button, body:has(.lobby-screen) #session
   border: 3px solid #14123a;
   border-radius: 14px;
   background: var(--panel);
-  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 #14123a;
+  box-shadow: 0 3px 0 #14123a;
   color: #fff4dc;
   font-family: Rowdies, system-ui, sans-serif;
 }

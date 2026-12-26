@@ -80,7 +80,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 12px;
   background: var(--fill);
-  box-shadow: var(--bevel), 0 3px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   transform: skewX(-3deg);
 }
 
@@ -139,7 +139,7 @@
 /* The own team: bigger, with a cream ring, and it says so. */
 .hud-score[data-mine="true"] { --size: 1.13; }
 .hud-score[data-mine="true"] .hud-score-body {
-  box-shadow: var(--bevel), 0 0 0 2.5px var(--cream), 0 0 0 4.5px var(--ink), 0 5.5px 0 1px var(--ink);
+  box-shadow: 0 0 0 2.5px var(--cream), 0 0 0 4.5px var(--ink), 0 5.5px 0 1px var(--ink);
 }
 /* A pointer below the own team; its text is in the label of the team. */
 .hud-score-you {
@@ -241,7 +241,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   font-size: calc(var(--u) * 3.75);
   line-height: 1;
 }
@@ -269,7 +269,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 99px;
   background: #55527c;
-  box-shadow: inset 2px 2px 0 #ffffff66, inset -2px -3px 0 #00000038, 0 2px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
   color: #e4e0f5;
   font-size: max(9.5px, calc(var(--u) * 1.5));
   line-height: 1;
@@ -305,7 +305,7 @@
   border: 2.5px solid var(--ink);
   border-radius: 14px;
   background: var(--panel);
-  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   color: var(--cream);
 }
 .hud-speed[data-hidden="true"] { display: none; }
@@ -346,7 +346,7 @@
   padding: 0 2px 1px;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
-  background: #ffc51a;
+  background: #fff;
   box-shadow: var(--bevel), 0 4px 0 var(--ink);
   color: var(--ink);
   font-size: 16px;

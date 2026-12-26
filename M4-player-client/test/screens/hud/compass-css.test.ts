@@ -52,3 +52,8 @@ test("the drive buttons are full of colour and at least 44 px", () => {
   }
   assert.equal(rules(game, '.drive-controls button[data-control="throttle"]').length, 1);
 });
+
+test("the strip of digits moves by tenths of its own height (Safari rounds the height of a line)", () => {
+  const hud = readFileSync(new URL("../../../src/screens/hud/hud.css", import.meta.url), "utf8");
+  assert.match(rules(hud, ".hud-wheel-strip").join("\n"), /translateY\(calc\(var\(--digit, 0\) \* -10%\)\)/);
+});

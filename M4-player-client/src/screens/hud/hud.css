@@ -129,7 +129,9 @@
 .hud-wheel-strip {
   display: block;
   white-space: pre;
-  transform: translateY(calc(var(--digit, 0) * -1.08em));
+  /* In tenths of its own height, not in em: Safari rounds the height of a line to whole pixels, so
+     with em an 8 stood 8 roundings too high and was cut. */
+  transform: translateY(calc(var(--digit, 0) * -10%));
   transition: transform 1s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 /* The last digits come to rest a little later, as on a real counter. */

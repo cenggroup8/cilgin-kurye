@@ -22,7 +22,7 @@ export interface HudViewState {
   /** The message to show now (from the toast model), or null. */
   toast: string | null;
   connection: ConnectionState;
-  /** Own speed in m/s, shown as a speed meter at the top left. Without it the meter is not drawn. */
+  /** Own speed in m/s, shown as a speed meter at the bottom. Without it the meter is not drawn. */
   speed?: number;
 }
 
@@ -42,7 +42,8 @@ const EMPTY_FRAME: HudFrame = {
   findMeCooldownTicks: 0,
 };
 
-/** The needle of the speed meter is at its right end at this speed (km/h). */
+/** The faces of the speed meter, and the speed (km/h) at which all of them are lit. */
+const SPEED_STEPS = 7;
 const SPEED_FULL_KMH = 100;
 
 function setHidden(node: HTMLElement, hidden: boolean): void {
@@ -102,13 +103,13 @@ export function createHudView(root: HTMLElement): HudView {
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
   const connection = el(doc, "div", { class: "hud-connection", role: "alert" }, TEXT.hud.connectionLost);
 
-  // The speed meter, top left below the bar: a dial with a needle and the number in km/h.
+  // The speed meter at the bottom: a half dial of flat faces that light up, and the number in km/h.
   const speed = el(doc, "div", { class: "hud-speed", role: "img", "data-hidden": "true" });
   const speedValue = el(doc, "span", { class: "hud-speed-value" }, "0");
   const speedUnit = el(doc, "span", { class: "hud-speed-unit" }, TEXT.hud.speedUnit);
-  const needle = el(doc, "span", { class: "hud-speed-needle" });
   const dial = el(doc, "span", { class: "hud-speed-dial" });
-  dial.append(needle);
+  const steps = Array.from({ length: SPEED_STEPS }, () => el(doc, "i", { class: "hud-speed-step" }));
+  dial.append(...steps);
   speed.append(dial, speedValue, speedUnit);
 
   hud.append(bar, speed, intro, penalty, toast, connection);
@@ -133,7 +134,8 @@ export function createHudView(root: HTMLElement): HudView {
       const label = `${TEXT.hud.speedLabel} ${kmh} ${TEXT.hud.speedUnit}`;
       if (speed.getAttribute("aria-label") !== label) {
         speed.setAttribute("aria-label", label);
-        needle.setAttribute("style", `transform:rotate(${Math.round(Math.min(1, kmh / SPEED_FULL_KMH) * 160) - 80}deg)`);
+const lit = Math.min(SPEED_STEPS, Math.ceil((kmh / SPEED_FULL_KMH) * SPEED_STEPS));
+        steps.forEach((step, place) => setAttribute(step, "data-on", place < lit ? "true" : "false"));
       }
     }
 

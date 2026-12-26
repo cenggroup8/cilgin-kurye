@@ -202,9 +202,22 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.hud-compass-layer[data-layer="base"] { background: #0b3558; transform: translateZ(0); }
-.hud-compass-layer[data-layer="mid"] { background: #1470b8; transform: translateZ(3px); }
-.hud-compass-layer[data-layer="top"] { background: #62ccff; transform: translateZ(6px); }
+/* The red of the logo: a thick navy side, and on top a navy line around two flat faces, a light and a
+   shaded one, as on the low poly things of the city. */
+.hud-compass-layer[data-layer="base"] { background: var(--ink); transform: translateZ(0); }
+.hud-compass-layer[data-layer="mid"] { background: var(--ink); transform: translateZ(3px); }
+.hud-compass-layer[data-layer="top"] { background: var(--ink); transform: translateZ(6px); }
+.hud-compass-layer[data-layer="top"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, #ff4343 50%, #d81f2b 50%);
+  -webkit-clip-path: polygon(50% 6.5%, 89% 44%, 66.5% 44%, 66.5% 94%, 33.5% 94%, 33.5% 44%, 11% 44%);
+  clip-path: polygon(50% 6.5%, 89% 44%, 66.5% 44%, 66.5% 94%, 33.5% 94%, 33.5% 44%, 11% 44%);
+}
 
 /* The next goal: white, and it beats twice every few seconds, so it is seen at once. */
 .hud-compass-label {

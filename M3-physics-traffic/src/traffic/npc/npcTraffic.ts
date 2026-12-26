@@ -131,7 +131,8 @@ export class NpcTraffic {
   /** Solid stretches [from, to] of road work and accidents on each lane, along the edge. */
   private laneObstacles = new Map<number, [from: number, to: number][]>();
   private accidentEdges = new Set<number>();
-  private heavyRoads = new Map<number, number>();
+  /** The roads of each heavy traffic obstacle: one, or all roads of a junction. */
+  private heavyRoads = new Map<number, number[]>();
 
   constructor(graph: RoadGraph, opts: NpcTrafficOptions) {
     this.graph = graph;
@@ -219,7 +220,8 @@ export class NpcTraffic {
       switch (o.type) {
         case 'roadWork': {
           // The whole road is closed; a barrier stands across all its lanes.
-          this.closedRoads.add(o.roadId);
+          // A closed junction leaves its roads open: they have doors, and another end.
+          if (o.nodeId === undefined) this.closedRoads.add(o.roadId);
           for (const e of this.roadEdges[o.roadId]) {
             const s = this.obstacleS(o, ref, e);
             for (let l = 0; l < this.frames[e].lanes; l++) this.addLaneObstacle(e, l, s, half);
@@ -242,7 +244,7 @@ export class NpcTraffic {
           break;
         }
         case 'heavyTraffic':
-          this.heavyRoads.set(o.id, o.roadId);
+          this.heavyRoads.set(o.id, [...(this.heavyRoads.get(o.id) ?? []), o.roadId]);
           break;
         case 'puddle':
           // Only motorcycles slide; cars are not affected.
@@ -632,9 +634,9 @@ export class NpcTraffic {
         c.speedFactor = this.normalSpeedFactor();
       }
     }
-    for (const [obstacleId, roadId] of this.heavyRoads) {
+    for (const [obstacleId, roadId] of [...this.heavyRoads].flatMap(([id, roads]) => roads.map((road) => [id, road] as const))) {
       let have = 0;
-      for (const c of this.cars) if (c.extraFor === obstacleId && !c.removed) have++;
+      for (const c of this.cars) if (c.extraFor === obstacleId && c.homeRoad === roadId && !c.removed) have++;
       const want = Math.min(this.params.heavyTrafficExtraCars - have, this.params.maxSpawnPerTick);
       for (let k = 0; k < want; k++) {
         const car = this.spawn(roadId, 3);

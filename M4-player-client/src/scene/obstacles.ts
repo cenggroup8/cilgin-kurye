@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { PUDDLE_LANE_WIDTH_M, PUDDLE_LENGTH_M } from "../physics-model/physics/collide/constants.ts";
+import { isJunction } from "../physics-model/traffic/npc/contract.ts";
 import { hash } from "./city.ts";
 import { sendInstances, withColors } from "./pool.ts";
 import { roadWidth } from "./pose.ts";
@@ -175,10 +176,11 @@ export class ObstacleLayer {
       const p = placeObstacle(this.plan, o);
       if (!p) continue;
       const own: typeof parts = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
-      if (o.type === "road_work") this.roadWork(own, o.length ?? 0);
-      else if (o.type === "accident") this.accident(own, o, p);
+      const junction = isJunction(o);
+      if (o.type === "road_work") junction ? this.closedJunction(own) : this.roadWork(own, o.length ?? 0);
+      else if (o.type === "accident") junction ? this.pileUp(own, o.id) : this.accident(own, o, p);
       else if (o.type === "puddle") {
-        const length = o.length ?? PUDDLE_LENGTH_M;
+        const length = junction ? p.width : o.length ?? PUDDLE_LENGTH_M;
         this.puddles.push({ p, length });
         // Half of them are turned around, so two puddles do not look the same.
         own.puddle.push({ along: 0, side: 0, y: 0.03, sx: length, sy: 1, sz: p.width, turn: hash(o.id, 3) > 0.5 ? Math.PI : 0 });
@@ -244,6 +246,41 @@ export class ObstacleLayer {
     this.barrier(out, 0);
     out.sign.push({ along: -6, side: -4, y: 0, sx: 1, sy: 1, sz: 1, turn: Math.PI / 2 });
     out.sign.push({ along: 6, side: 4, y: 0, sx: 1, sy: 1, sz: 1, turn: -Math.PI / 2 });
+  }
+
+  /** Road work on a whole junction: a barrier across each side of the solid block, its cones on the road in front. */
+  private closedJunction(out: Record<keyof typeof CAPACITY, Part[]>): void {
+    const edge = BARRIER_SPAN_M / 2 - 0.1;
+    const lines: typeof out = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
+    this.barrier(lines, edge);
+    lines.sign.push({ along: edge + 6, side: 4, y: 0, sx: 1, sy: 1, sz: 1, turn: -Math.PI / 2 });
+    for (let quarter = 0; quarter < 4; quarter++) this.turned(out, lines, (quarter * Math.PI) / 2);
+  }
+
+  /** An accident on a whole junction: crashed cars all over it, and cones across each road. */
+  private pileUp(out: Record<keyof typeof CAPACITY, Part[]>, id: number): void {
+    for (const [i, [along, side]] of [[0, 0], [6, 5], [-6, 5], [6, -5], [-6, -5]].entries()) {
+      const paint = ["#d0533f", "#3f6fb5", "#e4e6ea", "#2e333b", "#5c9a7f"][(id + i) % 5];
+      const turn = hash(id * 31 + i, 9) * Math.PI;
+      out.body.push({ along: along!, side: side!, y: 0.62, sx: 4.4, sy: 0.8, sz: 1.85, turn, color: paint });
+      out.cabin.push({ along: along!, side: side!, y: 1.3, sx: 2.1, sy: 0.6, sz: 1.6, turn });
+    }
+    const lines: typeof out = { cone: [], band: [], board: [], leg: [], body: [], cabin: [], puddle: [], sign: [] };
+    const edge = BARRIER_SPAN_M / 2;
+    for (let s = -edge + 1; s <= edge - 1; s += 1.8) this.cone(lines, edge - 0.2, s);
+    lines.sign.push({ along: edge + 5, side: 0, y: 0, sx: 1, sy: 1, sz: 1, turn: -Math.PI / 2 });
+    for (let quarter = 0; quarter < 4; quarter++) this.turned(out, lines, (quarter * Math.PI) / 2);
+  }
+
+  /** Adds parts, turned around the middle of the obstacle. */
+  private turned(out: Record<keyof typeof CAPACITY, Part[]>, parts: Record<keyof typeof CAPACITY, Part[]>, angle: number): void {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    for (const key of Object.keys(parts) as (keyof typeof CAPACITY)[]) {
+      for (const part of parts[key]) {
+        out[key].push({ ...part, along: part.along * cos + part.side * sin, side: part.side * cos - part.along * sin, turn: (part.turn ?? 0) + angle });
+      }
+    }
   }
 
   /** An accident: a crashed car, or a row of them along the length the admin drew. */

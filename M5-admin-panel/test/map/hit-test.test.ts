@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { hitTest } from '../../src/map/hit-test.ts';
+import { hitTest, isJunction, junctionAt } from '../../src/map/hit-test.ts';
 import { segmentToWorld, SEGMENTS, SEGMENT_LENGTH, laneOffset } from '../../src/map/city.ts';
 import { ROAD_HALF, LANE_WIDTH } from '../../src/map/grid-constants.ts';
 
@@ -100,5 +100,24 @@ describe('hitTest', () => {
     assert.ok(result);
     assert.equal(result.segment, 50);
     assert.equal(result.pos, 0.5);
+  });
+});
+
+describe('junctionAt', () => {
+  it('takes the whole square of a junction as one place, on the inner and the outer junctions', () => {
+    for (const [x, z] of [[100, 100], [106.9, 93.1], [0, 0], [500, 500], [500, 200]] as const) {
+      const hit = junctionAt(x, z);
+      assert.ok(hit && isJunction(hit), `${x}, ${z}`);
+      const at = segmentToWorld(hit.segment, hit.lane, hit.pos);
+      assert.ok(Math.abs(at.x - x) <= ROAD_HALF && Math.abs(at.z - z) <= ROAD_HALF);
+    }
+    assert.equal(junctionAt(100, 100)?.node, 7);
+  });
+
+  it('leaves the roads beside it to the lanes', () => {
+    assert.equal(junctionAt(107.1, 100), null);
+    assert.equal(junctionAt(50, 0), null);
+    assert.equal(isJunction({ lane: 1, pos: 0 }), false);
+    assert.equal(isJunction({ lane: 0, pos: 0.5 }), false);
   });
 });

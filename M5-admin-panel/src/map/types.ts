@@ -14,6 +14,8 @@ export interface HitResult {
   distance: number;
   worldX: number;
   worldZ: number;
+  /** The junction under the mouse (its node). The segment is then one of its roads, with lane 0 and pos 0 or 1. */
+  node?: number;
 }
 
 /** What the admin is drawing with the mouse held down: a stretch of one lane. */

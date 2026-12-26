@@ -57,6 +57,12 @@ export const NPC_MAX_SPEED_MPS = 20;
  */
 export const ROAD_BLOCK_WIDTH_M = 20;
 
+/**
+ * On a side of a blocked junction that has no road (the edge of the city) its solid block goes on this
+ * far, metres. So a rider who is inside when it appears is pushed out to a road, not against the wall.
+ */
+export const JUNCTION_BACK_M = 40;
+
 /** TAHMİN. Length (along the lane, metres) of an accident in one lane: the length of an NPC car. */
 export const ACCIDENT_LANE_BLOCK_LENGTH_M = 4.5;
 

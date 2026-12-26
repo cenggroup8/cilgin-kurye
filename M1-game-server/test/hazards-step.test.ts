@@ -357,6 +357,13 @@ describe("obstacle ahead", () => {
     expect(t.hazards.control.obstacleAhead(1, "puddle")).toStrictEqual({ ok: false, error: "unknown_player" });
   });
 
+  it("beside a junction it stands on the road, never on the whole junction", () => {
+    const { t, result } = ahead({ x: 0, z: 40, heading: 0 }, "road_work"); // 40 m ahead is exactly the corner of the city
+    expect(result).toStrictEqual({ ok: true });
+    const { pos } = t.hazards.obstacles.items[0]!;
+    expect(Math.min(pos, 1 - pos)).toBeCloseTo(0.07);
+  });
+
   it("a player in the middle of a block still gets the obstacle: nearer and further places on the line are tried", () => {
     const { t, result } = ahead({ x: 50, z: 50, heading: 45 }); // 40 m ahead is 22 m from both roads, 70 m ahead is on the corner
     expect(result).toStrictEqual({ ok: true });

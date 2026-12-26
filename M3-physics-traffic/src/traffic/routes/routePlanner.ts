@@ -54,6 +54,8 @@ export class RoutePlanner {
   private params = defaults;
   private obstacleCosts: number[] = [];
   private costs: number[] = [];
+  /** Junctions that road work or an accident fills: no way goes through them. */
+  private closedNodes = new Set<number>();
 
   constructor(plan: CityPlan) {
     this.graph = graphFromCityPlan(plan);
@@ -87,8 +89,13 @@ export class RoutePlanner {
       throw new RangeError('Invalid route parameters');
     }
     const obstacleCosts = this.lengths.map(() => 1);
-    for (const { type, roadId } of obstacles) {
+    const closedNodes = new Set<number>();
+    for (const { type, roadId, nodeId } of obstacles) {
       if (!this.graph.roads[roadId]) continue;
+      if (nodeId !== undefined && (type === 'roadWork' || type === 'accident')) {
+        closedNodes.add(nodeId);
+        continue;
+      }
       const factor = type === 'roadWork' ? Infinity
         : type === 'heavyTraffic' && !isMeasuredSpeed(roadSpeedsMps.get(roadId)) ? next.heavyTrafficMultiplier
         : type === 'accident' ? next.accidentMultiplier : 1;
@@ -101,6 +108,7 @@ export class RoutePlanner {
       return length * obstacleCosts[id] / expectedSpeed;
     });
     const changed = this.costs.length === 0 ||
+      closedNodes.size !== this.closedNodes.size || [...closedNodes].some((id) => !this.closedNodes.has(id)) ||
       Object.keys(defaults).some((key) => next[key as keyof RouteParams] !== this.params[key as keyof RouteParams]) ||
       obstacleCosts.some((factor, id) => factor !== this.obstacleCosts[id]) ||
       costs.some((cost, id) => cost !== this.costs[id] &&
@@ -108,6 +116,7 @@ export class RoutePlanner {
     if (changed) {
       this.params = next;
       this.costs = costs;
+      this.closedNodes = closedNodes;
       this.obstacleCosts = obstacleCosts;
       this.searchByStart.clear();
     }
@@ -137,6 +146,7 @@ export class RoutePlanner {
       if (edge.from === start && (!best || leg < best.seconds)) {
         best = { edgeIds: portion === 0 ? [] : [edgeId], seconds: leg };
       }
+      if (this.closedNodes.has(edge.from)) continue;
       for (const previous of this.incoming[edge.from]) {
         const seconds = search.seconds[previous.id] + this.turnCost(previous.id, edgeId) + leg;
         if (Number.isFinite(seconds) && (!best || seconds < best.seconds)) {
@@ -181,7 +191,8 @@ export class RoutePlanner {
     const seconds = this.graph.edges.map(() => Infinity);
     const previous = this.graph.edges.map(() => -1);
     const settled = this.graph.edges.map(() => false);
-    for (const edge of this.graph.outgoing(start)) {
+    // Without an incoming edge the way starts at a store, which has a door on both roads of its junction.
+    if (incomingEdge === undefined || !this.closedNodes.has(start)) for (const edge of this.graph.outgoing(start)) {
       seconds[edge.id] = this.costs[edge.roadId] +
         (incomingEdge === undefined ? 0 : this.turnCost(incomingEdge, edge.id));
     }
@@ -192,6 +203,7 @@ export class RoutePlanner {
       }
       if (best === -1) break;
       settled[best] = true;
+      if (this.closedNodes.has(this.graph.edges[best].to)) continue;
       for (const edge of this.graph.outgoing(this.graph.edges[best].to)) {
         const cost = seconds[best] + this.turnCost(best, edge.id) + this.costs[edge.roadId];
         if (cost < seconds[edge.id]) {

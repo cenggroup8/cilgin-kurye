@@ -1,7 +1,7 @@
 // Click-to-segment/lane/pos conversion (M5-3).
 // All segments are axis-aligned, so the math is simple projection.
 
-import { SEGMENTS, segmentToWorld, laneOffset, SEGMENT_LENGTH, type CitySegment } from './city.ts';
+import { NODES, SEGMENTS, segmentToWorld, laneOffset, SEGMENT_LENGTH, type CitySegment } from './city.ts';
 import { ROAD_HALF } from './grid-constants.ts';
 import type { DragSpan, HitResult } from './types.ts';
 
@@ -72,6 +72,20 @@ export function hitTest(wx: number, wz: number): HitResult | null {
     worldX: wx,
     worldZ: wz,
   };
+}
+
+/** The whole junction under a world point, or null beside the junctions. */
+export function junctionAt(wx: number, wz: number): HitResult | null {
+  const node = NODES.find((n) => Math.abs(wx - n.x) <= ROAD_HALF && Math.abs(wz - n.z) <= ROAD_HALF);
+  if (!node) return null;
+  const starts = (seg: CitySegment) => seg.ax === node.x && seg.az === node.z;
+  const road = SEGMENTS.find((seg) => starts(seg) || (seg.bx === node.x && seg.bz === node.z))!;
+  return { segment: road.id, lane: 0, pos: starts(road) ? 0 : 1, distance: 0, worldX: wx, worldZ: wz, node: node.id };
+}
+
+/** Whether an obstacle fills a whole junction (contracts/README.md, Lanes): the whole road, exactly at 0 or 1. */
+export function isJunction(obstacle: { lane: number; pos: number }): boolean {
+  return obstacle.lane === 0 && (obstacle.pos === 0 || obstacle.pos === 1);
 }
 
 /** Where along a segment (0 at node A, 1 at node B) a world point is, by its projection on the road. Clamped. */

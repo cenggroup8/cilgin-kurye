@@ -24,7 +24,7 @@ import type { SeededRng } from "../loop/rng.js";
 import type { HazardsStep } from "../loop/tick.js";
 import type { ObstacleEntry, QuakeState, TickInput } from "../loop/types.js";
 import type { WorldState } from "../state/world.js";
-import { AHEAD_ROAD_MAX_M, AHEAD_TRIES_M } from "./estimates.js";
+import { AHEAD_ROAD_MAX_M, AHEAD_TRIES_M, JUNCTION_POS } from "./estimates.js";
 import type { BoardPort, ClockSource, HazardPlan, ObstacleType, ParamSource, Result, Rng } from "./estimates.js";
 import { ObstacleList } from "./obstacles.js";
 import { Penalties } from "./penalties.js";
@@ -164,7 +164,9 @@ export function createHazards(deps: HazardsDeps): Hazards {
     }
     if (!road) return { ok: false, error: "unknown_road" };
     const lane = wholeRoad(type) ? 0 : roads.laneAt(road.side);
-    return plain(obstacles.add({ type, segment: road.segment, lane, pos: road.pos, source: "admin" }));
+    // Beside a junction, never in it: exactly at an end it would fill the whole junction.
+    const pos = Math.min(1 - JUNCTION_POS, Math.max(JUNCTION_POS, road.pos));
+    return plain(obstacles.add({ type, segment: road.segment, lane, pos, source: "admin" }));
   }
 
   const control: HazardControl = {

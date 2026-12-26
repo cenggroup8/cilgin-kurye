@@ -168,10 +168,13 @@ test("every depot has a kitchen full of food: inside its walls, under the roof a
         assert.ok(y >= LAWN_TOP && y < 8.2, `${y}`);
         // The beams and the lamps hang over the riders.
         if (y > 7) continue;
-        // Only the bags at the foot of the sign are at the edge of the circle, like the sign itself.
-        const atSign = Math.min(Math.abs(x - store.pickup.x), Math.abs(z - store.pickup.z)) > 6;
-        const free = store.pickup.radius_m + (atSign ? -1 : 1);
-        assert.ok(Math.hypot(x - store.pickup.x, z - store.pickup.z) > free, `${x}, ${z}`);
+        assert.ok(Math.hypot(x - store.pickup.x, z - store.pickup.z) > store.pickup.radius_m + 5, `${x}, ${z}`);
+        // The way out: nothing stands near the two open sides, only what is at the walls.
+        const west = store.pickup.x < plan.world.size_m / 2;
+        const north = store.pickup.z < plan.world.size_m / 2;
+        const toWall = Math.min(west ? Math.max(...xs) - x : x - Math.min(...xs), north ? Math.max(...zs) - z : z - Math.min(...zs));
+        const toOpen = Math.min(west ? x - Math.min(...xs) : Math.max(...xs) - x, north ? z - Math.min(...zs) : Math.max(...zs) - z);
+        if (y > LAWN_TOP + 0.05) assert.ok(toWall < 6 || toOpen > 13, `${x}, ${z} is in the way out`);
       }
     }
   }

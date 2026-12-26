@@ -85,7 +85,10 @@
   background: linear-gradient(90deg, var(--team-blue) 0 25%, var(--team-green) 0 50%, var(--team-purple) 0 75%, var(--team-yellow) 0);
 }
 .ck-admin .brand { display: flex; align-items: center; gap: var(--s3); text-decoration: none; }
-.ck-admin .emblem { width: 3.25rem; height: 3.25rem; }
+.ck-admin .emblem { position: relative; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 23%; overflow: hidden; background: url("./ui/emblem.webp") center / cover; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.ck-admin .emblem::after { content: ""; position: absolute; inset: 0; background: url("./ui/emblem-2.webp") center / cover; opacity: 0; transition: opacity .25s; }
+.ck-admin .emblem:hover { transform: scale(1.45); }
+.ck-admin .emblem:hover::after { opacity: 1; }
 .ck-admin .brand-text strong { display: block; font: 700 1.25rem/1.05 var(--display); }
 .ck-admin .brand-text small { color: var(--muted); font-size: .78rem; }
 .ck-admin .match { display: flex; align-items: stretch; gap: 8px; margin-left: var(--s4); }

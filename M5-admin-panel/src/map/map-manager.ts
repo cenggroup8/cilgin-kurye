@@ -4,8 +4,7 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { AdminCommand, AdminState } from '../comm/protocol.ts';
 import type { QuakeCue } from '../ui/quakePreview.ts';
-import { segmentToWorld } from './city.ts';
-import { hitTest, posOnSegment, spanOf } from './hit-test.ts';
+import { dragPreview, hitTest, posOnSegment, spanOf } from './hit-test.ts';
 import { mapError, nearestPlayer } from './map-model.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { MapRenderer } from './renderer.ts';
@@ -30,21 +29,25 @@ export function initMapManager(
   quakeBadge.className = 'map-quake-badge';
   quakeBadge.setAttribute('role', 'status');
   quakeBadge.hidden = true;
-  // A small label next to the mouse names the road under it. The map itself does not zoom.
+  const lens = document.createElement('canvas');
+  const lensContext = lens.getContext('2d');
   const loupe = document.createElement('div');
   loupe.className = 'map-loupe';
   loupe.setAttribute('aria-hidden', 'true');
   loupe.hidden = true;
   const lensLabel = document.createElement('span');
   lensLabel.className = 'map-lens-label';
-  loupe.append(lensLabel);
+  const view = document.createElement('div');
+  view.className = 'map-lens';
+  view.append(lens);
+  loupe.append(view, lensLabel);
   stage.append(canvas, quakeBadge);
   container.append(stage);
   document.body.append(loupe);
 
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
-    onToolChange: () => { cancelDrag(); dirty = true; },
+    onToolChange: cancelDrag,
     onDensityChange: (value) => connection.command({ name: 'param_set', args: { name: TRAFFIC_PARAM, value } }),
   });
 
@@ -60,6 +63,7 @@ export function initMapManager(
   let drag: DragSpan | null = null;
   /** After a drag ended, the click that follows the mouse button going up is not a new click. */
   let swallowClick = false;
+  let dragId: number | null = null;
 
   // ── Connection subscription ─────────────────────────────────────
   const unsub = connection.subscribe((event) => {
@@ -80,8 +84,7 @@ export function initMapManager(
   });
 
   // ── Drawing ─────────────────────────────────────────────────────
-  // The map is drawn when something changed (a state comes 10 times per second, so that is the
-  // top rate) and only while it can be seen: not on another page, not in a hidden tab.
+  // State updates run at 10 Hz. Pointer changes share one animation frame for both canvases.
   let dirty = true;
   const onScreen = () => canvas.isConnected && !canvas.closest('[hidden]') && !document.hidden;
   function draw(): void {
@@ -93,13 +96,14 @@ export function initMapManager(
       players: new Map(roster(latestState ?? undefined).map((p) => [p.id, p.name])),
     });
     renderer.draw(latestState, drag ? null : hoverHit, quakeZone);
+    paintLens();
   }
   const drawInterval = setInterval(() => {
-    if (!dirty || !onScreen()) return;
+    if (lensFrame || !dirty || !onScreen()) return;
     dirty = false;
     draw();
   }, 100);
-  document.addEventListener('visibilitychange', () => { dirty = true; });
+  document.addEventListener('visibilitychange', cancelDrag);
 
   // ── Resize handling ─────────────────────────────────────────────
   const resizeObserver = new ResizeObserver(() => {
@@ -108,97 +112,112 @@ export function initMapManager(
   });
   resizeObserver.observe(canvas);
 
-  /** The road under the mouse. Called when the mouse moves, never from the timer. */
   function paintLens(): void {
-    if (!pointer) return;
-    if (!canvas.width || !canvas.height) {
-      clearHover();
+    const target = drag ?? hoverHit;
+    if (!pointer || !target) {
+      loupe.hidden = true;
+      stage.classList.remove('magnifying');
       return;
     }
-    const point = renderer.canvasToWorld(pointer.x, pointer.y);
-    const hit = hitTest(point.x, point.z);
-    hoverHit = hit && toolbar.getActiveTool().kind === 'close_road' ? { ...hit, lane: 0 } : hit;
-    stage.classList.toggle('has-road', hoverHit !== null);
-    loupe.classList.toggle('has-road', hoverHit !== null);
-    if (hoverHit) {
-      const part = hoverHit.lane === 0 ? 'Tüm yol' : `Şerit ${hoverHit.lane}`;
-      const label = `Yol ${hoverHit.segment} · ${part}`;
-      if (lensLabel.textContent !== label) lensLabel.textContent = label;
+    const preview = 'pos' in target
+      ? { point: { x: target.worldX, z: target.worldZ }, length: undefined }
+      : dragPreview(target);
+    const part = target.lane === 0 ? 'Tüm yol' : `Şerit ${target.lane}`;
+    const { length } = preview;
+    const label = `Yol ${target.segment} · ${part}${length ? ' · ' + length + ' m' : ''}`;
+    if (lensLabel.textContent !== label) lensLabel.textContent = label;
+    const tool = toolbar.getActiveTool();
+    view.hidden = !lensContext || tool.kind !== 'brush';
+    loupe.hidden = false;
+    stage.classList.toggle('magnifying', !view.hidden);
+    const { x, y } = pointer;
+    const width = lensLabel.offsetWidth;
+    const height = lensLabel.offsetHeight;
+    const clamp = (p: number, size: number, limit: number) => Math.max(6, Math.min(p, limit - size - 6));
+    let left = clamp(x + 14, width, window.innerWidth);
+    let top = y + 16;
+    if (!view.hidden && lensContext) {
+      const size = Math.round(view.clientWidth * (window.devicePixelRatio || 1));
+      if (lens.width !== size) lens.width = lens.height = size;
+      // Keep the reticle under the pointer. Only the map inside snaps to the lane during a drag.
+      renderer.drawMagnified(lensContext, preview.point, 5, latestState, drag ? null : hoverHit, quakeZone);
+      left = clamp(x - width / 2, width, window.innerWidth);
+      top = y + view.offsetHeight / 2 + 6;
     }
-    loupe.style.transform = `translate(${pointer.x + 14}px, ${pointer.y + 16}px)`;
-    loupe.hidden = hoverHit === null;
+    if (top + height + 6 > window.innerHeight) top = y - (top - y) - height;
+    loupe.style.transform = `translate(${x}px, ${y}px)`;
+    lensLabel.style.transform = `translate(${left - x}px, ${top - y}px)`;
   }
 
-  function clearHover(): void {
-    if (hoverHit) {
-      hoverHit = null;
-      draw();
-    }
-    hoverHit = null;
-    pointer = null;
-    loupe.hidden = true;
-    stage.classList.remove('has-road');
-    cancelAnimationFrame(lensFrame);
-    lensFrame = 0;
-  }
-
-  // Refresh the main map on target changes so the old lane never stays highlighted.
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    if (drag) {
-      loupe.hidden = true; // the stretch itself is the feedback while the button is down
-      return;
-    }
-    pointer = { x: e.clientX, y: e.clientY };
+  function scheduleDraw(): void {
     if (lensFrame) return;
     lensFrame = requestAnimationFrame(() => {
       lensFrame = 0;
-      const previous = hoverHit;
-      paintLens();
-      if (pointer && (hoverHit?.segment !== previous?.segment || hoverHit?.lane !== previous?.lane)) {
-        draw();
-      }
+      if (!onScreen()) return;
+      dirty = false;
+      draw();
     });
+  }
+
+  function clearHover(): void {
+    hoverHit = null;
+    pointer = null;
+    loupe.hidden = true;
+    stage.classList.remove('has-road', 'magnifying');
+    cancelAnimationFrame(lensFrame);
+    lensFrame = 0;
+    dirty = true;
+  }
+
+  function track(e: PointerEvent): void {
+    pointer = { x: e.clientX, y: e.clientY };
+    const point = renderer.canvasToWorld(pointer.x, pointer.y);
+    if (drag) {
+      drag.to = posOnSegment(drag.segment, point.x, point.z);
+    } else {
+      const hit = hitTest(point.x, point.z);
+      if (!hit && !hoverHit && loupe.hidden) return;
+      hoverHit = hit && toolbar.getActiveTool().kind === 'close_road' ? { ...hit, lane: 0 } : hit;
+    }
+    stage.classList.toggle('has-road', !!(drag || hoverHit));
+    scheduleDraw();
+  }
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (drag ? e.pointerId !== dragId : e.pointerType !== 'mouse') return;
+    track(e);
   });
   /** A brush that can be dragged: not the traffic jam, which is always the whole road. */
   const draggable = (tool: ReturnType<ToolbarHandle['getActiveTool']>) => tool.kind === 'brush' && tool.obstacle !== 'heavy_traffic';
 
   function cancelDrag(): void {
-    if (!drag) return;
+    const id = dragId;
     drag = null;
-    dirty = true;
+    dragId = null;
+    clearHover();
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.pointerType === 'touch') return; // touch keeps scrolling the page; a tap is a click
-    const tool = toolbar.getActiveTool();
-    if (!draggable(tool)) return;
+    if (drag || e.button !== 0) return;
+    swallowClick = false;
+    if (e.pointerType === 'touch' || !draggable(toolbar.getActiveTool())) return;
     const point = renderer.canvasToWorld(e.clientX, e.clientY);
     const hit = hitTest(point.x, point.z);
     if (!hit) return;
+    // A cancelled brush must not fall through to the click handler either.
+    swallowClick = true;
+    dragId = e.pointerId;
     drag = { segment: hit.segment, lane: hit.lane, from: hit.pos, to: hit.pos };
-    loupe.hidden = true;
     canvas.setPointerCapture(e.pointerId);
-    dirty = true;
-  });
-
-  canvas.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerType === 'touch') return;
-    const point = renderer.canvasToWorld(e.clientX, e.clientY);
-    const to = posOnSegment(drag.segment, point.x, point.z);
-    if (to !== drag.to) {
-      drag = { ...drag, to };
-      dirty = true;
-    }
+    track(e);
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== dragId || e.button !== 0) return;
+    track(e); // The release can be ahead of the last pointermove.
     const span = drag;
-    if (!span || e.button !== 0) return;
-    drag = null;
-    dirty = true;
-    swallowClick = true; // the click event that follows must not add a second obstacle
-    setTimeout(() => { swallowClick = false; }, 50);
+    cancelDrag();
     const tool = toolbar.getActiveTool();
     if (tool.kind !== 'brush') return;
     void send({
@@ -207,20 +226,22 @@ export function initMapManager(
     }, `${obstacleAppearance(tool.obstacle).label} eklendi`);
   });
 
-  canvas.addEventListener('pointercancel', cancelDrag);
-  window.addEventListener('keydown', (e) => {
+  const cancelPointer = (e: PointerEvent) => {
+    if (e.pointerId === dragId) cancelDrag();
+  };
+  canvas.addEventListener('pointercancel', cancelPointer);
+  canvas.addEventListener('lostpointercapture', cancelPointer);
+  const escape = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && drag) {
       cancelDrag();
       toolbar.setStatus('Engel iptal edildi.', 'info');
     }
-  });
-  canvas.addEventListener('pointerleave', clearHover);
-  canvas.addEventListener('pointercancel', clearHover);
-  window.addEventListener('blur', clearHover);
-  // The page moves under a mouse that does not: the road it showed is not under it any more.
-  window.addEventListener('scroll', clearHover, { passive: true });
-  // Another page opened with the keyboard or the back button: the mouse never left the map.
-  window.addEventListener('hashchange', clearHover);
+  };
+  window.addEventListener('keydown', escape);
+  canvas.addEventListener('pointerleave', () => { if (!drag) clearHover(); });
+  window.addEventListener('blur', cancelDrag);
+  window.addEventListener('scroll', cancelDrag, { passive: true });
+  window.addEventListener('hashchange', cancelDrag);
 
   /** Sends a command and tells the admin what came of it, in the line under the tools. */
   async function send(command: AdminCommand, done: string): Promise<void> {
@@ -239,7 +260,7 @@ export function initMapManager(
     if (tool.kind === 'obstacle_ahead') {
       // Click a player on the map: the obstacle goes in front of that one. Elsewhere on a road: the player of the list.
       const names = new Map(roster(latestState ?? undefined).map((p) => [p.id, p.name]));
-      const near = nearestPlayer(latestState, names, x, z);
+      const near = nearestPlayer(latestState, names, x, z, 15, renderer.screenDistance);
       const player = near ?? (hitTest(x, z) ? toolbar.getSelectedPlayer() : null);
       if (player === null) {
         toolbar.setStatus('Bir oyuncunun üzerine tıklayın (haritada renkli daire).', 'error');
@@ -251,11 +272,16 @@ export function initMapManager(
       return;
     }
 
+    if (tool.kind === 'eraser') {
+      const obstacle = renderer.obstacleAt(x, z, latestState?.obstacles ?? []);
+      if (obstacle) void send({ name: 'obstacle_remove', args: { id: obstacle.id } }, 'Engel silindi');
+      else toolbar.setStatus('Yakında silinecek engel yok.', 'error');
+      return;
+    }
     const hit = hitTest(x, z);
     if (!hit) return;
-    const cmd = buildCommand(hit, tool, latestState, toolbar);
-    if (cmd) void send(cmd, tool.kind === 'eraser' ? 'Engel silindi' : tool.kind === 'close_road' ? 'Yol kapatıldı' : `${tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).label : 'Engel'} eklendi`);
-    else if (tool.kind === 'eraser') toolbar.setStatus('Yakında silinecek engel yok.', 'error');
+    const cmd = buildCommand(hit, tool, toolbar);
+    if (cmd) void send(cmd, tool.kind === 'close_road' ? 'Yol kapatıldı' : `${tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).label : 'Engel'} eklendi`);
   });
 
   // ── Cleanup ─────────────────────────────────────────────────────
@@ -269,11 +295,13 @@ export function initMapManager(
     destroy(): void {
       clearInterval(drawInterval);
       resizeObserver.disconnect();
-      clearHover();
+      cancelDrag();
       loupe.remove();
-      window.removeEventListener('blur', clearHover);
-      window.removeEventListener('scroll', clearHover);
-      window.removeEventListener('hashchange', clearHover);
+      window.removeEventListener('keydown', escape);
+      document.removeEventListener('visibilitychange', cancelDrag);
+      window.removeEventListener('blur', cancelDrag);
+      window.removeEventListener('scroll', cancelDrag);
+      window.removeEventListener('hashchange', cancelDrag);
       unsub();
       container.innerHTML = '';
     },
@@ -282,8 +310,7 @@ export function initMapManager(
 
 function buildCommand(
   hit: HitResult,
-  tool: ToolType,
-  state: AdminState | null,
+  tool: Exclude<ToolType, { kind: 'eraser' }>,
   toolbar: ToolbarHandle,
 ): AdminCommand | null {
   switch (tool.kind) {
@@ -292,12 +319,6 @@ function buildCommand(
         name: 'obstacle_add',
         args: { type: tool.obstacle, segment: hit.segment, lane: hit.lane, pos: hit.pos },
       };
-
-    case 'eraser': {
-      if (!state) return null;
-      const target = findNearestObstacle(hit, state.obstacles);
-      return target ? { name: 'obstacle_remove', args: { id: target.id } } : null;
-    }
 
     case 'close_road':
       return { name: 'road_close', args: { segment: hit.segment } };
@@ -311,25 +332,4 @@ function buildCommand(
     case 'none':
       return null;
   }
-}
-
-function findNearestObstacle(
-  hit: HitResult,
-  obstacles: AdminState['obstacles'],
-): { id: number } | null {
-  let best: { id: number } | null = null;
-  let bestDist = Infinity;
-
-  for (const obs of obstacles) {
-    const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
-    const dx = x - hit.worldX;
-    const dz = z - hit.worldZ;
-    const dist = dx * dx + dz * dz;
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = obs;
-    }
-  }
-  // Only match if reasonably close (within 15 metres).
-  return bestDist < 15 * 15 ? best : null;
 }

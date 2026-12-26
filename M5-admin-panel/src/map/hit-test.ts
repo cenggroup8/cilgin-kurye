@@ -1,9 +1,9 @@
 // Click-to-segment/lane/pos conversion (M5-3).
 // All segments are axis-aligned, so the math is simple projection.
 
-import { SEGMENTS, laneOffset, SEGMENT_LENGTH, type CitySegment } from './city.ts';
+import { SEGMENTS, segmentToWorld, laneOffset, SEGMENT_LENGTH, type CitySegment } from './city.ts';
 import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
-import type { HitResult } from './types.ts';
+import type { DragSpan, HitResult } from './types.ts';
 
 /** Threshold around the centre line to report lane 0 (whole road). */
 const LANE_0_HALF = LANE_WIDTH * 0.25;
@@ -98,4 +98,12 @@ export function spanOf(from: number, to: number): { pos: number; length?: number
   // A stretch longer than the limit is cut around the start of the press, towards where the mouse is.
   const pos = Math.abs(to - from) * SEGMENT_LENGTH > MAX_DRAW_LENGTH_M ? from + Math.sign(to - from) * (MAX_DRAW_LENGTH_M / SEGMENT_LENGTH) / 2 : middle;
   return { pos: Math.round(pos * 1000) / 1000, length: Math.round(metres * 10) / 10 };
+}
+
+/** Keep the preview on the pressed lane, including reverse drags and the server's length cap. */
+export function dragPreview(span: DragSpan) {
+  const { from, to, segment, lane } = span;
+  const { pos, length } = spanOf(from, to);
+  const end = from + Math.sign(to - from) * (length ?? 0) / SEGMENT_LENGTH;
+  return { point: segmentToWorld(segment, lane, clamp01(end)), end, pos, length };
 }

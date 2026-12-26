@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AdminState } from '../../src/comm/protocol.ts';
-import { MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
+import { segmentToWorld } from '../../src/map/city.ts';
+import { dragPreview, MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
 import { mapError, nearestPlayer } from '../../src/map/map-model.ts';
 import { hintFor } from '../../src/map/toolbar.ts';
 
@@ -65,4 +66,19 @@ test('every tool says what to do', () => {
   assert.doesNotMatch(hintFor({ kind: 'brush', obstacle: 'heavy_traffic' }), /sürükle/);
   assert.match(hintFor({ kind: 'obstacle_ahead', obstacle: 'puddle' }), /oyuncunun üzerine/i);
   assert.equal(hintFor({ kind: 'none' }), '');
+});
+
+test('the lens stays on the pressed lane and follows the capped end in both directions', () => {
+  for (const segment of [0, 30]) {
+    for (const lane of [0, 1, 4]) {
+      for (const [from, to, end] of [[0.05, 1, 0.95], [0.95, 0, 0.05], [0.5, 0.48, 0.5], [0.6, 0.2, 0.2]]) {
+        const preview = dragPreview({ segment, lane, from, to });
+        const expected = segmentToWorld(segment, lane, end);
+        assert.ok(Math.abs(preview.point.x - expected.x) < 1e-8);
+        assert.ok(Math.abs(preview.point.z - expected.z) < 1e-8);
+        assert.equal(preview.length, spanOf(from, to).length);
+        assert.ok(Math.abs((from + preview.end) / 2 - preview.pos) < 1e-8);
+      }
+    }
+  }
 });

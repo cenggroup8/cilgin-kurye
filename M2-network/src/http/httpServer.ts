@@ -22,8 +22,8 @@ export interface StaticPaths {
 export interface HttpOptions {
   paths: StaticPaths;
   gameCode: GameCode;
-  /** Address of the main computer that goes into the QR code. */
-  publicHost: string;
+  /** Address of the main computer that goes into the QR code. Read when a request comes: it changes with the network. */
+  publicHost: () => string;
   /** Port that goes into the QR code. Read when a request comes, so port 0 works. */
   publicPort: () => number;
 }
@@ -72,7 +72,7 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
     return send(res, 400, "text/plain", "bad address"); // for example "//" or "/%"
   }
   const { paths, gameCode } = opts;
-  const link = () => joinUrl(opts.publicHost, opts.publicPort(), gameCode.value);
+  const link = () => joinUrl(opts.publicHost(), opts.publicPort(), gameCode.value);
 
   switch (path) {
     case "/":
@@ -90,10 +90,13 @@ async function handle(opts: HttpOptions, req: IncomingMessage, res: ServerRespon
     case "/vendor/msgpack.js":
       return sendFile(res, MSGPACK_BROWSER);
     case "/qr.svg":
-      // The picture holds the game code, so only who knows the code gets it (the admin page does).
+    case "/join.json":
+      // Both hold the game code, so only who knows the code gets them (the admin page does).
       if (gameCode.check(url.searchParams.get("code"), req.socket.remoteAddress ?? "") !== "ok") {
         return send(res, 403, "text/plain", "wrong game code");
       }
+      // The admin page asks for the address again and again, and loads the picture when it changed.
+      if (path === "/join.json") return send(res, 200, TYPES[".json"], JSON.stringify({ url: link() }));
       return send(res, 200, TYPES[".svg"], await qrSvg(link()));
   }
 

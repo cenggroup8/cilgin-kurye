@@ -59,6 +59,8 @@ export function createAdmin(
     params, plan,
     // The board shakes first and its event starts the quake; no event in time, M1 starts it (K11).
     board: boardPort,
+    // In a game for 4, four numbers are empty: they do not fall and do not keep obstacles away.
+    inGame: (no) => match.roster.some((p) => p.playerNo === no),
   });
   const handler = new AdminHandler({
     params,

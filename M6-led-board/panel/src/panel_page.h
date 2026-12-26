@@ -36,12 +36,17 @@ table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px sol
 <h2>Oyun sunucusu</h2>
 <div class="card"><div id="s-state">-</div><small id="s-info"></small></div>
 <button id="srv" style="width:100%">Sunucu modu: kapalı</button>
-<details style="margin-top:8px"><summary class="note">Wi-Fi ve sunucu adresi</summary>
-<input type="text" id="s-ssid" placeholder="Wi-Fi adı (sunucunun bilgisayarı da bu ağda)" autocomplete="off">
+<h2>Wi-Fi ağı</h2>
+<p class="note" style="margin-top:0">Sunucunun bilgisayarının bağlı olduğu ağa dokun. Tahta sunucuyu kendisi bulur ve ağı hatırlar; bir daha şifre istemez. Bağlanırken bu sayfa birkaç saniye kopabilir.</p>
+<div class="list" id="nets"></div>
+<button id="n-scan" style="width:100%;margin-top:8px">Ağları tara</button>
+<details style="margin-top:8px"><summary class="note">Listede yok mu? Elle yaz, yedek adres</summary>
+<input type="text" id="s-ssid" placeholder="Wi-Fi adı" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
 <input type="password" id="s-pass" placeholder="Wi-Fi şifresi" autocomplete="off">
+<button id="s-save" style="width:100%;margin-top:8px">Bağlan</button>
 <input type="text" id="s-host" placeholder="Yedek sunucu adresi (boş olabilir, ör. 192.168.1.20)" autocomplete="off">
-<button id="s-save" style="width:100%;margin-top:8px">Kaydet ve bağlan</button>
-<p class="note">Tahta bu ağa bağlanır ve sunucuyu kendisi bulur. Bulamazsa 5 sn sonra yedek adresi dener. Bu panelin ağı açık kalır.</p></details>
+<button id="s-hsave" style="width:100%;margin-top:8px">Yedek adresi kaydet</button>
+<p class="note">Yedek adres genelde gerekmez: yalnız ağ, tahtanın sunucuyu aramasına izin vermiyorsa (5 sn sonra denenir).</p></details>
 <h2>Deprem</h2>
 <label>Güç <b id="v-guc">7</b></label><input type="range" id="guc" min="1" max="10" value="7">
 <p style="font-size:13px;color:#8d99ab">Merkez için bölgeye dokun. Üst taraf kuzey: tahtaya güç kaynağı sağında kalacak şekilde bak.</p>
@@ -164,16 +169,70 @@ $('goto').onchange=()=>{if($('goto').value!=='')call('/test?adim='+$('goto').val
 $('guc').oninput=()=>$('v-guc').textContent=$('guc').value;
 $('stopq').onclick=()=>call('/deprem?dur=1');
 $('srv').onclick=()=>call('/sunucu?ac='+($('srv').classList.contains('on')?0:1));
-$('s-save').onclick=()=>call('/sunucu?ssid='+encodeURIComponent($('s-ssid').value)+'&sifre='+encodeURIComponent($('s-pass').value)+'&yedek='+encodeURIComponent($('s-host').value.trim()));
+// Ağ seçmek oyuna bağlanmak demek: sunucu modu da açılır.
+const join=(ad,sifre)=>call('/sunucu?ac=1&ssid='+encodeURIComponent(ad)+'&sifre='+encodeURIComponent(sifre));
+$('s-save').onclick=()=>{if($('s-ssid').value.trim()){join($('s-ssid').value.trim(),$('s-pass').value);$('s-pass').value='';}};
+$('s-hsave').onclick=()=>call('/sunucu?yedek='+encodeURIComponent($('s-host').value.trim()));
+let netKey='',openNet='',srv={};
+function drawNets(list){
+  const key=JSON.stringify([list.map(n=>[n.ad,n.kilit,n.kayitli,n.rssi?1:0]),srv.ssid,srv.wifi]);
+  if(key===netKey||(openNet&&list.some(n=>n.ad===openNet)))return; // şifre yazılırken liste yerinden oynamasın
+  netKey=key;$('nets').replaceChildren(...list.map(netRow));
+}
+function netRow(n){
+  const box=document.createElement('div'),b=document.createElement('button'),here=n.ad===srv.ssid&&srv.wifi==='bagli';
+  b.style.width='100%';b.classList.toggle('on',here);
+  b.textContent=n.ad+(here?' · bağlı':n.kayitli?' · kayıtlı':n.kilit?' 🔒':'')+(n.rssi?'':' · şu an görünmüyor');
+  box.append(b);
+  const ask=()=>{
+    openNet=n.ad;
+    const i=document.createElement('input'),ok=document.createElement('button');
+    i.type='password';i.placeholder=n.ad+' şifresi';i.autocomplete='off';
+    ok.textContent='Bağlan';ok.style.cssText='width:100%;margin-top:6px';
+    ok.onclick=()=>{openNet='';netKey='';join(n.ad,i.value);box.replaceChildren(b);};
+    i.onkeydown=e=>{if(e.key==='Enter')ok.click();};
+    box.replaceChildren(b,i,ok);i.focus();
+  };
+  b.onclick=()=>{
+    if(openNet===n.ad){openNet='';netKey='';box.replaceChildren(b);return;}
+    if(here)return;
+    if(!n.kilit||n.kayitli)join(n.ad,'');else ask();
+  };
+  if(n.kayitli){
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:16px;margin-top:4px';
+    for(const [t,f] of [['Şifreyi değiştir',ask],['Unut',()=>{if(confirm(n.ad+' unutulsun mu?')){netKey='';call('/sunucu?unut='+encodeURIComponent(n.ad));}}]]){
+      const a=document.createElement('button');a.textContent=t;a.style.cssText='padding:4px 0;border:0;background:none;font-size:13px;color:#8d99ab;text-decoration:underline';a.onclick=f;row.append(a);
+    }
+    box.append(row);
+  }
+  return box;
+}
+let netTimer=null;
+async function nets(scan){
+  clearTimeout(netTimer);
+  let wait=5000;
+  try{
+    const r=await fetch('/aglar'+(scan?'?tara=1':''),{signal:AbortSignal.timeout?AbortSignal.timeout(3000):undefined});
+    if(!r.ok)throw 0;
+    const s=await r.json();
+    $('n-scan').textContent=s.tarama?'Taranıyor…':'Ağları tara';$('n-scan').disabled=!!s.tarama;
+    if(s.tarama)wait=1000;
+    drawNets(s.aglar);
+  }catch(e){wait=2000;}
+  netTimer=setTimeout(nets,wait);
+}
+$('n-scan').onclick=()=>nets(true);
 let srvFilled=false;
 const LINK={araniyor:'Sunucu aranıyor',baglaniyor:'Sunucuya bağlanıyor',bagli:'Sunucuya bağlı'};
 function renderServer(v){
   $('srv').classList.toggle('on',!!v.on);
   $('srv').textContent='Sunucu modu: '+(v.on?'açık':'kapalı');
-  const wifi=v.wifi==='ayarlanmadi'?'Wi-Fi ayarlanmadı':v.wifi==='bagli'?'Wi-Fi: '+v.ssid+' ('+v.ip+')':'Wi-Fi: '+v.ssid+' bağlanıyor…';
+  srv=v;
+  const wifi=(v.wifi==='ayarlanmadi'?'Wi-Fi seçilmedi':v.wifi==='bagli'?'Wi-Fi: '+v.ssid+' ('+v.ip+')':v.wifi==='araniyor'?'Kayıtlı ağlar aranıyor…':'Wi-Fi: '+v.ssid+' bağlanıyor…')+
+    (v.sorun?' · Son denemede '+({'sifre yanlis olabilir':'şifre yanlış olabilir','ag bulunamadi':'ağ bulunamadı'}[v.sorun]||'bağlanılamadı'):'');
   $('s-state').textContent=!v.on?'Kapalı (tahta kendi gösterimini oynatır)':v.wifi!=='bagli'?wifi:LINK[v.bag]+(v.bag==='bagli'&&v.faz>=0?' · '+PHASE[v.faz]:'');
   $('s-info').textContent=v.on?wifi+(v.yedek?' · yedek '+v.yedek:'')+' · alınan durum '+v.durumSayisi:wifi;
-  if(!srvFilled){srvFilled=true;$('s-ssid').value=v.ssid;$('s-host').value=v.yedek;}
+  if(!srvFilled){srvFilled=true;$('s-host').value=v.yedek;}
 }
 $('motor').onclick=()=>call('/ayar?motor='+($('motor').classList.contains('on')?0:1));
 $('mtest').onclick=()=>call('/ayar?motorTest='+($('mtest').classList.contains('on')?0:1));
@@ -318,5 +377,5 @@ $('cal-one').onclick=()=>imuState&&imuState.hedef>=0&&imuCall('sil='+imuState.he
 $('cal-all').onclick=()=>confirm('Bütün kalibrasyon vuruşları silinsin mi?')&&imuCall('sil=-1&hedef=-1');
 $('qon').onclick=()=>imuCall('deprem='+(imuState&&imuState.deprem?0:1));
 $('swap').onclick=()=>confirm('0x68 ile 0x69 köşe değiştirecek ve kalibrasyon silinecek. Devam?')&&imuCall('takas='+(imuState&&imuState.takas?0:1));
-poll();
+poll();nets(true);
 </script></body></html>)HTML";

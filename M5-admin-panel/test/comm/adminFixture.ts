@@ -5,7 +5,7 @@ import type { AdminCommand, AdminMessage, Snapshot } from '../../src/comm/protoc
 
 const matchSeconds = 120;
 
-export function attachAdminFixture(server: Server, waitForFirstState = false, pin?: string) {
+export function attachAdminFixture(server: Server, waitForFirstState = false) {
   let active: WebSocket | undefined;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   const now = Date.now();
@@ -37,17 +37,6 @@ export function attachAdminFixture(server: Server, waitForFirstState = false, pi
   };
 
   wss.on('connection', (link: WebSocket) => {
-    if (pin === undefined) return admit(link);
-    // As M2-1 with a PIN: the first message must be the login.
-    link.once('message', (data: Buffer) => {
-      const first = decode(data) as { t: string; pin?: string };
-      if (first.t === 'login' && first.pin === pin) return admit(link);
-      link.send(encode({ t: 'error', reason: 'bad_pin' }));
-      link.close(4003, 'bad_pin');
-    });
-  });
-
-  function admit(link: WebSocket) {
     active?.close(4001, 'replaced by a new admin login');
     active = link;
     link.on('error', () => link.terminate());
@@ -126,7 +115,7 @@ export function attachAdminFixture(server: Server, waitForFirstState = false, pi
       send(link, { t: 'state', state: snapshot.state });
       send(link, { t: 'reply', id, ok: true });
     });
-  }
+  });
 
   return {
     commands, snapshot,

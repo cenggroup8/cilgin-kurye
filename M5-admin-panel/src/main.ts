@@ -14,7 +14,6 @@ import { bindHitSensor } from './ui/hitSensor.ts';
 import { bindTeamSize } from './ui/teamSize.ts';
 import { mountPageIcons } from './ui/icons.ts';
 import { bindEventsPage, bindMetricsPage, bindNetworkPage, bindQuakePage } from './ui/pages.ts';
-import { askPin, takePin } from './ui/pin.ts';
 import { bindQuakePreview } from './ui/quakePreview.ts';
 import { bindQuickControls } from './ui/quickControls.ts';
 import { startRouter, type Page } from './ui/router.ts';
@@ -26,23 +25,7 @@ import { AdminStore } from './ui/store.ts';
 
 mountPageIcons();
 
-// Before the router reads the "#": the link of the server's terminal brings the PIN there.
-const pin = takePin();
-const connection = new AdminConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/admin`, pin);
-let pinTried = pin !== undefined;
-connection.subscribe(async (update) => {
-  if (update.t !== 'connection' || update.status !== 'locked') return;
-  const answer = await askPin(pinTried);
-  pinTried = true;
-  connection.unlock(answer);
-});
-// The terminal's link opened in this same tab changes only the "#".
-window.addEventListener('hashchange', () => {
-  if (location.hash.startsWith('#pin=')) {
-    takePin();
-    location.reload();
-  }
-});
+const connection = new AdminConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/admin`);
 // Redraw at most once per frame, however many messages came in between.
 const store = new AdminStore((run) => requestAnimationFrame(run));
 connection.subscribe((update) => store.apply(update));
@@ -127,7 +110,7 @@ bindHitSensor(connection, [...document.querySelectorAll<HTMLButtonElement>('[dat
 const serverPill = document.querySelector<HTMLElement>('#server-pill')!;
 const SERVER_TEXT = {
   connecting: 'Sunucuya bağlanıyor', reconnecting: 'Bağlantı koptu, yeniden deneniyor',
-  connected: 'Sunucu çevrimiçi', replaced: 'Başka yönetici bağlandı', locked: 'PIN gerekli',
+  connected: 'Sunucu çevrimiçi', replaced: 'Başka yönetici bağlandı',
 } as const;
 
 const lastMark = document.querySelector<HTMLElement>('#last-mark')!;

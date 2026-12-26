@@ -25,7 +25,7 @@ export const DEFAULT_PATHS: StaticPaths = {
 
 export interface M2Options {
   port?: number;
-  /** Address that goes into the QR code. Default: the LAN address. */
+  /** Address that goes into the QR code. Default: the LAN address, also after a change of network. */
   publicHost?: string;
   paths?: Partial<StaticPaths>;
   /** Where joins, lost and returning players go. M1 (or a fake) gives this. */
@@ -36,8 +36,6 @@ export interface M2Options {
   admit?: (session: Session, bytes: number) => boolean;
   /** Also take JSON text from a link (readable form, development only). Default: `M2_READABLE=1`. */
   readable?: boolean;
-  /** PIN that the admin page must send first. Default: none, every admin link is let in. */
-  adminPin?: string;
   /**
    * M2-4 network emulator settings. Give the same object to `BoardLink` so one
    * `setParam` serves the phones and the board. Default: a new, empty one.
@@ -73,7 +71,7 @@ export interface M2Server {
 export async function startM2Server(opts: M2Options): Promise<M2Server> {
   const gameCode = new GameCode();
   const registry = new SessionRegistry(gameCode, opts.events);
-  const publicHost = opts.publicHost ?? lanAddress();
+  const publicHost = () => opts.publicHost ?? lanAddress();
   let port = opts.port ?? 8080;
 
   const http = createHttpServer({
@@ -84,7 +82,7 @@ export async function startM2Server(opts: M2Options): Promise<M2Server> {
   });
   const codec = new Codec({ readable: opts.readable ?? process.env.M2_READABLE === "1" });
   const netem = opts.netem ?? new NetemSettings();
-  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec, netem, adminPin: opts.adminPin });
+  const ws = attachWebSockets(http, { registry, onMessage: opts.onMessage, admit: opts.admit, codec, netem });
 
   await new Promise<void>((ok, fail) => {
     http.once("error", fail);
@@ -96,7 +94,7 @@ export async function startM2Server(opts: M2Options): Promise<M2Server> {
     port,
     gameCode,
     registry,
-    joinUrl: () => joinUrl(publicHost, port, gameCode.value),
+    joinUrl: () => joinUrl(publicHost(), port, gameCode.value),
     newGameCode: () => gameCode.renew(),
     send: ws.send,
     sendRaw: ws.sendRaw,

@@ -430,6 +430,21 @@ static void testSilentServer() {
   CHECK(r.link.stats().searches == searches + 1, "after 1 s it searches");
 }
 
+static void testSlowFirstState() {
+  section("slow network: the first state may take up to 3 s");
+  Rig r;
+  r.server.sendStates = false;
+  r.run(2500);
+  CHECK(r.link.linkState() == LinkState::Connected, "still waits for the first state");
+  CHECK(r.link.stats().connects == 1, "on the same connection");
+  r.server.sendStates = true;
+  r.run(200);
+  CHECK(r.link.hasState() && r.link.stats().connects == 1, "the late state is used");
+  r.server.sendStates = false;
+  r.run(1200);
+  CHECK(r.link.stats().searches >= 1, "after that the limit is 1 s again");
+}
+
 static void testBadPackets() {
   section("bad packets do not stop the board");
   Rig r;
@@ -483,6 +498,7 @@ int main() {
   testServerRestart();
   testRouterRestart();
   testSilentServer();
+  testSlowFirstState();
   testBadPackets();
   testLongRun();
   std::printf("\n%d checks, %d failed\n", checks, failed);

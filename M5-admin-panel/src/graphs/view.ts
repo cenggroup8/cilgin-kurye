@@ -284,7 +284,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
   }
 
   function statusText(): string {
-    const link = model.connection === 'connected' ? 'Bağlı' : model.connection === 'replaced' ? 'Başka bir sekme yönetiyor' : model.connection === 'locked' ? 'PIN gerekli' : 'Yeniden bağlanıyor…';
+    const link = model.connection === 'connected' ? 'Bağlı' : model.connection === 'replaced' ? 'Başka bir sekme yönetiyor' : 'Yeniden bağlanıyor…';
     const board = model.boardConnected === null ? '' : model.boardConnected ? ' · tahta bağlı' : ' · tahta bağlı değil';
     const marks = model.allMarks();
     const changes = marks.filter((m) => m.kind === 'change').length;

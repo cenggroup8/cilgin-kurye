@@ -1,11 +1,11 @@
 import { connect } from "node:net";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_PATHS, startM2Server, type M2Server } from "../src/server.js";
 import { GameCode, MAX_WRONG, WRONG_WINDOW_MS } from "../src/http/gameCode.js";
-import { qrSvg } from "../src/http/joinInfo.js";
+import { lanAddress, qrSvg } from "../src/http/joinInfo.js";
 import { RecordingM1, TestLink, waitFor } from "./helpers.js";
 
 let server: M2Server;
@@ -94,11 +94,23 @@ describe("web server and join", () => {
     expect(code).toMatch(/^\d{6}$/);
     expect(server.joinUrl()).toBe(`http://192.168.1.20:${server.port}/?code=${code}`);
     expect(await (await get(`/qr.svg?code=${code}`)).text()).toBe(await qrSvg(server.joinUrl()));
+    expect(await (await get(`/join.json?code=${code}`)).json()).toEqual({ url: server.joinUrl() });
+  });
+
+  it("the address follows the network: Wi-Fi first, a virtual network only as the last choice", () => {
+    const at = (address: string, internal = false) => [{ address, internal, family: "IPv4" }] as ReturnType<typeof networkInterfaces>[string];
+    const lo = at("127.0.0.1", true);
+    expect(lanAddress({ lo0: lo })).toBe("127.0.0.1");
+    expect(lanAddress({ lo0: lo, bridge100: at("192.168.64.1"), utun8: at("100.64.0.2"), en0: at("192.168.1.20") })).toBe("192.168.1.20");
+    expect(lanAddress({ en7: at("10.0.0.4"), en0: at("192.168.1.20") })).toBe("192.168.1.20");
+    expect(lanAddress({ en7: at("10.0.0.4"), en0: at("169.254.7.7") })).toBe("10.0.0.4");
+    expect(lanAddress({ lo0: lo, bridge100: at("192.168.2.1") })).toBe("192.168.2.1");
+    expect(lanAddress({ "vEthernet (WSL)": at("172.20.0.1"), "Wi-Fi": at("192.168.1.9") })).toBe("192.168.1.9");
   });
 
   it("no page gives the game code to someone who does not know it", async () => {
     expect((await get("/join")).status).toBe(404);
-    for (const path of ["/qr.svg", "/qr.svg?code=", `/qr.svg?code=${wrongCode()}`]) {
+    for (const path of ["/qr.svg", "/qr.svg?code=", `/qr.svg?code=${wrongCode()}`, "/join.json", `/join.json?code=${wrongCode()}`]) {
       const answer = await get(path);
       expect(answer.status).toBe(403);
       expect(await answer.text()).not.toContain(server.gameCode.value);

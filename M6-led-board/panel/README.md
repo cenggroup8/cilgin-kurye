@@ -14,7 +14,8 @@ pio run -d M6-led-board/panel -t upload
 
 1. Telefondan `CilginKurye-Tahta` ağına bağlan. Şifre: `kurye1234` (yalnız tahtanın yerel
    ağı için; depo herkese açık olduğundan bu şifreyi başka yerde kullanmayın).
-2. Tarayıcıda `http://192.168.4.1` adresini aç.
+2. Panel kendiliğinden açılır (telefon "ağda oturum aç" diye sorabilir). Açılmazsa tarayıcıda
+   `http://192.168.4.1` adresini aç.
 
 Tahtaya güç kaynağı sağında kalacak şekilde bakınca haritanın kuzeyi üsttedir.
 
@@ -47,12 +48,19 @@ sol alt (güneybatı) köşe sayar. Sağ üste vurunca nokta sol altta çıkıyo
 
 Gösterim sekmesi, "Oyun sunucusu" bölümü:
 
-1. **Wi-Fi ve sunucu adresi:** sunucunun çalıştığı bilgisayarın bağlı olduğu Wi-Fi'ın adı ve
-   şifresi, istersen yedek sunucu adresi (bilgisayarın IP'si). "Kaydet ve bağlan". Flaşta kalır.
-   Tahtanın kendi ağı (`CilginKurye-Tahta`) açık kalır; panel ondan da açılır.
-2. **Sunucu modu: açık.** Tahta sunucuyu ağda kendisi bulur (UDP yayını, port 47100), bulamazsa
-   5 sn sonra yedek adresi dener. Bulana kadar LED'lerde "aranıyor" görünümü vardır. Açılışta da
-   açık kalır; başka bir gösterim modu seçince kapanır.
+1. **Wi-Fi ağı:** listeden sunucunun bilgisayarının bağlı olduğu ağa dokun, şifresini yaz, "Bağlan".
+   Sunucu modu kendiliğinden açılır. Tahtanın kendi ağı (`CilginKurye-Tahta`) açık kalır; bağlanırken
+   panel birkaç saniye kopabilir.
+2. Tahta sunucuyu ağda kendisi bulur (UDP yayını, port 47100); bilgisayarın IP'sini yazmak
+   gerekmez. Bulana kadar LED'lerde "aranıyor" görünümü vardır. Sunucu modu açılışta da açık kalır;
+   başka bir gösterim modu seçince kapanır.
+
+Tahta bağlandığı ağları hatırlar (en çok 8, flaşta). Açılışta ya da bağlantı kopunca son ağı dener,
+olmazsa etrafı tarar ve görünen kayıtlı ağlara sırayla bağlanır. Bağlı olduğu ağda 30 sn sunucu
+bulamazsa ve panele bağlı telefon yoksa görünen diğer kayıtlı ağa geçer. Yanlış şifre kaydedilmez.
+Listede olmayan ağ (gizli ağ) ve yedek sunucu adresi "Elle yaz" bölümündedir. Yedek adres yalnız
+ağ, tahtanın yayınını geçirmiyorsa gerekir. Kod: `src/wifi_join.*`, ağ seçimi `src/wifi_list.h`
+(bilgisayarda testi: `make -C M6-led-board/panel/test test`). ESP32 yalnız 2,4 GHz ağları görür.
 
 Sunucu modunda:
 - LED'ler sunucunun gönderdiği oyunu ekibin çizim koduyla (`src/team/led`) gösterir.
@@ -69,7 +77,7 @@ Sunucu modunda:
 Bağlantı kodu ekibin M6-1 kodunun kopyasıdır: `src/team/link` = `../firmware/src/link`
 (77240d7). Orada değişirse buraya da kopyalanmalı.
 
-Seri port: `wifi <ad> <şifre>` (yalnız ad: şifresiz ağ), `sunucu ac`, `sunucu kapa`,
+Seri port: `wifi <ad> <şifre>` (yalnız ad: kayıtlı ya da şifresiz ağ), `aglar`, `unut <ad>`, `sunucu ac`, `sunucu kapa`,
 `sunucu yedek <ip>`; `durum` sunucu bağlantısını da yazar.
 
 Sunucu tarafı: `server/` (`npm start`, `BOARD_PORT` varsayılan 47100).

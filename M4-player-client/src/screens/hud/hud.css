@@ -2,7 +2,7 @@
    It looks like the logo of the game: flat colours, a thick ink line, leaning shapes and heavy
    letters. No blur, no see-through panels: everything must read at a glance over a moving city.
 
-   Only the teams, gas and brake have a strong colour; the rest is white or navy, so the eye can rest. */
+   What only informs is navy; the next goal is orange and beats, so it is seen at once. */
 
 @font-face {
   font-family: Rowdies;
@@ -346,8 +346,8 @@
   padding: 0 2px 1px;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
-  background: #fffdf7;
-  box-shadow: inset 2.5px 3px 0 #fff, inset -2px -5px 0 #14123a38, 0 4px 0 var(--ink);
+  background: #ffc51a;
+  box-shadow: var(--bevel), 0 4px 0 var(--ink);
   color: var(--ink);
   font-size: 16px;
   line-height: 1.1;

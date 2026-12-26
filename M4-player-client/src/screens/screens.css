@@ -15,15 +15,6 @@
   font-family: system-ui, sans-serif;
 }
 
-.join-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.join-brand img { border-radius: 10px; }
-.join-brand strong, .join-brand small { display: block; }
-.join-brand small { color: #475569; }
 .install-tip { color: #334155; font-size: .9rem; }
 .install-tip summary { cursor: pointer; }
 .install-tip p { margin: .45rem 0 0; }
@@ -158,7 +149,7 @@
  */
 .hud-compass {
   position: fixed;
-  top: calc(var(--top) + var(--u) * 5.9 + 26px); /* under the clock and the "Takımın" of the own team (hud.css) */
+  top: calc(var(--top) + var(--u) * 5.9 + 23px); /* under the clock and the "Takımın" of the own team (hud.css) */
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -215,18 +206,28 @@
 .hud-compass-layer[data-layer="mid"] { background: #1470b8; transform: translateZ(3px); }
 .hud-compass-layer[data-layer="top"] { background: #62ccff; transform: translateZ(6px); }
 
+/* The next goal. Orange is used for nothing else in the game, and it beats twice every few seconds. */
 .hud-compass-label {
   display: inline-block;
-  padding: 4px 16px 6px;
-  border-radius: 99px;
-  background: var(--panel);
-  box-shadow: inset 2px 2px 0 #ffffff33, 0 2px 0 var(--ink);
+  padding: 4px 16px 7px;
   border: 2.5px solid var(--ink);
-  color: var(--cream);
-  font-size: 0.85rem;
+  border-radius: 99px;
+  background: #ff7a00;
+  box-shadow: inset 2px 2px 0 #ffffff73, inset -2px -3px 0 #00000033, 0 2px 0 var(--ink);
+  color: #fff;
+  font-size: 0.95rem;
   line-height: 1;
   white-space: nowrap;
+  text-shadow: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 1.8px var(--ink), 0 -1.5px var(--ink),
+    1.1px 1.1px var(--ink), -1.1px 1.1px var(--ink), 1.1px -1.1px var(--ink), -1.1px -1.1px var(--ink);
+  animation: hud-goal 2.8s ease-in-out infinite;
 }
+@keyframes hud-goal {
+  0%, 26%, 100% { transform: none; }
+  6%, 19% { transform: scale(1.1); }
+  12% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .hud-compass-label { animation: none; } }
 /* The player waits at the store: the queue is empty. */
 .hud-compass-label[data-wait="true"] {
   color: var(--gold);

@@ -3,8 +3,8 @@
    leaning shapes, the font Rowdies. The town behind it is in town.css. */
 
 .join-screen {
-  --rest: 500px; /* the height of everything but the picture; the picture gets what is left */
-  --logo: min(62vw, max(88px, 100dvh - var(--rest)), 20rem);
+  --rest: 442px; /* the height of everything but the picture; the picture gets what is left */
+  --logo: min(74vw, max(88px, 100dvh - var(--rest)), 20rem);
   display: grid;
   grid-template-columns: minmax(0, 24rem);
   align-content: center;
@@ -14,51 +14,13 @@
     max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
 
-.join-brand {
-  display: grid;
-  justify-items: center;
-  margin: 0 0 14px;
-}
-.join-brand img {
-  display: block;
-  box-sizing: border-box;
+/* The logo is part of main.css, so it is there with the first picture of the page. */
+.join-logo {
+  justify-self: center;
   width: var(--logo);
   height: var(--logo);
-  border: 3px solid var(--ink);
-  border-radius: 21%; /* as round as the picture itself, so its black corners do not show */
-  background: var(--ink);
-  box-shadow: 0 0 0 4px var(--cream), 0 0 0 7px var(--ink), 0 13px 0 var(--ink);
-  transform: rotate(-3deg);
-}
-/* The name of the game on a ribbon around the frame of the picture. All sizes follow the picture. */
-.join-brand strong {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 11.6em;
-  height: 2.965em;
-  margin-top: -.72em;
-  padding-top: .43em;
-  background: url("../../assets/ribbon.svg") center / 100% 100% no-repeat;
-  color: var(--cream);
-  font-size: clamp(1.05rem, calc(var(--logo) * .096), 2.2rem);
-  line-height: 1;
-  white-space: pre;
-}
-.join-brand strong span {
-  display: block;
-  margin: 0 .01em;
-  font-size: 1.15em;
-  text-shadow: .07em 0 var(--ink), -.07em 0 var(--ink), 0 -.07em var(--ink), .05em .05em var(--ink), -.05em .05em var(--ink),
-    .05em -.05em var(--ink), -.05em -.05em var(--ink), 0 .09em var(--ink), .05em .13em var(--ink), -.05em .13em var(--ink), 0 .17em var(--ink);
-  transform: translateY(calc(var(--bow) * .39em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg);
-  animation: join-letter 5s calc(1s + var(--place) * .35s) ease-in-out infinite;
-}
-/* A small wave runs through the letters now and then. */
-@keyframes join-letter {
-  0%, 9%, 100% { transform: translateY(calc(var(--bow) * .39em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg); }
-  4.5% { transform: translateY(calc(var(--bow) * .39em - .2em)) rotate(calc(var(--place) * 9deg)) skewX(-5deg) scale(1.1); color: #fff; }
+  margin-bottom: 10px;
+  background: url("../../assets/logo.svg") center / contain no-repeat;
 }
 
 .join-screen h1 {
@@ -131,7 +93,7 @@
 /* A phone held sideways: the picture on the left, the form on the right, everything without scrolling. */
 @media (orientation: landscape) {
   .join-screen {
-    --logo: min(34vw, 66dvh, 26rem);
+    --logo: min(40vw, 100dvh - 28px, 32rem);
     /* The empty rows above and below take what the picture is higher than the form. */
     grid-template: "brand . ." 1fr "brand title title" auto "brand name-label code-label" auto "brand name code" auto
       "brand message message" auto "brand button button" auto "brand tip tip" auto "brand . ." 1fr
@@ -140,7 +102,7 @@
     padding-top: calc(14px + env(safe-area-inset-top));
     padding-bottom: max(14px, env(safe-area-inset-bottom));
   }
-  .join-brand { grid-area: brand; align-self: center; margin: 0 clamp(14px, 4vw, 56px) 0 10px; }
+  .join-logo { grid-area: brand; align-self: center; margin: 0 clamp(4px, 2vw, 40px) 0 0; }
   .join-screen h1 { grid-area: title; margin-bottom: 8px; }
   .join-screen label[for="join-name"] { grid-area: name-label; }
   .join-screen label[for="join-code"] { grid-area: code-label; }
@@ -154,7 +116,7 @@
 /* A short phone held upright: name and code next to each other, so "Katıl" is on the screen. */
 @media (orientation: portrait) and (max-height: 640px) {
   .join-screen {
-    --rest: 412px;
+    --rest: 352px;
     grid-template-columns: minmax(0, 14rem) 9rem;
     column-gap: 10px;
     padding-top: calc(60px + env(safe-area-inset-top));
@@ -174,7 +136,10 @@
   .join-screen button.primary { height: 48px; }
 }
 
+@media (orientation: landscape) and (max-width: 720px) {
+  .join-screen #join-code { padding: 0 10px; font-size: 1.2rem; letter-spacing: .04em; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .join-screen button.primary { transition: none; }
-  .join-brand strong span { animation: none; }
 }

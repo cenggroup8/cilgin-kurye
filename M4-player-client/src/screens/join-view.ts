@@ -30,17 +30,7 @@ export interface JoinView {
 export function createJoinView(root: HTMLElement, options: JoinViewOptions): JoinView {
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
-  const brand = el(doc, "header", { class: "join-brand" });
-  const mark = el(doc, "img", { alt: NAME, src: "./cilgin-kurye.svg", width: "60", height: "60" });
-  const wordmark = el(doc, "div");
-  // Each letter has its place on the bow of the ribbon. The picture has the name for a screen reader.
-  const ribbon = el(doc, "strong", { "aria-hidden": "true" });
-  [...NAME].forEach((letter, index) => {
-    const place = (index - (NAME.length - 1) / 2) / ((NAME.length - 1) / 2); // -1 (left) to 1 (right)
-    ribbon.append(el(doc, "span", { style: `--place:${place.toFixed(3)};--bow:${(place * place).toFixed(3)}` }, letter));
-  });
-  wordmark.append(ribbon);
-  brand.append(mark, wordmark);
+  const brand = el(doc, "div", { class: "join-logo", role: "img", "aria-label": NAME }); // the picture is in join.css
   const title = el(doc, "h1", {}, TEXT.join.title);
 
   const nameLabel = el(doc, "label", { for: "join-name" }, TEXT.join.name);

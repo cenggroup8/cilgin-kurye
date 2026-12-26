@@ -1,7 +1,7 @@
 // Canvas 2D renderer for the admin live map (M5-3).
 
 import {
-  GRID_LINES, PITCH, SEGMENTS, STORES, TEAM_COLORS,
+  GRID_LINES, PITCH, SEGMENTS, STORES,
   SEGMENT_LENGTH, segmentById, segmentToWorld, WORLD_SIZE,
 } from './city.ts';
 import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
@@ -11,13 +11,18 @@ import type { AdminState } from '../comm/protocol.ts';
 import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { dragPreview, hitTest, onStretch } from './hit-test.ts';
+import { nearestPlayer } from './map-model.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
 /** The sign of an obstacle, in CSS pixels: half its side, and how far its middle is from the road. */
 const BADGE_RADIUS = 13;
 const BADGE_OFFSET = 22;
-/** Signs, dots and names grow less than the road in the lens, so they do not cover the lanes. */
-const PLAYER_RADIUS = 9;
+/** A player, in metres of the drawing: a little wider than a lane (7), well inside the road (28). On a small map it stays this many pixels. */
+const PLAYER_RADIUS = 4.5;
+const PLAYER_MIN_PX = 5;
+/** The name of a player shows while the mouse is this near to the player or to their package. */
+const NAME_REACH_PX = 14;
+/** Signs and names grow less than the road in the lens, so they do not cover the lanes. */
 const LENS_MARK_SCALE = 0.55;
 // The city of the game (CITY_COLORS in M4), a little darker, so names and plates stand out.
 const INK = '#17141f';
@@ -43,10 +48,10 @@ const EDGE_LINE = 1.5;
 const LINES_FROM = STREET_HALF + 3.5;
 const LANE_DASHES = 5;
 
-/** The box of the HUD (`hud-load-icon` in M4): sides and lid. */
-const BOX: ReadonlyArray<readonly [Path2D, string]> = typeof Path2D === 'undefined' ? [] : [
-  [new Path2D('M12 2 22 7v10l-10 5L2 17V7Z'), '#b9732f'],
-  [new Path2D('M12 2 22 7l-10 5L2 7Z'), '#f0c08a'],
+/** The box of the HUD (`hud-load-icon` in M4): sides and lid, and the greyer card below a tint (brown makes blue grey). */
+const BOX: ReadonlyArray<readonly [Path2D, string, string]> = typeof Path2D === 'undefined' ? [] : [
+  [new Path2D('M12 2 22 7v10l-10 5L2 17V7Z'), '#b9732f', '#6b5a4a'],
+  [new Path2D('M12 2 22 7l-10 5L2 7Z'), '#f0c08a', '#f4e6cf'],
 ];
 
 /** What is drawn above the city for the tool in hand. */
@@ -57,9 +62,12 @@ export interface MapOverlay {
   spanColor: string;
   /** The players that are in the game, with their names (the empty places of the server are not drawn). */
   players: ReadonlyMap<number, string>;
+  colors: ReadonlyMap<number, string>;
+  /** Where the mouse is, in world metres: the player or package there gets its name. */
+  mouse: { x: number; z: number } | null;
 }
 
-const NO_OVERLAY: MapOverlay = { tool: 'none', span: null, spanColor: '#9af1dc', players: new Map() };
+const NO_OVERLAY: MapOverlay = { tool: 'none', span: null, spanColor: '#9af1dc', players: new Map(), colors: new Map(), mouse: null };
 
 export class MapRenderer {
   private overlay: MapOverlay = NO_OVERLAY;
@@ -144,8 +152,8 @@ export class MapRenderer {
     };
   }
 
-  draw(state: AdminState | null, target: HitResult | null, quakeZone: number | undefined): void {
-    this.drawScene(this.ctx, state, target, quakeZone);
+  draw(state: AdminState | null, quakeZone: number | undefined): void {
+    this.drawScene(this.ctx, state, null, quakeZone);
     if (this.overlay.span) this.drawSpan(this.ctx, this.overlay.span, this.overlay.spanColor);
   }
 
@@ -190,10 +198,7 @@ export class MapRenderer {
     // 3. Lane markings remain readable above the earthquake region.
     if (quakeZone !== undefined) this.drawQuakeZone(ctx, quakeZone);
     this.drawLaneMarkings(ctx);
-    if (target) {
-      this.drawHoverHighlight(ctx, target);
-      if (ctx === this.ctx && (this.overlay.tool === 'brush' || this.overlay.tool === 'eraser')) this.drawCursor(ctx, target);
-    }
+    if (target) this.drawHoverHighlight(ctx, target);
 
     // 5. Stores
     this.drawStores(ctx);
@@ -202,7 +207,7 @@ export class MapRenderer {
 
     // 6. Delivery points
     for (const dp of state.deliveryPoints) {
-      this.drawPackage(ctx, dp.x, dp.z);
+      this.drawPackage(ctx, dp.x, dp.z, this.overlay.colors.get(dp.id)); // its id is the player it is for
     }
 
     // 7. NPC cars
@@ -213,14 +218,10 @@ export class MapRenderer {
     // 8. Players: only those in the game (the server sends eight places, the empty ones have no name).
     const pick = this.overlay.tool === 'obstacle_ahead';
     for (const p of state.players) {
-      const name = this.overlay.players.get(p.id);
-      if (name === undefined) continue;
-      const color = TEAM_COLORS[p.team] ?? '#ffffff';
+      if (!this.overlay.players.has(p.id)) continue;
       if (pick) this.drawPickRing(ctx, p.x, p.z);
-      this.drawDot(ctx, p.x, p.z, PLAYER_RADIUS, color, 2.5, CREAM);
+      this.drawPlayer(ctx, p.x, p.z, this.overlay.colors.get(p.id) ?? CREAM);
       if (p.fallen) this.drawX(ctx, p.x, p.z);
-      // The name next to the player, always: who is who on the map.
-      this.drawName(ctx, p.x, p.z, name, pick);
     }
 
     // 9. Obstacle badges stay legible over moving traffic.
@@ -232,6 +233,22 @@ export class MapRenderer {
       const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
       this.drawObstacle(ctx, x, z, obs.type);
     }
+
+    // 10. Who is under the mouse: the colour says it, the name only on request.
+    const named = this.underMouse(state);
+    if (named) this.drawName(ctx, named.x, named.z, named.name, named.gap, pick);
+  }
+
+  /** The player under the mouse, or the owner of the package there, and how much room the name leaves for it. */
+  private underMouse(state: AdminState): { x: number; z: number; name: string; gap: number } | null {
+    const { mouse, players } = this.overlay;
+    if (!mouse) return null;
+    const near = (list: AdminState['deliveryPoints'], gap: number) => {
+      const id = nearestPlayer(list, players, mouse.x, mouse.z, NAME_REACH_PX, this.screenDistance);
+      const at = list.find((p) => p.id === id);
+      return at ? { x: at.x, z: at.z, name: players.get(at.id)!, gap } : null;
+    };
+    return near(state.players, this.playerRadius()) ?? near(state.deliveryPoints, this.packageSize() / 2);
   }
 
   // ── Layer helpers ───────────────────────────────────────────────
@@ -376,7 +393,8 @@ export class MapRenderer {
     ctx.save();
     ctx.translate(this.wx(x), this.wz(z));
     if (gap(x) < gap(z)) ctx.rotate(Math.PI / 2);
-    const k = Math.max(this.dpr, this.wLen(1.1));
+    // 10.5 units wide with its line: a little less than a lane.
+    const k = Math.max(0.5 * this.dpr, this.wLen(STREET_LANE * 0.95 / 10.5));
     ctx.scale(k, k);
     ctx.beginPath();
     ctx.roundRect(-8, -4.5, 16, 9, 2.5);
@@ -457,16 +475,7 @@ export class MapRenderer {
     return { x: this.wx(middle.x) - w / 2, y: this.wz(middle.z) - h / 2, w, h };
   }
 
-  /** The same box on the page (CSS pixels), so a name can stand next to its road. */
-  roadOnPage(segment: number): DOMRect | null {
-    const box = this.roadBox(segment);
-    if (!box) return null;
-    const rect = this.canvas.getBoundingClientRect();
-    const k = rect.width / this.canvas.width;
-    return new DOMRect(rect.left + box.x * k, rect.top + box.y * k, box.w * k, box.h * k);
-  }
-
-  /** The road under the mouse: the whole road is tinted gold, its lane more. */
+  /** The road under the mouse, only in the lens: the whole road is tinted gold, its lane more. */
   private drawHoverHighlight(ctx: CanvasRenderingContext2D, hit: HitResult): void {
     const road = this.roadBox(hit.segment);
     const lane = this.roadBox(hit.segment, hit.lane);
@@ -479,28 +488,11 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  /** A small ring where the brush will put the obstacle. Not the whole lane: the obstacle is a point or a stretch. */
-  private drawCursor(ctx: CanvasRenderingContext2D, hit: HitResult): void {
-    const { x, z } = segmentToWorld(hit.segment, hit.lane, hit.pos);
-    const px = this.wx(x);
-    const pz = this.wz(z);
-    const r = 6 * this.dpr;
-    ctx.save();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5 * this.dpr;
-    ctx.beginPath();
-    ctx.arc(px, pz, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 194, 26, .6)';
-    ctx.fill();
-    ctx.restore();
-  }
-
   /** The stretch of road that the admin is dragging, with its length in metres. */
   private drawSpan(ctx: CanvasRenderingContext2D, span: DragSpan, color: string): void {
-    const { end, pos, length } = dragPreview(span);
+    const { start, end, pos, length } = dragPreview(span);
     if (length === undefined) return;
-    this.drawStretch(ctx, span.segment, span.lane, span.from, end, color, 0.7);
+    this.drawStretch(ctx, span.segment, span.lane, start, end, color, 0.7);
     if (ctx !== this.ctx) return; // the label under the lens has the length
     const mid = segmentToWorld(span.segment, span.lane, pos);
     ctx.save();
@@ -540,12 +532,12 @@ export class MapRenderer {
     ctx.lineWidth = 2 * this.dpr;
     ctx.setLineDash([4 * this.dpr, 3 * this.dpr]);
     ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), 14 * this.dpr, 0, Math.PI * 2);
+    ctx.arc(this.wx(x), this.wz(z), Math.max(10 * this.dpr, this.wLen(PLAYER_RADIUS * 2)), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, emphasis: boolean): void {
+  private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, room: number, emphasis: boolean): void {
     const { dpr } = this;
     ctx.save();
     ctx.font = `700 ${(emphasis ? 13 : 11) * dpr}px ${NAME_FONT}`;
@@ -553,7 +545,7 @@ export class MapRenderer {
     ctx.textBaseline = 'middle';
     const h = (emphasis ? 20 : 17) * dpr;
     const w = ctx.measureText(name).width + 12 * dpr;
-    const gap = Math.max(PLAYER_RADIUS * dpr, this.wLen(PLAYER_RADIUS)) + 4 * dpr;
+    const gap = room + 4 * dpr;
     // Above the player, but never outside the map.
     const left = Math.min(Math.max(2 * dpr, this.wx(x) - w / 2), this.canvas.width - w - 2 * dpr);
     const above = this.wz(z) - gap - h;
@@ -569,36 +561,43 @@ export class MapRenderer {
 
   // ── Primitive helpers ─────────────────────────────────────────
 
-  /** A dot of `radius` metres, but never too small to see, with an ink line (and a light ring inside it). */
-  private drawDot(ctx: CanvasRenderingContext2D, x: number, z: number, radius: number, color: string, line: number, ring?: string): void {
-    const { dpr } = this;
-    const r = Math.max(radius * dpr, this.wLen(radius));
-    ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), r, 0, Math.PI * 2);
-    ctx.fillStyle = ring ?? color;
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = line * dpr;
-    ctx.stroke();
-    if (!ring) return;
-    ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), r - 2.5 * dpr, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
+  private playerRadius(): number {
+    return Math.max(PLAYER_MIN_PX * this.dpr, this.wLen(PLAYER_RADIUS));
   }
 
-  /** A delivery point: the cardboard box of the game screen. */
-  private drawPackage(ctx: CanvasRenderingContext2D, x: number, z: number): void {
-    const size = Math.max(20 * this.dpr, this.wLen(18));
+  /** A player: a dot in the colour of the team with a light ring and an ink line. The line is inside the radius. */
+  private drawPlayer(ctx: CanvasRenderingContext2D, x: number, z: number, color: string): void {
+    const r = this.playerRadius();
+    for (const [part, fill] of [[1, INK], [0.8, CREAM], [0.6, color]] as const) {
+      ctx.beginPath();
+      ctx.arc(this.wx(x), this.wz(z), r * part, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+  }
+
+  private packageSize(): number {
+    return Math.max(20 * this.dpr, this.wLen(18));
+  }
+
+  /** A delivery point: the cardboard box of the game screen, tinted with the colour of the player it is for. */
+  private drawPackage(ctx: CanvasRenderingContext2D, x: number, z: number, tint?: string): void {
+    const size = this.packageSize();
     ctx.save();
     ctx.translate(this.wx(x) - size / 2, this.wz(z) - size / 2);
     ctx.scale(size / 24, size / 24);
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
-    for (const [d, fill] of BOX) {
-      ctx.fillStyle = fill;
+    for (const [d, fill, card] of BOX) {
+      ctx.fillStyle = tint ? card : fill;
       ctx.fill(d);
+      if (tint) {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = tint;
+        ctx.fill(d);
+        ctx.globalAlpha = 1;
+      }
       ctx.stroke(d);
     }
     ctx.restore();
@@ -606,14 +605,14 @@ export class MapRenderer {
 
   /** A fallen courier: a cross over the dot. */
   private drawX(ctx: CanvasRenderingContext2D, x: number, z: number): void {
-    const r = Math.max(5 * this.dpr, this.wLen(5));
+    const r = this.playerRadius() * 0.8;
     const px = this.wx(x);
     const pz = this.wz(z);
     ctx.save();
     ctx.lineCap = 'round';
-    for (const [color, width] of [[INK, 6], [CREAM, 2.5]] as const) {
+    for (const [color, width] of [[INK, 1], [CREAM, 0.45]] as const) {
       ctx.strokeStyle = color;
-      ctx.lineWidth = width * this.dpr;
+      ctx.lineWidth = width * r;
       ctx.beginPath();
       ctx.moveTo(px - r, pz - r);
       ctx.lineTo(px + r, pz + r);

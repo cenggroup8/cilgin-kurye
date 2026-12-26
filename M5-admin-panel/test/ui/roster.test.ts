@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import type { AdminState, Snapshot } from '../../src/comm/protocol.ts';
 import { bindJoinToasts, toastText } from '../../src/ui/joinToasts.ts';
-import { people, playerName, playerNames, roster, rosterChanges } from '../../src/ui/roster.ts';
+import { people, playerColors, playerName, playerNames, roster, rosterChanges } from '../../src/ui/roster.ts';
 import { AdminStore, couriers, teamRows } from '../../src/ui/store.ts';
 
 type P = AdminState['players'][number];
@@ -115,4 +115,13 @@ test('the names for the network page, the graphs and the parameter rows: the typ
   assert.equal(playerName(names, 3), 'Mehmet Can');
   assert.equal(playerName(names, 1), 'Oyuncu 2'); // an empty place
   assert.equal(playerName(playerNames(undefined), 5), 'Oyuncu 6');
+});
+
+test('team mates never have the same colour, also when both places are even', () => {
+  const at = (id: number, team: number) => ({ id, team });
+  // Bots are dealt over the teams in turn: 0 and 4 are both blue.
+  assert.deepEqual([...playerColors([at(0, 0), at(4, 0), at(1, 1), at(5, 1)]).entries()],
+    [[0, '#50a0ff'], [1, '#009628'], [4, '#003cdc'], [5, '#5aff5a']]);
+  // An even and an odd place keep the colours of the game, whoever comes first.
+  assert.deepEqual([...playerColors([at(1, 0), at(2, 0)]).values()], ['#003cdc', '#50a0ff']);
 });

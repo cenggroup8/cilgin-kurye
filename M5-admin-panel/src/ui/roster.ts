@@ -1,5 +1,5 @@
 import type { AdminState } from '../comm/protocol.ts';
-import { TEAM_NAMES } from './format.ts';
+import { PLAYER_TONES, TEAM_NAMES } from './format.ts';
 
 // Who is in the game. The server always sends eight places; the empty ones have no name. A
 // place is taken when it has a name: a person who joined, a bot of the match, or a person
@@ -26,6 +26,23 @@ export function roster(state: AdminState | undefined): RosterPlayer[] {
     out.push({ id: p.id, team: p.team, name, bot, connected: p.connected !== false, fallen: p.fallen });
   }
   return out;
+}
+
+/**
+ * The colour of every player. An even place has the light tone of its team and an odd place the dark
+ * one, as in the game. Two team mates can both be even or odd there; here the second one gets the
+ * other tone, because the map tells them apart by colour only.
+ */
+export function playerColors(list: readonly Pick<RosterPlayer, 'id' | 'team'>[]): Map<number, string> {
+  const colors = new Map<number, string>();
+  const taken = new Set<string>();
+  for (const { id, team } of [...list].sort((a, b) => a.id - b.id)) {
+    const own = PLAYER_TONES[team]?.[id % 2 ? 1 : 0] ?? '#d0d4dc';
+    const color = taken.has(own) ? PLAYER_TONES[team]?.[id % 2 ? 0 : 1] ?? own : own;
+    taken.add(color);
+    colors.set(id, color);
+  }
+  return colors;
 }
 
 /** People who joined with a phone (no bots), for the lobby. */

@@ -4,9 +4,9 @@ import { serverError } from '../params/paramModel.ts';
 
 // Pure parts of the map clicks (no DOM), so they can be tested.
 
-/** The player that is nearest to a click on the map, if one is within `radius` (metres by default). Only players in the game count. */
+/** The player (or the player of the package) that is nearest to a place on the map, if one is within `radius` (metres by default). Only players in the game count. */
 export function nearestPlayer(
-  state: AdminState | null,
+  players: AdminState['deliveryPoints'],
   inGame: ReadonlyMap<number, string>,
   x: number,
   z: number,
@@ -15,7 +15,7 @@ export function nearestPlayer(
 ): number | null {
   let best: number | null = null;
   let bestDistance = radius;
-  for (const p of state?.players ?? []) {
+  for (const p of players) {
     if (!inGame.has(p.id)) continue;
     const d = distance(p.x, p.z, x, z);
     if (d <= bestDistance) {

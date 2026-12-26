@@ -33,7 +33,7 @@ export function hintFor(tool: ToolType): string {
   switch (tool.kind) {
     case 'brush': return (tool.obstacle === 'heavy_traffic'
       ? 'Yola tıklayın: yoğun trafik bütün yolu etkiler.'
-      : 'Yola tıklayın ya da basılı tutup yol boyunca sürükleyerek uzunluğunu belirleyin.') + drop;
+      : 'Şeride tıklayın ya da basılı tutup sürükleyerek uzunluğunu belirleyin. Çift tıklarsanız bütün yola konur.') + drop;
     case 'eraser': return 'Silmek istediğiniz engele tıklayın.' + drop;
     case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.' + drop;
     case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.${drop}`;

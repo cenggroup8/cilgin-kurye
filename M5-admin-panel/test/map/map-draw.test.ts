@@ -46,11 +46,11 @@ const state = (players: Array<{ id: number; x: number; z: number }>): AdminState
 test('a click picks the nearest player within 12 m, only among players in the game', () => {
   const s = state([{ id: 0, x: 100, z: 100 }, { id: 1, x: 108, z: 100 }, { id: 2, x: 0, z: 0 }]);
   const inGame = new Map([[0, 'A'], [1, 'B']]); // place 2 is empty: it sits at 0, 0 and is not a player
-  assert.equal(nearestPlayer(s, inGame, 105, 100), 1);
-  assert.equal(nearestPlayer(s, inGame, 99, 101), 0);
-  assert.equal(nearestPlayer(s, inGame, 1, 1), null, 'the empty place is not picked');
-  assert.equal(nearestPlayer(s, inGame, 150, 150), null);
-  assert.equal(nearestPlayer(null, inGame, 100, 100), null);
+  assert.equal(nearestPlayer(s.players, inGame, 105, 100), 1);
+  assert.equal(nearestPlayer(s.players, inGame, 99, 101), 0);
+  assert.equal(nearestPlayer(s.players, inGame, 1, 1), null, 'the empty place is not picked');
+  assert.equal(nearestPlayer(s.players, inGame, 150, 150), null);
+  assert.equal(nearestPlayer([], inGame, 100, 100), null);
 });
 
 test('the errors of an obstacle command are told in words', () => {
@@ -70,7 +70,7 @@ test('every tool says what to do', () => {
 
 test('the lens stays on the pressed lane and follows the capped end in both directions', () => {
   for (const segment of [0, 30]) {
-    for (const lane of [0, 1, 4]) {
+    for (const lane of [1, 4]) {
       for (const [from, to, end] of [[0.05, 1, 0.95], [0.95, 0, 0.05], [0.5, 0.48, 0.5], [0.6, 0.2, 0.2]]) {
         const preview = dragPreview({ segment, lane, from, to });
         const expected = segmentToWorld(segment, lane, end);
@@ -100,4 +100,12 @@ test('the name of a road says the lane and the way it drives', () => {
   assert.equal(roadName(13, 3), 'Yol 13 · Şerit 3, batıya');
   assert.equal(roadName(45, 1), 'Yol 45 · Şerit 1, güneye');
   assert.equal(roadName(45, 4), 'Yol 45 · Şerit 4, kuzeye');
+});
+
+test('a double click without a drag takes the whole road, with a drag a stretch over all lanes', () => {
+  const whole = dragPreview({ segment: 13, lane: 0, from: 0.2, to: 0.2 });
+  assert.deepEqual([whole.start.toFixed(2), whole.end.toFixed(2), whole.pos, whole.length], ['0.05', '0.95', 0.5, MAX_DRAW_LENGTH_M]);
+  const part = dragPreview({ segment: 13, lane: 0, from: 0.2, to: 0.5 });
+  assert.deepEqual([part.start, part.pos, part.length], [0.2, 0.35, 30]);
+  assert.equal(dragPreview({ segment: 13, lane: 2, from: 0.2, to: 0.2 }).length, undefined);
 });

@@ -2,11 +2,8 @@
 // All segments are axis-aligned, so the math is simple projection.
 
 import { SEGMENTS, segmentToWorld, laneOffset, SEGMENT_LENGTH, type CitySegment } from './city.ts';
-import { LANE_WIDTH, ROAD_HALF } from './grid-constants.ts';
+import { ROAD_HALF } from './grid-constants.ts';
 import type { DragSpan, HitResult } from './types.ts';
-
-/** Threshold around the centre line to report lane 0 (whole road). */
-const LANE_0_HALF = LANE_WIDTH * 0.25;
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -32,10 +29,9 @@ function segmentDistance(seg: CitySegment, wx: number, wz: number): { dist: numb
 }
 
 function laneFromOffset(signedPerp: number): number {
-  if (Math.abs(signedPerp) < LANE_0_HALF) return 0;
-  // Find the lane whose centre is closest.
-  let best = 0;
-  let bestDist = Math.abs(signedPerp);
+  // Find the lane whose centre is closest. Never lane 0: the whole road is a double click.
+  let best = 1;
+  let bestDist = Infinity;
   for (let lane = 1; lane <= 4; lane++) {
     const d = Math.abs(signedPerp - laneOffset(lane));
     if (d < bestDist) {
@@ -110,10 +106,17 @@ export function onStretch(
     && Math.abs(hit.pos - obstacle.pos) * SEGMENT_LENGTH <= obstacle.length / 2;
 }
 
-/** Keep the preview on the pressed lane, including reverse drags and the server's length cap. */
+/**
+ * Keep the preview on the pressed lane, including reverse drags and the server's length cap.
+ * On lane 0 (a double click) a press without a drag is the road from junction to junction.
+ */
 export function dragPreview(span: DragSpan) {
   const { from, to, segment, lane } = span;
   const { pos, length } = spanOf(from, to);
+  if (lane === 0 && length === undefined) {
+    const half = MAX_DRAW_LENGTH_M / SEGMENT_LENGTH / 2;
+    return { point: segmentToWorld(segment, 0, from), start: 0.5 - half, end: 0.5 + half, pos: 0.5, length: MAX_DRAW_LENGTH_M };
+  }
   const end = from + Math.sign(to - from) * (length ?? 0) / SEGMENT_LENGTH;
-  return { point: segmentToWorld(segment, lane, clamp01(end)), end, pos, length };
+  return { point: segmentToWorld(segment, lane, clamp01(end)), start: from, end, pos, length };
 }

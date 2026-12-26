@@ -1,5 +1,5 @@
 import { eventItem } from './eventItem.ts';
-import { roster } from './roster.ts';
+import { playerColors, roster } from './roster.ts';
 import { formatMetric, formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
@@ -70,6 +70,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       + JSON.stringify(queues);
     if (key === stripKey) return;
     stripKey = key;
+    const colors = playerColors(rows.flatMap((r) => r.members));
     const heights = podiumHeights(rows.map((r) => r.score));
     rows.forEach((row, i) => {
       const m = columns[i]!;
@@ -81,7 +82,10 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
         const item = el('li', `team-player${p.connected ? '' : ' is-lost'}`);
         const name = el('span', 'player-name', p.name);
         name.title = p.name;
-        item.append(name);
+        const dot = el('span', 'player-dot'); // the colour of this player on the map
+        dot.style.background = colors.get(p.id)!;
+        dot.setAttribute('aria-hidden', 'true');
+        item.append(dot, name);
         if (p.bot) item.append(el('span', 'player-tag', 'bot'));
         else if (!p.connected) item.append(el('span', 'player-tag', 'koptu'));
         else if (p.fallen) item.append(el('span', 'player-tag', 'düştü'));

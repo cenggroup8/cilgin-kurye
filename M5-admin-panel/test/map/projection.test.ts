@@ -18,7 +18,7 @@ test('wider streets leave the junctions fixed and the map reversible, including 
 
 test('picking projected lane centres returns the same road, lane and lengthwise position', () => {
   for (const { id } of SEGMENTS) {
-    for (const lane of [0, 1, 2, 3, 4]) {
+    for (const lane of [1, 2, 3, 4]) {
       for (const pos of [0.1, 0.35, 0.5, 0.9]) {
         const { x, z } = segmentToWorld(id, lane, pos);
         const hit = hitTest(unproject(project(x)), unproject(project(z)));

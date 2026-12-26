@@ -5,19 +5,19 @@ import { segmentToWorld, SEGMENTS, SEGMENT_LENGTH, laneOffset } from '../../src/
 import { ROAD_HALF, LANE_WIDTH } from '../../src/map/grid-constants.ts';
 
 describe('hitTest', () => {
-  it('centre of horizontal segment h_0_0 returns segment 0, lane 0, pos ≈ 0.5', () => {
+  it('centre of horizontal segment h_0_0 returns segment 0, a lane, pos ≈ 0.5', () => {
     const result = hitTest(50, 0);
     assert.ok(result);
     assert.equal(result.segment, 0);
-    assert.equal(result.lane, 0);
+    assert.notEqual(result.lane, 0, 'the whole road is a double click, not a place');
     assert.equal(result.pos, 0.5);
   });
 
-  it('centre of vertical segment v_0_0 returns segment 30, lane 0, pos ≈ 0.5', () => {
+  it('centre of vertical segment v_0_0 returns segment 30, a lane, pos ≈ 0.5', () => {
     const result = hitTest(0, 50);
     assert.ok(result);
     assert.equal(result.segment, 30);
-    assert.equal(result.lane, 0);
+    assert.notEqual(result.lane, 0, 'the whole road is a double click, not a place');
     assert.equal(result.pos, 0.5);
   });
 

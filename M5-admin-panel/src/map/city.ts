@@ -113,8 +113,6 @@ export const STORES: readonly TeamStore[] = [
   { team: 3, color: '#ffc21a', nodeId: 35, x: 500, z: 500 },      // SE yellow
 ];
 
-export const TEAM_COLORS: readonly string[] = STORES.map((s) => s.color);
-
 // ── Lane offset ─────────────────────────────────────────────────────
 // Lane 0 = whole road (centre line).
 // 1,2 = forward direction (EW→east, NS→south), 1 near centre.

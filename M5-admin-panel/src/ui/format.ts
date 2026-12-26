@@ -16,6 +16,9 @@ export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'] as const;
  */
 export const TEAM_TONES = ['#4f86ff', '#2fa85a', '#a86bf0', '#ffc21a'] as const;
 
+/** The light and the dark colour of each team, as on the phones and the board (PLAYER_TONES in M4). */
+export const PLAYER_TONES = [['#50a0ff', '#003cdc'], ['#5aff5a', '#009628'], ['#e65cff', '#b80fee'], ['#ffe650', '#d28c00']] as const;
+
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 
 export const EVENT_TONE_LABELS: Record<EventTone, string> = {

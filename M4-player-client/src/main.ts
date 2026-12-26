@@ -8,7 +8,7 @@ import './screens/lobby.css';
 import './screens/end.css';
 import './game.css';
 import { mountGame } from './game.ts';
-import { lockPageGestures } from './page-gestures.ts';
+import { lockGameTouches, lockPageGestures } from './page-gestures.ts';
 import { readGameState, teamId } from './game-state.ts';
 import { qualityChoice } from './scene/quality.ts';
 import { browserStore, NetClient } from './net/index.ts';
@@ -24,6 +24,7 @@ import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
 
 lockPageGestures();
+lockGameTouches(document.querySelector<HTMLElement>('#game')!);
 const storage = browserStore();
 const client = new NetClient({ store: storage });
 const screens = new ScreenManager();

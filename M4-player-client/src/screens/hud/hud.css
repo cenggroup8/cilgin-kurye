@@ -17,12 +17,12 @@
 }
 
 .hud, .hud-compass, .hud-find-me {
-  --side: 112px; /* width of "Find me" */
+  --side: 98px; /* width of "Find me" */
   --edge: max(13px, env(safe-area-inset-left), env(safe-area-inset-right));
-  /* One step of the row. The teams and the clock are 66 steps wide and stay between the two
-     sides of the screen, so nothing touches, also next to a notch. */
-  --u: clamp(5px, calc((100vw - 2 * (var(--edge) + var(--side) + 6px)) / 66), 9.4px);
-  --top: calc(6px + env(safe-area-inset-top));
+  /* One step of the row. The teams and the clock are 66 steps wide. 0.86 of what fits between the
+     two sides: the bar leaves the road free, and on a small phone it stays big enough to read. */
+  --u: clamp(5px, calc((100vw - 2 * (var(--edge) + var(--side) + 6px)) / 66 * 0.86), 8.2px);
+  --top: calc(5px + env(safe-area-inset-top));
   --ink: #14123a;
   --cream: #fff4dc;
   --gold: #ffc408;
@@ -103,7 +103,7 @@
 
 .hud-score-name {
   padding-top: calc(var(--u) * 0.38);
-  font-size: max(9.5px, calc(var(--u) * 1.6 * var(--size)));
+  font-size: max(9px, calc(var(--u) * 1.6 * var(--size)));
   line-height: 1;
 }
 .hud-score-name, .hud-counter { text-shadow: 0 0.07em 0 #0000004d; }
@@ -291,7 +291,7 @@
 /* ---------- speed and "Find me" ---------- */
 
 /* The speed: a small half dial on the bottom edge between the buttons, cut from flat faces like the
-   things of the city. The faces light up from green to red; there is no box around it. */
+   things of the city. The faces light up from green to red, red at the top speed in force; there is no box around it. */
 .hud-speed {
   position: absolute;
   bottom: env(safe-area-inset-bottom);
@@ -324,14 +324,14 @@
 .hud-speed-step:nth-child(even) { background: #44427f; } /* two tones: every face catches the light differently */
 .hud-speed-step[data-on="true"] { background: var(--lit); }
 .hud-speed-step:nth-child(1) { --lit: #17a34a; -webkit-clip-path: polygon(3.0% 96.7%, 7.0% 62.2%, 17.8% 72.5%, 15.0% 96.9%); clip-path: polygon(3.0% 96.7%, 7.0% 62.2%, 17.8% 72.5%, 15.0% 96.9%); }
-.hud-speed-step:nth-child(2) { --lit: #22c55e; -webkit-clip-path: polygon(8.4% 56.3%, 19.4% 28.6%, 27.0% 47.3%, 19.2% 66.8%); clip-path: polygon(8.4% 56.3%, 19.4% 28.6%, 27.0% 47.3%, 19.2% 66.8%); }
-.hud-speed-step:nth-child(3) { --lit: #4ade80; -webkit-clip-path: polygon(22.0% 24.5%, 37.9% 9.1%, 40.7% 32.5%, 29.4% 43.4%); clip-path: polygon(22.0% 24.5%, 37.9% 9.1%, 40.7% 32.5%, 29.4% 43.4%); }
-.hud-speed-step:nth-child(4) { --lit: #ffc408; -webkit-clip-path: polygon(41.2% 7.7%, 58.8% 7.7%, 56.2% 31.1%, 43.8% 31.1%); clip-path: polygon(41.2% 7.7%, 58.8% 7.7%, 56.2% 31.1%, 43.8% 31.1%); }
-.hud-speed-step:nth-child(5) { --lit: #ffd84d; -webkit-clip-path: polygon(62.1% 9.1%, 78.0% 24.5%, 70.6% 43.4%, 59.3% 32.5%); clip-path: polygon(62.1% 9.1%, 78.0% 24.5%, 70.6% 43.4%, 59.3% 32.5%); }
-.hud-speed-step:nth-child(6) { --lit: #ff4343; -webkit-clip-path: polygon(80.6% 28.6%, 91.6% 56.3%, 80.8% 66.8%, 73.0% 47.3%); clip-path: polygon(80.6% 28.6%, 91.6% 56.3%, 80.8% 66.8%, 73.0% 47.3%); }
-.hud-speed-step:nth-child(7) { --lit: #d81f2b; -webkit-clip-path: polygon(93.0% 62.2%, 97.0% 96.7%, 85.0% 96.9%, 82.2% 72.5%); clip-path: polygon(93.0% 62.2%, 97.0% 96.7%, 85.0% 96.9%, 82.2% 72.5%); }
+.hud-speed-step:nth-child(2) { --lit: #1fb455; -webkit-clip-path: polygon(8.4% 56.3%, 19.4% 28.6%, 27.0% 47.3%, 19.2% 66.8%); clip-path: polygon(8.4% 56.3%, 19.4% 28.6%, 27.0% 47.3%, 19.2% 66.8%); }
+.hud-speed-step:nth-child(3) { --lit: #22c55e; -webkit-clip-path: polygon(22.0% 24.5%, 37.9% 9.1%, 40.7% 32.5%, 29.4% 43.4%); clip-path: polygon(22.0% 24.5%, 37.9% 9.1%, 40.7% 32.5%, 29.4% 43.4%); }
+.hud-speed-step:nth-child(4) { --lit: #86d63a; -webkit-clip-path: polygon(41.2% 7.7%, 58.8% 7.7%, 56.2% 31.1%, 43.8% 31.1%); clip-path: polygon(41.2% 7.7%, 58.8% 7.7%, 56.2% 31.1%, 43.8% 31.1%); }
+.hud-speed-step:nth-child(5) { --lit: #ffc408; -webkit-clip-path: polygon(62.1% 9.1%, 78.0% 24.5%, 70.6% 43.4%, 59.3% 32.5%); clip-path: polygon(62.1% 9.1%, 78.0% 24.5%, 70.6% 43.4%, 59.3% 32.5%); }
+.hud-speed-step:nth-child(6) { --lit: #ff9d1c; -webkit-clip-path: polygon(80.6% 28.6%, 91.6% 56.3%, 80.8% 66.8%, 73.0% 47.3%); clip-path: polygon(80.6% 28.6%, 91.6% 56.3%, 80.8% 66.8%, 73.0% 47.3%); }
+.hud-speed-step:nth-child(7) { --lit: #ff3b3b; -webkit-clip-path: polygon(93.0% 62.2%, 97.0% 96.7%, 85.0% 96.9%, 82.2% 72.5%); clip-path: polygon(93.0% 62.2%, 97.0% 96.7%, 85.0% 96.9%, 82.2% 72.5%); }
 .hud-speed-value, .hud-speed-unit { position: absolute; right: 0; left: 0; line-height: 1; }
-.hud-speed-value { bottom: 11px; font-size: 20px; }
+.hud-speed-value { bottom: 11px; font-size: 18px; }
 .hud-speed-unit { bottom: 2px; font-size: 8px; }
 
 .hud-find-me {
@@ -344,14 +344,14 @@
   gap: 4px;
   box-sizing: border-box;
   width: var(--side); /* the same with the seconds of the wait, which go on a second line */
-  height: 46px;
+  height: 40px;
   padding: 0 2px 1px;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
   background: #fff;
   box-shadow: var(--bevel), 0 4px 0 var(--ink);
   color: var(--ink);
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.1;
   text-align: left;
   pointer-events: auto;
@@ -367,13 +367,15 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath fill-rule='evenodd' d='M7 0a7 7 0 0 0-7 7c0 4.5 7 11 7 11s7-6.5 7-11a7 7 0 0 0-7-7Zm0 4.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath fill-rule='evenodd' d='M7 0a7 7 0 0 0-7 7c0 4.5 7 11 7 11s7-6.5 7-11a7 7 0 0 0-7-7Zm0 4.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+/* Smaller to look at, not to press: a finger still has 48 px. */
+.hud-find-me::after { content: ""; position: absolute; top: -4px; right: -4px; bottom: -4px; left: -4px; }
 .hud-find-me:active:not(:disabled) { box-shadow: var(--bevel-pressed), 0 0 0 var(--ink); filter: brightness(.9); transform: translateY(4px) skewX(-3deg); }
 .hud-find-me:disabled { background-color: #55527c; color: #d5d0e0; }
 .hud-find-me:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 
 /* On the smallest phones "Find me" makes room for the teams. */
 @media (max-width: 700px) {
-  .hud, .hud-compass, .hud-find-me { --side: 84px; }
+  .hud, .hud-compass, .hud-find-me { --side: 78px; }
   .hud-find-me { gap: 2px; font-size: 12.5px; }
   .hud-score-name { padding-top: 1px; }
 }

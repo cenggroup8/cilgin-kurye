@@ -171,7 +171,7 @@ export function mountGame(
       frame: frame.hud, selfPose: worldPose, target: frame.target, compass: frame.compass, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
       viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
-      ...(drawn ? { speed: Math.abs(drawn.speed) } : {}),
+      ...(drawn ? { speed: Math.abs(drawn.speed), topSpeed: predictor?.ownTopSpeed } : {}),
     });
     perf.frame(now, performance.now() - started, drawnNow, frameRate.limit);
   }

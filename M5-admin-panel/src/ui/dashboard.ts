@@ -167,7 +167,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       kpi({
         title: 'NPC trafiği', iconName: 'traffic', tone: 'blue',
         value: store.state ? `${store.state.npcCars.length} araç` : '—',
-        detail: `Ortalama hız ${formatNumber(npcSpeed?.latest.value, 'm/s')}`,
+        detail: `Ortalama hız ${formatNumber(npcSpeed && npcSpeed.latest.value * 3.6, 'km/sa')}`,
         extra: npcSpeed ? areaSparkline(npcSpeed.samples, 'NPC ortalama hızı eğilimi') : undefined,
       }),
       kpi({

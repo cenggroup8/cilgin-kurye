@@ -43,7 +43,7 @@ export const CHARTS: readonly ChartDef[] = [
     line: (n) => { const m = /^score\.(\d)$/.exec(n); return m ? TEAM_NAMES[Number(m[1])] ?? `Takım ${m[1]}` : null; } },
   { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
   { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
-  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game', hint: 'Her oyuncunun anlık hızı. 10 m/s = 36 km/s.',
+  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game', hint: 'Her oyuncunun anlık hızı. 10 m/s = 36 km/sa.',
     line: either(exact('speed.mean_mps', 'Ortalama'), player(/^speed\.(\d)(?:_mps)?$/)) },
   { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
   { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'm/s', group: 'game', hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },

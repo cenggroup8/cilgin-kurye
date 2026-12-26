@@ -2,7 +2,7 @@ import './params.css';
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
 import {
-  cellKey, checkValue, columnLabel, fieldLabel, formatValue, groupLabel, layout, rowLabel, serverError, stepOf,
+  cellKey, checkValue, columnLabel, fieldLabel, formatValue, groupLabel, layout, rowLabel, serverError, shownParam, stepOf, toServer, toShown,
   type Section,
 } from './paramModel.ts';
 
@@ -10,6 +10,7 @@ import {
 // checks a value before it is sent and shows the answer of the server.
 
 interface Field {
+  /** In the unit of the page (`shownParam`): speeds are in km/h. */
   param: Parameter;
   input: HTMLInputElement;
   note: HTMLElement;
@@ -99,7 +100,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     input.disabled = true;
     refreshActions(field);
     setNote(field, 'Gönderiliyor…', 'info');
-    const result = await connection.command({ name: 'param_set', args: { name: param.name, value: check.value } });
+    const result = await connection.command({ name: 'param_set', args: { name: param.name, value: toServer(param.name, check.value) } });
     field.sending = false;
     input.disabled = !connected;
     if (result.ok) {
@@ -219,7 +220,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   function build(list: readonly Parameter[]) {
     fields.clear();
     playerHeads.clear();
-    const shown = options.include ? list.filter(options.include) : list;
+    const shown = (options.include ? list.filter(options.include) : list).map(shownParam);
     const sections = layout(shown).map((section) => {
       const details = document.createElement('details');
       details.className = 'param-group';
@@ -266,7 +267,8 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   }
 
   /** A value changed somewhere else: another admin command, `param_reset`, or the server itself. */
-  function update(name: string, value: number) {
+  function update(name: string, serverValue: number) {
+    const value = toShown(name, serverValue);
     const field = fields.get(name);
     if (!field || field.sending) return;
     const editing = document.activeElement === field.input &&

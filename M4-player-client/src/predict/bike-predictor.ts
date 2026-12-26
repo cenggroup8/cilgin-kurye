@@ -5,6 +5,7 @@ import {
   CITY_STAGES, Predictor, setupCityWorld, worldCars, worldObstacles, worldQuake,
   type BikeState, type ContractQuake, type DrawPose, type PredictorOptions, type SeenCar, type WorldPlan,
 } from '../physics-model/physics/index.ts';
+import { MAX_BIKE_SPEED_MPS } from '../physics-model/physics/bike/index.ts';
 import type { ContractObstacle } from '../physics-model/traffic/npc/contract.ts';
 import { PRESENTATION_STAGES } from './presentation-drive.ts';
 import type { Control } from './types.ts';
@@ -101,9 +102,9 @@ export class BikePredictor {
     predictor.world.params = { ...predictor.world.params, ...params };
   }
 
-  /** Top speed of the own motorcycle: the server's top speed times the own speed factor. */
+  /** Top speed of the own motorcycle: the server's top speed times the own speed factor, within the limit of the physics. */
   get ownTopSpeed(): number {
-    return this.topSpeed * this.speedFactor;
+    return Math.min(MAX_BIKE_SPEED_MPS, this.topSpeed * this.speedFactor);
   }
 
   /** One server tick with the control just sent. */

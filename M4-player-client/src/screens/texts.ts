@@ -34,6 +34,7 @@ export const TEXT = {
     title: "Oyun bitti",
     wins: (team: string) => `${team} kazandı!`,
     draw: (teams: string) => `Berabere: ${teams}`,
+    drawShort: "Berabere!",
     and: "ve",
     winner: "Kazanan",
     yours: "Senin takımın",

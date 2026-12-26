@@ -42,11 +42,9 @@ test("the compass sits in the top middle, away from the corner buttons", () => {
   assert.doesNotMatch(body, /\bright:/);
 });
 
-test("the drive buttons are see-through and still at least 44 px", () => {
+test("the drive buttons are full of colour and at least 44 px", () => {
   const body = rules(game, ".drive-controls button").join("\n");
-  const alpha = /background: #[0-9a-f]{6}([0-9a-f]{2})/i.exec(body);
-  assert.ok(alpha, "background with an alpha part");
-  assert.ok(parseInt(alpha[1]!, 16) <= 0x80, `alpha ${alpha[1]}`);
+  assert.match(body, /background: #[0-9a-f]{6};/i, "a full colour, not see-through");
   for (const size of ["width", "height"]) {
     const min = new RegExp(`${size}: clamp\\(([\\d.]+)rem`).exec(body);
     assert.ok(min, size);

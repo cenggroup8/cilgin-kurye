@@ -25,14 +25,14 @@
   white-space: nowrap;
   animation: team-sign .5s cubic-bezier(.3, 1.6, .5, 1);
 }
-@keyframes team-sign { from { transform: skewX(-7deg) scale(.5); } }
+@keyframes team-sign { from { transform: skewX(-3deg) scale(.5); } }
 .lobby-screen[data-picking="true"] h1::before, .lobby-screen[data-picking="true"] h1::after {
   content: "";
   position: absolute;
   top: 4%;
   width: 1.15em;
   height: 1.35em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 40'%3E%3Cpath d='M12 4h10v15h8L17 35 4 19h8Z' fill='%23f0403a' stroke='%2317141f' stroke-width='4.500' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 40'%3E%3Cpath d='M12 4h10v15h8L17 35 4 19h8Z' fill='%23f0403a' stroke='%2314123a' stroke-width='4.500' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   animation: team-arrow .55s ease-in-out infinite alternate;
 }
 .lobby-screen h1::before { right: calc(100% + .3em); }
@@ -58,13 +58,13 @@
   width: 100%;
 }
 .team-card {
-  --fill: #2563d9;
+  --fill: #1570ff;
   --on: var(--cream);
   position: relative;
   padding-top: calc(var(--courier) - 9px); /* the wheels stand on the button */
 }
-.team-card[data-team="1"] { --fill: #1c8a45; }
-.team-card[data-team="2"] { --fill: #7b3fc4; }
+.team-card[data-team="1"] { --fill: #0fae3e; }
+.team-card[data-team="2"] { --fill: #8424dc; }
 .team-card[data-team="3"] { --fill: var(--gold); --on: var(--ink); }
 
 /* The text of the button is for a screen reader; .team-face shows it. */
@@ -76,14 +76,15 @@
   min-height: 0;
   padding: 0;
   border: 3px solid var(--ink);
-  border-radius: 12px;
+  border-radius: 18px;
   position: relative;
-  background: var(--fill) var(--gloss);
-  box-shadow: var(--bevel), 0 5px 0 var(--ink);
+  background: var(--dots), var(--fill);
+  background-position: 0 calc(100% - 7px), 4px calc(100% - 13px), 0 calc(100% - 19px), 4px calc(100% - 25px), 0 0;
+  box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
   color: #0000;
   font-size: 1px;
   opacity: 1;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
   cursor: pointer;
 }
 .lobby-screen .team-button:disabled { opacity: 1; cursor: default; } /* the own and a full team show it themselves */
@@ -120,7 +121,7 @@
   align-items: center;
   height: clamp(52px, 17dvh, 74px);
 }
-.team-name { left: 13%; font-size: clamp(1.15rem, 2.9vw, 1.8rem); line-height: 1; transform: skewX(-7deg); }
+.team-name { left: 13%; font-size: clamp(1.15rem, 2.9vw, 1.8rem); line-height: 1; transform: skewX(-3deg); }
 /* One helmet for each place: full when somebody has it. */
 .team-seats { right: 11%; gap: 5px; }
 .team-seat {
@@ -148,17 +149,17 @@
   font-size: .85rem;
   line-height: 1;
   white-space: nowrap;
-  transform: translateX(-50%) skewX(-7deg);
+  transform: translateX(-50%) skewX(-3deg);
 }
 .team-tag:empty { display: none; }
 
 /* Pressed: the button goes down and the courier with it. */
-.team-button:active:not(:disabled) { box-shadow: inset 0 2.5px 0 #ffffffa6, 0 0 22px 3px var(--fill); transform: translateY(5px) skewX(-7deg); }
+.team-button:active:not(:disabled) { box-shadow: var(--bevel-pressed); transform: translateY(5px) skewX(-3deg); }
 .team-button:active:not(:disabled) + .team-face { transform: translateY(5px); }
 
 .team-card[data-state="mine"] .team-button {
   outline: 0;
-  box-shadow: var(--bevel), 0 0 0 3.5px var(--cream), 0 0 0 6.5px var(--ink), 0 8px 0 3px var(--ink);
+  box-shadow: var(--bevel-big), 0 0 0 3.5px var(--cream), 0 0 0 6.5px var(--ink), 0 8px 0 3px var(--ink);
 }
 .team-card[data-state="mine"] .team-courier { animation: team-jump .7s cubic-bezier(.3, .7, .4, 1), team-engine .28s .7s ease-in-out infinite alternate; }
 @keyframes team-jump {
@@ -179,7 +180,7 @@
   color: var(--cream);
   font-size: 1rem;
   line-height: 1.2;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
 
 @media (orientation: portrait) {

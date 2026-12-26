@@ -81,10 +81,10 @@
   border: 3px solid var(--ink);
   border-radius: 10px;
   background: var(--cream);
-  box-shadow: inset 0 4px 0 #17141f2e;
+  box-shadow: inset 0 4px 0 #14123a2e;
   color: var(--ink);
   font: 700 1.3rem/1 Rowdies, system-ui, sans-serif;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
 .join-screen #join-code { font-size: 1.5rem; letter-spacing: .16em; }
 .join-screen input:focus { outline: 4px solid var(--gold); outline-offset: 0; }
@@ -108,18 +108,19 @@
   margin: 6px 0 5px; /* 5px: the ink edge below */
   padding: 0;
   border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: var(--gold) var(--gloss);
-  box-shadow: var(--bevel), 0 5px 0 var(--ink);
+  border-radius: 18px;
+  background: var(--dots), var(--gold);
+  background-position: 0 calc(100% - 7px), 4px calc(100% - 13px), 0 calc(100% - 19px), 4px calc(100% - 25px), 0 0;
+  box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
   color: var(--ink);
   font: 700 1.5rem/1 Rowdies, system-ui, sans-serif;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
   transition: transform .12s ease-out, box-shadow .12s ease-out;
   cursor: pointer;
 }
 .join-screen button.primary:active:not(:disabled) {
-  box-shadow: inset 0 2.5px 0 #ffffffa6, 0 0 22px 3px var(--gold);
-  transform: translateY(5px) skewX(-7deg);
+  box-shadow: var(--bevel-pressed);
+  transform: translateY(5px) skewX(-3deg);
   transition: none;
 }
 .join-screen button.primary:focus-visible { outline: 4px solid var(--cream); outline-offset: 4px; }

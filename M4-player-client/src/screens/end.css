@@ -5,9 +5,9 @@
    crown and the headline come and the page takes the colour of the winner. */
 
 .end-screen {
-  --ink: #17141f;
+  --ink: #14123a;
   --cream: #fff4dc;
-  --gold: #ffc21a;
+  --gold: #ffc408;
   --page: #2c2838;
   --ray: #353043;
   --reveal: 1.9s;
@@ -63,12 +63,12 @@
   font-size: clamp(30px, 6.2vw, 68px);
   line-height: 0.98;
   text-shadow: 0 0.09em 0 var(--ink);
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
   transform-origin: left bottom;
   animation: end-title 0.55s var(--reveal) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
 }
 .result-title[data-result="draw"] { font-size: clamp(22px, 4.2vw, 46px); line-height: 1.08; }
-@keyframes end-title { from { opacity: 0; transform: skewX(-7deg) scale(0.3); } }
+@keyframes end-title { from { opacity: 0; transform: skewX(-3deg) scale(0.3); } }
 
 /* What it means for this player, in the cream of the "Takımın" tag. */
 .end-own {
@@ -81,11 +81,11 @@
   color: var(--ink);
   font-size: clamp(13px, 2vw, 21px);
   line-height: 1.1;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
   animation: end-own 0.4s calc(var(--reveal) + 0.35s) ease-out backwards;
 }
 .end-own:empty { display: none; }
-@keyframes end-own { from { opacity: 0; transform: skewX(-7deg) translateY(12px); } }
+@keyframes end-own { from { opacity: 0; transform: skewX(-3deg) translateY(12px); } }
 
 .end-replay {
   padding: 0.6em 1.1em 0.7em;
@@ -98,9 +98,9 @@
   font: inherit;
   font-size: 17px;
   line-height: 1;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
-.end-replay:active { box-shadow: 0 0 0 var(--ink); transform: translateY(4px) skewX(-7deg); }
+.end-replay:active { box-shadow: 0 0 0 var(--ink); transform: translateY(4px) skewX(-3deg); }
 .end-replay:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 
 /* ---------- podium ---------- */
@@ -121,10 +121,10 @@
   flex-direction: column;
   min-width: 0;
 }
-.podium-team[data-team="0"] { --fill: #2563d9; }
-.podium-team[data-team="1"] { --fill: #1c8a45; }
-.podium-team[data-team="2"] { --fill: #7b3fc4; }
-.podium-team[data-team="3"] { --fill: #ffc21a; --on: var(--ink); }
+.podium-team[data-team="0"] { --fill: #1570ff; }
+.podium-team[data-team="1"] { --fill: #0fae3e; }
+.podium-team[data-team="2"] { --fill: #8424dc; }
+.podium-team[data-team="3"] { --fill: #ffc408; --on: var(--ink); }
 .podium-team[data-place="2"] { --wait: 0.35s; }
 .podium-team[data-place="1"] { --wait: 0.7s; }
 .podium-team[data-place="0"] { --wait: 1.05s; }
@@ -150,6 +150,7 @@
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
   background: var(--fill);
+  box-shadow: inset 3px 4px 0 #ffffff66, inset -3px 0 0 #00000033;
   color: var(--on);
   animation: podium-grow 0.7s var(--wait) cubic-bezier(0.25, 1.25, 0.5, 1) backwards;
 }
@@ -194,7 +195,7 @@
   display: none;
   width: clamp(32px, 5.6vw, 62px);
   height: clamp(26px, 4.5vw, 50px);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath d='M4 20 2.5 6.5l7 5L15 2.5l5.5 9 7-5L26 20Z' fill='%23ffc21a' stroke='%2317141f' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M5 16.5h20' stroke='%23e3262e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath d='M4 20 2.5 6.5l7 5L15 2.5l5.5 9 7-5L26 20Z' fill='%23ffc408' stroke='%2314123a' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M5 16.5h20' stroke='%23e3262e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat;
   transform: translateX(-50%) rotate(-6deg);
 }
 .podium-team[data-winner="true"] .podium-crown { display: block; animation: podium-crown 0.6s var(--reveal) cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
@@ -203,9 +204,10 @@
 /* The buttons of the page (full screen, leave) in the same look while this screen is open. */
 body:has(.end-screen) #session-actions button {
   margin-right: 6px;
-  border: 0;
-  border-radius: 9px;
-  background: #17141f;
+  border: 3px solid #14123a;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 #14123a;
   color: #fff4dc;
   font-family: Rowdies, system-ui, sans-serif;
 }

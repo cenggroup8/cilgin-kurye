@@ -4,11 +4,11 @@
 <linearGradient id="r" x2="0" y2="1"><stop stop-color="#ff5a4d"/><stop offset="1" stop-color="#d81f26"/></linearGradient>
 <clipPath id="b"><path d="M40 24Q180-6 320 24L326 74Q180 44 34 74Z"/></clipPath>
 </defs>
-<g stroke="#17141f" stroke-width="5" stroke-linejoin="round">
-<path d="M62 40 4 48 20 66 8 88 72 78ZM298 40l58 8-16 18 12 22-64-10Z" fill="#17141f" transform="translate(0 2)"/>
+<g stroke="#14123a" stroke-width="5" stroke-linejoin="round">
+<path d="M62 40 4 48 20 66 8 88 72 78ZM298 40l58 8-16 18 12 22-64-10Z" fill="#14123a" transform="translate(0 2)"/>
 <path d="M62 36 4 44 20 62 8 84 72 74ZM298 36l58 8-16 18 12 22-64-10Z" fill="#b3161f"/>
 <path d="M34 74 72 86V68ZM326 74 288 86V68Z" fill="#6d0c14"/>
-<path d="M40 29Q180-1 320 29L326 79Q180 49 34 79Z" fill="#17141f"/>
+<path d="M40 29Q180-1 320 29L326 79Q180 49 34 79Z" fill="#14123a"/>
 <path d="M40 24Q180-6 320 24L326 74Q180 44 34 74Z" fill="url(#r)"/>
 </g>
 <g clip-path="url(#b)" fill="none">

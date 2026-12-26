@@ -115,7 +115,7 @@
 
 .hud-penalty {
   position: absolute;
-  top: max(38%, calc(var(--top) + var(--u) * 5.9 + 128px)); /* under the toast */
+  top: max(40%, calc(var(--top) + var(--u) * 5.9 + 136.5px)); /* under the toast */
   left: 0;
   right: 0;
   text-align: center;
@@ -127,12 +127,14 @@
 
 .hud-toast {
   position: absolute;
-  top: max(27%, calc(var(--top) + var(--u) * 5.9 + 88px)); /* under the compass */
+  top: max(29%, calc(var(--top) + var(--u) * 5.9 + 95px)); /* under the compass */
   left: 50%;
-  transform: translateX(-50%) skewX(-7deg);
-  padding: 6px 16px 7px;
-  border-radius: 9px;
-  background: var(--ink);
+  transform: translateX(-50%);
+  padding: 6px 18px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 99px;
+  background: var(--panel);
+  box-shadow: inset 2px 2px 0 #ffffff33, 0 2px 0 var(--ink);
   color: var(--cream);
   font-size: 1.15rem;
   line-height: 1;
@@ -215,9 +217,11 @@
 
 .hud-compass-label {
   display: inline-block;
-  padding: 3px 8px 4px;
-  border-radius: 6px;
-  background: var(--ink);
+  padding: 4px 16px 6px;
+  border-radius: 99px;
+  background: var(--panel);
+  box-shadow: inset 2px 2px 0 #ffffff33, 0 2px 0 var(--ink);
+  border: 2.5px solid var(--ink);
   color: var(--cream);
   font-size: 0.85rem;
   line-height: 1;

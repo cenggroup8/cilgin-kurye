@@ -42,7 +42,7 @@ const EMPTY_FRAME: HudFrame = {
   findMeCooldownTicks: 0,
 };
 
-/** The thin bar of the speed meter is full at this speed (km/h). */
+/** The needle of the speed meter is at its right end at this speed (km/h). */
 const SPEED_FULL_KMH = 100;
 
 function setHidden(node: HTMLElement, hidden: boolean): void {
@@ -102,14 +102,14 @@ export function createHudView(root: HTMLElement): HudView {
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
   const connection = el(doc, "div", { class: "hud-connection", role: "alert" }, TEXT.hud.connectionLost);
 
-  // The speed meter, top left below the bar: the number in km/h and a thin bar that fills with the speed.
+  // The speed meter, top left below the bar: a dial with a needle and the number in km/h.
   const speed = el(doc, "div", { class: "hud-speed", role: "img", "data-hidden": "true" });
   const speedValue = el(doc, "span", { class: "hud-speed-value" }, "0");
   const speedUnit = el(doc, "span", { class: "hud-speed-unit" }, TEXT.hud.speedUnit);
-  const speedFill = el(doc, "span", { class: "hud-speed-fill" });
-  const speedTrack = el(doc, "span", { class: "hud-speed-track" });
-  speedTrack.append(speedFill);
-  speed.append(speedValue, speedUnit, speedTrack);
+  const needle = el(doc, "span", { class: "hud-speed-needle" });
+  const dial = el(doc, "span", { class: "hud-speed-dial" });
+  dial.append(needle);
+  speed.append(dial, speedValue, speedUnit);
 
   hud.append(bar, speed, intro, penalty, toast, connection);
   root.append(hud);
@@ -133,7 +133,7 @@ export function createHudView(root: HTMLElement): HudView {
       const label = `${TEXT.hud.speedLabel} ${kmh} ${TEXT.hud.speedUnit}`;
       if (speed.getAttribute("aria-label") !== label) {
         speed.setAttribute("aria-label", label);
-        speedFill.setAttribute("style", `width:${Math.min(100, Math.round((kmh / SPEED_FULL_KMH) * 100))}%`);
+        needle.setAttribute("style", `transform:rotate(${Math.round(Math.min(1, kmh / SPEED_FULL_KMH) * 160) - 80}deg)`);
       }
     }
 

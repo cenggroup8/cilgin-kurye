@@ -3,9 +3,9 @@
    so it stands out. The colours and the font are the ones of the game screen (hud.css). */
 
 .join-screen, .lobby-screen {
-  --ink: #17141f;
+  --ink: #14123a;
   --cream: #fff4dc;
-  --gold: #ffc21a;
+  --gold: #ffc408;
   --outline: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 2px var(--ink), 0 -1.5px var(--ink),
     1.2px 1.2px var(--ink), -1.2px 1.2px var(--ink), 1.2px -1.2px var(--ink), -1.2px -1.2px var(--ink);
   position: relative;
@@ -54,7 +54,7 @@ body:has(.join-screen) #phone-status:empty, body:has(.lobby-screen) #phone-statu
   line-height: 1;
   text-shadow: 0 3px 0 var(--ink), 2px 0 var(--ink), -2px 0 var(--ink), 0 -2px var(--ink),
     1.5px 1.5px var(--ink), -1.5px 1.5px var(--ink), 1.5px -1.5px var(--ink), -1.5px -1.5px var(--ink);
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
 
 /* A message of the server ("Takım seçilemedi."), above everything and left of the page buttons. */
@@ -65,20 +65,21 @@ body:has(.join-screen) #phone-status:not(:empty), body:has(.lobby-screen) #phone
   z-index: 12;
   max-width: 46vw;
   padding: 8px 14px 9px;
-  border: 3px solid #17141f;
+  border: 3px solid #14123a;
   border-radius: 10px;
   background: #dd2a2a;
   color: #fff4dc;
   font: 700 .95rem/1.2 Rowdies, system-ui, sans-serif;
-  transform: skewX(-7deg);
+  transform: skewX(-3deg);
 }
 
 /* The buttons of the page (full screen, leave) in the same look. */
 body:has(.join-screen) #session-actions button, body:has(.lobby-screen) #session-actions button {
   margin-left: 6px;
-  border: 0;
-  border-radius: 9px;
-  background: #17141f;
+  border: 3px solid #14123a;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: inset 2.5px 3px 0 #ffffff2e, inset -2px -5px 0 #00000052, 0 3px 0 #14123a;
   color: #fff4dc;
   font-family: Rowdies, system-ui, sans-serif;
 }

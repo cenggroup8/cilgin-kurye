@@ -113,8 +113,8 @@
   transform: skewX(-3deg);
 }
 .end-own:empty { display: none; }
-/* One board. A row is the place in the colour of the team, the name and the points, from edge to
-   edge: nothing else is on it. */
+/* One board. A row is the place, the logo and the points, and the row has the ground of the logo from
+   edge to edge. The place is gold with a crown for the winners and grey for the rest. */
 .end-table {
   box-sizing: border-box;
   width: 100%;
@@ -127,6 +127,8 @@
 .end-row {
   --fill: var(--team-color, #666);
   --on: var(--cream);
+  background: var(--fill);
+  color: var(--on);
   display: flex;
   align-items: center;
   height: var(--row);
@@ -146,24 +148,59 @@
 @keyframes end-row { from { opacity: 0; transform: translateX(60px); } }
 .end-rank {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--row);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--row) * 1.1);
   height: 100%;
   margin-right: 0.35em;
-  background: var(--fill);
-  color: var(--on);
+  border-right: 3px solid var(--ink);
+  background: #b9b8c6;
+  color: var(--ink);
 }
-.end-name { flex: 1; min-width: 0; margin-right: .35em; }
-/* Next to a long score the logo gets smaller, not the score. */
-.end-name .team-wide { --wide: calc(var(--row) * .72); display: block; max-width: 100%; background-position: left center; }
-.end-row[data-place="0"] .team-wide { --wide: calc(var(--row) * .88); }
+.end-row[data-winner="true"] .end-rank { background: var(--gold); font-size: .8em; }
+/* The crown of the admin panel. */
+.end-row[data-winner="true"] .end-rank::before {
+  content: "";
+  width: 1.5em;
+  height: 1.15em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'%3E%3Cpath d='M4 20 2.5 6.5l7 5L15 2.5l5.5 9 7-5L26 20Z' fill='%23ffe27a' stroke='%2314123a' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M5 16.5h20' stroke='%23e3262e' stroke-width='2.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-6deg);
+}
+.end-name { flex: 1; display: flex; align-items: center; min-width: 0; margin-right: .35em; }
+/* All logos start on one line: the empty ground at both ends of the picture (4 : 1) is cut off.
+   --from and --long: where the letters start and how long they are, in heights of the picture.
+   Next to a long score the logo gets smaller, not the score. */
+.end-name .team-wide {
+  flex: 0 1 auto;
+  width: calc(var(--row) * var(--high) * var(--long));
+  height: auto;
+  min-width: 0;
+  aspect-ratio: var(--long);
+  background-position: calc(var(--from) / (4 - var(--long)) * 100%) center;
+  background-size: calc(400% / var(--long)) auto;
+  clip-path: inset(9% 0); /* the empty ground above and below would cover the lines between the rows */
+}
+.end-name .team-wide[data-team="0"] { --from: .62; --long: 2.76; --high: 1.08; }
+.end-name .team-wide[data-team="1"] { --from: .3; --long: 3.4; --high: 1; }
+.end-name .team-wide[data-team="2"] { --from: .98; --long: 2.04; --high: 1; }
+.end-name .team-wide[data-team="3"] { --from: .22; --long: 3.56; --high: 1.05; }
+.end-row[data-place="0"] .team-wide { width: calc(var(--row) * var(--high) * var(--long) * 1.2); }
 .end-row .hud-counter { margin: 0; padding: 0; font-size: 1.1em; text-shadow: none; }
 .end-row .hud-wheel-strip { animation: end-roll 1.1s 0.2s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
 @keyframes end-roll { from { transform: none; } }
-/* The first row is higher; the own team stands on cream. */
+/* The first row is higher; an arrow points at the own team. */
 .end-row[data-place="0"] { height: calc(var(--row) * 1.3); font-size: calc(var(--row) * 0.62); }
-.end-row[data-mine="true"] { background: var(--cream); color: var(--ink); }
+.end-row[data-mine="true"] .end-name::after {
+  content: "";
+  flex: none;
+  width: .7em;
+  height: .8em;
+  margin-left: .45em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M12 2 2 8 12 14Z' fill='%23fff4dc' stroke='%2314123a' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 
 .end-replay {
   min-height: 46px;
@@ -188,8 +225,6 @@
   .end-result { flex: none; width: min(100%, 32rem); padding-top: 0; }
   .end-own { font-size: clamp(1rem, 4.6vw, 1.7rem); }
   .end-row[data-place="0"] { font-size: min(calc(var(--row) * 0.62), 6.8vw); }
-  .end-name .team-wide { --wide: min(calc(var(--row) * .72), 9vw); }
-  .end-row[data-place="0"] .team-wide { --wide: min(calc(var(--row) * .88), 9.4vw); }
 }
 
 @media (prefers-reduced-motion: reduce) {

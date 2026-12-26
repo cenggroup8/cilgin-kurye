@@ -26,6 +26,11 @@
   white-space: nowrap;
   animation: team-sign .5s cubic-bezier(.3, 1.6, .5, 1);
 }
+/* After the pick the sign is the ground of the logo, so the logo has no box of its own. */
+.lobby-screen h1[data-team="0"] { background: #195a62; color: var(--cream); }
+.lobby-screen h1[data-team="1"] { background: #06be69; }
+.lobby-screen h1[data-team="2"] { background: #5d3dbb; color: var(--cream); }
+.lobby-screen h1[data-team="3"] { background: #ffbc00; }
 @keyframes team-sign { from { transform: skewX(-3deg) scale(.5); } }
 .lobby-screen[data-picking="true"] h1::before, .lobby-screen[data-picking="true"] h1::after {
   content: "";
@@ -129,7 +134,10 @@
 .team-name, .team-seats { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: center; }
 .team-name { bottom: calc(var(--button) * .46); height: calc(var(--button) * .5); transform: skewX(-3deg); }
 .team-name .team-wide { --wide: calc(var(--button) * .44); } /* no frame: its ground is the colour of the button */
-.lobby-screen h1 .team-wide { --wide: 1.25em; margin: -.12em .12em 0 0; }
+.lobby-screen h1 .team-wide { --wide: 1.25em; margin: -.12em -.2em 0 -.25em; }
+/* The short names have more empty ground at both ends of the picture: it is cut off. */
+.lobby-screen h1 .team-wide[data-team="0"], .lobby-screen h1 .team-wide[data-team="2"] { width: 4.15em; background-size: auto 100%; }
+.lobby-screen h1 .team-wide[data-team="2"] { width: 3.3em; }
 /* One helmet for each place: full when somebody has it. */
 .team-seats { bottom: calc(var(--button) * .18); height: calc(var(--button) * .34); gap: 5px; }
 .team-seat {

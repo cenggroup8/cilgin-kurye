@@ -109,6 +109,7 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
       setAttribute(screen, "data-picking", mine || allFull ? "false" : "true");
       setText(titleTeam, mine ? mine.name : "");
       setAttribute(titleTeam, "data-team", mine ? String(mine.team) : "");
+      setAttribute(title, "data-team", mine ? String(mine.team) : ""); // the whole sign takes the colour of the team
       setText(titleText, mine ? ` ${TEXT.lobby.inTeam}` : TEXT.lobby.title);
       setText(waiting, mine ? TEXT.lobby.waiting : allFull ? TEXT.lobby.allFull : TEXT.lobby.pick);
     },

@@ -22,6 +22,8 @@ export interface ChartDef {
   steps?: boolean;
   /** The value axis goes from 0 to at least this, so small noise does not look like a drama. Without it the axis follows the data. */
   top?: number;
+  /** The graph shows the value of the server times this (m/s to km/h). The CSV file keeps the value of the server. */
+  scale?: number;
   /** One sentence for the tooltip of the title: what the graph shows and how to read it. */
   hint?: string;
 }
@@ -46,10 +48,10 @@ export const CHARTS: readonly ChartDef[] = [
     line: (n) => { const m = /^score\.(\d)$/.exec(n); return m ? TEAM_NAMES[Number(m[1])] ?? `Takım ${m[1]}` : null; } },
   { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', top: 60, points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
   { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', top: 500, points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
-  { id: 'speed', title: 'Motor hızları', unit: 'm/s', group: 'game', top: 20, hint: 'Her oyuncunun anlık hızı. 10 m/s = 36 km/s.',
+  { id: 'speed', title: 'Motor hızları', unit: 'km/sa', scale: 3.6, group: 'game', top: 72, hint: 'Her oyuncunun anlık hızı.',
     line: either(exact('speed.mean_mps', 'Ortalama'), player(/^speed\.(\d)(?:_mps)?$/)) },
   { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', steps: true, top: 5, hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
-  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'm/s', group: 'game', top: 15, hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
+  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'km/sa', scale: 3.6, group: 'game', top: 54, hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
   { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', steps: true, top: 20, hint: 'Şehirde aynı anda dolaşan araba sayısı.', line: exact('traffic.car_count', 'Araç') },
   { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', top: 60, hint: 'Mesajın sunucuya gidip dönme süresi. 60 ms altı iyi, 150 ms üstü oyunu bozar.',
     line: either(player(/^net\.(\d)\.ping_ms$/), exact('board.delay_ms', 'Tahta')) },
@@ -163,6 +165,13 @@ export function chartData(model: GraphModel, chart: ChartDef, from: number, to: 
     values,
     marks,
   };
+}
+
+/** The values in the unit of the graph. */
+export function inChartUnit(chart: ChartDef, data: ChartData): ChartData {
+  const { scale } = chart;
+  if (scale === undefined) return data;
+  return { ...data, values: data.values.map((row) => row.map((v) => (v === null ? null : v * scale))) };
 }
 
 /** Lines that stand for one player or one team (the ones an average is made of). */

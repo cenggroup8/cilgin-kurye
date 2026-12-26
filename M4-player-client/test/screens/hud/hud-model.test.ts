@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockState, formatTime, penaltyText, scoreRows, speedKmh, standings, wheelDigits } from "../../../src/screens/hud/hud-model.ts";
+import { clockState, formatTime, penaltyText, scoreRows, speedKmh, speedSteps, standings, wheelDigits } from "../../../src/screens/hud/hud-model.ts";
 
 test("formatTime shows minutes and two digits of seconds", () => {
   for (const [seconds, text] of [
@@ -100,4 +100,16 @@ test("wheelDigits fills the wheels from the right and never shows more than fits
   assert.deepEqual(wheelDigits(1370, 5), [null, 1, 3, 7, 0]);
   assert.deepEqual(wheelDigits(123456, 5), [9, 9, 9, 9, 9]);
   assert.deepEqual(wheelDigits(Number.NaN, 3), [null, null, 0]);
+});
+
+test("the dial of the speed ends at the top speed in force", () => {
+  assert.equal(speedSteps(35, 35, 7), 7);
+  assert.equal(speedSteps(35, 60, 7), 4); // the same speed is only half of a higher limit
+  assert.equal(speedSteps(60, 60, 7), 7);
+  assert.equal(speedSteps(5, 5, 7), 7);
+  assert.equal(speedSteps(30, 60, 7), 4);
+  assert.equal(speedSteps(80, 60, 7), 7); // just after the limit was lowered
+  assert.equal(speedSteps(0, 60, 7), 0);
+  assert.equal(speedSteps(35, undefined, 7), 7);
+  assert.equal(speedSteps(Number.NaN, 60, 7), 0);
 });

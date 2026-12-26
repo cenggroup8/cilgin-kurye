@@ -175,6 +175,15 @@ test("the speed meter is hidden without a speed and shows km/h with one", () => 
   assert.equal(value.textContent, "0");
 });
 
+test("the faces of the speed meter follow the limit, also when the speed stays the same", () => {
+  const h = setup();
+  const lit = () => h.root.byClass("hud-speed-step").filter((n) => n.getAttribute("data-on") === "true").length;
+  h.view.update({ ...state(), speed: 35, topSpeed: 35 });
+  assert.equal(lit(), 7);
+  h.view.update({ ...state(), speed: 35, topSpeed: 60 }); // the admin raised it
+  assert.equal(lit(), 4);
+});
+
 test("a screen reader hears the team, the points, the place and which team is the own one", () => {
   const h = setup();
   h.view.update(state());
@@ -221,15 +230,6 @@ test("new points move only that team, every time, and show how many", () => {
   assert.equal(h.scores[1]!.byClass("hud-score-gain")[0]!.textContent, "+180");
   h.view.update(state({ frame: { scores: [0, 0, 0, 0] } })); // a new game
   assert.equal(beats(), "0000");
-});
-
-test("the player is told the own team once it is known", () => {
-  const h = setup();
-  const intro = h.root.byClass("hud-intro")[0]!;
-  assert.equal(hidden(intro), "true");
-  h.view.update(state());
-  assert.equal(hidden(intro), "false");
-  assert.equal(intro.textContent, "Mor takımdasın");
 });
 
 test("the big digits of the clock show the same time as the text", () => {

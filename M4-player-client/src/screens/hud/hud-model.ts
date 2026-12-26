@@ -13,11 +13,23 @@ export function formatTime(seconds: number): string {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-/** The speed meter shows km/h; the game speed is in m/s. A missing, negative or endless value is 0. */
+/** The speed meter shows km/h, like the admin panel; the game speed is in m/s. A missing, negative or endless value is 0. */
 export function speedKmh(metersPerSecond: number | undefined): number {
   if (typeof metersPerSecond !== "number" || !Number.isFinite(metersPerSecond) || metersPerSecond <= 0) return 0;
   return Math.round(metersPerSecond * 3.6);
 }
+
+/**
+ * How many of the `steps` faces of the speed meter are lit. The dial ends at the top speed in force, so
+ * the last (red) face is lit only close to the limit, whatever the admin sets it to.
+ */
+export function speedSteps(speed: number | undefined, topSpeed: number | undefined, steps: number): number {
+  if (typeof speed !== "number" || !Number.isFinite(speed) || speed <= 0) return 0;
+  const top = typeof topSpeed === "number" && Number.isFinite(topSpeed) && topSpeed > 0 ? topSpeed : DEFAULT_TOP_SPEED;
+  return Math.min(steps, Math.round((speed / top) * steps));
+}
+/** m/s, the start value of the server, until its value comes. */
+const DEFAULT_TOP_SPEED = 35;
 
 export interface HudScoreRow {
   team: TeamId;

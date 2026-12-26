@@ -1,6 +1,6 @@
 import { eventItem } from './eventItem.ts';
 import { roster } from './roster.ts';
-import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { formatMetric, formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import type { TeamQueue } from '../comm/protocol.ts';
@@ -132,7 +132,7 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
       kpi('package', 'Teslimat noktası', c ? String(c.points) : '—', 'Şu an açık'),
       kpi('obstacle', 'Yoldaki engel', c ? String(obstacles.reduce((sum, [, n]) => sum + n, 0)) : '—',
         obstacles.length === 0 ? 'Yollar açık' : obstacles.map(([type, n]) => `${n} ${obstacleAppearance(type).label.toLocaleLowerCase('tr')}`).join(', ')),
-      kpi('traffic', 'Trafikteki araç', store.state ? String(store.state.npcCars.length) : '—', `Ortalama ${formatNumber(store.value('traffic.npc_speed_mps'), 'm/s')}`),
+      kpi('traffic', 'Trafikteki araç', store.state ? String(store.state.npcCars.length) : '—', `Ortalama ${formatMetric('traffic.npc_speed_mps', store.value('traffic.npc_speed_mps'))}`),
       kpi('board', 'LED tahta', !board ? '—' : board.connected ? `${formatNumber(delay && Math.round(delay))} ms` : 'Yok',
         !board ? 'Bekleniyor' : board.connected ? 'Bağlı, gecikme' : 'Bağlı değil', board && !board.connected ? 'bad' : ''),
     );

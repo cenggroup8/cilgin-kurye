@@ -1,0 +1,89 @@
+/* The page of the screens around a game (join, team, result): the world of the game with sky, the town and
+   a road that runs by. Nothing there has an ink line; only what the player reads or presses has one,
+   so it stands out. The colours and the font are the ones of the game screen (hud.css). */
+
+.join-screen, .lobby-screen, .end-screen {
+  --ink: #14123a;
+  --cream: #fff4dc;
+  --gold: #ffc408;
+  --outline: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 2px var(--ink), 0 -1.5px var(--ink),
+    1.2px 1.2px var(--ink), -1.2px 1.2px var(--ink), 1.2px -1.2px var(--ink), -1.2px -1.2px var(--ink);
+  position: relative;
+  z-index: 0;
+  max-width: none;
+  overflow: hidden;
+  background: #4b4f5c;
+  color: var(--cream);
+  font-family: Rowdies, system-ui, sans-serif;
+  font-weight: 700;
+}
+body:has(.join-screen), body:has(.lobby-screen), body:has(.end-screen) { background: #8fd0f7; }
+/* Its margin would push the page down. */
+body:has(.join-screen) #phone-status:empty, body:has(.lobby-screen) #phone-status:empty, body:has(.end-screen) #phone-status:empty { display: none; }
+
+/* From front to back: the kerb and the road, the town, the sky. */
+.join-screen::before, .lobby-screen::before, .end-screen::before {
+  --road: max(64px, 19dvh);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    linear-gradient(#e9e2d3 7px, #b9b1a3 7px 11px, #4b4f5c 11px) bottom / 100% var(--road) no-repeat,
+    url("../../assets/join-town.svg") 50% calc(100% - var(--road)) / auto clamp(150px, min(46dvh, 42vw), 340px) repeat-x,
+    linear-gradient(#5fb9f0, #bfe6fb 78%);
+}
+/* The middle line of the road runs to the left: the courier is riding. */
+.join-screen::after, .lobby-screen::after, .end-screen::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: min(9.5dvh, 28px);
+  left: 0;
+  width: calc(100% + 120px);
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #ffe9a8 0 66px, #0000 66px 120px);
+  animation: town-road 0.9s linear infinite;
+}
+@keyframes town-road { to { transform: translateX(-120px); } }
+
+.join-screen h1, .lobby-screen h1, .end-screen h1 {
+  line-height: 1;
+  text-shadow: 0 3px 0 var(--ink), 2px 0 var(--ink), -2px 0 var(--ink), 0 -2px var(--ink),
+    1.5px 1.5px var(--ink), -1.5px 1.5px var(--ink), 1.5px -1.5px var(--ink), -1.5px -1.5px var(--ink);
+  transform: skewX(-3deg);
+}
+
+/* A message of the server ("Takım seçilemedi."), above everything and left of the page buttons. */
+body:has(.join-screen) #phone-status:not(:empty), body:has(.lobby-screen) #phone-status:not(:empty), body:has(.end-screen) #phone-status:not(:empty) {
+  top: calc(10px + env(safe-area-inset-top));
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 12;
+  max-width: 46vw;
+  padding: 8px 14px 9px;
+  border: 3px solid #14123a;
+  border-radius: 10px;
+  background: #dd2a2a;
+  color: #fff4dc;
+  font: 700 .95rem/1.2 Rowdies, system-ui, sans-serif;
+  transform: skewX(-3deg);
+}
+
+/* The buttons of the page (full screen, leave) in the same look. */
+body:has(.join-screen) #session-actions button, body:has(.lobby-screen) #session-actions button, body:has(.end-screen) #session-actions button {
+  margin-left: 6px;
+  border: 3px solid #14123a;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 3px 0 #14123a;
+  color: #fff4dc;
+  font-family: Rowdies, system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .join-screen::after, .lobby-screen::after, .end-screen::after { animation: none; }
+}

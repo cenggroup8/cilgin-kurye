@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Snapshot } from '../../src/comm/protocol.ts';
 import { podiumHeights } from '../../src/ui/dashboard.ts';
-import { formatClock, formatNumber, metricGroup, metricLabel, metricUnit } from '../../src/ui/format.ts';
+import { formatClock, formatMetric, formatNumber, metricGroup, metricLabel, metricUnit } from '../../src/ui/format.ts';
 import { pageFromHash } from '../../src/ui/router.ts';
 import { sparkPath } from '../../src/ui/sparkline.ts';
 import { AdminStore, average, playerNet, teamRows } from '../../src/ui/store.ts';
@@ -104,6 +104,9 @@ test('formatting: dashes for missing values, units, labels', () => {
   assert.equal(formatNumber(undefined), '—');
   assert.equal(formatNumber(7.46, 'ms'), '7,5 ms');
   assert.equal(formatNumber(1234), '1.234');
+  assert.equal(formatMetric('speed.mean_mps', 10), '36 km/sa');
+  assert.equal(formatMetric('net.0.ping_ms', 7), '7 ms');
+  assert.equal(formatMetric('speed.mean_mps', undefined), '—');
   assert.equal(formatClock(61.2), '01:02');
   assert.equal(formatClock(undefined), '—:—');
   assert.equal(metricLabel('net.3.ping_ms'), 'Ping (oyuncu 4)');

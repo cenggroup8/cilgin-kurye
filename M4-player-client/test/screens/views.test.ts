@@ -155,6 +155,32 @@ test("lobby: a team that was full opens again with the next update", () => {
   assert.deepEqual(l.picks, [0]);
 });
 
+test("lobby: the title and the line below say what to do, then what the player got", () => {
+  const l = lobbySetup();
+  const title = l.root.findAll((n) => n.tag === "h1")[0]!;
+  const line = l.root.byClass("waiting")[0]!;
+  l.view.update([0, 0, 0, 0], null);
+  assert.equal(title.textContent, "Takımını seç!");
+  assert.match(line.textContent, /dokun/);
+  l.view.update([0, 1, 0, 0], 1);
+  assert.equal(title.textContent, "Yeşil takımdasın!");
+  assert.match(line.textContent, /bekleniyor/);
+  l.view.update([2, 2, 2, 2], null);
+  assert.match(line.textContent, /dolu/);
+});
+
+test("lobby: a helmet for each place, and a card says whether the team is open", () => {
+  const l = lobbySetup();
+  const seats = () => l.root.byClass("team-seat").slice(0, 2).map((n) => n.getAttribute("data-seat"));
+  const state = () => l.root.byClass("team-card")[0]!.getAttribute("data-state");
+  l.view.update([1, 0, 0, 0], null);
+  assert.deepEqual([seats(), state()], [["taken", "free"], "open"]);
+  l.view.update([2, 0, 0, 0], null);
+  assert.deepEqual([seats(), state()], [["taken", "taken"], "full"]);
+  l.view.update([1, 0, 0, 0], 0, 1);
+  assert.deepEqual([seats(), state()], [["taken", "none"], "mine"]);
+});
+
 test("lobby: destroy removes the screen", () => {
   const l = lobbySetup();
   l.view.destroy();

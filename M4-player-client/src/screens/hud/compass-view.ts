@@ -2,7 +2,9 @@
 //
 // The view only shows the angle it is given (from `compassAngle`) and does not
 // compute anything. No angle (no target, no pose, a target too near) hides the
-// arrow. It shows no distance and no road. The DOM is written only when a value
+// arrow. The label does not stay in front of the road: it comes when the goal changes (a package
+// taken or delivered) and goes after 2 s (screens.css). Only the wait at an empty store stays.
+// It shows no distance and no road. The DOM is written only when a value
 // changed.
 //
 // The arrow is made of CSS only (no canvas, no second WebGL context): a tilted plane
@@ -54,6 +56,7 @@ export function createCompassView(root: HTMLElement): CompassView {
   let arrowHidden: boolean | null = null;
   let arrowStyle: string | null = null;
   let labelText: string | null = null;
+  let beat = 0;
 
   function show(state: CompassViewState): void {
     const { hasPackage } = state;
@@ -82,6 +85,9 @@ export function createCompassView(root: HTMLElement): CompassView {
       label.setAttribute("data-wait", wait === null ? "false" : "true");
       box.setAttribute("aria-label", text);
       label.textContent = text;
+      // Two names of the same animation, in turns, start it again for every new goal.
+      beat = beat === 1 ? 2 : 1;
+      label.setAttribute("data-beat", String(beat));
     }
   }
   show({ angleDeg: null, hasPackage: false, visible: false }); // nothing flashes before the first state

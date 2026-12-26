@@ -1,3 +1,12 @@
+/* The finish of the buttons is the one of the logo: a flat colour, one line around it and one band
+   of shade at the foot. No shine, no light edge, no pattern. What cannot be pressed has no band. */
+:root {
+  --bevel: inset 0 -4px 0 #14123a40;
+  --bevel-big: inset 0 -8px 0 #14123a40;
+  --bevel-pressed: inset 0 4px 0 #14123a40;
+  --panel: #201d4d;
+}
+
 body {
   margin: 0;
   color: #111827;
@@ -23,7 +32,7 @@ body {
   right: max(.65rem, env(safe-area-inset-right));
   z-index: 11;
 }
-#session-actions[data-playing] { top: calc(6px + env(safe-area-inset-top)); }
+#session-actions[data-playing] { top: calc(5px + env(safe-area-inset-top)); }
 #session-actions button {
   min-height: 44px;
   padding: .5rem .8rem;
@@ -46,8 +55,13 @@ body {
 }
 #game-menu:not([hidden]) { display: inline-block; vertical-align: top; }
 #game-menu summary {
-  display: grid; place-items: center; box-sizing: border-box; min-width: 46px; min-height: 46px;
-  border: 0; border-radius: 9px; background: #17141f; color: #fff4dc; font-size: 1.1rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box; position: relative; width: 44px; height: 41px; padding-bottom: 3px;
+  border: 3px solid #14123a; border-radius: 14px; background: var(--panel); box-shadow: 0 3px 0 #14123a; color: #0000; font-size: 0; cursor: pointer;
+}
+#game-menu summary::after { content: ""; position: absolute; top: -5px; right: -5px; bottom: -5px; left: -5px; } /* 48 px for a finger */
+#game-menu summary::before {
+  content: ""; width: 20px; height: 18px;
+  background: linear-gradient(#fff4dc 4px, #0000 4px 7px, #fff4dc 7px 11px, #0000 11px 14px, #fff4dc 14px); border-radius: 2px;
 }
 #game-menu summary::-webkit-details-marker { display: none; }
 .menu-panel {
@@ -98,39 +112,72 @@ body {
   inset: auto 0 0;
   display: flex;
   justify-content: space-between;
-  padding: 0 max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  /* 6px: a leaning button reaches a little past its own box, also next to a notch. */
+  padding: 0 max(.75rem, calc(env(safe-area-inset-right) + 6px)) max(.75rem, calc(env(safe-area-inset-bottom) + 5px)) max(.75rem, calc(env(safe-area-inset-left) + 6px));
   pointer-events: none;
 }
 .drive-controls div { display: flex; gap: .75rem; }
+@media (max-width: 600px) { .drive-controls div { gap: .5rem; } } /* room for the messages in the middle */
+/* The same look as the top of the screen (hud.css): thick navy line, heavy letters with
+   an outline. The faces are full of colour, so a button is found at a glance; a pressed one goes down. */
 .drive-controls button {
-  width: clamp(3.5rem, 13vw, 6.5rem);
-  height: clamp(3.5rem, 24dvh, 6rem);
-  display: grid;
-  place-items: center;
+  --ink: #14123a;
+  --cream: #fff4dc;
+  width: clamp(3.2rem, 11.7vw, 5.85rem);
+  height: clamp(3.2rem, 21.6dvh, 5.4rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  box-sizing: border-box;
   padding: 0;
-  border: 1px solid #bad9efad;
-  border-radius: 1rem;
-  background: #152c4680;
-  color: #fff;
-  box-shadow: 0 4px 14px #07111f59, inset 0 1px #ffffff35, inset 0 -3px #08142170;
-  font: 750 clamp(1rem, 3vw, 1.2rem)/1 system-ui, sans-serif;
-  text-shadow: 0 1px 3px #101826;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: #8424dc; /* the same purple for every team, so it is never the green of the gas */
+  color: var(--cream);
+  box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
+  font: 700 clamp(.95rem, 2.6vw, 1.45rem)/1 Rowdies, system-ui, sans-serif;
+  text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink),
+    1.5px 1.5px var(--ink), -1.5px 1.5px var(--ink), 1.5px -1.5px var(--ink), -1.5px -1.5px var(--ink);
+  transform: skewX(-3deg);
+  transition: transform .12s ease-out, box-shadow .12s ease-out;
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   pointer-events: auto;
 }
+.drive-controls button::before {
+  content: "";
+  width: 100%;
+  height: 40%;
+  background: var(--icon) center / contain no-repeat;
+}
 .drive-controls button[data-control="left"],
-.drive-controls button[data-control="right"] { font-size: clamp(1.5rem, 5vw, 2rem); }
-.drive-controls button[data-control="throttle"] { background: #10533180; border-color: #a5efbad9; }
-.drive-controls button[data-control="brake"] { background: #722d2a80; border-color: #ffbcafd9; }
+.drive-controls button[data-control="right"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 54' stroke-linejoin='round'%3E%3Cpath d='M9 49V35C9 22 17 15 29 15h5V5l21 17-21 17V29h-5c-4 0-6 3-6 7v13Z' fill='%2314123a' stroke='%2314123a' stroke-width='9'/%3E%3Cpath d='M9 49V35C9 22 17 15 29 15h5V5l21 17-21 17V29h-5c-4 0-6 3-6 7v13Z' fill='%23fff4dc' stroke='%23fff4dc' stroke-width='2'/%3E%3C/svg%3E");
+}
+.drive-controls button[data-control="left"]::before,
+.drive-controls button[data-control="right"]::before { height: 62%; }
+.drive-controls button[data-control="left"]::before { transform: scaleX(-1); }
+.drive-controls button[data-control="throttle"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 34' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg fill='none'%3E%3Cpath d='M8 17 22 7 36 17M8 28 22 18 36 28' stroke='%2314123a' stroke-width='11.5'/%3E%3Cpath d='M8 17 22 7 36 17M8 28 22 18 36 28' stroke='%23fff4dc' stroke-width='5.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-color: #0fbf3e;
+}
+.drive-controls button[data-control="brake"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M11.500 3h11L31 11.500v11L22.500 31h-11L3 22.500v-11Z' fill='%23fff4dc' stroke='%2314123a' stroke-width='3.500'/%3E%3Cpath d='M10 17h14' stroke='%2314123a' stroke-width='6' stroke-linecap='butt'/%3E%3C/svg%3E");
+  background-color: #ff4a57;
+}
 .drive-controls button:disabled { opacity: .4; }
-.drive-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.drive-controls button:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 .drive-controls button.held,
 .drive-controls button:active:not(:disabled) {
-  background: #e0eef7;
-  color: #132334;
-  box-shadow: inset 0 2px 4px #0d294443;
-  text-shadow: none;
+  box-shadow: var(--bevel-pressed), 0 0 0 var(--ink);
+  filter: saturate(1.15) brightness(.94);
+  transform: translateY(5px) skewX(-3deg);
+  transition: none; /* down at once, back up softly */
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive-controls button { transition: none; }
 }

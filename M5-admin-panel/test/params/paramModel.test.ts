@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Parameter } from '../../src/comm/protocol.ts';
-import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, stepOf } from '../../src/params/paramModel.ts';
+import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, shownParam, stepOf, toServer, toShown } from '../../src/params/paramModel.ts';
 import { DEMO_PARAMS as list } from '../fake-server/demoParams.ts';
 
 test('puts every demo parameter on the page exactly once, in the group order', () => {
@@ -88,4 +88,24 @@ test('whole numbers, decimal comma and the error text', () => {
   assert.equal(stepOf(grip), 0.01);
   assert.equal(serverError('out_of_range'), 'Sunucu değeri sınır dışı buldu');
   assert.equal(serverError('something_new'), 'Sunucu hatası: something_new');
+});
+
+test('speeds are shown and typed in km/h, the server keeps m/s', () => {
+  const top: Parameter = { name: 'physics.top_speed_mps', group: 'physics', value: 35, min: 5, max: 60 };
+  const shown = shownParam(top);
+  assert.deepEqual([shown.value, shown.min, shown.max], [126, 18, 216]);
+  assert.equal(stepOf(shown), 1);
+  // Both ends can be typed and come back to exactly the limits of the server.
+  for (const [text, server] of [['18', 5], ['216', 60]] as const) {
+    const check = checkValue(shown, text);
+    assert.ok(check.ok);
+    assert.equal(toServer(top.name, check.value), server);
+  }
+  assert.equal(checkValue(shown, '217').ok, false);
+  // A whole number of km/h stays the same after the way to the server and back.
+  for (let kmh = 18; kmh <= 216; kmh++) assert.equal(toShown(top.name, toServer(top.name, kmh)), kmh);
+  const grip: Parameter = { name: 'physics.grip', group: 'physics', value: 1, min: 0, max: 5 };
+  assert.equal(shownParam(grip), grip);
+  assert.equal(toServer(grip.name, 2), 2);
+  assert.match(fieldLabel(top.name), /km\/sa/);
 });

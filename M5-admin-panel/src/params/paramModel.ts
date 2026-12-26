@@ -18,7 +18,7 @@ const ROW_LABELS: Readonly<Record<string, string>> = {
 };
 
 const COLUMN_LABELS: Readonly<Record<string, string>> = {
-  rate_per_min: 'Kendiliğinden çıkma (dakikada)', duration_s: 'Yolda kalma (s)', speed_mps: 'Hız sınırı (m/s)', effect: 'Etki (0–1)',
+  rate_per_min: 'Kendiliğinden çıkma (dakikada)', duration_s: 'Yolda kalma (s)', speed_mps: 'Hız sınırı (km/sa)', effect: 'Etki (0–1)',
   far_chance: 'Uzak nokta olasılığı', speed_factor: 'Hız çarpanı',
   'up.delay_ms': '↑ Gecikme (ms)', 'up.jitter_ms': '↑ Dalgalanma (ms)', 'up.loss_pct': '↑ Kayıp (%)',
   'down.delay_ms': '↓ Gecikme (ms)', 'down.jitter_ms': '↓ Dalgalanma (ms)', 'down.loss_pct': '↓ Kayıp (%)',
@@ -36,12 +36,12 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'game.queue_start': 'Oyun başında kuyruktaki paket sayısı',
   'game.queue_every_s': 'Her kuyruğa yeni paket gelme aralığı (s)',
   'game.compass': 'Telefonda hedefi gösteren yön oku (0 kapalı, 1 açık)',
-  'physics.top_speed_mps': 'Motosikletin azami hızı (m/s)',
+  'physics.top_speed_mps': 'Motosikletin azami hızı (km/sa)',
   'physics.grip': 'Normal yolda tutuş',
   'physics.grip_puddle': 'Su birikintisinde tutuş',
-  'physics.fall_speed_mps': 'Motosikleti düşüren çarpışma hızı (m/s)',
+  'physics.fall_speed_mps': 'Motosikleti düşüren çarpışma hızı (km/sa)',
   'physics.npc_count': 'Trafikteki araç sayısı',
-  'physics.npc_speed_mps': 'Trafik aracının açık yoldaki hızı (m/s)',
+  'physics.npc_speed_mps': 'Trafik aracının açık yoldaki hızı (km/sa)',
   'physics.npc_hit_stop_s': 'Çarpışma sonrası trafik aracının durma süresi (s)',
   'physics.bot_skill': 'Bot becerisi (0 düşük, 1 yüksek)',
   'quake.strength': 'Deprem şiddeti çarpanı',
@@ -134,6 +134,31 @@ export function rowLabel(section: string, row: string): string {
 
 export function columnLabel(column: string): string {
   return COLUMN_LABELS[column] ?? column;
+}
+
+/**
+ * The server counts speeds in m/s (`..._mps`), the phone shows km/h. The page shows and takes km/h
+ * too, so the top speed set here is the number at the end of the dial of the phone.
+ */
+const KMH_PER_MPS = 3.6;
+const isSpeed = (name: string) => name.endsWith('_mps');
+/** Two decimals of km/h and five of m/s: what was typed comes back the same, 37 and not 37.0001. */
+const rounded = (value: number, decimals: number) => Number(value.toFixed(decimals));
+
+/** A value of the server in the unit of the page. */
+export function toShown(name: string, value: number): number {
+  return isSpeed(name) ? rounded(value * KMH_PER_MPS, 2) : value;
+}
+
+/** A value of the page in the unit of the server. */
+export function toServer(name: string, shown: number): number {
+  return isSpeed(name) ? rounded(shown / KMH_PER_MPS, 5) : shown;
+}
+
+/** The parameter with its value and limits in the unit of the page. */
+export function shownParam(param: Parameter): Parameter {
+  if (!isSpeed(param.name)) return param;
+  return { ...param, value: toShown(param.name, param.value), min: toShown(param.name, param.min), max: toShown(param.name, param.max) };
 }
 
 export type Check = { ok: true; value: number } | { ok: false; error: string };

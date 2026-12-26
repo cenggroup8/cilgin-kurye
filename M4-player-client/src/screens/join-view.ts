@@ -9,6 +9,8 @@ import { checkJoinForm, CODE_LENGTH, formErrorText, NAME_MAX, normalizeCode, ref
 import type { JoinRefusal } from "./placeholder-types.ts";
 import { TEXT } from "./texts.ts";
 
+const NAME = "Çılgın Kurye";
+
 export interface JoinViewOptions {
   /** From `initialJoinValues`. */
   initialName: string;
@@ -28,11 +30,7 @@ export interface JoinView {
 export function createJoinView(root: HTMLElement, options: JoinViewOptions): JoinView {
   const doc = root.ownerDocument;
   const form = el(doc, "form", { class: "screen join-screen", novalidate: "" });
-  const brand = el(doc, "header", { class: "join-brand" });
-  const mark = el(doc, "img", { alt: "", src: "./cilgin-kurye.svg", width: "60", height: "60" });
-  const wordmark = el(doc, "div");
-  wordmark.append(el(doc, "strong", {}, "Çılgın Kurye"), el(doc, "small", {}, "Board&Byte Games"));
-  brand.append(mark, wordmark);
+  const brand = el(doc, "div", { class: "join-logo", role: "img", "aria-label": NAME }); // the picture is in join.css
   const title = el(doc, "h1", {}, TEXT.join.title);
 
   const nameLabel = el(doc, "label", { for: "join-name" }, TEXT.join.name);

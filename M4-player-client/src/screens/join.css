@@ -1,0 +1,144 @@
+/* The join screen: the picture of the game, the name, the code and "Katıl". It is the first thing
+   a player sees, so it has the look of the game screen (hud.css): flat colours, thick ink line,
+   leaning shapes, the font Rowdies. The town behind it is in town.css. */
+
+.join-screen {
+  --rest: 442px; /* the height of everything but the picture; the picture gets what is left */
+  --logo: min(74vw, max(88px, 100dvh - var(--rest)), 20rem);
+  display: grid;
+  grid-template-columns: minmax(0, 24rem);
+  align-content: center;
+  justify-content: center;
+  gap: 6px;
+  padding: calc(64px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+
+/* The logo is part of main.css, so it is there with the first picture of the page. */
+.join-logo {
+  justify-self: center;
+  width: var(--logo);
+  height: var(--logo);
+  margin-bottom: 10px;
+  background: url("../../assets/logo.svg") center / contain no-repeat;
+}
+
+.join-screen h1 {
+  justify-self: start;
+  margin: 0 0 4px;
+  font-size: clamp(1.7rem, 8vmin, 2.4rem);
+  transform-origin: left bottom;
+}
+
+/* Letters straight on the picture of the town get an ink outline, like the drive buttons. */
+.join-screen label, .join-screen .install-tip { text-shadow: var(--outline); }
+.join-screen label { margin-top: 4px; font-size: 1rem; line-height: 1.2; }
+.join-screen input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  margin-bottom: 4px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--cream);
+  box-shadow: inset 0 4px 0 #14123a2e;
+  color: var(--ink);
+  font: 700 1.3rem/1 Rowdies, system-ui, sans-serif;
+  transform: skewX(-3deg);
+}
+.join-screen #join-code { font-size: 1.5rem; letter-spacing: .16em; }
+.join-screen input:focus { outline: 4px solid var(--gold); outline-offset: 0; }
+
+/* What is wrong, on an ink plate; there is no empty line when nothing is wrong. */
+.join-screen .form-message {
+  min-height: 0;
+  margin: 4px 0;
+  padding: 8px 12px 9px;
+  border-radius: 9px;
+  border: 3px solid var(--ink);
+  background: #dd2a2a;
+  color: var(--cream);
+  font-size: .95rem;
+  line-height: 1.25;
+}
+.join-screen .form-message:empty { display: none; }
+
+.join-screen button.primary {
+  height: 56px;
+  margin: 6px 0 5px; /* 5px: the ink edge below */
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: var(--gold);
+  box-shadow: var(--bevel-big), 0 5px 0 var(--ink);
+  color: var(--ink);
+  font: 700 1.5rem/1 Rowdies, system-ui, sans-serif;
+  transform: skewX(-3deg);
+  transition: transform .12s ease-out, box-shadow .12s ease-out;
+  cursor: pointer;
+}
+.join-screen button.primary:active:not(:disabled) {
+  box-shadow: var(--bevel-pressed);
+  transform: translateY(5px) skewX(-3deg);
+  transition: none;
+}
+.join-screen button.primary:focus-visible { outline: 4px solid var(--cream); outline-offset: 4px; }
+.join-screen button.primary:disabled { background: #d9c9a0; opacity: 1; }
+
+.join-screen .install-tip { margin-top: 6px; color: var(--cream); font-size: .85rem; line-height: 1.35; }
+
+/* A phone held sideways: the picture on the left, the form on the right, everything without scrolling. */
+@media (orientation: landscape) {
+  .join-screen {
+    --logo: min(40vw, 100dvh - 28px, 32rem);
+    /* The empty rows above and below take what the picture is higher than the form. */
+    grid-template: "brand . ." 1fr "brand title title" auto "brand name-label code-label" auto "brand name code" auto
+      "brand message message" auto "brand button button" auto "brand tip tip" auto "brand . ." 1fr
+      / auto minmax(0, 15rem) minmax(0, 11rem);
+    column-gap: 14px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .join-logo { grid-area: brand; align-self: center; margin: 0 clamp(4px, 2vw, 40px) 0 0; }
+  .join-screen h1 { grid-area: title; margin-bottom: 8px; }
+  .join-screen label[for="join-name"] { grid-area: name-label; }
+  .join-screen label[for="join-code"] { grid-area: code-label; }
+  .join-screen #join-name { grid-area: name; }
+  .join-screen #join-code { grid-area: code; }
+  .join-screen .form-message { grid-area: message; }
+  .join-screen button.primary { grid-area: button; }
+  .join-screen .install-tip { grid-area: tip; }
+}
+
+/* A short phone held upright: name and code next to each other, so "Katıl" is on the screen. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .join-screen {
+    --rest: 352px;
+    grid-template-columns: minmax(0, 14rem) 9rem;
+    column-gap: 10px;
+    padding-top: calc(60px + env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .join-screen > * { grid-column: 1 / -1; }
+  .join-screen label[for="join-name"] { grid-area: 3 / 1; }
+  .join-screen label[for="join-code"] { grid-area: 3 / 2; }
+  .join-screen #join-name { grid-area: 4 / 1; }
+  .join-screen #join-code { grid-area: 4 / 2; padding: 0 10px; font-size: 1.3rem; letter-spacing: .1em; }
+}
+/* The lowest phones sideways. */
+@media (orientation: landscape) and (max-height: 320px) {
+  .join-screen { gap: 3px 12px; padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .join-screen input { height: 44px; }
+  .join-screen #join-code { padding: 0 10px; font-size: 1.2rem; letter-spacing: .04em; }
+  .join-screen button.primary { height: 48px; }
+}
+
+@media (orientation: landscape) and (max-width: 720px) {
+  .join-screen #join-code { padding: 0 10px; font-size: 1.2rem; letter-spacing: .04em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .join-screen button.primary { transition: none; }
+}

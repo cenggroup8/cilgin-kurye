@@ -1,6 +1,6 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
-import { checkValue, formatValue, serverError, stepOf } from '../params/paramModel.ts';
+import { checkValue, formatValue, serverError, shownParam, stepOf, toServer, toShown } from '../params/paramModel.ts';
 
 // Quick controls on the dashboard: the parameters of M1-5 that change the game the most
 // visibly, as sliders. The number of cars is next to the map. They use the same `param_set` command and the same checks as the
@@ -11,13 +11,14 @@ import { checkValue, formatValue, serverError, stepOf } from '../params/paramMod
 // `onOff`: the parameter is a switch (0 or 1) and is shown as "Kapalı" or "Açık".
 export const QUICK_PARAMS: ReadonlyArray<{ name: string; label: string; unit: string; slider?: number; onOff?: boolean }> = [
   { name: 'game.compass', label: 'Telefonda yön oku', unit: '', onOff: true },
-  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'm/s', slider: 60 },
+  { name: 'physics.top_speed_mps', label: 'Motor hızı', unit: 'km/sa', slider: 216 },
   { name: 'board.brightness', label: 'LED parlaklığı', unit: '' },
   { name: 'game.queue_size', label: 'Kuyruk boyu', unit: 'paket', slider: 10 },
   { name: 'game.queue_every_s', label: 'Yeni paket aralığı', unit: 's', slider: 90 },
 ];
 
 interface Slider {
+  /** In the unit of the page (`shownParam`): speeds are in km/h. */
   param: Parameter;
   onOff: boolean;
   input: HTMLInputElement;
@@ -59,7 +60,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
     s.busy = true;
     s.input.disabled = true;
     s.note.textContent = 'Gönderiliyor…';
-    const result = await connection.command({ name: 'param_set', args: { name: s.param.name, value: check.value } });
+    const result = await connection.command({ name: 'param_set', args: { name: s.param.name, value: toServer(s.param.name, check.value) } });
     s.busy = false;
     s.input.disabled = !connected;
     if (result.ok) {
@@ -74,7 +75,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
 
   function build(list: readonly Parameter[]) {
     sliders.clear();
-    const byName = new Map(list.map((p) => [p.name, p]));
+    const byName = new Map(list.map((p) => [p.name, shownParam(p)]));
     const items = QUICK_PARAMS.flatMap(({ name, label, unit, slider, onOff = false }) => {
       const param = byName.get(name);
       if (!param) return [];
@@ -143,9 +144,10 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
       case 'param': {
         const s = sliders.get(event.name);
         if (!s || s.busy) break;
-        s.param = { ...s.param, value: event.value };
+        const value = toShown(event.name, event.value);
+        s.param = { ...s.param, value };
         // A slider the admin is dragging is not moved under the finger.
-        if (document.activeElement !== s.input) write(s, event.value);
+        if (document.activeElement !== s.input) write(s, value);
         show(s, Number(read(s)));
         break;
       }

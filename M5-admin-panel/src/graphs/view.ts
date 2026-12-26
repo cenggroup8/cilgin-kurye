@@ -13,7 +13,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './graphs.css';
 import type { AdminUpdate } from '../comm/connection.ts';
-import { chartData, chartsInUse, isMemberLine, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
+import { chartData, chartsInUse, inChartUnit, isMemberLine, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
 import { csvFileName, csvRows, toCsv } from './csv.ts';
 import { GraphModel, type Mark } from './model.ts';
 
@@ -304,7 +304,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       card.figure.hidden = !shown;
       if (!shown) continue;
       const focus = opts.focus?.() ?? null;
-      const raw = chartData(model, chart, from, to);
+      const raw = inChartUnit(chart, chartData(model, chart, from, to));
       // The mean of the team scores says nothing about who wins: the four teams stay as they are.
       const data = focus !== null ? onlyPlayer(raw, focus) : chart.id === 'scores' ? raw : withAverage(chart, raw);
       card.data = data;

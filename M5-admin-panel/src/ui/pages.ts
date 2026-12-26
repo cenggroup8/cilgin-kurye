@@ -1,5 +1,5 @@
 import { playerName, playerNames } from './roster.ts';
-import { formatNumber, formatTime, GROUP_LABELS, metricGroup, metricLabel, metricUnit } from './format.ts';
+import { formatMetric, formatNumber, formatTime, GROUP_LABELS, metricGroup, metricLabel } from './format.ts';
 import { eventItem } from './eventItem.ts';
 import { sparkline } from './sparkline.ts';
 import { playerNet, whenChanged, type AdminStore, type MetricSeries, type PlayerNet } from './store.ts';
@@ -110,7 +110,7 @@ export function bindMetricsPage(store: AdminStore, root: HTMLElement) {
     columns: [
       { key: 'name', label: 'Metrik', width: '30%', text: (r) => metricLabel(r.name) },
       { key: 'id', label: 'Ad', width: '24%', text: (r) => r.name },
-      { key: 'value', label: 'Son değer', numeric: true, width: '30%', text: (r) => formatNumber(r.latest.value, metricUnit(r.name)), sort: (r) => r.latest.value,
+      { key: 'value', label: 'Son değer', numeric: true, width: '30%', text: (r) => formatMetric(r.name, r.latest.value), sort: (r) => r.latest.value,
         extra: (r) => sparkline(r.samples, `${metricLabel(r.name)} eğilimi`) },
       { key: 'time', label: 'Zaman', numeric: true, width: '16%', text: (r) => formatTime(r.latest.time), sort: (r) => r.latest.time },
     ],

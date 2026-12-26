@@ -8,7 +8,7 @@ import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/con
 import { logoCorner } from "../../src/scene/team-logos.ts";
 import { buildTeamSigns } from "../../src/scene/team-signs.ts";
 import { buildCity, LAWN_TOP, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
-import { stockDepot } from "../../src/scene/depot-goods.ts";
+import { buildKitchen } from "../../src/scene/depot-kitchen.ts";
 import { buildFence, FENCE_M, FENCE_TOP_M, MEADOW_M, meadowHeight, outside } from "../../src/scene/meadow.ts";
 import { forwardOf, playerColor, roadWidth, yawOf } from "../../src/scene/pose.ts";
 import { Town } from "../../src/scene/town.ts";
@@ -152,14 +152,14 @@ test("one store per team at its pickup point", () => {
   });
 });
 
-test("every depot is full of goods: inside its walls, under the roof and away from the pick-up circle", () => {
+test("every depot has a kitchen full of food: inside its walls, under the roof and away from the pick-up circle", () => {
   for (const store of plan.stores) {
     const town = new Town(plan.world.size_m);
-    stockDepot(town, store, plan.world.size_m);
+    buildKitchen(town, store, plan.world.size_m);
     const xs = store.depot!.footprint.map((p) => p[0]!);
     const zs = store.depot!.footprint.map((p) => p[1]!);
-    assert.ok(town.triangles > 800 && town.triangles < 1300, `${town.triangles} triangles`);
-    assert.ok(town.batches.get("carton")!.triangles > 300);
+    assert.ok(town.triangles > 500 && town.triangles < 900, `${town.triangles} triangles`);
+    for (const food of ["bag", "pizzaStack", "burger", "pizza", "durum", "fridge", "fire"] as const) assert.ok(town.batches.get(food)!.triangles > 0, food);
     for (const { pos } of town.batches.values()) {
       for (let i = 0; i < pos.length; i += 3) {
         const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];

@@ -28,7 +28,10 @@ struct SensorView {
   float tempC;
   float level;      // son okumadan beri en büyük sarsıntı (g, yerçekimi çıkarılmış)
   float threshold;  // şu anki vuruş eşiği (g)
-  uint32_t errors;
+  uint32_t errors;  // alttaki üçünün toplamı
+  uint32_t noAnswer, timeouts, garbage;  // cevap yok / zaman aşımı / bozuk bayt
+  uint32_t configLost;  // çipteki ayar bozuk bulundu, sensör yeniden kuruldu
+  float badPct;         // son bir saniyede hatalı okuma yüzdesi
 };
 
 struct Hit {
@@ -54,6 +57,9 @@ struct Settings {
 void begin();
 /** Ana döngüden çağrılır: flaşa kayıt gibi yavaş işler. */
 void service();
+
+/** Kablo denemesi: iki sensörü dört hızda okuyup hataları seri porta yazar (birkaç sn sürer). */
+void requestScan();
 
 void sensors(SensorView out[kSensors], float& sampleHz);  // seviye tepe değerini sıfırlar
 /** Son vuruşlar, en yenisi başta. Dönen sayı kadar doldurur. */

@@ -14,6 +14,7 @@ bool on = true, pwmOk = false;
 float maxPower = 1.0f;
 float current = 0;
 uint32_t testStart = 0, testLength = 0;
+uint32_t lastForward = 0;
 uint32_t cmdStart = 0, cmdLength = 0, cmdRamp = 0;
 float cmdDuty = 0;
 
@@ -31,10 +32,13 @@ float envelope(uint32_t age, uint32_t length, uint32_t ramp = RAMP_MS) {
 // Mandal GPIO27 (shield 12), saat GPIO14 (shield 4), veri GPIO13 (shield 8), shield 7 GND'ye.
 constexpr int PIN_SR_LATCH = 27, PIN_SR_CLOCK = 14, PIN_SR_DATA = 13;
 constexpr uint8_t FORWARD = 0x27;  // M1..M4 "ileri"
+// Bayt yolda bozulursa ya da shield'in elektriği gidip gelirse motor durmasın: dönerken de
+// yenilenir. 26 Aralık'taki "bazen hiç dönmüyor" arızasını bu düzeltmedi (kablo ya da besleme şüpheli).
+constexpr uint32_t FORWARD_EVERY_MS = 100;
 
 void pin(int p, bool high) {
   digitalWrite(p, high ? HIGH : LOW);
-  delayMicroseconds(5);  // seviye çeviriciden geçen hatta kenar yavaş
+  delayMicroseconds(20);  // seviye çeviriciden geçen hatta kenar yavaş
 }
 
 void shieldForward() {
@@ -52,7 +56,12 @@ void shieldForward() {
 
 void write(float d) {
   // Yön baytı her kalkışta yeniden gider: shield karttan sonra elektrik aldıysa açılıştakini kaçırmıştır.
-  if (d > 0 && current <= 0) shieldForward();
+  // Dönerken de yenilenir: bozuk giden bir bayt en çok FORWARD_EVERY_MS sürer.
+  const uint32_t now = millis();
+  if (d > 0 && (current <= 0 || now - lastForward >= FORWARD_EVERY_MS)) {
+    shieldForward();
+    lastForward = now;
+  }
   current = d;
   if (pwmOk) ledcWrite(kPin, uint32_t(lroundf(d * ((1u << PWM_BITS) - 1))));
 }

@@ -590,19 +590,27 @@ void command(String line) {
   else if (cmd == "motor" && arg == "test") shaker::test(millis(), 3000);
   else if (cmd == "motor" && arg.startsWith("guc ") && arg.substring(4).toInt() >= 20 && arg.substring(4).toInt() <= 100)
     shaker::setPower(arg.substring(4).toInt() / 100.0f);
+  else if (cmd == "vurus" && arg == "tara") {
+    hits::requestScan();
+    return;
+  }
   else if (cmd == "vurus") {
     hits::SensorView sv[hits::kSensors];
     float hz;
     hits::sensors(sv, hz);
-    for (const auto& v : sv)
+    for (const auto& v : sv) {
       Serial.printf("0x%02X %s  a %.2f %.2f %.2f g  jiro %.1f %.1f %.1f dps  %.1f C  esik %.3f g  hata %lu\n",
                     v.addr, v.ok ? "var" : "YOK", v.ax, v.ay, v.az, v.gx, v.gy, v.gz, v.tempC, v.threshold,
                     (unsigned long)v.errors);
+      Serial.printf("      son 1 sn %%%.0f hatali | cevapsiz %lu, zaman asimi %lu, bozuk bayt %lu, ayar bozulmasi %lu\n",
+                    v.badPct, (unsigned long)v.noAnswer, (unsigned long)v.timeouts, (unsigned long)v.garbage,
+                    (unsigned long)v.configLost);
+    }
     Serial.printf("ornekleme %.0f Hz\n", hz);
     return;
   }
   else if (cmd != "durum") {
-    Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, "
+    Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus [tara], "
                    "motor ac|kapa|test, motor guc <20-100>, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>, aglar, unut <ad>");
     return;
   }

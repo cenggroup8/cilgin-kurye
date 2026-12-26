@@ -161,7 +161,7 @@ test("the package is told in words", () => {
   assert.equal(h.load.getAttribute("data-full"), "false");
 });
 
-test("the speed meter is hidden without a speed and shows m/s with one", () => {
+test("the speed meter is hidden without a speed and shows km/h with one", () => {
   const h = setup();
   const meter = h.root.byClass("hud-speed")[0]!;
   const value = h.root.byClass("hud-speed-value")[0]!;
@@ -169,10 +169,19 @@ test("the speed meter is hidden without a speed and shows m/s with one", () => {
   assert.equal(meter.getAttribute("data-hidden"), "true");
   h.view.update({ ...state(), speed: 12.5 });
   assert.equal(meter.getAttribute("data-hidden"), "false");
-  assert.equal(value.textContent, "13");
-  assert.match(meter.getAttribute("aria-label") ?? "", /Hız 13 m\/s/);
+  assert.equal(value.textContent, "45");
+  assert.match(meter.getAttribute("aria-label") ?? "", /Hız 45 km\/sa/);
   h.view.update({ ...state(), speed: 0 });
   assert.equal(value.textContent, "0");
+});
+
+test("the faces of the speed meter follow the limit, also when the speed stays the same", () => {
+  const h = setup();
+  const lit = () => h.root.byClass("hud-speed-step").filter((n) => n.getAttribute("data-on") === "true").length;
+  h.view.update({ ...state(), speed: 35, topSpeed: 35 });
+  assert.equal(lit(), 7);
+  h.view.update({ ...state(), speed: 35, topSpeed: 60 }); // the admin raised it
+  assert.equal(lit(), 4);
 });
 
 test("a screen reader hears the team, the points, the place and which team is the own one", () => {

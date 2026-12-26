@@ -8,7 +8,7 @@ export const DEMO_PARAMS: readonly Parameter[] = [
   { name: 'game.delivery_base', group: 'game', label: 'Base points of a delivery', integer: true, value: 100, min: 0, max: 1000 },
   { name: 'game.delivery_bonus', group: 'game', label: 'Bonus points per second of expected travel time', integer: false, value: 2, min: 0, max: 50 },
   { name: 'game.delivery_radius_m', group: 'game', label: 'Size of the delivery area (m)', integer: false, value: 4, min: 1, max: 15 },
-  { name: 'game.compass', group: 'game', label: 'Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)', integer: true, value: 0, min: 0, max: 1 },
+  { name: 'game.compass', group: 'game', label: 'Arrow on the phones that points to the store or the delivery point (0 = off, 1 = on)', integer: true, value: 1, min: 0, max: 1 },
 
   { name: 'obstacles.heavy_traffic.rate_per_min', group: 'obstacles', label: 'heavy_traffic: how often it appears by itself (per minute)', integer: false, value: 1, min: 0, max: 10 },
   { name: 'obstacles.heavy_traffic.duration_s', group: 'obstacles', label: 'heavy_traffic: how long it stays (s)', integer: false, value: 30, min: 5, max: 180 },

@@ -78,7 +78,6 @@ export function buildKitchen(t: Town, store: CityPlan["stores"][number], size: n
   const north = Math.min(...zs) < size / 2;
   const s = new Corner(t, [west ? Math.max(...xs) : Math.min(...xs), north ? Math.max(...zs) : Math.min(...zs)], [west ? -1 : 1, north ? -1 : 1]);
   const width = Math.max(...xs) - Math.min(...xs);
-  const deep = Math.max(...zs) - Math.min(...zs);
   const team = t.color(teamColor(store.team)).lerp(t.color("#ffffff"), 0.1);
   const c = Object.fromEntries(Object.entries(COLOR).map(([name, hex]) => [name, t.color(hex)])) as Record<keyof typeof COLOR, THREE.Color>;
   const kraft = KRAFT.map((hex) => t.color(hex));
@@ -97,18 +96,18 @@ export function buildKitchen(t: Town, store: CityPlan["stores"][number], size: n
   };
 
   /** An order that is ready: a paper bag, pizza boxes or a big cup. */
-  const order = ({ front, ends, put }: typeof shelves, kind: number, along: number, out: number, y: number, back: readonly Side[] = []) => {
+  const order = ({ front, ends, put }: typeof shelves, kind: number, along: number, out: number, y: number) => {
     const turn = (random() - 0.5) * 0.3;
     if (kind < 0.55) {
       const h = 1 + random() * 0.3;
-      put("bag", kraft[Math.floor(random() * 3) % 3]!, along, out, y, [0.85, h, 0.65], [front, "top", ...ends, ...back], turn, [0.94, 0.3]);
+      put("bag", kraft[Math.floor(random() * 3) % 3]!, along, out, y, [0.85, h, 0.65], [front, "top", ...ends], turn, [0.94, 0.3]);
     } else if (kind < 0.85) {
       const boxes = 2 + Math.floor(random() * 3);
-      put("pizzaStack", c.white, along, out, y, [1.1, boxes * 0.22, 1.1], [front, ...ends, ...back], turn);
+      put("pizzaStack", c.white, along, out, y, [1.1, boxes * 0.22, 1.1], [front, ...ends], turn);
       put("pizzaBox", c.white, along, out, y + boxes * 0.22 - 0.02, [1.1, 0.02, 1.1], ["top"], turn);
     } else {
-      put("plain", c.red, along, out, y, [0.42, 0.72, 0.42], [front, ...ends, ...back], 0, [1.3, 1.3]);
-      put("plain", c.white, along, out, y + 0.72, [0.6, 0.1, 0.6], [front, "top", ...back]);
+      put("plain", c.red, along, out, y, [0.42, 0.72, 0.42], [front, ...ends], 0, [1.3, 1.3]);
+      put("plain", c.white, along, out, y + 0.72, [0.6, 0.1, 0.6], [front, "top"]);
     }
   };
 
@@ -185,33 +184,21 @@ export function buildKitchen(t: Town, store: CityPlan["stores"][number], size: n
     for (const w of [shelves, kitchen]) w.put("plain", c.line, (9 + width - 2) / 2, LINE_M, 0.02, [width - 11, 0.02, 0.16], ["top"]);
   }
 
-  // Laid tables with a bench on both sides, for the guests, and plants between them.
+  // Laid tables with a bench on both sides, for the guests. All of them are in the inner part: the way from the
+  // pick-up circle to the two open sides stays free.
   const round: readonly Side[] = ["+a", "-a", "+b", "-b"];
-  const table = (a: number, b: number) => {
-    s.box("cloth", c.white, a, b, 0, [2.1, 0.95, 2.1], round, 0, [0.94, 0.94]);
-    s.box("table", c.white, a, b, 0.93, [2.1, 0.03, 2.1], ["top"]);
-    for (const side of [-1.7, 1.7]) s.box("plain", c.wood, a + side, b, 0, [0.55, 0.52, 2], [side < 0 ? "-a" : "+a", "+b", "-b", "top"]);
-  };
-  const plant = (a: number, b: number) => {
+  const rows = [[9.6, 4], [14.6, 4], [19.6, 3], [24.4, 2]] as const;
+  for (const [a, count] of rows) {
+    for (const [b] of rows.slice(0, count)) {
+      s.box("cloth", c.white, a, b, 0, [2.1, 0.95, 2.1], round, 0, [0.94, 0.94]);
+      s.box("table", c.white, a, b, 0.93, [2.1, 0.03, 2.1], ["top"]);
+      for (const side of [-1.7, 1.7]) s.box("plain", c.wood, a + side, b, 0, [0.55, 0.52, 2], [side < 0 ? "-a" : "+a", "+b", "-b", "top"]);
+    }
+  }
+  for (const [a, b] of [[4.6, 28.2], [28.2, 4.6]] as const) {
     s.box("plain", c.brick, a, b, 0, [0.7, 0.6, 0.7], round, 0, [1.25, 1.25]);
     s.box("plain", c.plant, a, b, 0.55, [1.5, 1.7, 1.5], round, 0.6, [0.15, 0.15]);
-  };
-  for (const [a, b] of [[10.5, 10.5], [17, 10.5], [10.5, 17], [17, 17], [23.5, 10.5], [10.5, 23.5]] as const) table(a, b);
-
-  // The open sides: a rider leaves the depot with a view of them, so they are not empty either.
-  for (const [side, far] of [[shelves, width], [kitchen, deep]] as const) {
-    const at = (along: number, out: number): [number, number] => (side === shelves ? [far - out, along] : [along, far - out]);
-    const back: Side = side === shelves ? "-a" : "-b";
-    table(...at(5, 2.6));
-    table(...at(11, 2.6));
-    for (const along of [8, 21]) plant(...at(along, 1.6));
-    side.put("plain", team, 16.6, far - 1.7, 0, [4.2, 0.95, 1.2], [side.front, back, "top", ...side.ends]);
-    for (const [k, kind] of [0.1, 0.6, 0.3].entries()) order(side, kind, 15.2 + k * 1.4, far - 1.7, 0.95, [back]);
-    for (const y of [0, 0.95]) side.put("thermal", team, 19.5, far - 1.9, y, [1.05, 0.95, 1.05], [side.front, back, "top", ...side.ends]);
   }
-
-  // Warm bags at the foot of the sign.
-  for (const y of [0, 0.95]) s.box("thermal", team, width - 0.95, deep - 0.95, y, [1.05, 0.95, 1.05], [...round, "top"], 0.2);
 
   // The stone oven in the corner looks at the place where the couriers stop.
   const diagonal = Math.PI / 4;

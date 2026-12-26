@@ -2,7 +2,8 @@
    a player sees, so it has the look of the game screen (hud.css): flat colours, thick ink line,
    leaning shapes, the font Rowdies.
 
-   The page is dark like the end screen: no team colour, and the picture and "Katıl" stand out. */
+   Behind it is the world of the game: sky, the town and a road that runs by. Nothing there has an
+   ink line; only what the player reads or presses has one, so it stands out. */
 
 .join-screen {
   --ink: #17141f;
@@ -24,21 +25,38 @@
   font-family: Rowdies, system-ui, sans-serif;
   font-weight: 700;
 }
-body:has(.join-screen) { background: #2c2838; }
+body:has(.join-screen) { background: #8fd0f7; }
 body:has(.join-screen) #phone-status:empty { display: none; } /* its margin would push the page down */
 
-/* Rays from behind the picture, as on the end screen. */
+/* From front to back: the kerb and the road, the town, the sky. */
 .join-screen::before {
+  --road: max(64px, 19dvh);
   content: "";
   position: absolute;
   z-index: -1;
-  top: -100vmax;
-  right: -100vmax;
-  bottom: -100vmax;
-  left: -100vmax;
-  background: repeating-conic-gradient(from 4deg at var(--rays, 50% 44%), #373246 0 9deg, #0000 9deg 18deg);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background:
+    linear-gradient(#e9e2d3 7px, #b9b1a3 7px 11px, #4b4f5c 11px) bottom / 100% var(--road) no-repeat,
+    url("../../assets/join-town.svg") 50% calc(100% - var(--road)) / auto clamp(150px, min(46dvh, 42vw), 340px) repeat-x,
+    linear-gradient(#5fb9f0, #bfe6fb 78%);
 }
-.join-screen { z-index: 0; }
+/* The middle line of the road runs to the left: the courier is riding. */
+.join-screen::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: min(9.5dvh, 28px);
+  left: 0;
+  width: calc(100% + 120px);
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #ffe9a8 0 66px, #0000 66px 120px);
+  animation: join-road 0.9s linear infinite;
+}
+@keyframes join-road { to { transform: translateX(-120px); } }
+.join-screen { z-index: 0; background: #4b4f5c; }
 
 .join-brand {
   display: grid;
@@ -86,7 +104,12 @@ body:has(.join-screen) #phone-status:empty { display: none; } /* its margin woul
   transform-origin: left bottom;
 }
 
-.join-screen label { margin-top: 4px; font-size: .95rem; line-height: 1.2; }
+/* Letters straight on the picture of the town get an ink outline, like the drive buttons. */
+.join-screen label, .join-screen .install-tip {
+  text-shadow: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 2px var(--ink), 0 -1.5px var(--ink),
+    1.2px 1.2px var(--ink), -1.2px 1.2px var(--ink), 1.2px -1.2px var(--ink), -1.2px -1.2px var(--ink);
+}
+.join-screen label { margin-top: 4px; font-size: 1rem; line-height: 1.2; }
 .join-screen input {
   box-sizing: border-box;
   width: 100%;
@@ -156,7 +179,6 @@ body:has(.join-screen) #session-actions button {
 @media (orientation: landscape) {
   .join-screen {
     --logo: min(34vw, 66dvh, 26rem);
-    --rays: 26% 50%;
     /* The empty rows above and below take what the picture is higher than the form. */
     grid-template: "brand . ." 1fr "brand title title" auto "brand name-label code-label" auto "brand name code" auto
       "brand message message" auto "brand button button" auto "brand tip tip" auto "brand . ." 1fr
@@ -201,4 +223,5 @@ body:has(.join-screen) #session-actions button {
 
 @media (prefers-reduced-motion: reduce) {
   .join-screen button.primary { transition: none; }
+  .join-screen::after { animation: none; }
 }

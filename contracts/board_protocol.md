@@ -288,7 +288,8 @@ The server checks who is the board:
 | Rule | Source |
 | --- | --- |
 | If no board state comes for a short time, the board stops the motors at once and goes to "searching" | doc 10.5 |
-| Proposal: the "short time" is 1 s | proposal |
+| Proposal: the "short time" is 1 s. The board panel uses 2.5 s, because a phone hotspot can stop for 1 to 1.5 s | proposal |
+| After connecting, the board waits up to 3 s for the first state | proposal |
 | The board then starts again from section 7 | doc 10.5 |
 | The server marks the board as lost when no status and no delay reply comes for 3 s | proposal |
 

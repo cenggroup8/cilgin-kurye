@@ -28,6 +28,7 @@ struct LinkSettings {
   uint32_t helloEveryMs = 1000;     // search: one Hello per second
   uint32_t backupAfterMs = 5000;    // no answer to the search: try the backup address too
   uint32_t connectTimeoutMs = 3000;
+  uint32_t firstStateMs = 3000;     // after connecting: time for the Hello to arrive and the first state to come
   uint32_t noStateMs = 1000;        // no board state this long: search again, motors stop
   uint32_t resendMs = 1000;         // earthquake event without an answer: send again
 };
@@ -94,6 +95,7 @@ class Link {
   bool helloSent_ = false;
   uint32_t connectStart_ = 0;
   uint32_t lastStateAt_ = 0;
+  bool firstState_ = false;  // a state came on this connection
   uint32_t now_ = 0;
 
   bool haveSid_ = false;

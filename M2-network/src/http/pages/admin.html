@@ -20,7 +20,7 @@
 <script src="/vendor/msgpack.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
-  /** The code comes with the game state, only to a page that is logged in. */
+  /** The code comes with the game state, only to the admin page. */
   async function showJoin(code) {
     if (!code || code === $("code").textContent) return;
     $("code").textContent = code;
@@ -34,15 +34,10 @@
     const m = MessagePack.decode(new Uint8Array(e.data));
     if (m.t === "snapshot" || m.t === "state") showJoin(m.state?.gameCode);
   };
-  const pin = new URLSearchParams(location.hash.slice(1)).get("pin");
-  ws.onopen = () => {
-    ws.send(MessagePack.encode({ t: "login", pin: pin ?? "" }));
-    $("status").textContent = "Admin connected";
-  };
+  ws.onopen = () => ($("status").textContent = "Admin connected");
   ws.onclose = (e) =>
     ($("status").textContent =
       e.code === 4001 ? "Another admin logged in. This page is closed."
-      : e.code === 4003 ? "Wrong PIN. Open the admin link from the terminal of the server."
       : "Admin link lost");
 </script>
 </body>

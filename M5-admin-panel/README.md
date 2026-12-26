@@ -54,8 +54,7 @@ Opening another tab replaces the first admin session.
 `AdminConnection` connects to `/ws/admin`. Its `subscribe()` method delivers
 snapshots and updates to the parameter, map and graph packages. Use `command()`
 for a request and its reply. The connection emits one change mark for each
-successful reply. With `npm start` the server wants a PIN: the link in its terminal brings it
-(`/admin/#pin=…`), otherwise the page asks for it (status `locked`, then `unlock(pin)`). The snapshot also contains recent server-side marks.
+successful reply. The snapshot also contains recent server-side marks.
 See [`contracts/messages.md`](../contracts/messages.md) for the MessagePack
 messages. The demo under `test/comm` is a fixture for this package. The shared
 playback server belongs to M5-2 (#49).

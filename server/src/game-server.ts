@@ -40,10 +40,8 @@ import { checkVibrate } from "../../M2-network/src/board/checks.js";
 export interface GameServerOptions {
   /** HTTP and WebSocket port. Default 8080; 0 picks a free port (tests). */
   port?: number;
-  /** Address in the QR code. Default: the LAN address. */
+  /** Address in the QR code. Default: the LAN address, also after a change of network. */
   publicHost?: string;
-  /** PIN of the admin page (M2-1). Default: none, every admin page is let in (tests). */
-  adminPin?: string;
   /** Seed of the game's random numbers. Same seed and inputs, same game. */
   seed?: number;
   /** Static file places of M2 (tests point them to a temp folder). */
@@ -121,7 +119,6 @@ export async function startGameServer(opts: GameServerOptions = {}): Promise<Gam
   m2 = await startM2Server({
     port: opts.port ?? 8080,
     publicHost: opts.publicHost,
-    adminPin: opts.adminPin,
     paths: opts.paths,
     events: queue,
     // The M2-4 network emulator of the phone links runs inside M2-1 (net.<p>.<up|down>.*, I8).

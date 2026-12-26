@@ -3,6 +3,8 @@
 #ifdef ARDUINO
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <fcntl.h>
+#include <lwip/sockets.h>
 
 #include "net.h"
 
@@ -49,13 +51,24 @@ class ArduinoNet : public Net {
   }
 
   void tcpConnect(const std::string& host, uint16_t port) override {
-    // WiFiClient::connect waits until it is open or the time is up. It runs only
-    // while searching, when the LEDs show "searching" anyway, so the wait is short.
-    open_ = tcp_.connect(host.c_str(), port, kConnectWaitMs) == 1;
-    if (open_) tcp_.setNoDelay(true);  // small messages go at once
+    // WiFiClient::connect would wait until the connection is open. On a slow network (a phone
+    // hotspot) that takes longer than the LEDs may stand still, so the socket opens in the
+    // background; the link part gives up after LinkSettings::connectTimeoutMs.
+    tcpClose();
+    IPAddress ip;
+    if (!ip.fromString(host.c_str())) return;
+    pending_ = lwip_socket(AF_INET, SOCK_STREAM, 0);
+    if (pending_ < 0) return;
+    lwip_fcntl(pending_, F_SETFL, lwip_fcntl(pending_, F_GETFL, 0) | O_NONBLOCK);
+    sockaddr_in to = {};
+    to.sin_family = AF_INET;
+    to.sin_addr.s_addr = ip;
+    to.sin_port = htons(port);
+    if (lwip_connect(pending_, reinterpret_cast<sockaddr*>(&to), sizeof to) < 0 && errno != EINPROGRESS) dropPending();
   }
 
   TcpState tcpState() override {
+    if (pending_ >= 0) return finishConnect();
     if (open_ && !tcp_.connected()) open_ = false;
     return open_ ? TcpState::Open : TcpState::Closed;
   }
@@ -71,17 +84,50 @@ class ArduinoNet : public Net {
   }
 
   void tcpClose() override {
+    dropPending();
     tcp_.stop();
     open_ = false;
   }
 
  private:
-  static constexpr int kConnectWaitMs = 300;
+  static constexpr int kSendWaitMs = 300;
+
+  /** The socket is writable when the connection is open or has failed. */
+  TcpState finishConnect() {
+    fd_set done;
+    FD_ZERO(&done);
+    FD_SET(pending_, &done);
+    timeval now = {0, 0};
+    if (lwip_select(pending_ + 1, nullptr, &done, nullptr, &now) == 0) return TcpState::Connecting;
+    int error = 0;
+    socklen_t size = sizeof error;
+    if (lwip_getsockopt(pending_, SOL_SOCKET, SO_ERROR, &error, &size) < 0 || error != 0) {
+      dropPending();
+      return TcpState::Closed;
+    }
+    // From here on the socket is used like one that WiFiClient opened itself.
+    lwip_fcntl(pending_, F_SETFL, lwip_fcntl(pending_, F_GETFL, 0) & ~O_NONBLOCK);
+    timeval wait = {0, kSendWaitMs * 1000};
+    lwip_setsockopt(pending_, SOL_SOCKET, SO_SNDTIMEO, &wait, sizeof wait);
+    lwip_setsockopt(pending_, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof wait);
+    tcp_ = WiFiClient(pending_);
+    tcp_.setNoDelay(true);  // small messages go at once
+    pending_ = -1;
+    open_ = true;
+    return TcpState::Open;
+  }
+
+  void dropPending() {
+    if (pending_ >= 0) lwip_close(pending_);
+    pending_ = -1;
+  }
+
   uint16_t localPort_;
   WiFiUDP udp_;
   WiFiClient tcp_;
   bool udpOpen_ = false;
   bool open_ = false;
+  int pending_ = -1;  // socket that is still connecting
 };
 
 }  // namespace boardlink

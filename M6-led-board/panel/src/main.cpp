@@ -8,9 +8,10 @@
 //
 // Serial 115200: `mod yaris|serbest`, `kurye <1-16>`, `hiz <10-400>`, `parlaklik <5-100>`,
 // `deprem`, `durum`, `izle [kapa]`, `vurus`, `motor ac|kapa|test`, `sunucu ac|kapa`, `sunucu yedek <ip>`,
-// `wifi <ad> <sifre>`.
+// `wifi <ad> <sifre>`, `aglar`, `unut <ad>`.
 
 #include <Arduino.h>
+#include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -21,6 +22,7 @@
 #include "server_link.h"
 #include "strip_out.h"
 #include "team/led/led_map_data_uncut.h"
+#include "wifi_join.h"
 
 namespace {
 
@@ -569,10 +571,16 @@ void command(String line) {
     if (arg == "ac") off = false, gameOn = false, test = -1;
   } else if (cmd == "sunucu" && arg.startsWith("yedek")) serverlink::setBackupHost(arg.substring(5));
   else if (cmd == "wifi") {
-    // Son bosluktan sonrasi sifre; ad bosluk icerebilir. Yalniz ad: sifresiz ag. "wifi" tek basina: kapat.
+    // Son bosluktan sonrasi sifre; ad bosluk icerebilir. Yalniz ad: kayitli sifre ya da sifresiz ag.
     const int last = arg.lastIndexOf(' ');
-    serverlink::setWifi(last < 0 ? arg : arg.substring(0, last), last < 0 ? "" : arg.substring(last + 1));
+    wifi::join(last < 0 ? arg : arg.substring(0, last), last < 0 ? "" : arg.substring(last + 1));
   }
+  else if (cmd == "aglar") {
+    wifi::scan();  // sonuc bir sonraki `aglar`da
+    Serial.printf("aglar %s\n", wifi::networksJson().c_str());
+    return;
+  }
+  else if (cmd == "unut" && arg.length()) wifi::forget(arg);
   else if (cmd == "kurye" && value >= 1 && value <= MAX_COURIERS) courierCount = value;
   else if (cmd == "hiz" && value >= 10 && value <= 400) speedScale = value / 100.0f;
   else if (cmd == "izle") watching = arg != "kapa";
@@ -595,11 +603,11 @@ void command(String line) {
   }
   else if (cmd != "durum") {
     Serial.println("komutlar: mod yaris|serbest|kapali, kurye <1-16>, hiz <10-400>, parlaklik <5-100>, durum, vurus, "
-                   "motor ac|kapa|test, motor guc <20-100>, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>");
+                   "motor ac|kapa|test, motor guc <20-100>, sunucu ac|kapa, sunucu yedek <ip>, wifi <ad> <sifre>, aglar, unut <ad>");
     return;
   }
   {
-    char sv[300];
+    char sv[400];
     serverlink::statusJson(sv, sizeof(sv));
     Serial.printf("sunucu %s\n", sv);
   }
@@ -617,18 +625,19 @@ constexpr const char* AP_NAME = "CilginKurye-Tahta";
 constexpr const char* AP_PASSWORD = "kurye1234";
 
 WebServer server(80);
+DNSServer dns;
 uint16_t fps = 0, frames = 0;
 uint32_t fpsAt = 0;
 
 void sendStatus() {
-  char out[1500];
+  char out[1600];
   char obs[game::kSegments + 1];
   for (int i = 0; i < game::kSegments; i++) obs[i] = '0' + game::obstacles()[i];
   obs[game::kSegments] = 0;
   const int* gs = game::scores();
   char label[128];
   testLabel(label, sizeof(label));
-  char sv[300];
+  char sv[400];
   serverlink::statusJson(sv, sizeof(sv));
   snprintf(out, sizeof(out),
            "{\"mod\":\"%s\",\"parlaklik\":%d,\"hiz\":%d,\"kurye\":%d,\"fps\":%u,\"ma\":%u,"
@@ -808,9 +817,10 @@ void handleHits() {
   server.send(200, "application/json", out);
 }
 
-/** Sunucu ayarlari: ac=0|1, ssid + sifre, yedek. */
+/** Sunucu ayarlari: ac=0|1, ssid + sifre (o aga baglanir), unut=<ad>, yedek. */
 void handleServer() {
-  if (server.hasArg("ssid")) serverlink::setWifi(server.arg("ssid"), server.arg("sifre"));
+  if (server.hasArg("ssid")) wifi::join(server.arg("ssid"), server.arg("sifre"));
+  if (server.hasArg("unut")) wifi::forget(server.arg("unut"));
   if (server.hasArg("yedek")) serverlink::setBackupHost(server.arg("yedek"));
   if (server.hasArg("ac")) {
     const bool v = server.arg("ac").toInt() != 0;
@@ -818,6 +828,13 @@ void handleServer() {
     if (v) test = -1, off = false, gameOn = false;
   }
   sendStatus();
+}
+
+/** Gorunen ve hatirlanan Wi-Fi aglari; tara=1 yeni tarama baslatir. */
+void handleNetworks() {
+  if (server.hasArg("tara")) wifi::scan();
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", wifi::networksJson());
 }
 
 void checkHits(uint32_t now) {
@@ -848,7 +865,14 @@ void startPanel() {
   server.on("/oyun", handleGame);
   server.on("/vurus", handleHits);
   server.on("/sunucu", handleServer);
-  server.onNotFound([] { server.send(404, "text/plain", "yok"); });
+  server.on("/aglar", handleNetworks);
+  // Telefon aga baglaninca internet var mi diye bir adres sorar. Her adres tahtanin kendisidir ve
+  // panele yonlendirilir: telefon paneli kendiliginden acar.
+  server.onNotFound([] {
+    server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    server.send(302, "text/plain", "");
+  });
+  dns.start(53, "*", WiFi.softAPIP());
   server.begin();
   Serial.printf("Wi-Fi agi %s: %s (sifre %s)  panel: http://%s\n", ok ? "acildi" : "ACILAMADI", AP_NAME,
                 AP_PASSWORD, WiFi.softAPIP().toString().c_str());
@@ -873,7 +897,8 @@ void setup() {
                 kSegmentCount, crossings);
   hits::begin();
   startPanel();
-  serverlink::begin();  // panel agi acildiktan sonra: ayarli Wi-Fi'a da baglanir (AP + STA)
+  serverlink::begin();
+  wifi::begin();  // panel agi acildiktan sonra: hatirlanan aga da baglanir (AP + STA)
 }
 
 void loop() {

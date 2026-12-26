@@ -11,6 +11,7 @@
 #include "team/led/post_process.h"
 #include "team/link/link.h"
 #include "team/link/net_arduino.h"
+#include "wifi_join.h"
 
 namespace serverlink {
 
@@ -21,7 +22,7 @@ constexpr uint32_t STATUS_MS = 1000;
 constexpr uint32_t SENSOR_MS = 100;  // 10 ornek grubu / sn (board_protocol.md bolum 9)
 
 Preferences prefs;
-String ssid, pass, backup;
+String backup;
 bool active = false;
 
 boardlink::ArduinoNet* net = nullptr;
@@ -40,21 +41,10 @@ void makeLink() {
   s.backupHost = backup.c_str();
   s.fw = kFw;
   s.board = "tahta-paneli";
+  s.noStateMs = 2500;  // telefon hotspot'u 1-1,5 sn duraklayabiliyor; ekran her seferinde sonmesin
   delete link;
   link = new boardlink::Link(*net, s);
   usedVersion = 0;
-}
-
-void startWifi() {
-  if (ssid.length() == 0) {
-    WiFi.disconnect(false, false);
-    WiFi.mode(WIFI_AP);
-    return;
-  }
-  WiFi.mode(WIFI_AP_STA);  // panel agi acik kalir
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(ssid.c_str(), pass.c_str());  // beklemez
-  Serial.printf("Wi-Fi: %s agina baglaniliyor\n", ssid.c_str());
 }
 
 /** `V` maskesinden bolge: tek motor kendi kosesi, digerleri orta (M1-4 MOTOR_BIT_OF_ZONE). */
@@ -84,15 +74,12 @@ void sendMotorEvent(const boardlink::VibrateCmd& cmd) {
 
 void begin(uint16_t localPort) {
   prefs.begin("sunucu", false);
-  ssid = prefs.getString("ssid", "");
-  pass = prefs.getString("pass", "");
   backup = prefs.getString("host", "");
   active = prefs.getBool("on", false);
   net = new boardlink::ArduinoNet(localPort);
   makeLink();
-  startWifi();
-  Serial.printf("sunucu modu %s (Wi-Fi: %s, yedek adres: %s)\n", active ? "acik" : "kapali",
-                ssid.length() ? ssid.c_str() : "ayarlanmadi", backup.length() ? backup.c_str() : "yok");
+  Serial.printf("sunucu modu %s (yedek adres: %s)\n", active ? "acik" : "kapali",
+                backup.length() ? backup.c_str() : "yok");
 }
 
 bool on() { return active; }
@@ -105,22 +92,17 @@ void setOn(bool v) {
   usedVersion = 0;
 }
 
-void setWifi(const String& s, const String& p) {
-  ssid = s;
-  pass = p;
-  prefs.putString("ssid", ssid);
-  prefs.putString("pass", pass);
-  startWifi();
-}
-
 void setBackupHost(const String& host) {
-  backup = host;
-  backup.trim();  // seri port: `sunucu yedek <ip>` başta boşluk bırakıyor
+  String h = host;
+  h.trim();  // seri port: `sunucu yedek <ip>` başta boşluk bırakıyor
+  if (h == backup) return;  // acik baglanti bosuna kopmasin
+  backup = h;
   prefs.putString("host", backup);
   makeLink();
 }
 
 void poll(uint32_t now, uint16_t fps, uint32_t maEst) {
+  wifi::poll(now, active, active && link->linkState() == boardlink::LinkState::Connected);
   if (!active) return;
   link->poll(now);
   const bool connected = link->linkState() == boardlink::LinkState::Connected;
@@ -203,16 +185,14 @@ float serverBrightness() {
 
 int statusJson(char* out, size_t cap) {
   static const char* const LINK[] = {"araniyor", "baglaniyor", "bagli"};
-  const wl_status_t ws = WiFi.status();
-  const char* wifi = ssid.length() == 0 ? "ayarlanmadi" : ws == WL_CONNECTED ? "bagli" : "baglaniyor";
-  const String ip = ws == WL_CONNECTED ? WiFi.localIP().toString() : String("");
-  String safeSsid = ssid;
+  const String ip = wifi::connected() ? WiFi.localIP().toString() : String("");
+  String safeSsid = wifi::current();
   safeSsid.replace("\\", "\\\\");
   safeSsid.replace("\"", "\\\"");
   return snprintf(out, cap,
-                  "{\"on\":%d,\"wifi\":\"%s\",\"ip\":\"%s\",\"ssid\":\"%s\",\"yedek\":\"%s\",\"bag\":\"%s\","
+                  "{\"on\":%d,\"wifi\":\"%s\",\"ip\":\"%s\",\"ssid\":\"%s\",\"sorun\":\"%s\",\"yedek\":\"%s\",\"bag\":\"%s\","
                   "\"faz\":%d,\"durumSayisi\":%lu}",
-                  active ? 1 : 0, wifi, ip.c_str(), safeSsid.c_str(), backup.c_str(),
+                  active ? 1 : 0, wifi::stateName(), ip.c_str(), safeSsid.c_str(), wifi::problem(), backup.c_str(),
                   LINK[int(link->linkState())], link->hasState() ? int(link->latestState().phase) : -1,
                   (unsigned long)link->stats().statesTaken);
 }

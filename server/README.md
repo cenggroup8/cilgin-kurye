@@ -21,9 +21,11 @@ npm start
 
 Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`,
 `BOARD_PORT` (LED tahta bağlantısı, TCP ve UDP, varsayılan 47100; `off` ile kapalı).
-Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`, `ADMIN_PIN` (panel PIN'i; verilmezse her açılışta yeni bir PIN üretilir).
+Ortam değişkenleri: `PORT` (varsayılan 8080), `PUBLIC_HOST` (QR'daki adres, varsayılan LAN adresi), `SEED`.
 
-Panel PIN ister. Terminaldeki `admin` bağlantısında PIN hazırdır; adresi elle açarsan panel PIN'i bir kez sorar. Sunucu yeniden açılınca PIN değişir; demo boyunca aynı kalsın istersen `ADMIN_PIN=... npm start` kullan.
+Panel şifre ya da PIN istemez: bu bilgisayarda `http://localhost:8080/admin/`, başka cihazda terminaldeki ağ adresli `admin` bağlantısı. Sunucunun ağındaki herkes paneli açabilir; sunucuyu yalnız güvendiğiniz bir ağda çalıştırın.
+
+Bilgisayar başka bir ağa geçince sunucuyu yeniden başlatmak gerekmez: paneldeki QR kodu ve altındaki adres birkaç saniyede yeni IP'ye döner, terminal yeni adresleri yazar. Yanlış ağ kartı seçilirse adresi `PUBLIC_HOST` ile ver.
 
 ## Oyun kaydı
 

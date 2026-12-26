@@ -28,7 +28,8 @@ void Link::poll(uint32_t now) {
       if (t == TcpState::Open) {
         state_ = LinkState::Connected;
         stats_.connects++;
-        lastStateAt_ = now;  // give the server a moment to send the first state
+        lastStateAt_ = now;
+        firstState_ = false;
         deframer_.clear();
         sendTcp(encodeHello(nextSeq('H'), now, set_.fw, set_.plan, set_.board));
         sendPendingQuakes(now);
@@ -40,7 +41,7 @@ void Link::poll(uint32_t now) {
     case LinkState::Connected:
       readTcp(now);
       if (state_ != LinkState::Connected) break;
-      if (net_.tcpState() != TcpState::Open || now - lastStateAt_ > set_.noStateMs) {
+      if (net_.tcpState() != TcpState::Open || now - lastStateAt_ > (firstState_ ? set_.noStateMs : set_.firstStateMs)) {
         toSearching(now);
         break;
       }
@@ -156,6 +157,7 @@ void Link::onUdp(const std::vector<uint8_t>& bytes, const std::string& from, uin
       stateVersion_++;
       stats_.statesTaken++;
       lastStateAt_ = now;
+      firstState_ = true;
       return;
     }
     case 'P': {

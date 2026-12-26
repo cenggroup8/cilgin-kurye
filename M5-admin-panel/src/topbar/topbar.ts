@@ -3,6 +3,7 @@ import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../co
 import { serverError } from '../params/paramModel.ts';
 import { TEAM_TONES } from '../ui/format.ts';
 import { people, roster, teamName } from '../ui/roster.ts';
+import { JoinAddress, shortAddress } from './joinAddress.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
 
@@ -20,7 +21,6 @@ const connectionLabels: Record<ConnectionStatus, string> = {
   connecting: 'Sunucuya bağlanıyor…',
   reconnecting: 'Bağlantı kesildi. Yeniden bağlanıyor…',
   replaced: 'Başka bir yönetici bağlandı. Bu oturum kapatıldı.',
-  locked: 'Panel kilitli. Sunucunun terminalindeki PIN gerekli.',
   connected: '',
 };
 const allowed: Record<MatchCommand, readonly Phase[]> = {
@@ -56,6 +56,8 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   quickZone.replaceChildren(...Array.from(detailZone.options, (option) => option.cloneNode(true)));
   const quickQuakeFeedback = document.querySelector<HTMLElement>('#quake-quick-feedback')!;
   let currentPhase: Phase | undefined;
+  /** Game code of the QR picture on the page. */
+  let qrCode = '';
   let connected = false;
   let busy = false;
 
@@ -66,6 +68,14 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   qr.addEventListener('error', () => {
     qr.hidden = true;
     qrStatus.textContent = 'QR yüklenemedi. Üstteki oyun koduyla katılabilirsin.';
+  });
+
+  const joinUrl = join.querySelector<HTMLElement>('#join-url')!;
+  let pictures = 0;
+  const address = new JoinAddress((url) => {
+    // The number makes the browser load the picture again; the server does not read it.
+    if (joinUrl.textContent) qr.src = `/qr.svg?code=${code.textContent}&n=${++pictures}`;
+    joinUrl.textContent = shortAddress(url);
   });
 
   const lobbyCount = document.querySelector<HTMLElement>('#lobby-count')!;
@@ -103,13 +113,17 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     join.hidden = !connected || currentPhase !== 'lobby' || !/^\d{6}$/.test(gameCode);
     if (join.hidden) {
       qr.removeAttribute('src');
+      address.stop();
+      joinUrl.textContent = qrCode = '';
       return;
     }
-    const source = `/qr.svg?code=${gameCode}`;
-    if (qr.getAttribute('src') === source) return;
+    if (qrCode === gameCode) return;
+    qrCode = gameCode;
+    joinUrl.textContent = '';
+    address.watch(gameCode);
     qr.hidden = true;
     qrStatus.textContent = 'QR yükleniyor…';
-    qr.src = source;
+    qr.src = `/qr.svg?code=${gameCode}`;
   }
 
   function updateButtons() {

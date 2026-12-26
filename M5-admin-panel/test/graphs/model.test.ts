@@ -86,7 +86,7 @@ describe('marks', () => {
 describe('graphs', () => {
   it('each metric of the fake server has its graph and line', () => {
     const cases: Array<[string, string, string]> = [
-      ['score.2', 'scores', 'Mor'],
+      ['score.2', 'scores', 'Götür'],
       ['delivery.time_s', 'delivery-time', 'Süre'],
       ['speed.mean_mps', 'speed', 'Ortalama'],
       ['falls.total', 'falls', 'Toplam'],
@@ -152,7 +152,7 @@ describe('CSV', () => {
     assert.equal(lines[0], CSV_HEADER.join(','));
     assert.deepEqual(lines.slice(1).map((l) => l.split(',').slice(2).join(',')), [
       'sample,Ping ve tahta gecikmesi,Oyuncu 1,net.0.ping_ms,5.5,',
-      'sample,Takım skorları,Yeşil,score.1,7,',
+      'sample,Takım skorları,Über Eats,score.1,7,',
       'change,,,,,physics.npc_count',
       'quake,Sismik grafik (tahta sensörü),,,5,M5.0 · merkez',
       'sample,Sismik grafik (tahta sensörü),İvme,board.accel_g,1.02,',
@@ -264,7 +264,7 @@ describe('average line and one player (#155 panel)', () => {
     const m = new GraphModel();
     m.apply(metrics([S('score.0', 1000, 100), S('score.1', 1000, 300), S('delivery.time_s', 1000, 40), S('delivery.time_s', 1200, 50)]));
     const scores = withAverage(chart('scores'), chartData(m, chart('scores'), 0, 2000));
-    assert.deepEqual(scores.lines.map((l) => l.name), ['Ortalama', 'Mavi', 'Yeşil']);
+    assert.deepEqual(scores.lines.map((l) => l.name), ['Ortalama', 'Alelade', 'Über Eats']);
     assert.deepEqual(scores.values[0], [200]);
     const deliveries = withAverage(chart('delivery-time'), chartData(m, chart('delivery-time'), 0, 2000));
     assert.equal(deliveries.lines.some((l) => l.name === 'Ortalama'), false);

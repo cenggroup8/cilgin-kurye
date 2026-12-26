@@ -1,5 +1,6 @@
 import { eventItem } from './eventItem.ts';
 import { playerColors, roster } from './roster.ts';
+import { teamBadge } from './teamBadge.ts';
 import { formatMetric, formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
@@ -49,7 +50,9 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     li.style.setProperty('--team', TEAM_TONES[team]!);
     const score = el('span', 'podium-score', '—');
     const column = el('div', 'podium-column');
-    column.append(el('span', 'podium-crown'), el('span', 'podium-name', name), score);
+    const label = el('span', 'podium-name');
+    label.append(teamBadge(team));
+    column.append(el('span', 'podium-crown'), label, score);
     const space = el('div', 'podium-space');
     space.append(column);
     const queue = el('div', 'team-queue');

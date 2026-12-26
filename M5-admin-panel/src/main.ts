@@ -1,3 +1,4 @@
+import '../../assets/branding/teams/teams.css';
 import './admin.css';
 import { AdminConnection } from './comm/connection.ts';
 import { mountGraphs } from './graphs/index.ts';

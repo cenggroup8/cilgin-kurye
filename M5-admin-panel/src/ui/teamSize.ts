@@ -12,7 +12,7 @@ export function tooBig(teams: readonly number[], places: number): string | null 
   const over = teams.length - size;
   if (over > 0) return `${teams.length} oyuncu var. ${size} kişilik oyun için ${over} kişi çıkmalı.`;
   const full = TEAM_NAMES.findIndex((_, t) => teams.filter((x) => x === t).length > places);
-  return full < 0 ? null : `${TEAM_NAMES[full]} takımda ${places} kişiden fazlası var. Biri boş bir takıma geçmeli.`;
+  return full < 0 ? null : `${TEAM_NAMES[full]} takımında ${places} kişiden fazlası var. Biri boş bir takıma geçmeli.`;
 }
 
 /**

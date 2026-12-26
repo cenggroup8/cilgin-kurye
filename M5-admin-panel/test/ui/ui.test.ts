@@ -110,7 +110,7 @@ test('formatting: dashes for missing values, units, labels', () => {
   assert.equal(formatClock(61.2), '01:02');
   assert.equal(formatClock(undefined), '—:—');
   assert.equal(metricLabel('net.3.ping_ms'), 'Ping (oyuncu 4)');
-  assert.equal(metricLabel('score.1'), 'Puan (Yeşil)');
+  assert.equal(metricLabel('score.1'), 'Puan (Über Eats)');
   assert.equal(metricLabel('something.new'), 'something.new');
   assert.equal(metricUnit('board.loss_pct'), '%');
   assert.equal(metricUnit('net.0.fps'), 'fps');

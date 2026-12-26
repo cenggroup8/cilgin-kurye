@@ -46,7 +46,7 @@ test('changes: joined, lost, returned, left; the bots of a new game are not news
 
 test('toast text names the player and the team', () => {
   const p = roster(lobby(person(0, 1, 'Ayşe')))[0]!;
-  assert.deepEqual(toastText({ kind: 'joined', player: p }), { title: 'Ayşe bağlandı', detail: 'Yeşil takım' });
+  assert.deepEqual(toastText({ kind: 'joined', player: p }), { title: 'Ayşe bağlandı', detail: 'Über Eats takımı' });
   assert.equal(toastText({ kind: 'lost', player: p }).title, 'Ayşe bağlantısı koptu');
 });
 
@@ -97,6 +97,8 @@ test('a card drops in for a new player, not for the ones who were there, and goe
     assert.equal(host.children.length, 1);
     assert.equal(host.children[0]!.children[1]!.children[0]!.textContent, 'Mehmet bağlandı');
     assert.equal(host.children[0]!.props.get('--team'), '#ffc21a');
+    const [badge] = host.children[0]!.children[1]!.children[1]!.children; // the wide logo of the team
+    assert.deepEqual([badge!.className, badge!.attrs.get('data-team'), badge!.textContent], ['team-wide', '3', 'Zigros Yemek']);
     assert.ok(store.events.some((e) => e.message.startsWith('Mehmet bağlandı')), 'it is in the event list too');
     store.apply({ t: 'state', state: lobby(person(0, 0, 'Ayşe'), person(1, 3, 'Mehmet')) });
     assert.equal(host.children.length, 1, 'no second card for the same news');

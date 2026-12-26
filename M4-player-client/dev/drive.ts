@@ -6,6 +6,7 @@ import {
   EngineAudio,
   FrameRate,
   loadScooter,
+  loadTeamLogos,
   PLAYER_TONES,
   SnapshotBuffer,
   TEAM_NAMES,
@@ -386,8 +387,10 @@ function frame(now: number): void {
   for (const b of capButtons) b.classList.toggle("on", (Number(b.dataset.cap) || null) === frameRate.limit);
   requestAnimationFrame(frame);
 }
-loadScooter()
-  .catch((e) => console.warn("scooter model not loaded, using the built-in one", e))
+Promise.all([
+  loadScooter().catch((e) => console.warn("scooter model not loaded, using the built-in one", e)),
+  loadTeamLogos().catch((e) => console.warn("team logos not loaded", e)),
+])
   .finally(() => {
     last = performance.now();
     requestAnimationFrame(frame);

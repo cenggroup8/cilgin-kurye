@@ -3,6 +3,7 @@
 
 .lobby-screen {
   --courier: clamp(76px, 38dvh, 190px); /* height of a courier */
+  --button: clamp(52px, 17dvh, 74px);
   align-items: center;
   justify-content: center;
   gap: clamp(8px, 3dvh, 22px);
@@ -72,7 +73,7 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  height: clamp(52px, 17dvh, 74px);
+  height: var(--button);
   min-height: 0;
   padding: 0;
   border: 3px solid var(--ink);
@@ -113,19 +114,27 @@
 .team-card[data-team="2"] .team-courier { background-position: 66.667% 0; }
 .team-card[data-team="3"] .team-courier { background-position: 100% 0; }
 
-.team-name, .team-seats {
+/* The box on the courier's back is the logo of the team. */
+.team-courier .team-logo {
   position: absolute;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  height: clamp(52px, 17dvh, 74px);
+  top: 21%;
+  left: -1.5%;
+  width: calc(var(--courier) * .38);
+  height: calc(var(--courier) * .38);
+  border-radius: 26%;
+  box-shadow: 0 0 0 calc(var(--courier) * .03) var(--ink);
 }
-.team-name { left: 13%; font-size: clamp(1.15rem, 2.9vw, 1.8rem); line-height: 1; transform: skewX(-3deg); }
+
+/* The wide logo of the team above, the helmets below it. */
+.team-name, .team-seats { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: center; }
+.team-name { bottom: calc(var(--button) * .46); height: calc(var(--button) * .5); transform: skewX(-3deg); }
+.team-name .team-wide { --wide: calc(var(--button) * .44); border-radius: calc(var(--button) * .125); box-shadow: 0 0 0 2px var(--ink); }
+.lobby-screen h1 .team-wide { --wide: 1.25em; margin: -.12em .12em 0 0; }
 /* One helmet for each place: full when somebody has it. */
-.team-seats { right: 11%; gap: 5px; }
+.team-seats { bottom: calc(var(--button) * .18); height: calc(var(--button) * .34); gap: 5px; }
 .team-seat {
-  width: clamp(18px, 2.7vw, 27px);
-  height: clamp(16px, 2.4vw, 24px);
+  width: calc(var(--button) * .37);
+  height: calc(var(--button) * .33);
   background: currentColor;
   opacity: .4;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cpath d='M2 14C2 6 7 1 14 1s11 5 11 11c0 4-1 6-2 9H8c-4 0-6-3-6-7Zm12-5c-1 4 0 7 2 9h5c1-3 2-6 1-9Z' fill-rule='evenodd'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -183,11 +192,9 @@
 }
 
 @media (orientation: portrait) {
-  .lobby-screen { --courier: clamp(80px, min(19dvh, 34vw), 210px); gap: clamp(14px, 3dvh, 28px); padding-top: calc(66px + env(safe-area-inset-top)); }
+  .lobby-screen { --courier: clamp(80px, min(19dvh, 34vw), 210px); --button: clamp(50px, 9dvh, 72px); gap: clamp(14px, 3dvh, 28px); padding-top: calc(66px + env(safe-area-inset-top)); }
   .lobby-screen .team-list { grid-template-columns: repeat(2, minmax(0, 15rem)); gap: clamp(20px, 3.5dvh, 34px) clamp(14px, 4vw, 30px); }
-  .lobby-screen .team-button, .team-name, .team-seats { height: clamp(50px, 9dvh, 72px); }
-  .team-name { font-size: clamp(1.2rem, 5.4vw, 1.9rem); }
-  .team-seat { width: clamp(19px, 5.6vw, 28px); height: clamp(16px, 4.8vw, 24px); }
+  .lobby-screen[data-picking="false"] h1 { font-size: min(6.2vw, 3rem); } /* the logo and "takımındasın!" in one line */
 }
 
 /* Small phones sideways: the sign goes to the left, away from the buttons of the page. */

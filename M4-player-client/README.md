@@ -38,6 +38,10 @@ The player page combines the five packages using one connection. Each package ca
 The top of the game screen (`src/screens/hud/hud-view.ts`, styles in `hud.css`) uses the font
 Rowdies (`assets/fonts`, SIL Open Font License); the build puts it into `main.css`.
 
+The logos of the four teams are in `../assets/branding/teams` (`teams.css`), shared with the admin
+panel: a square one, and a wide one that stands in place of the name. The signs of the stores and
+the delivery boxes in the 3D city use the square ones from `assets/models/team_logos.png`.
+
 ## Run and test
 
 Node.js 22.18 or newer. The build, tests, replay and 3D scene demo run from

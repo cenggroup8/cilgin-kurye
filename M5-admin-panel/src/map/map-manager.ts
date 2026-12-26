@@ -97,6 +97,7 @@ export function initMapManager(
   // ── Drawing ─────────────────────────────────────────────────────
   // State updates run at 10 Hz. Pointer changes share one animation frame for both canvases.
   let dirty = true;
+  renderer.loadLogos().then(() => { dirty = true; }, (e) => console.warn('team logos not loaded', e));
   const onScreen = () => canvas.isConnected && !canvas.closest('[hidden]') && !document.hidden;
   function draw(): void {
     const tool = toolbar.getActiveTool();

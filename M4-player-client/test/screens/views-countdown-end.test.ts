@@ -65,11 +65,11 @@ test("end: four rows from the start, and a neutral headline", () => {
 test("end: the winner and all scores are shown, best first", () => {
   const e = endSetup();
   e.view.update([10, 25, 5, 0], [1], null);
-  assert.equal(e.headline.textContent, "Yeşil kazandı!");
+  assert.equal(e.headline.textContent, "Über Eats kazandı!");
   assert.equal(e.headline.getAttribute("data-result"), "win");
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("aria-label")),
-    ["Yeşil · 25 · Kazanan", "Mavi · 10", "Mor · 5", "Sarı · 0"],
+    ["Über Eats · 25 · Kazanan", "Alelade · 10", "Götür · 5", "Zigros Yemek · 0"],
   );
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("data-winner")),
@@ -82,7 +82,7 @@ test("end: a draw names every winner and marks every winner row", () => {
   const e = endSetup();
   e.view.update([20, 5, 20, 0], [0, 2], null);
   assert.equal(e.headline.textContent, "Berabere!");
-  assert.equal(e.headline.getAttribute("aria-label"), "Berabere: Mavi ve Mor");
+  assert.equal(e.headline.getAttribute("aria-label"), "Berabere: Alelade ve Götür");
   assert.deepEqual(e.root.byClass("end-rider").map((n) => n.getAttribute("data-hidden")), ["false", "true", "false", "true"]);
   assert.equal(e.headline.getAttribute("data-result"), "draw");
   assert.deepEqual(
@@ -96,15 +96,15 @@ test("end: the own team is marked", () => {
   e.view.update([7, 1, 0, 2], [0], 3);
   const mine = e.rows.filter((r) => r.getAttribute("data-mine") === "true");
   assert.equal(mine.length, 1);
-  assert.equal(mine[0]!.getAttribute("aria-label"), "Sarı · 2 · Senin takımın");
+  assert.equal(mine[0]!.getAttribute("aria-label"), "Zigros Yemek · 2 · Senin takımın");
 });
 
 test("end: a new update replaces the old result", () => {
   const e = endSetup();
   e.view.update([10, 25, 5, 0], [1], 1);
   e.view.update([3, 0, 9, 0], [2], null);
-  assert.equal(e.headline.textContent, "Mor kazandı!");
-  assert.equal(e.rows[0]!.getAttribute("aria-label"), "Mor · 9 · Kazanan");
+  assert.equal(e.headline.textContent, "Götür kazandı!");
+  assert.equal(e.rows[0]!.getAttribute("aria-label"), "Götür · 9 · Kazanan");
   assert.equal(e.rows.some((r) => r.getAttribute("data-mine") === "true"), false);
   assert.equal(e.rows.length, 4);
 });

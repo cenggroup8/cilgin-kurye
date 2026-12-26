@@ -1,7 +1,7 @@
 // The lobby screen: four team buttons and a waiting text.
 //
-// Every team is a card: the courier in the team colour, and below it the button. The button has
-// the whole text for a screen reader ("Mavi · 1/2"); what is seen on it (name, one helmet for each
+// Every team is a card: the courier in the team colour with the logo on the box, and below it the button. The button has
+// the whole text for a screen reader ("Götür · 1/2"); what is seen on it (name, one helmet for each
 // place, "Dolu") lies above it, takes no touches and is hidden from the screen reader.
 //
 // The view only shows `teamSlots` and tells `onPickTeam` which team was
@@ -26,7 +26,11 @@ export interface LobbyView {
 export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): LobbyView {
   const doc = root.ownerDocument;
   const screen = el(doc, "section", { class: "screen lobby-screen", "data-picking": "true" });
-  const title = el(doc, "h1", {}, TEXT.lobby.title);
+  // The own team is named by its wide logo.
+  const title = el(doc, "h1");
+  const titleTeam = el(doc, "span", { class: "team-wide" });
+  const titleText = el(doc, "span", {}, TEXT.lobby.title);
+  title.append(titleTeam, titleText);
   const list = el(doc, "div", { class: "team-list" });
   const waiting = el(doc, "p", { class: "waiting" }, TEXT.lobby.pick);
 
@@ -45,7 +49,11 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
     const row = el(doc, "span", { class: "team-seats" });
     row.append(...seats);
     const tag = el(doc, "span", { class: "team-tag" });
-    face.append(el(doc, "span", { class: "team-courier" }), el(doc, "span", { class: "team-name" }, slot.name), row, tag);
+    const courier = el(doc, "span", { class: "team-courier" });
+    courier.append(el(doc, "span", { class: "team-logo", "data-team": String(slot.team) }));
+    const name = el(doc, "span", { class: "team-name" });
+    name.append(el(doc, "span", { class: "team-wide", "data-team": String(slot.team) }, slot.name));
+    face.append(courier, name, row, tag);
     card.append(button, face);
     list.append(card);
     faces.push({ card, seats, tag });
@@ -99,7 +107,9 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
       const mine = slots.find((slot) => slot.mine);
       const allFull = !mine && slots.every((slot) => slot.full);
       setAttribute(screen, "data-picking", mine || allFull ? "false" : "true");
-      setText(title, mine ? `${mine.name} ${TEXT.lobby.inTeam}` : TEXT.lobby.title);
+      setText(titleTeam, mine ? mine.name : "");
+      setAttribute(titleTeam, "data-team", mine ? String(mine.team) : "");
+      setText(titleText, mine ? ` ${TEXT.lobby.inTeam}` : TEXT.lobby.title);
       setText(waiting, mine ? TEXT.lobby.waiting : allFull ? TEXT.lobby.allFull : TEXT.lobby.pick);
     },
     destroy() {

@@ -7,7 +7,7 @@ export const PHASE_LABELS: Record<Phase, string> = {
   lobby: 'Lobi', countdown: 'Geri sayım', playing: 'Oyun sürüyor', paused: 'Duraklatıldı', ended: 'Bitti',
 };
 
-export const TEAM_NAMES = ['Mavi', 'Yeşil', 'Mor', 'Sarı'] as const;
+export const TEAM_NAMES = ['Alelade', 'Über Eats', 'Götür', 'Zigros Yemek'] as const;
 
 /**
  * Team colours for thin marks (lines, dots, borders): the colours of the game screen, a step

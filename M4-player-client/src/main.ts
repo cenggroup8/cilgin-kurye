@@ -1,4 +1,5 @@
 import './app.css';
+import '../../assets/branding/teams/teams.css';
 import './screens/screens.css';
 import './screens/hud/hud.css';
 import './screens/town.css';

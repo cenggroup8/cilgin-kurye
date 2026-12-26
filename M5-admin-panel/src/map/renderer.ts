@@ -11,6 +11,7 @@ import type { AdminState } from '../comm/protocol.ts';
 import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { dragPreview, hitTest, onStretch } from './hit-test.ts';
+import { loadStoreLogos } from './store-logos.ts';
 import { nearestPlayer } from './map-model.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
@@ -76,12 +77,18 @@ export class MapRenderer {
   private scale = 1;
   private ox = 0;
   private oz = 0;
+  private logos: HTMLCanvasElement[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context unavailable');
     this.ctx = ctx;
     this.resize();
+  }
+
+  /** Until the logos are there, a store is a plate in the colour of its team. */
+  async loadLogos(): Promise<void> {
+    this.logos = await loadStoreLogos();
   }
 
   resize(): void {
@@ -409,31 +416,41 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  /** The store of a team: a plate in its colour with a striped awning. */
+  /** The store of a team: its logo under a striped awning. */
   private drawStores(ctx: CanvasRenderingContext2D): void {
     const { dpr } = this;
     const half = Math.max(9 * dpr, this.wLen(17));
+    const awning = half * 0.42;
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5 * dpr;
+    ctx.imageSmoothingQuality = 'high';
     for (const store of STORES) {
       const left = this.wx(store.x) - half;
       const top = this.wz(store.z) - half;
-      ctx.save();
+      const logo = this.logos[store.team];
       ctx.beginPath();
-      ctx.roundRect(left, top, half * 2, half * 2, 4 * dpr);
+      ctx.roundRect(left, top, half * 2, half * 2, half * 0.3);
       ctx.fillStyle = store.color;
       ctx.fill();
+      ctx.save();
       ctx.clip();
-      ctx.fillStyle = CREAM;
-      for (const k of [0, 2]) ctx.fillRect(left + (k + 0.5) * half * 0.5, top, half * 0.5, half * 0.75);
-      ctx.fillStyle = INK;
-      ctx.fillRect(left, top + half * 0.75, half * 2, 1.5 * dpr);
-      ctx.fillRect(left + half * 0.65, top + half * 1.2, half * 0.7, half);
+      if (logo) ctx.drawImage(logo, left, top, half * 2, half * 2);
       ctx.restore();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.5 * dpr;
-      ctx.beginPath();
-      ctx.roundRect(left, top, half * 2, half * 2, 4 * dpr);
       ctx.stroke();
+      // The awning hangs over the top edge, a little wider than the wall.
+      const stripe = half * 2.2 / 5;
+      for (let k = 0; k < 5; k++) {
+        ctx.beginPath();
+        ctx.roundRect(left - half * 0.1 + k * stripe, top - awning * 0.7, stripe, awning, [0, 0, stripe / 2, stripe / 2]);
+        ctx.fillStyle = k % 2 ? CREAM : store.color;
+        ctx.fill();
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2.5 * dpr;
     }
+    ctx.restore();
   }
 
   /** A sign on a pole: the colour and the picture of the obstacle. */

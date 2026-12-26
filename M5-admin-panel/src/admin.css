@@ -212,14 +212,15 @@
 .ck-admin .podium-team[data-team="3"] { --deep: var(--team-yellow); --on: var(--ink); }
 .ck-admin .podium-space { display: flex; align-items: flex-end; height: 11rem; padding-top: 1.9rem; }
 .ck-admin .podium-column {
-  position: relative; display: grid; align-content: start; justify-items: center; width: 100%;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; width: 100%;
   /* From the plate with the name (no points) to the full height (the leader). */
-  height: calc(3.5rem + 5.6rem * var(--share, 0));
+  height: calc(4rem + 5.1rem * var(--share, 0));
   padding-top: 7px; border: 2.5px solid var(--ink); border-radius: 10px 10px 0 0;
   background: var(--deep); color: var(--on); font-family: var(--display); font-weight: 700;
   transition: height .7s cubic-bezier(.25, 1.25, .5, 1);
 }
-.ck-admin .podium-name { font-size: .88rem; line-height: 1.1; }
+.ck-admin .podium-name { width: 100%; padding: 0 5px; line-height: 1; }
+.ck-admin .podium-name .team-wide { display: block; width: 100%; height: auto; aspect-ratio: 4; border: 1.5px solid var(--ink); border-radius: 5px; background-size: cover; }
 .ck-admin .podium-score { font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .ck-admin .podium-score:is([data-digits="5"], [data-digits="6"]) { font-size: 1.25rem; }
 .ck-admin .podium-crown {
@@ -231,7 +232,7 @@
 .ck-admin .team-queue:empty { padding: 4px; }
 .ck-admin .queue-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 2px; }
 /* Before the first point there is nothing to compare: a low podium. */
-.ck-admin .podium:not(:has([data-leader="true"])) .podium-space { height: 3.5rem; padding: 0; }
+.ck-admin .podium:not(:has([data-leader="true"])) .podium-space { height: 4rem; padding: 0; }
 /* A cardboard box for every waiting package, an empty place for the rest. */
 .ck-admin .queue-slot { width: 14px; height: 14px; border-radius: 3px; background: #3b3747; }
 .ck-admin .queue-slot.on { border-radius: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 22 22' stroke='%2317141f' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 2 22 7v10l-10 5L2 17V7Z' fill='%23b9732f'/%3E%3Cpath d='M12 2 22 7l-10 5L2 7Z' fill='%23f0c08a'/%3E%3Cpath d='m7 4.5 10 5v4' fill='none' stroke='%23fff4dc' stroke-width='2.4'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -395,18 +396,20 @@
 .ck-admin .join-url:empty { display: none; }
 .ck-admin .lobby-count { margin: var(--s3) 0 var(--s2); font-weight: 700; }
 .ck-admin .lobby-players { list-style: none; padding: 0; display: grid; gap: 6px; }
-.ck-admin .lobby-player { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s2); padding: 6px 10px; border-radius: 7px; background: var(--well); animation: ck-drop .4s var(--ease) both; }
+.ck-admin .lobby-player { display: grid; grid-template-columns: auto minmax(4.6em, 1fr) auto; align-items: center; gap: var(--s2); padding: 6px 10px; border-radius: 7px; background: var(--well); animation: ck-drop .4s var(--ease) both; }
 .ck-admin .lobby-player.is-lost { color: var(--muted); }
 .ck-admin .lobby-dot { width: .8rem; height: .8rem; border-radius: 3px; background: var(--team); transform: skewX(-7deg); }
 .ck-admin .lobby-name { font-weight: 700; overflow-wrap: anywhere; }
-.ck-admin .lobby-team { font-size: .82rem; color: var(--muted); white-space: nowrap; }
+.ck-admin .lobby-team .team-wide { --wide: 1.6rem; }
+.ck-admin .lobby-team { display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
 @keyframes ck-drop { from { opacity: 0; transform: translateY(-12px); } }
 
 /* A plate that drops in from the top when a player joins. */
 .ck-admin .toasts { position: fixed; top: calc(var(--bar) + 10px); right: var(--s5); z-index: 40; display: grid; gap: var(--s2); width: min(20rem, calc(100vw - 2 * var(--s4))); pointer-events: none; }
 .ck-admin .toast { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s3); padding: 10px var(--s4); border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--cream); color: var(--ink); box-shadow: 0 4px 0 var(--ink); transform: skewX(-7deg); animation: ck-toast-in .45s cubic-bezier(.3, 1.35, .5, 1) both; }
 .ck-admin .toast strong { display: block; font: 700 1rem/1.2 var(--display); }
-.ck-admin .toast small { color: #5d5344; font-size: .84rem; }
+.ck-admin .toast .team-wide { --wide: 1.7rem; }
+.ck-admin .toast small { display: flex; align-items: center; gap: .35em; margin-top: 2px; color: #5d5344; font-size: .84rem; }
 .ck-admin .toast-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px; background: var(--team); color: var(--ink); font-weight: 800; font-size: 1.1rem; }
 .ck-admin .toast.is-leaving { animation: ck-toast-out .3s ease-in both; }
 @keyframes ck-toast-in { from { opacity: 0; transform: translateY(-40px) skewX(-7deg); } }

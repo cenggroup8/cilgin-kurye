@@ -16,6 +16,7 @@ import type { AdminUpdate } from '../comm/connection.ts';
 import { chartData, chartsInUse, inChartUnit, isMemberLine, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
 import { csvFileName, csvRows, toCsv } from './csv.ts';
 import { GraphModel, type Mark } from './model.ts';
+import { TEAM_NAMES } from '../ui/format.ts';
 
 export interface GraphsOptions {
   /** Where the graphs go (the "Grafikler" panel). */
@@ -271,6 +272,13 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       row.classList.toggle('is-member', MEMBER_NAME.test(data.lines[i - 1]!.name));
       const name = row.querySelector('th');
       if (!name) return;
+      // The line of a team shows the wide logo in place of the name.
+      const team = TEAM_NAMES.findIndex((t) => t === data.lines[i - 1]!.name);
+      const label = name.querySelector<HTMLElement>('.u-label');
+      if (team >= 0 && label) {
+        label.classList.add('team-wide');
+        label.dataset.team = String(team);
+      }
       row.setAttribute('role', 'button');
       row.tabIndex = 0;
       row.addEventListener('click', (e) => {

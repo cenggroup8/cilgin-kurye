@@ -35,6 +35,7 @@
 .graph-card .u-legend th { padding: 0; font-weight: 500; }
 .graph-card .u-legend td { padding: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .graph-card .u-legend .u-marker { width: .8rem; height: .8rem; margin-right: 5px; border-radius: 3px; }
+.graph-card .u-legend .team-wide { --wide: 1.4rem; }
 .graph-card .u-legend .u-off { opacity: 1; color: var(--muted); text-decoration: line-through; }
 
 /* The names of the marks under the pointer. */

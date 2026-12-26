@@ -14,14 +14,15 @@ import { dragPreview, hitTest, isJunction, onStretch } from './hit-test.ts';
 import { loadStoreLogos } from './store-logos.ts';
 import { paintTown, type Paint } from './town.ts';
 import { nearestPlayer } from './map-model.ts';
+import { CourierBike } from '../ui/icons.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
 /** The sign of an obstacle, in CSS pixels: half its side, and how far its middle is from the road. */
 const BADGE_RADIUS = 13;
 const BADGE_OFFSET = 22;
-/** A player, in metres of the drawing: a little wider than a lane (7), well inside the road (28). On a small map it stays this many pixels. */
-const PLAYER_RADIUS = 4.5;
-const PLAYER_MIN_PX = 5;
+/** The radius of a player, in metres of the drawing: half of the road (28) across. On a small map it stays this many pixels, so the motorcycle in it can be read. */
+const PLAYER_RADIUS = 7;
+const PLAYER_MIN_PX = 10;
 /** The name of a player shows while the mouse is this near to the player or to their package. */
 const NAME_REACH_PX = 14;
 /** Signs and names grow less than the road in the lens, so they do not cover the lanes. */
@@ -550,7 +551,7 @@ export class MapRenderer {
     ctx.lineWidth = 2 * this.dpr;
     ctx.setLineDash([4 * this.dpr, 3 * this.dpr]);
     ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), Math.max(10 * this.dpr, this.wLen(PLAYER_RADIUS * 2)), 0, Math.PI * 2);
+    ctx.arc(this.wx(x), this.wz(z), this.playerRadius() + 4 * this.dpr, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -583,15 +584,21 @@ export class MapRenderer {
     return Math.max(PLAYER_MIN_PX * this.dpr, this.wLen(PLAYER_RADIUS));
   }
 
-  /** A player: a dot in the colour of the team with a light ring and an ink line. The line is inside the radius. */
+  /** A player: the motorcycle on the colour of the team, with a light ring and an ink line. The line is inside the radius. */
   private drawPlayer(ctx: CanvasRenderingContext2D, x: number, z: number, color: string): void {
     const r = this.playerRadius();
-    for (const [part, fill] of [[1, INK], [0.8, CREAM], [0.6, color]] as const) {
+    for (const [part, fill] of [[1, INK], [0.9, CREAM], [0.78, color]] as const) {
       ctx.beginPath();
       ctx.arc(this.wx(x), this.wz(z), r * part, 0, Math.PI * 2);
       ctx.fillStyle = fill;
       ctx.fill();
     }
+    const size = r * 1.24;
+    ctx.save();
+    ctx.translate(this.wx(x) - size / 2, this.wz(z) - size / 2);
+    ctx.scale(size / 24, size / 24);
+    strokeIcon(ctx, CourierBike, isDark(color) ? CREAM : INK);
+    ctx.restore();
   }
 
   private packageSize(): number {
@@ -642,9 +649,16 @@ export class MapRenderer {
   }
 }
 
-/** Draws a lucide icon (24 × 24) with ink lines. The obstacle icons are made of paths, boxes and circles. */
-function strokeIcon(ctx: CanvasRenderingContext2D, icon: IconNode): void {
-  ctx.strokeStyle = INK;
+/** Whether a colour (#rrggbb) needs light lines on it: the dark tones of Alelade and Götür do. */
+function isDark(color: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number];
+  return 0.3 * r + 0.59 * g + 0.11 * b < 110;
+}
+
+/** Draws a lucide icon (24 × 24) with lines in one colour. The obstacle icons are made of paths, boxes and circles. */
+function strokeIcon(ctx: CanvasRenderingContext2D, icon: IconNode, color = INK): void {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -656,6 +670,7 @@ function strokeIcon(ctx: CanvasRenderingContext2D, icon: IconNode): void {
       path.moveTo(Number(a.x1), Number(a.y1));
       path.lineTo(Number(a.x2), Number(a.y2));
     }
+    if (a.fill) ctx.fill(path);
     ctx.stroke(path);
   }
 }

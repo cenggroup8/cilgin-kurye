@@ -6,6 +6,7 @@ import { ChaseCamera, chaseSpot } from "../../src/scene/camera.ts";
 import { CarLayer } from "../../src/scene/cars.ts";
 import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/constants.ts";
 import { logoCorner } from "../../src/scene/team-logos.ts";
+import { buildDepotGates, GATE_TOP, gateColor } from "../../src/scene/depot-gates.ts";
 import { buildTeamSigns } from "../../src/scene/team-signs.ts";
 import { buildCity, LAWN_TOP, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
 import { buildKitchen } from "../../src/scene/depot-kitchen.ts";
@@ -170,6 +171,27 @@ test("every depot has a kitchen full of food: inside its walls, under the roof a
       }
     }
   }
+});
+
+test("a curtain in the colour of the team closes the two open sides of its depot, up to the middle of the posts", () => {
+  const gates = buildDepotGates(plan);
+  const place = gates.geometry.getAttribute("position");
+  const color = gates.geometry.getAttribute("color");
+  assert.equal(place.count, 4 * 2 * 2 * 4); // depots x sides x (light + bright edge) x corners
+  const size = plan.world.size_m;
+  plan.stores.forEach((s, i) => {
+    const xs = s.depot!.footprint.map((p) => p[0]);
+    const zs = s.depot!.footprint.map((p) => p[1]);
+    const outerX = s.pickup.x < size / 2 ? Math.min(...xs) : Math.max(...xs);
+    const outerZ = s.pickup.z < size / 2 ? Math.min(...zs) : Math.max(...zs);
+    const team = new THREE.Color(gateColor(s.team));
+    for (let k = i * 16; k < (i + 1) * 16; k++) {
+      assert.ok(Math.abs(place.getX(k) - outerX) < 1e-3 || Math.abs(place.getZ(k) - outerZ) < 1e-3);
+      assert.ok(place.getY(k) > 0 && place.getY(k) <= GATE_TOP);
+      assert.ok(Math.abs(color.getX(k) - team.r) < 1e-3 && Math.abs(color.getZ(k) - team.b) < 1e-3);
+      assert.ok(color.getW(k) > 0.1);
+    }
+  });
 });
 
 test("the logo of each team is on both sides of the sign of its store", () => {

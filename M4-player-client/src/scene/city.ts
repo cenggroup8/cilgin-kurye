@@ -4,6 +4,7 @@ import { buildKitchen } from "./depot-kitchen.ts";
 import { Props } from "./props.ts";
 import { cityMaterial, texture } from "./textures.ts";
 import { buildFence, buildMeadow, outside } from "./meadow.ts";
+import { buildDepotGates } from "./depot-gates.ts";
 import { buildTeamSigns, SIGN_M, SIGN_Y, signPlace } from "./team-signs.ts";
 import { buildTown, CHUNK_M, modelPart, Town, type V } from "./town.ts";
 import type { CityPlan } from "./types.ts";
@@ -189,7 +190,7 @@ export function buildCity(plan: CityPlan): CityParts {
   const material = cityMaterial();
   const parts = town.meshes("city", material);
   const details = small.meshes("detail", material);
-  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores, buildTeamSigns(plan));
+  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores, buildTeamSigns(plan), buildDepotGates(plan));
   return { group, parts, details, town, small, markings, stores, props, triangles: town.triangles + small.triangles };
 }
 

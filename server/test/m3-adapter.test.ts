@@ -53,6 +53,26 @@ describe("M3Adapter", () => {
     expect(now.heading).toBeLessThan(360);
   });
 
+  it("the depot of another team is a wall: the rider falls at its open side, the own team rides in", () => {
+    for (const own of [true, false]) {
+      const g = game(0);
+      const store = own ? 0 : 1; // the player is in team 0
+      const { pickup } = plan.stores[store]!;
+      const bike = [...g.m3.physicsState.bikes.values()][0]!;
+      // On the outer road beside the depot, at 54 km/h straight at its open side.
+      Object.assign(bike, { x: store === 0 ? 2 : 498, y: -pickup.z, heading: store === 0 ? 0 : Math.PI, speed: 15, slip: 0 });
+      let fell = false;
+      for (let i = 0; i < 30; i++) {
+        g.ride(0.5);
+        fell ||= g.world.poses[0]!.fallen;
+      }
+      const depth = store === 0 ? g.world.poses[0]!.x - 10 : 490 - g.world.poses[0]!.x;
+      expect(fell).toBe(!own);
+      if (own) expect(depth).toBeGreaterThan(3);
+      else expect(depth).toBeLessThan(0);
+    }
+  });
+
   it("fills the city with NPC cars, follows the admin's car count and gives travel times", () => {
     const g = game(0);
     for (let i = 0; i < 150; i++) g.tick();

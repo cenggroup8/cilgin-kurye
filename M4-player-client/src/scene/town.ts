@@ -411,7 +411,7 @@ function depot(t: Town, store: CityPlan["stores"][number], size: number): void {
     t.wall("metal", a, c, SIDEWALK_TOP, eave, white, 4, eave);
     t.wall("metal", c, a, SIDEWALK_TOP, eave, white, 4, eave);
   }
-  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, west ? z0 : z1], [west ? x0 : x1, (z0 + z1) / 2]]) {
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, north ? z0 : z1], [west ? x0 : x1, (z0 + z1) / 2]]) {
     t.box("plain", x - 0.35, z - 0.35, x + 0.35, z + 0.35, SIDEWALK_TOP, eave, t.color("#d7d7d7"), 4);
   }
   const roof = t.batch("metal");
@@ -420,7 +420,7 @@ function depot(t: Town, store: CityPlan["stores"][number], size: number): void {
   const o = 0.8;
   roof.quad([x1 + o, eave, z1 + o], [x1 + o, eave, z0 - o], [xm, top, z0 - o], [xm, top, z1 + o], [0, 0, (z1 - z0) / 4, 6], team);
   roof.quad([x0 - o, eave, z0 - o], [x0 - o, eave, z1 + o], [xm, top, z1 + o], [xm, top, z0 - o], [0, 0, (z1 - z0) / 4, 6], team);
-  const inner = team.clone().multiplyScalar(0.8);
+  const inner = t.color("#cfacff"); // lit only from the green ground: this makes it grey, the team colour would be black
   roof.quad([x1 + o, eave, z0 - o], [x1 + o, eave, z1 + o], [xm, top, z1 + o], [xm, top, z0 - o], [0, 0, (z1 - z0) / 4, 6], inner);
   roof.quad([x0 - o, eave, z1 + o], [x0 - o, eave, z0 - o], [xm, top, z0 - o], [xm, top, z1 + o], [0, 0, (z1 - z0) / 4, 6], inner);
   t.box("plain", x0 - o, z0 - o, x1 + o, z0 - o + 0.3, eave - 0.6, eave, white, 4);
@@ -455,6 +455,18 @@ function ground(t: Town, plan: CityPlan): void {
   }
 }
 
+const TREE_M = 3;
+
+/** Would the leaves of a tree here come through the wall of a depot? */
+function atDepot(plan: CityPlan, x: number, z: number): boolean {
+  return plan.stores.some(({ depot: d }) => {
+    if (!d) return false;
+    const xs = d.footprint.map((p) => p[0]!);
+    const zs = d.footprint.map((p) => p[1]!);
+    return x > Math.min(...xs) - TREE_M && x < Math.max(...xs) + TREE_M && z > Math.min(...zs) - TREE_M && z < Math.max(...zs) + TREE_M;
+  });
+}
+
 export function buildTown(plan: CityPlan): Town {
   const t = new Town(plan.world.size_m);
   ground(t, plan);
@@ -470,6 +482,8 @@ export function buildTown(plan: CityPlan): Town {
     else if (kind === "apartments") apartments(t, b, x0, z0, x1, z1);
     else houses(t, b, x0, z0, x1, z1);
   }
+  const free = t.trees.filter((tree) => !atDepot(plan, tree.x, tree.z));
+  t.trees.splice(0, t.trees.length, ...free);
   for (const s of plan.stores) depot(t, s, plan.world.size_m);
   return t;
 }

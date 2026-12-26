@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { roadWidth, teamColor } from "./pose.ts";
+import { stockDepot } from "./depot-goods.ts";
 import { Props } from "./props.ts";
 import { cityMaterial, texture } from "./textures.ts";
 import { buildFence, buildMeadow, outside } from "./meadow.ts";
@@ -181,6 +182,7 @@ export function buildCity(plan: CityPlan): CityParts {
   const markings = buildMarkings(plan, town, half);
   const small = new Town(plan.world.size_m);
   buildMeadow(town, small, plan);
+  for (const s of plan.stores) stockDepot(small, s, plan.world.size_m);
   const props = new Props(plan, town, small);
   const stores = plan.stores.map((st) => buildStore(st, plan.world.size_m, town));
   // Everything that stands still is in the two towns now: cut them.

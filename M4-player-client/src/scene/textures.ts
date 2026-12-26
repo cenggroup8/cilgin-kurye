@@ -12,7 +12,9 @@ export type TextureName =
   | "sidewalk"
   | "asphalt"
   | "door"
-  | "metal";
+  | "metal"
+  | "carton"
+  | "crate";
 
 const SIZE = 256;
 
@@ -51,6 +53,22 @@ function pane(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   g.fill();
   rect(g, frame, x + w / 2 - 3, y, 6, h);
   rect(g, frame, x, y + h * 0.42, w, 5);
+}
+
+/** One side of a parcel: dark edges, so the boxes of a heap stand out from each other, the tape and the address label. */
+function parcel(g: CanvasRenderingContext2D, edge: string, tape: string, fold: string): void {
+  rect(g, edge, 0, 0, SIZE, 7);
+  rect(g, edge, 0, SIZE - 7, SIZE, 7);
+  rect(g, edge, 0, 0, 7, SIZE);
+  rect(g, edge, SIZE - 7, 0, 7, SIZE);
+  rect(g, tape, 108, 0, 40, SIZE);
+  rect(g, fold, 108, 0, 3, SIZE);
+  rect(g, fold, 145, 0, 3, SIZE);
+  rect(g, "#fbfaf5", 158, 142, 78, 82);
+  rect(g, "#3a3f47", 168, 154, 44, 7);
+  rect(g, "#8a8f96", 168, 168, 58, 5);
+  rect(g, "#8a8f96", 168, 178, 50, 5);
+  for (let x = 168; x < 226; x += 8) rect(g, "#23262b", x, 192, 3 + (x % 3), 22);
 }
 
 const PAINTS: Record<TextureName, Paint> = {
@@ -162,6 +180,15 @@ const PAINTS: Record<TextureName, Paint> = {
     for (let x = 0; x < SIZE; x += 32) rect(g, "#d6d6d6", x, 0, 6, SIZE);
     speckle(g, r, ["#e4e4e4", "#f6f6f6"], 600, 2);
   },
+  carton: (g, r) => {
+    rect(g, "#dcaa6e", 0, 0, SIZE, SIZE);
+    speckle(g, r, ["#d3a064", "#e4b57c", "#cf9b5f"], 900, 3);
+    parcel(g, "#ab7946", "#f1dcb4", "#dfc595");
+  },
+  crate: (g) => {
+    rect(g, "#f2f2f2", 0, 0, SIZE, SIZE);
+    parcel(g, "#b4b4b4", "#ffffff", "#d2d2d2");
+  },
 };
 
 function paint(name: TextureName): HTMLCanvasElement {
@@ -196,7 +223,7 @@ export function texture(name: TextureName): THREE.Texture | null {
  * The surfaces of the city, in the order of the layers of the texture array. `plain` is white: only the vertex colour.
  * `paint` is the same and glows a little, so a white fence stays white on its side without sun.
  */
-export const SKINS = ["plain", "paint", "houseWall", "aptWall", "aptShop", "glass", "roofTile", "roofFlat", "grass", "plaza", "sidewalk", "door", "metal"] as const;
+export const SKINS = ["plain", "paint", "houseWall", "aptWall", "aptShop", "glass", "roofTile", "roofFlat", "grass", "plaza", "sidewalk", "door", "metal", "carton", "crate"] as const;
 export type Skin = (typeof SKINS)[number];
 
 function skinArray(): THREE.DataArrayTexture {

@@ -2,9 +2,8 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, loadTeamLogos, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, loadTeamLogos, playerColor, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
-import { TEAMS } from './screens/lobby-model.ts';
 import { createPerfView } from './screens/hud/perf-view.ts';
 import { QUALITY_LABELS } from './screens/quality-options.ts';
 import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
@@ -160,7 +159,8 @@ export function mountGame(
       const players = advance(rivals.sample(now / 1000));
       if (drawn) players.unshift(drawn);
       scene.update({ self: self?.id ?? null, players, cars: advance(cars.sample(now / 1000)), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
-      scene.setTarget(frame.phase === 'playing' ? frame.target : null, frame.hud.hasPackage, frame.hud.myTeam === null ? undefined : TEAMS[frame.hud.myTeam]?.color);
+      // The light colour of the team: the marker adds its light to the road, a dark one would not show.
+      scene.setTarget(frame.phase === 'playing' ? frame.target : null, frame.hud.hasPackage, frame.hud.myTeam === null ? undefined : playerColor(frame.hud.myTeam, 0));
       scene.render();
       client.setFps(frameRate.fps);
       const live = frame.phase === 'playing' && !!drawn;

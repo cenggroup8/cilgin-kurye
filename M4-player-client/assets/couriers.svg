@@ -18,8 +18,8 @@
 <path d="M88 17h21c2 6 1 13-2 19H92c-5-5-6-12-4-19Z" fill="#fff4dc"/><path d="M90 18h19c1 4 1 6 0 9H92Z" fill="#14123a" stroke="none"/>
 <path d="M79 5c-4 6-5 12-5 19" fill="none" stroke="#fff4dc" stroke-width="5"/>
 </g></defs>
-<use href="#k" x="2" color="#1570ff"/>
-<use href="#k" x="166" color="#0fae3e"/>
-<use href="#k" x="330" color="#8424dc"/>
-<use href="#k" x="494" color="#ffc408"/>
+<use href="#k" x="2" color="#195a62"/>
+<use href="#k" x="166" color="#06be69"/>
+<use href="#k" x="330" color="#5d3dbb"/>
+<use href="#k" x="494" color="#ffbc00"/>
 </svg>

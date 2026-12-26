@@ -2,7 +2,7 @@
 
 | Takım | Renk | Kare logo | Yatay logo |
 |---|---|---|---|
-| 0 Alelade | mavi | `alelade.svg` | `alelade-wide.svg` |
+| 0 Alelade | koyu petrol | `alelade.svg` | `alelade-wide.svg` |
 | 1 Über Eats | yeşil | `uber-eats.svg` | `uber-eats-wide.svg` |
 | 2 Götür | mor | `gotur.svg` | `gotur-wide.svg` |
 | 3 Zigros Yemek | sarı | `zigros-yemek.svg` | `zigros-yemek-wide.svg` |
@@ -13,12 +13,19 @@
 
 ## Renkler
 
-| Takım | Logo zemini | Logo yazısı | Puan çubuğunda logonun altı |
-|---|---|---|---|
-| Alelade | `#195A62` | `#F9FCFD` | `#1B616E` |
-| Über Eats | `#06BE69` | `#000000` | `#0FAE3E` |
-| Götür | `#5D3DBB` | `#FFD209` | `#8424DC` |
-| Zigros Yemek | `#FFBC00` | `#FFFFFF` | `#FFC408` |
+Her takım her yerde logosunun zemin rengini kullanır. İki oyuncusu bu rengin açık ve koyu tonuyla ayrılır.
 
-Aynı renkler `colors.json` dosyasında da var. Oyun bu dosyayı okumaz: puan çubuğunun rengi
-`M4-player-client/src/screens/hud/hud.css` içinde. Motor, harita ve LED tahta takımın eski rengini kullanır.
+| Takım | Logo zemini | Logo yazısı | Oyuncu, açık ton | Oyuncu, koyu ton |
+|---|---|---|---|---|
+| Alelade | `#195A62` | `#F9FCFD` | `#3FC4D4` | `#195A62` |
+| Über Eats | `#06BE69` | `#000000` | `#7AF5B4` | `#06BE69` |
+| Götür | `#5D3DBB` | `#FFD209` | `#A88FFF` | `#5D3DBB` |
+| Zigros Yemek | `#FFBC00` | `#FFFFFF` | `#FFBC00` | `#C07400` |
+
+Aynı renkler `colors.json` dosyasında da var. Oyun bu dosyayı okumaz. Bir renk değişirse şu yerler de değişmeli:
+
+- Oyun: `M4-player-client/src/scene/pose.ts`, `src/screens/lobby-model.ts`, `lobby.css`, `end.css`, `hud/hud.css`,
+  `assets/couriers.svg`, `assets/winners.svg`
+- Admin paneli: `M5-admin-panel/src/admin.css`, `src/map/city.ts`, `src/ui/format.ts`
+- LED tahta: `server/src/board.ts`, `M6-led-board` içindeki iki `board_renderer.cpp`. LED koyu petrolü gösteremez,
+  orada aynı rengin parlak hali var.

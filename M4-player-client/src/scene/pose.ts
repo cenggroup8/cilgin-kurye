@@ -1,10 +1,12 @@
-export const TEAM_COLORS = ["#3d7bff", "#2fbf71", "#9b5cff", "#f2c230"] as const;
+/** The grounds of the logos (assets/branding/teams/colors.json). */
+export const TEAM_COLORS = ["#195a62", "#06be69", "#5d3dbb", "#ffbc00"] as const;
 
+/** A light and a dark colour for the two riders of a team; one of the two is the colour of the logo. */
 export const PLAYER_TONES = [
-  ["#50a0ff", "#003cdc"],
-  ["#5aff5a", "#009628"],
-  ["#e65cff", "#b80fee"],
-  ["#ffe650", "#d28c00"],
+  ["#3fc4d4", "#195a62"],
+  ["#7af5b4", "#06be69"],
+  ["#a88fff", "#5d3dbb"],
+  ["#ffbc00", "#c07400"],
 ] as const;
 
 export const TEAM_NAMES = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"] as const;

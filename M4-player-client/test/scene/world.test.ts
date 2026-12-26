@@ -210,12 +210,12 @@ test("many obstacles at once (an earthquake): the layers hold them all", () => {
 });
 
 test("the target marker: the team colour, 4 m with a package and the 10 m of the store without; it blinks and sends out a wave", () => {
-  const delivery = markerLook(true, "#2f6fdb");
-  const store = markerLook(false, "#2f6fdb");
+  const delivery = markerLook(true, "#195a62");
+  const store = markerLook(false, "#195a62");
   assert.equal(delivery.radius, DELIVERY_RADIUS_M);
-  assert.equal(delivery.color, "#2f6fdb"); // the colour of the team, like the store
+  assert.equal(delivery.color, "#195a62"); // the colour of the team, like the store
   assert.equal(store.radius, STORE_RADIUS_M);
-  assert.equal(store.color, "#2f6fdb");
+  assert.equal(store.color, "#195a62");
   const lows = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(blink);
   assert.ok(Math.max(...lows) <= 1 && Math.min(...lows) >= 0.35 - 1e-9);
   assert.ok(Math.max(...lows) - Math.min(...lows) > 0.4, "it really blinks");

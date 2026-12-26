@@ -10,14 +10,14 @@ export const PHASE_LABELS: Record<Phase, string> = {
 export const TEAM_NAMES = ['Alelade', 'Über Eats', 'Götür', 'Zigros Yemek'] as const;
 
 /**
- * Team colours for thin marks (lines, dots, borders): the colours of the game screen, a step
- * lighter so each one is at least 3:1 on the dark surface. Filled plates use the deeper
- * colours of the game (admin.css). Colour is never the only mark: the team name is next to it.
+ * Team colours for thin marks (lines, dots, borders): the grounds of the logos, with a
+ * lighter teal and violet so each one is at least 3:1 on the dark surface. Filled plates use
+ * the grounds themselves (admin.css). Colour is never the only mark: the team name is next to it.
  */
-export const TEAM_TONES = ['#4f86ff', '#2fa85a', '#a86bf0', '#ffc21a'] as const;
+export const TEAM_TONES = ['#3fc4d4', '#06be69', '#a88fff', '#ffbc00'] as const;
 
 /** The light and the dark colour of each team, as on the phones and the board (PLAYER_TONES in M4). */
-export const PLAYER_TONES = [['#50a0ff', '#003cdc'], ['#5aff5a', '#009628'], ['#e65cff', '#b80fee'], ['#ffe650', '#d28c00']] as const;
+export const PLAYER_TONES = [['#3fc4d4', '#195a62'], ['#7af5b4', '#06be69'], ['#a88fff', '#5d3dbb'], ['#ffbc00', '#c07400']] as const;
 
 export type EventTone = 'info' | 'success' | 'warn' | 'critical' | 'special';
 

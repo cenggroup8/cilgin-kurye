@@ -51,7 +51,7 @@ test("scoreRows marks only the team of this phone", () => {
 });
 
 test("scoreRows gives every row the colour of its team", () => {
-  assert.deepEqual(scoreRows([0, 0, 0, 0], null).map((r) => r.color), ["#2f6fdb", "#2e9e55", "#8a4fd0", "#e0b020"]);
+  assert.deepEqual(scoreRows([0, 0, 0, 0], null).map((r) => r.color), ["#195a62", "#06be69", "#5d3dbb", "#ffbc00"]);
 });
 
 test("scoreRows reads a short list, a negative or a wrong score as 0 and cuts a decimal", () => {

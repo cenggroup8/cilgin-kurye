@@ -107,10 +107,10 @@ export interface TeamStore {
 }
 
 export const STORES: readonly TeamStore[] = [
-  { team: 0, color: '#2563d9', nodeId: 0, x: 0, z: 0 },           // NW blue
-  { team: 1, color: '#1c8a45', nodeId: 5, x: 500, z: 0 },         // NE green
-  { team: 2, color: '#7b3fc4', nodeId: 30, x: 0, z: 500 },        // SW purple
-  { team: 3, color: '#ffc21a', nodeId: 35, x: 500, z: 500 },      // SE yellow
+  { team: 0, color: '#195a62', nodeId: 0, x: 0, z: 0 },           // NW blue, all in the ground colour of the logo
+  { team: 1, color: '#06be69', nodeId: 5, x: 500, z: 0 },         // NE green
+  { team: 2, color: '#5d3dbb', nodeId: 30, x: 0, z: 500 },        // SW purple
+  { team: 3, color: '#ffbc00', nodeId: 35, x: 500, z: 500 },      // SE yellow
 ];
 
 // ── Lane offset ─────────────────────────────────────────────────────

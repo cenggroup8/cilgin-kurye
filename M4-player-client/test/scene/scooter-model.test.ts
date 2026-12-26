@@ -86,7 +86,7 @@ test("a bike built from a model file moves the named nodes and gets its team pai
     bike.root.traverse((o) => {
       if (o.name === "Frame") paint = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
     });
-    assert.equal(paint!.color.getHexString(), new THREE.Color("#d28c00").getHexString());
+    assert.equal(paint!.color.getHexString(), new THREE.Color("#c07400").getHexString());
   } finally {
     useScooterTemplate(null);
   }

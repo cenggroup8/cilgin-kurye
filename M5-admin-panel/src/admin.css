@@ -31,10 +31,10 @@
   --good: #3fc873;
   --warn: #ffb02e;
   --bad: #ff8a80;
-  --team-blue: #2563d9;
-  --team-green: #1c8a45;
-  --team-purple: #7b3fc4;
-  --team-yellow: #ffc21a;
+  --team-blue: #195a62;
+  --team-green: #06be69;
+  --team-purple: #5d3dbb;
+  --team-yellow: #ffbc00;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --r: 9px;
   --bar: 5rem;
@@ -207,20 +207,19 @@
 .ck-admin .podium { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ck-admin .podium-team { display: flex; flex-direction: column; min-width: 0; --on: var(--cream); }
 .ck-admin .podium-team[data-team="0"] { --deep: var(--team-blue); }
-.ck-admin .podium-team[data-team="1"] { --deep: var(--team-green); }
+.ck-admin .podium-team[data-team="1"] { --deep: var(--team-green); --on: var(--ink); }
 .ck-admin .podium-team[data-team="2"] { --deep: var(--team-purple); }
 .ck-admin .podium-team[data-team="3"] { --deep: var(--team-yellow); --on: var(--ink); }
-.ck-admin .podium-space { display: flex; align-items: flex-end; height: 11rem; padding-top: 1.9rem; }
+.ck-admin .podium-space { display: flex; align-items: flex-end; height: 13.9rem; padding-top: 1.9rem; }
 .ck-admin .podium-column {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; width: 100%;
   /* From the plate with the name (no points) to the full height (the leader). */
-  height: calc(4rem + 5.1rem * var(--share, 0));
+  height: calc(7.4rem + 4.6rem * var(--share, 0));
   padding-top: 7px; border: 2.5px solid var(--ink); border-radius: 10px 10px 0 0;
   background: var(--deep); color: var(--on); font-family: var(--display); font-weight: 700;
   transition: height .7s cubic-bezier(.25, 1.25, .5, 1);
 }
-.ck-admin .podium-name { width: 100%; padding: 0 5px; line-height: 1; }
-.ck-admin .podium-name .team-wide { display: block; width: 100%; height: auto; aspect-ratio: 4; border: 1.5px solid var(--ink); border-radius: 5px; background-size: cover; }
+.ck-admin .podium-name { width: min(100%, 5.6rem); aspect-ratio: 1; margin: -7px 0 -6px; } /* its ground is the colour of the column */
 .ck-admin .podium-score { font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .ck-admin .podium-score:is([data-digits="5"], [data-digits="6"]) { font-size: 1.25rem; }
 .ck-admin .podium-crown {
@@ -232,7 +231,7 @@
 .ck-admin .team-queue:empty { padding: 4px; }
 .ck-admin .queue-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 2px; }
 /* Before the first point there is nothing to compare: a low podium. */
-.ck-admin .podium:not(:has([data-leader="true"])) .podium-space { height: 4rem; padding: 0; }
+.ck-admin .podium:not(:has([data-leader="true"])) .podium-space { height: 7.4rem; padding: 0; }
 /* A cardboard box for every waiting package, an empty place for the rest. */
 .ck-admin .queue-slot { width: 14px; height: 14px; border-radius: 3px; background: #3b3747; }
 .ck-admin .queue-slot.on { border-radius: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='1 1 22 22' stroke='%2317141f' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 2 22 7v10l-10 5L2 17V7Z' fill='%23b9732f'/%3E%3Cpath d='M12 2 22 7l-10 5L2 7Z' fill='%23f0c08a'/%3E%3Cpath d='m7 4.5 10 5v4' fill='none' stroke='%23fff4dc' stroke-width='2.4'/%3E%3C/svg%3E") center / contain no-repeat; }

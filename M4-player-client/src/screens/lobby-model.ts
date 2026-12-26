@@ -5,15 +5,14 @@ import { TEXT } from "./texts.ts";
 
 /**
  * Team names and the CSS colour of each team button on the phone.
- * The names belong to the logos in `assets/branding/teams`: blue, green, purple, yellow.
- * The order is the team number of `contracts/README.md`. The hex values are
- * our choice for the phone screen; the contract gives only the colour names.
+ * The names belong to the logos in `assets/branding/teams`, and so do the colours (`colors.json`).
+ * The order is the team number of `contracts/README.md`.
  */
 export const TEAMS: ReadonlyArray<{ id: TeamId; name: string; color: string }> = [
-  { id: 0, name: "Alelade", color: "#2f6fdb" },
-  { id: 1, name: "Über Eats", color: "#2e9e55" },
-  { id: 2, name: "Götür", color: "#8a4fd0" },
-  { id: 3, name: "Zigros Yemek", color: "#e0b020" },
+  { id: 0, name: "Alelade", color: "#195a62" },
+  { id: 1, name: "Über Eats", color: "#06be69" },
+  { id: 2, name: "Götür", color: "#5d3dbb" },
+  { id: 3, name: "Zigros Yemek", color: "#ffbc00" },
 ];
 
 export interface TeamSlot {

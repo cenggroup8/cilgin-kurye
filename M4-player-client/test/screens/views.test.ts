@@ -127,7 +127,7 @@ test("lobby: a full team is off, the own team is marked", () => {
 
 test("lobby: each button carries its team colour", () => {
   const l = lobbySetup();
-  assert.match(l.buttons[3]!.getAttribute("style") ?? "", /--team-color:#e0b020/);
+  assert.match(l.buttons[3]!.getAttribute("style") ?? "", /--team-color:#ffbc00/);
 });
 
 test("lobby: pressing an open team tells the team number", () => {

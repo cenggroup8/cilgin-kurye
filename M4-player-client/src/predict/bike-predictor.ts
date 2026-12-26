@@ -79,6 +79,12 @@ export class BikePredictor {
     if (server.fallen) this.previous = null;
   }
 
+  /** The own team: the depots of the other teams are closed, as on the server. */
+  setTeam(team: number): void {
+    const predictor = this.predictor;
+    predictor?.world.teams.set(predictor.player, team);
+  }
+
   /** Obstacles, NPC cars and the earthquake of the last game state. */
   setScene(scene: PredictScene): void {
     const predictor = this.predictor;

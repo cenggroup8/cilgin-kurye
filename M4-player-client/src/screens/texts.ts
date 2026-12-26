@@ -61,7 +61,6 @@ export const TEXT = {
     packageYes: "Paket sende",
     packageNo: "Paket yok",
     yourTeam: "Takımın",
-    teamIntro: (team: string) => `${team} takımdasın`,
     rank: (place: number) => `${place}. sırada`,
     packagePicked: "Paket alındı",
     delivered: "Teslim edildi",

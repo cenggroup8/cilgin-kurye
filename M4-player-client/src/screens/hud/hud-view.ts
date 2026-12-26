@@ -96,8 +96,6 @@ export function createHudView(root: HTMLElement): HudView {
     bar.append(node);
     return { node, rank, name, counter, gain, score: 0, beat: 0, slot: index };
   });
-  // Told once, big, when the game begins: which team this player is in.
-  const intro = el(doc, "div", { class: "hud-intro", "data-hidden": "true" });
 
   const penalty = el(doc, "div", { class: "hud-penalty", role: "status" });
   const toast = el(doc, "div", { class: "hud-toast", role: "status" });
@@ -112,7 +110,7 @@ export function createHudView(root: HTMLElement): HudView {
   dial.append(...steps);
   speed.append(dial, speedValue, speedUnit);
 
-  hud.append(bar, speed, intro, penalty, toast, connection);
+  hud.append(bar, speed, penalty, toast, connection);
   root.append(hud);
 
   /** False until the first state came: the points of a running game are not new points. */
@@ -168,9 +166,7 @@ const lit = Math.min(SPEED_STEPS, Math.ceil((kmh / SPEED_FULL_KMH) * SPEED_STEPS
       }
       team.score = row.score;
       setAttribute(team.node, "data-beat", String(team.beat));
-      if (row.mine) setText(intro, TEXT.hud.teamIntro(row.name));
     });
-    setHidden(intro, frame.myTeam === null);
 
     const waiting = penaltyText(frame.penaltySeconds);
     setText(penalty, waiting ?? "");

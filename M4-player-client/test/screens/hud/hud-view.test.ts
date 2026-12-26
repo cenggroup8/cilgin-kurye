@@ -223,15 +223,6 @@ test("new points move only that team, every time, and show how many", () => {
   assert.equal(beats(), "0000");
 });
 
-test("the player is told the own team once it is known", () => {
-  const h = setup();
-  const intro = h.root.byClass("hud-intro")[0]!;
-  assert.equal(hidden(intro), "true");
-  h.view.update(state());
-  assert.equal(hidden(intro), "false");
-  assert.equal(intro.textContent, "Mor takımdasın");
-});
-
 test("the big digits of the clock show the same time as the text", () => {
   const h = setup();
   const read = () => h.root.byClass("hud-clock-digit").filter((d) => hidden(d) === "false").map((d) => d.textContent).join("");

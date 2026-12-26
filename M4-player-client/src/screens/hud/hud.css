@@ -371,33 +371,6 @@
 .hud-find-me:disabled { background-color: #55527c; color: #d5d0e0; }
 .hud-find-me:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
 
-/* ---------- the first seconds of a game: "Yeşil takımdasın" ---------- */
-
-.hud-intro {
-  position: absolute;
-  top: 44%;
-  left: 50%;
-  z-index: 3;
-  padding: 10px 26px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: var(--mine);
-  box-shadow: 0 0 0 3px var(--cream), 0 0 0 6px var(--ink), 0 10px 0 var(--ink);
-  color: var(--on-mine);
-  font-size: clamp(24px, 9dvh, 38px);
-  line-height: 1;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, -50%) skewX(-3deg);
-  animation: hud-intro 3.4s ease-out;
-}
-@keyframes hud-intro {
-  0% { opacity: 0; transform: translate(-50%, -50%) skewX(-3deg) scale(0.4); }
-  9% { opacity: 1; transform: translate(-50%, -50%) skewX(-3deg) scale(1.08); }
-  14%, 82% { opacity: 1; transform: translate(-50%, -50%) skewX(-3deg); }
-  100% { opacity: 0; transform: translate(-50%, -210%) skewX(-3deg) scale(0.3); }
-}
-
 /* On the smallest phones "Find me" makes room for the teams. */
 @media (max-width: 700px) {
   .hud, .hud-compass, .hud-find-me { --side: 84px; }

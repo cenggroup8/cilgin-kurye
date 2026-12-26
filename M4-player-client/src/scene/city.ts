@@ -35,6 +35,8 @@ export interface CityParts {
   stores: THREE.Group[];
   props: Props;
   triangles: number;
+  /** The stripes in the open sides of the depots, one mesh for each team. */
+  gates: THREE.Group;
 }
 
 export function hash(a: number, b: number, c = 0): number {
@@ -188,8 +190,9 @@ export function buildCity(plan: CityPlan): CityParts {
   const material = cityMaterial();
   const parts = town.meshes("city", material);
   const details = small.meshes("detail", material);
-  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores, buildTeamSigns(plan), buildDepotGates(plan));
-  return { group, parts, details, town, small, markings, stores, props, triangles: town.triangles + small.triangles };
+  const gates = buildDepotGates(plan);
+  group.add(...parts, ...details, buildFence(plan.world.size_m), props.group, ...stores, buildTeamSigns(plan), gates);
+  return { group, parts, details, town, small, markings, stores, props, gates, triangles: town.triangles + small.triangles };
 }
 
 /** Shows the small things only in the blocks that are within `range` metres of the player. */

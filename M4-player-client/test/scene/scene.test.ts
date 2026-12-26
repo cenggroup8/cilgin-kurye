@@ -6,7 +6,7 @@ import { ChaseCamera, chaseSpot } from "../../src/scene/camera.ts";
 import { CarLayer } from "../../src/scene/cars.ts";
 import { OUTER_WALL_MARGIN_M } from "../../src/physics-model/physics/collide/constants.ts";
 import { logoCorner } from "../../src/scene/team-logos.ts";
-import { buildDepotGates, GATE_TOP, gateColor } from "../../src/scene/depot-gates.ts";
+import { buildDepotGates, GATE_TOP, gateColor, showGates } from "../../src/scene/depot-gates.ts";
 import { buildTeamSigns } from "../../src/scene/team-signs.ts";
 import { buildCity, showDetail, SIDEWALK_TOP } from "../../src/scene/city.ts";
 import { buildFence, FENCE_M, FENCE_TOP_M, MEADOW_M, meadowHeight, outside } from "../../src/scene/meadow.ts";
@@ -151,25 +151,37 @@ test("one store per team at its pickup point", () => {
   });
 });
 
-test("a curtain in the colour of the team closes the two open sides of its depot, up to the middle of the posts", () => {
-  const gates = buildDepotGates(plan);
-  const place = gates.geometry.getAttribute("position");
-  const color = gates.geometry.getAttribute("color");
-  assert.equal(place.count, 4 * 2 * 2 * 4); // depots x sides x (light + bright edge) x corners
+test("stripes in the colour of the team close the two open sides of its depot, up to the middle of the posts", () => {
+  const gates = buildDepotGates(plan).children as THREE.Mesh[];
+  assert.deepEqual(gates.map((g) => g.userData.team), plan.stores.map((s) => s.team));
   const size = plan.world.size_m;
   plan.stores.forEach((s, i) => {
+    const place = gates[i].geometry.getAttribute("position");
+    const color = gates[i].geometry.getAttribute("color");
+    assert.equal(place.count, 2 * 4); // sides x corners
     const xs = s.depot!.footprint.map((p) => p[0]);
     const zs = s.depot!.footprint.map((p) => p[1]);
     const outerX = s.pickup.x < size / 2 ? Math.min(...xs) : Math.max(...xs);
     const outerZ = s.pickup.z < size / 2 ? Math.min(...zs) : Math.max(...zs);
     const team = new THREE.Color(gateColor(s.team));
-    for (let k = i * 16; k < (i + 1) * 16; k++) {
+    for (let k = 0; k < place.count; k++) {
       assert.ok(Math.abs(place.getX(k) - outerX) < 1e-3 || Math.abs(place.getZ(k) - outerZ) < 1e-3);
       assert.ok(place.getY(k) > 0 && place.getY(k) <= GATE_TOP);
       assert.ok(Math.abs(color.getX(k) - team.r) < 1e-3 && Math.abs(color.getZ(k) - team.b) < 1e-3);
       assert.ok(color.getW(k) > 0.1);
     }
   });
+});
+
+test("a player sees the stripes of the other teams, never those of the own depot", () => {
+  const gates = buildDepotGates(plan);
+  const seen = () => gates.children.filter((g) => g.visible).map((g) => g.userData.team);
+  showGates(gates, 2);
+  assert.deepEqual(seen(), [0, 1, 3]);
+  showGates(gates, 0);
+  assert.deepEqual(seen(), [1, 2, 3]);
+  showGates(gates, undefined);
+  assert.deepEqual(seen(), [0, 1, 2, 3]);
 });
 
 test("the logo of each team is on both sides of the sign of its store", () => {

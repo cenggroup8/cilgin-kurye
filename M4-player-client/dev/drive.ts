@@ -276,6 +276,7 @@ function stepOnce(): void {
   readInput(driving.dt);
   const bike = driving.physics.bikes.get(PLAYER)!;
   prevBike = { x: bike.x, y: bike.y, heading: bike.heading };
+  driving.physics.teams.set(PLAYER, livery.team); // the depots of the other teams are closed
   cars = driving.step(input, standUpAt === driving.tick);
   if (bike.fallen && standUpAt === null) standUpAt = driving.tick + PENALTY_TICKS;
   if (!bike.fallen) standUpAt = null;

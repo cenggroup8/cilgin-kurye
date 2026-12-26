@@ -3,6 +3,7 @@ import { BikeModel } from "./bike.ts";
 import { ChaseCamera } from "./camera.ts";
 import { CarLayer } from "./cars.ts";
 import { buildCity, groundHeight, showDetail, type CityParts } from "./city.ts";
+import { showGates } from "./depot-gates.ts";
 import { Effects } from "./effects.ts";
 import { Gearbox, type Shift } from "./gearbox.ts";
 import { GroundShadows } from "./ground-shadows.ts";
@@ -245,6 +246,7 @@ export class CityScene {
     const all = this.cameraMode === "overview" || !self;
     const range = all ? Infinity : this.profile.detail;
     showDetail(this.city.details, focus.x, focus.z, range);
+    showGates(this.city.gates, self?.team);
     this.city.props.update(this.clock, focus.x, focus.z, range);
     this.inView.from(this.view.camera);
     // With live shadows a car behind the camera can throw its shadow into the view.

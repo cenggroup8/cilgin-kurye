@@ -2,7 +2,7 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, loadTeamLogos, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
 import { TEAMS } from './screens/lobby-model.ts';
 import { createPerfView } from './screens/hud/perf-view.ts';
@@ -105,7 +105,8 @@ export function mountGame(
       const plan: CityPlan & WorldPlan = await response.json();
       predictor = new BikePredictor(plan, presentation);
       ready = false;
-      await loadScooter().catch(() => undefined); // The scene can draw its built-in scooter.
+      // The scene can draw its built-in scooter, and signs and boxes without a logo.
+      await Promise.all([loadScooter().catch(() => undefined), loadTeamLogos().catch(() => undefined)]);
       scene = new CityScene(canvas, plan, matchMedia('(pointer: coarse)').matches);
       scene.onQuality = onQuality;
       scene.setQuality(quality);

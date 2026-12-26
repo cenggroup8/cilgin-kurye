@@ -40,7 +40,7 @@ Rowdies (`assets/fonts`, SIL Open Font License); the build puts it into `main.cs
 
 The logos of the four teams and the fonts of their names are in `../assets/branding/teams`
 (`teams.css`), shared with the admin panel. Only a team name uses these fonts. The signs of the
-stores in the 3D city use the same logos from `assets/models/team_logos.png`.
+stores and the delivery boxes in the 3D city use the same logos from `assets/models/team_logos.png`.
 
 ## Run and test
 

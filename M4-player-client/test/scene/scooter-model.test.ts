@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as THREE from "three";
 import { BikeModel } from "../../src/scene/bike.ts";
+import { logoCorner } from "../../src/scene/team-logos.ts";
 import { SCOOTER_NODES, TEAM_PAINT, useScooterTemplate } from "../../src/scene/scooter-model.ts";
 
 type Gltf = {
@@ -72,6 +73,15 @@ test("a bike built from a model file moves the named nodes and gets its team pai
     for (let i = 0; i < 90; i++) bike.update(pose, 1 / 60);
     assert.ok(bike.body.rotation.z < -0.1);
     assert.equal(bike.body.name, "Body");
+    // The logo of its own team is on the box and leans with the motorcycle.
+    const logos = bike.root.getObjectByName("BoxLogos") as THREE.Mesh;
+    assert.equal(logos.parent!.name, "Chassis");
+    const uv = logos.geometry.getAttribute("uv");
+    const [left, bottom, right, top] = logoCorner(3);
+    for (let i = 0; i < uv.count; i++) {
+      assert.ok(uv.getX(i) > left - 1e-6 && uv.getX(i) < right + 1e-6 && uv.getY(i) > bottom - 1e-6 && uv.getY(i) < top + 1e-6);
+    }
+    assert.ok(uv.count / 3 <= 200, `${uv.count / 3} triangles`);
     let paint: THREE.MeshStandardMaterial | null = null;
     bike.root.traverse((o) => {
       if (o.name === "Frame") paint = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;

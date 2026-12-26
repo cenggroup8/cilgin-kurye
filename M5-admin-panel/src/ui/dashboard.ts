@@ -1,6 +1,7 @@
 import { eventItem } from './eventItem.ts';
 import { playerColors, roster } from './roster.ts';
-import { formatMetric, formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { formatNumber, TEAM_NAMES, TEAM_TONES } from './format.ts';
+import { toShown } from '../params/paramModel.ts';
 import { obstacleAppearance } from '../map/obstacle-appearance.ts';
 import { icon, type IconName } from './icons.ts';
 import type { TeamQueue } from '../comm/protocol.ts';
@@ -135,12 +136,14 @@ export function bindDashboard(store: AdminStore, root: HTMLElement) {
     const obstacles = [...(c?.obstacles ?? [])];
     const board = store.board;
     const delay = store.value('board.delay_ms');
+    const speed = store.value('traffic.npc_speed_mps');
     kpis.replaceChildren(
       kpi('courier', 'Yoldaki kurye', c ? `${c.riding}/${c.total}` : '—', !c ? 'Bekleniyor' : c.fallen > 0 ? `${c.fallen} cezada` : 'Cezada yok', c && c.fallen > 0 ? 'warn' : ''),
       kpi('package', 'Teslimat noktası', c ? String(c.points) : '—', 'Şu an açık'),
       kpi('obstacle', 'Yoldaki engel', c ? String(obstacles.reduce((sum, [, n]) => sum + n, 0)) : '—',
-        obstacles.length === 0 ? 'Yollar açık' : obstacles.map(([type, n]) => `${n} ${obstacleAppearance(type).label.toLocaleLowerCase('tr')}`).join(', ')),
-      kpi('traffic', 'Trafikteki araç', store.state ? String(store.state.npcCars.length) : '—', `Ortalama ${formatMetric('traffic.npc_speed_mps', store.value('traffic.npc_speed_mps'))}`),
+        // One line only: a second one would move the page while the match runs.
+        obstacles.length === 0 ? 'Yollar açık' : obstacles.length > 1 ? `${obstacles.length} farklı tür` : obstacleAppearance(obstacles[0]![0]).label),
+      kpi('traffic', 'Trafikteki araç', store.state ? String(store.state.npcCars.length) : '—', `Ort. ${speed === undefined ? '—' : Math.round(toShown('traffic.npc_speed_mps', speed))} km/sa`),
       kpi('board', 'LED tahta', !board ? '—' : board.connected ? `${formatNumber(delay && Math.round(delay))} ms` : 'Yok',
         !board ? 'Bekleniyor' : board.connected ? 'Bağlı, gecikme' : 'Bağlı değil', board && !board.connected ? 'bad' : ''),
     );

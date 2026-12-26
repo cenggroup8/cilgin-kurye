@@ -89,7 +89,7 @@ export function createHudView(root: HTMLElement): HudView {
     const node = el(doc, "div", { class: "hud-score", role: "img" });
     const body = el(doc, "span", { class: "hud-score-body" });
     const rank = el(doc, "span", { class: "hud-score-rank" });
-    const name = el(doc, "span", { class: "hud-score-name" });
+    const name = el(doc, "span", { class: "hud-score-name team-wide" });
     const counter = createCounter(doc);
     const gain = el(doc, "span", { class: "hud-score-gain" });
     body.append(rank, name, counter.node);
@@ -145,6 +145,7 @@ export function createHudView(root: HTMLElement): HudView {
       const team = teams[index]!;
       const { rank, slot } = places[index]!;
       setText(team.name, row.name);
+      setAttribute(team.name, "data-team", String(row.team));
       setText(team.rank, started ? String(rank) : "");
       setHidden(team.rank, !started);
       team.counter.show(row.score);

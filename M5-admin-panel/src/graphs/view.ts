@@ -13,7 +13,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './graphs.css';
 import type { AdminUpdate } from '../comm/connection.ts';
-import { chartData, chartsInUse, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
+import { chartData, chartsInUse, isSummaryLine, onlyPlayer, shownAtStart, TEAM_NAMES, withAverage, type ChartData, type ChartDef } from './charts.ts';
 import { csvFileName, csvRows, toCsv } from './csv.ts';
 import { GraphModel, type Mark } from './model.ts';
 
@@ -233,6 +233,13 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       if (i === 0) return;
       const name = row.querySelector('th');
       if (!name) return;
+      // The line of a team shows the wide logo in place of the name.
+      const team = TEAM_NAMES.indexOf(data.lines[i - 1]?.name ?? '');
+      const label = name.querySelector<HTMLElement>('.u-label');
+      if (team >= 0 && label) {
+        label.classList.add('team-wide');
+        label.dataset.team = String(team);
+      }
       row.setAttribute('role', 'button');
       row.tabIndex = 0;
       row.addEventListener('click', (e) => {

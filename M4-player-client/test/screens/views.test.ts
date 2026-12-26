@@ -110,17 +110,17 @@ test("lobby: four buttons, all open at the start", () => {
     l.buttons.map((b) => b.disabled),
     [false, false, false, false],
   );
-  assert.equal(l.buttons[0]!.textContent, "Mavi · 0/2");
+  assert.equal(l.buttons[0]!.textContent, "Alelade · 0/2");
 });
 
 test("lobby: a full team is off, the own team is marked", () => {
   const l = lobbySetup();
   l.view.update([2, 1, 0, 0], 1);
   assert.equal(l.buttons[0]!.disabled, true);
-  assert.equal(l.buttons[0]!.textContent, "Mavi · 2/2 · Dolu");
+  assert.equal(l.buttons[0]!.textContent, "Alelade · 2/2 · Dolu");
   assert.equal(l.buttons[1]!.disabled, true);
   assert.equal(l.buttons[1]!.getAttribute("aria-pressed"), "true");
-  assert.equal(l.buttons[1]!.textContent, "Yeşil · 1/2 · Senin takımın");
+  assert.equal(l.buttons[1]!.textContent, "Über Eats · 1/2 · Senin takımın");
   assert.equal(l.buttons[2]!.disabled, false);
   assert.equal(l.buttons[2]!.getAttribute("aria-pressed"), "false");
 });
@@ -163,7 +163,7 @@ test("lobby: the title and the line below say what to do, then what the player g
   assert.equal(title.textContent, "Takımını seç!");
   assert.match(line.textContent, /dokun/);
   l.view.update([0, 1, 0, 0], 1);
-  assert.equal(title.textContent, "Yeşil takımdasın!");
+  assert.equal(title.textContent, "Über Eats takımındasın!");
   assert.match(line.textContent, /bekleniyor/);
   l.view.update([2, 2, 2, 2], null);
   assert.match(line.textContent, /dolu/);

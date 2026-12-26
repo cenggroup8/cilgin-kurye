@@ -16,7 +16,7 @@ export interface ScoreRow {
   mine: boolean;
   /** 1 for the most points; teams with the same points share a place. */
   rank: number;
-  /** For example "Blue · 12 · Winner · Your team". */
+  /** For example "Götür · 12 · Winner · Your team". */
   label: string;
 }
 
@@ -35,7 +35,7 @@ function cleanScore(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-/** "Blue", "Blue and Green", "Blue, Green and Purple". */
+/** "Götür", "Götür and Alelade", "Götür, Alelade and Über Eats". */
 export function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} ${TEXT.end.and} ${names[names.length - 1]}`;
@@ -66,7 +66,7 @@ export function endResult(scores: TeamScores, winners: Winners, myTeam: TeamId |
 
   const kind = winning.length === 0 ? "none" : winning.length === 1 ? "win" : "draw";
   const headline = kind === "none" ? TEXT.end.title
-    : kind === "win" ? TEXT.end.wins(winning[0]!.name)
+    : kind === "win" ? `${winning[0]!.name} ${TEXT.end.won}`
     : TEXT.end.draw(listNames(winning.map((t) => t.name)));
   return { kind, winners: winningIds, headline, own: ownLine(kind, rows.find((row) => row.mine)), rows };
 }

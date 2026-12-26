@@ -1,0 +1,30 @@
+/* The logos of the four teams, for the phone (M4) and the admin panel (M5).
+
+     <span class="team-logo" data-team="2"></span>          the square logo; the page gives width and height
+     <span class="team-wide" data-team="2">Götür</span>     the wide logo in place of the name, 4 : 1
+
+   --wide is the height of a wide logo. Its text is not drawn; it is there for a screen reader.
+   Team numbers as in contracts/README.md. */
+
+.team-logo, .team-wide { display: inline-block; flex: none; background: center / contain no-repeat; }
+.team-logo[data-team="0"] { background-image: url("alelade.svg"); }
+.team-logo[data-team="1"] { background-image: url("uber-eats.svg"); }
+.team-logo[data-team="2"] { background-image: url("gotur.svg"); }
+.team-logo[data-team="3"] { background-image: url("zigros-yemek.svg"); }
+
+.team-wide {
+  box-sizing: border-box;
+  width: calc(var(--wide, 1.6em) * 4);
+  height: var(--wide, 1.6em);
+  overflow: hidden;
+  color: transparent;
+  text-indent: 101%;
+  text-shadow: none;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.team-wide:empty { display: none; }
+.team-wide[data-team="0"] { background-image: url("alelade-wide.svg"); }
+.team-wide[data-team="1"] { background-image: url("uber-eats-wide.svg"); }
+.team-wide[data-team="2"] { background-image: url("gotur-wide.svg"); }
+.team-wide[data-team="3"] { background-image: url("zigros-yemek-wide.svg"); }

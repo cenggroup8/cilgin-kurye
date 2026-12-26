@@ -54,7 +54,7 @@ export const m4Senaryolari = senaryoMotoru([
       'Yön (steer)': kontrolAdimi,
     }),
   comparison(network, 'Oyun kodu telefonun katılımını nasıl etkiler?',
-    'Sabit kodlu WebSocket test sunucusu, Kurye adı ve mor takım.',
+    'Sabit kodlu WebSocket test sunucusu, Kurye adı ve Götür takımı.',
     { etiket: 'Girilen oyun kodu', a: 111111, b: 123456, min: 0, max: 999999, kaynak: kaynak('net/client', 'hello(name:') }, {
       'Alınan olay': githubKaynak('M4-player-client/tools/demo/network.ts', 'async function attempt('),
       'Ret nedeni': kaynak('net/client', 'private onClosed('),

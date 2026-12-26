@@ -33,10 +33,10 @@ test("scoreRows gives the four teams in the order of the lobby", () => {
   assert.deepEqual(
     rows.map((r) => [r.team, r.name, r.score]),
     [
-      [0, "Mavi", 10],
-      [1, "Yeşil", 25],
-      [2, "Mor", 5],
-      [3, "Sarı", 0],
+      [0, "Alelade", 10],
+      [1, "Über Eats", 25],
+      [2, "Götür", 5],
+      [3, "Zigros Yemek", 0],
     ],
   );
 });

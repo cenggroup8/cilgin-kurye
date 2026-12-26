@@ -8,7 +8,7 @@ const bilgi = await bilgiAl();
 const { plan } = bilgi.ek;
 let params = bilgi.ek.params;
 const RENK = ["#2a78d6", "#008300", "#4a3aa7", "#eda100"];
-const TAKIM = ["Mavi", "Yeşil", "Mor", "Sarı"];
+const TAKIM = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"];
 const ASAMA = { lobby: "Lobi", countdown: "Geri sayım", playing: "Oyun", paused: "Duraklatıldı", ended: "Bitti" };
 const ENGEL = { puddle: "su", road_work: "yol çalışması", accident: "kaza", heavy_traffic: "trafik" };
 const ENGEL_ADI = { puddle: "Su birikintisi", road_work: "Yol çalışması", accident: "Kaza", heavy_traffic: "Yoğun trafik" };
@@ -296,7 +296,7 @@ ayarSec(secili);
 $("fKatil").append(
   grup("Oyuncu kat (istediğiniz isim ve takım)",
     alan("İsim", el("input", { id: "ad", value: "Ali", size: "14" })), alan("Takım", secim("takim", TAKIM.map((a, i) => [i, `${a} (${i})`]))),
-    dugme("Katıl", "join isteği", () => { sunum.girdi(`${$("ad").value} → ${TAKIM[$("takim").value]} takıma katılmak istiyor`); katil($("ad").value, +$("takim").value); }, "ana")),
+    dugme("Katıl", "join isteği", () => { sunum.girdi(`${$("ad").value} → ${TAKIM[$("takim").value]} takımına katılmak istiyor`); katil($("ad").value, +$("takim").value); }, "ana")),
   grup("Hazır oyuncular", ...[["Ali", 0], ["Veli", 0], ["Ayşe", 0], ["Can", 1], ["Elif", 2]].map(([a, tk]) => dugme(`${a} → ${TAKIM[tk]}`, "", () => katil(a, tk))),
     el("span", { class: "ipucu" }, "Bir takımda en fazla 2 oyuncu olabilir.")));
 $("fMac").append(

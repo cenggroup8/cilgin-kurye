@@ -53,7 +53,7 @@ test("all parts show their part of the state", () => {
   const g = setup();
   g.view.update(state({ frame: { ...FRAME, penaltySeconds: 2.2, findMeCooldownTicks: 31 }, toast: "+10", connection: "reconnecting" }));
   assert.equal(g.time.textContent, "2:05");
-  assert.deepEqual(g.scores.map((s) => s.getAttribute("aria-label")!.split(",")[0]), ["Mavi 10", "Yeşil 25", "Mor 5", "Sarı 0"]);
+  assert.deepEqual(g.scores.map((s) => s.getAttribute("aria-label")!.split(",")[0]), ["Alelade 10", "Über Eats 25", "Götür 5", "Zigros Yemek 0"]);
   assert.equal(g.scores[1]!.getAttribute("data-mine"), "true");
   assert.equal(g.root.getAttribute("data-my-team"), "1");
   assert.equal(g.arrow.getAttribute("data-hidden"), "false");

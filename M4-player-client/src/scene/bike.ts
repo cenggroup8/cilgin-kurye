@@ -3,6 +3,7 @@ import { damp, dampAngle, Spring, wrapAngle } from "./motion.ts";
 import { playerColor, yawOf } from "./pose.ts";
 import { buildScooter, FRONT_AXLE, HIPS, NECK, REAR_AXLE, STEER_HEAD, WHEEL_R, WHEELBASE, type ScooterGeometry } from "./scooter.ts";
 import { scooterTemplate, TEAM_PAINT } from "./scooter-model.ts";
+import { boxLogos, LOGO_MATERIAL } from "./team-logos.ts";
 import type { ScenePlayer } from "./types.ts";
 
 const FALLEN_ROLL = 1.36;
@@ -139,6 +140,9 @@ export class BikeModel {
     copy.traverse((o) => {
       if (o instanceof THREE.Mesh && !Array.isArray(o.material) && o.material.name === TEAM_PAINT) o.material = paintFor(color, o.material);
     });
+    const logos = mesh(boxLogos(this.team), LOGO_MATERIAL, false);
+    logos.name = "BoxLogos";
+    this.chassis.add(logos);
     const tailNode = node("TailLight");
     const tailMesh = (tailNode instanceof THREE.Mesh ? tailNode : tailNode.getObjectByProperty("isMesh", true)) as THREE.Mesh | undefined;
     this.tail = tailMesh ? (tailMesh.material as THREE.Material).clone() : new THREE.MeshBasicMaterial();

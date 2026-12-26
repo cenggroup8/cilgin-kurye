@@ -5,14 +5,15 @@ import { TEXT } from "./texts.ts";
 
 /**
  * Team names and the CSS colour of each team button on the phone.
+ * The names belong to the logos in `assets/branding/teams`: blue, green, purple, yellow.
  * The order is the team number of `contracts/README.md`. The hex values are
  * our choice for the phone screen; the contract gives only the colour names.
  */
 export const TEAMS: ReadonlyArray<{ id: TeamId; name: string; color: string }> = [
-  { id: 0, name: "Mavi", color: "#2f6fdb" },
-  { id: 1, name: "Yeşil", color: "#2e9e55" },
-  { id: 2, name: "Mor", color: "#8a4fd0" },
-  { id: 3, name: "Sarı", color: "#e0b020" },
+  { id: 0, name: "Alelade", color: "#2f6fdb" },
+  { id: 1, name: "Über Eats", color: "#2e9e55" },
+  { id: 2, name: "Götür", color: "#8a4fd0" },
+  { id: 3, name: "Zigros Yemek", color: "#e0b020" },
 ];
 
 export interface TeamSlot {
@@ -26,7 +27,7 @@ export interface TeamSlot {
   mine: boolean;
   /** The player may press this team. */
   selectable: boolean;
-  /** For example "Blue · 1/2" or "Blue · 2/2 · Full". */
+  /** For example "Götür · 1/2" or "Götür · 2/2 · Full". */
   label: string;
 }
 

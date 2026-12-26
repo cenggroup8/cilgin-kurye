@@ -1,6 +1,7 @@
 import { TEAM_TONES } from './format.ts';
 import { roster, rosterChanges, teamName, type RosterChange, type RosterPlayer } from './roster.ts';
 import type { AdminStore } from './store.ts';
+import { teamBadge } from './teamBadge.ts';
 
 // A small card drops in from the top when a player joins, loses the phone or comes back, so the
 // admin sees at once that somebody new is there and what the name is. Each card goes away by itself.
@@ -10,7 +11,7 @@ const MOST = 4;
 
 export function toastText(change: RosterChange): { title: string; detail: string } {
   const { player } = change;
-  const team = `${teamName(player.team)} takım`;
+  const team = `${teamName(player.team)} takımı`;
   switch (change.kind) {
     case 'joined': return { title: `${player.name} bağlandı`, detail: team };
     case 'returned': return { title: `${player.name} geri döndü`, detail: team };
@@ -42,7 +43,9 @@ export function bindJoinToasts(store: AdminStore, doc: Document = document) {
     const strong = doc.createElement('strong');
     strong.textContent = title;
     const small = doc.createElement('small');
-    small.textContent = detail;
+    const rest = doc.createElement('span');
+    rest.textContent = 'takımı';
+    small.append(teamBadge(change.player.team, doc), rest);
     text.append(strong, small);
     card.append(icon, text);
     host.prepend(card);

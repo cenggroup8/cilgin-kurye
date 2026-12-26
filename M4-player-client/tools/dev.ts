@@ -68,6 +68,7 @@ const assets = new Map([
   ["/manifest.webmanifest", { file: join(ROOT, "manifest.webmanifest"), type: "application/manifest+json" }],
   ["/city_plan.json", { file: join(ROOT, "assets", "city_plan.json"), type: "application/json" }],
   ["/models/scooter.glb", { file: join(ROOT, "assets", "models", "scooter.glb"), type: "model/gltf-binary" }],
+  ["/models/team_logos.png", { file: join(ROOT, "assets", "models", "team_logos.png"), type: "image/png" }],
 ]);
 const server = createServer(async (req, res) => {
   const path = (req.url ?? "/").split("?")[0]!;

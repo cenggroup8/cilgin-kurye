@@ -254,7 +254,7 @@
 .ck-admin .kpi { margin-left: -2px; padding-inline: var(--s4); min-width: 0; border-left: 2px solid var(--line); }
 .ck-admin .kpi .icon { margin-right: 7px; vertical-align: -.12em; color: var(--gold); }
 .ck-admin .kpi-value { font: 700 1.75rem/1.25 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ck-admin .kpi-detail { color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.ck-admin .kpi-detail { color: var(--muted); font-size: .8rem; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck-admin .kpi[data-tone="warn"] .kpi-detail { color: var(--gold); }
 .ck-admin .kpi[data-tone="bad"] .kpi-detail { color: var(--bad); }
 .ck-admin #net-kpis { margin-bottom: var(--s5); }

@@ -435,7 +435,7 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  /** A sign on a pole: the colour and the picture of the obstacle. */
+  /** A sign with a white edge and a short tip: the colour and the picture of the obstacle. */
   private drawObstacle(ctx: CanvasRenderingContext2D, x: number, z: number, type: string): void {
     const { color, icon } = obstacleAppearance(type);
     const { dpr } = this;
@@ -444,18 +444,22 @@ export class MapRenderer {
     const r = BADGE_RADIUS * dpr;
     const { px: badgeX, py: badgeY } = this.badgePosition(x, z);
     ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3 * dpr;
-    ctx.beginPath();
-    ctx.moveTo(badgeX, badgeY);
-    ctx.lineTo(px, pz);
-    ctx.stroke();
+    // White on the dark road: the tip is the place of the obstacle, not the sign, which can lie over another road.
+    const down = Math.sign(pz - badgeY);
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.roundRect(badgeX - r, badgeY - r, 2 * r, 2 * r, 5 * dpr);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(badgeX - 6 * dpr, badgeY + down * (r - dpr));
+    ctx.lineTo(px, pz);
+    ctx.lineTo(badgeX + 6 * dpr, badgeY + down * (r - dpr));
+    ctx.fill();
+    const inner = r - 2.5 * dpr;
+    ctx.beginPath();
+    ctx.roundRect(badgeX - inner, badgeY - inner, 2 * inner, 2 * inner, 3 * dpr);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.lineWidth = 2.5 * dpr;
-    ctx.stroke();
     const size = 18 * dpr;
     ctx.translate(badgeX - size / 2, badgeY - size / 2);
     ctx.scale(size / 24, size / 24);

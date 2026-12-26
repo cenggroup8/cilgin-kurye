@@ -136,10 +136,10 @@
   animation: end-row 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
 }
 .end-row + .end-row { border-top: 3px solid var(--ink); }
-.end-row[data-team="0"] { --fill: #1570ff; }
-.end-row[data-team="1"] { --fill: #0fae3e; }
-.end-row[data-team="2"] { --fill: #8424dc; }
-.end-row[data-team="3"] { --fill: #ffc408; --on: var(--ink); }
+.end-row[data-team="0"] { --fill: #195a62; }
+.end-row[data-team="1"] { --fill: #06be69; --on: var(--ink); }
+.end-row[data-team="2"] { --fill: #5d3dbb; }
+.end-row[data-team="3"] { --fill: #ffbc00; --on: var(--ink); }
 .end-row[data-place="0"] { animation-delay: 1.05s; }
 .end-row[data-place="1"] { animation-delay: 0.7s; }
 .end-row[data-place="2"] { animation-delay: 0.35s; }

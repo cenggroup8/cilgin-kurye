@@ -74,7 +74,7 @@ test("the four scores come in the order of the lobby and show the own team", () 
   assert.deepEqual(h.scores.map(plate), ["Alelade 10", "Über Eats 25", "Götür 5", "Zigros Yemek 0"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-mine")), ["false", "false", "true", "false"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-team")), ["0", "1", "2", "3"]);
-  assert.match(h.scores[3]!.getAttribute("style") ?? "", /--team-color:#e0b020/);
+  assert.match(h.scores[3]!.getAttribute("style") ?? "", /--team-color:#ffbc00/);
 });
 
 test("without a known team no score is marked", () => {

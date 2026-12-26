@@ -62,8 +62,8 @@
 <path d="M690 187C750 180 812 190 856 208" fill="none" stroke="#474866" stroke-width="10"/>
 <circle cx="560" cy="272" r="15" fill="#20132B"/>
 </g></defs>
-<svg x="0" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#1570ff"/></svg>
-<svg x="1070" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#0fae3e"/></svg>
-<svg x="2140" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#8424dc"/></svg>
-<svg x="3210" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#ffc408"/></svg>
+<svg x="0" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#195a62"/></svg>
+<svg x="1070" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#06be69"/></svg>
+<svg x="2140" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#5d3dbb"/></svg>
+<svg x="3210" width="1070" height="740" viewBox="5 15 1070 740"><use href="#m" color="#ffbc00"/></svg>
 </svg>

@@ -75,7 +75,7 @@ test("end: the winner and all scores are shown, best first", () => {
     e.rows.map((r) => r.getAttribute("data-winner")),
     ["true", "false", "false", "false"],
   );
-  assert.match(e.rows[0]!.getAttribute("style") ?? "", /--team-color:#2e9e55/);
+  assert.match(e.rows[0]!.getAttribute("style") ?? "", /--team-color:#06be69/);
 });
 
 test("end: a draw names every winner and marks every winner row", () => {

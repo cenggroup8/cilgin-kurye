@@ -12,6 +12,7 @@ import type { DragSpan, HitResult, ToolType } from './types.ts';
 import { obstacleAppearance } from './obstacle-appearance.ts';
 import { dragPreview, hitTest, onStretch } from './hit-test.ts';
 import { loadStoreLogos } from './store-logos.ts';
+import { paintTown, type Paint } from './town.ts';
 import { nearestPlayer } from './map-model.ts';
 
 const ROAD_WIDTH = ROAD_HALF * 2;              // 14 m
@@ -31,8 +32,6 @@ const CREAM = '#fff4dc';
 const BG_COLOR = '#4d6b3c';
 const ROAD_COLOR = '#3a3f47';
 const BLOCK_COLOR = '#6d9150';
-const TREE_COLOR = '#4f7238';
-const ROOF_COLORS = ['#b8674a', '#a99f8d', '#8d7f9c'];
 const NAME_FONT = 'Rowdies, system-ui, sans-serif';
 const KERB_COLOR = '#c9c4b8';
 const LINE_YELLOW = '#f2c94c';
@@ -78,6 +77,7 @@ export class MapRenderer {
   private ox = 0;
   private oz = 0;
   private logos: HTMLCanvasElement[] = [];
+  private readonly town: Paint[] = paintTown();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -294,22 +294,16 @@ export class MapRenderer {
         ctx.fillStyle = BLOCK_COLOR;
         this.square(ctx, x + KERB, z + KERB, lawn, 1);
         ctx.fill();
-        // Four plots: a roof or a tree, always the same ones.
-        ctx.globalAlpha = 0.75;
-        for (let k = 0; k < 4; k++) {
-          const cx = x + block / 2 + (k % 2 ? 1 : -1) * lawn * 0.23;
-          const cz = z + block / 2 + (k > 1 ? 1 : -1) * lawn * 0.24;
-          const kind = (row * 7 + col * 3 + k * 5) % 6;
-          ctx.fillStyle = ROOF_COLORS[kind] ?? TREE_COLOR;
-          if (kind < ROOF_COLORS.length) this.square(ctx, cx - 12, cz - 12, 24, 2.5);
-          else {
-            ctx.beginPath();
-            ctx.arc(this.ox + this.wLen(cx), this.oz + this.wLen(cz), this.wLen(7 + kind), 0, Math.PI * 2);
-          }
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
       }
+    }
+    // The buildings are paths in metres of the drawing.
+    ctx.translate(this.ox, this.oz);
+    ctx.scale(this.scale, this.scale);
+    ctx.lineWidth = 0.6;
+    for (const { path, fill, line } of this.town) {
+      ctx.fillStyle = fill;
+      ctx.fill(path);
+      if (line) ctx.stroke(path);
     }
     ctx.restore();
   }
@@ -416,11 +410,10 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  /** The store of a team: its logo under a striped awning. */
+  /** The store of a team: its logo. */
   private drawStores(ctx: CanvasRenderingContext2D): void {
     const { dpr } = this;
     const half = Math.max(9 * dpr, this.wLen(17));
-    const awning = half * 0.42;
     ctx.save();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.5 * dpr;
@@ -438,17 +431,6 @@ export class MapRenderer {
       if (logo) ctx.drawImage(logo, left, top, half * 2, half * 2);
       ctx.restore();
       ctx.stroke();
-      // The awning hangs over the top edge, a little wider than the wall.
-      const stripe = half * 2.2 / 5;
-      for (let k = 0; k < 5; k++) {
-        ctx.beginPath();
-        ctx.roundRect(left - half * 0.1 + k * stripe, top - awning * 0.7, stripe, awning, [0, 0, stripe / 2, stripe / 2]);
-        ctx.fillStyle = k % 2 ? CREAM : store.color;
-        ctx.fill();
-        ctx.lineWidth = 1.5 * dpr;
-        ctx.stroke();
-      }
-      ctx.lineWidth = 2.5 * dpr;
     }
     ctx.restore();
   }

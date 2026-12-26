@@ -31,10 +31,10 @@
   font-family: Rowdies, system-ui, sans-serif;
   font-weight: 700;
 }
-[data-my-team="0"] > * { --mine: #1570ff; }
-[data-my-team="1"] > * { --mine: #0fae3e; }
-[data-my-team="2"] > * { --mine: #8424dc; }
-[data-my-team="3"] > * { --mine: #ffc408; --on-mine: #14123a; }
+[data-my-team="0"] > * { --mine: #195a62; }
+[data-my-team="1"] > * { --mine: #06be69; --on-mine: #14123a; }
+[data-my-team="2"] > * { --mine: #5d3dbb; }
+[data-my-team="3"] > * { --mine: #ffbc00; --on-mine: #14123a; }
 
 /* ---------- the four teams ---------- */
 
@@ -58,11 +58,11 @@
   transition: transform 0.7s cubic-bezier(0.3, 1.35, 0.5, 1);
   color: var(--on);
 }
-/* The colours of the lobby, a little deeper, so cream letters read on them. */
-.hud-score[data-team="0"] { --fill: #1b616e; } /* close to the colour of the logo above it */
-.hud-score[data-team="1"] { --fill: #0fae3e; }
-.hud-score[data-team="2"] { --fill: #8424dc; }
-.hud-score[data-team="3"] { --fill: #ffc408; --on: var(--ink); }
+/* The grounds of the logos (assets/branding/teams/colors.json): the logo and the points stand on one field. */
+.hud-score[data-team="0"] { --fill: #195a62; }
+.hud-score[data-team="1"] { --fill: #06be69; --on: var(--ink); }
+.hud-score[data-team="2"] { --fill: #5d3dbb; }
+.hud-score[data-team="3"] { --fill: #ffbc00; --on: var(--ink); }
 
 .hud-score[data-slot="0"] { --x: -26.6; }
 .hud-score[data-slot="1"] { --x: -14.3; }
@@ -106,16 +106,11 @@
 .hud-score-name {
   --wide: calc(var(--u) * 2.5 * var(--size));
   width: 100%;
-  border-bottom: 1.5px solid var(--ink);
 }
-.hud-score-name[data-team="0"] { background-color: #195a62; }
-.hud-score-name[data-team="1"] { background-color: #06be69; }
-.hud-score-name[data-team="2"] { background-color: #5d3dbb; }
-.hud-score-name[data-team="3"] { background-color: #ffbc00; }
 /* The digits stand to the right of the place. */
 .hud-score-rank:not([data-hidden="true"]) ~ .hud-counter { padding-left: calc(var(--u) * 1.3); }
 .hud-counter { text-shadow: 0 0.07em 0 #0000004d; }
-.hud-score[data-team="3"] .hud-counter { text-shadow: none; }
+.hud-score:is([data-team="1"], [data-team="3"]) .hud-counter { text-shadow: none; }
 .hud-counter {
   display: flex;
   justify-content: center;

@@ -28,13 +28,14 @@ export const BOARD_PORT = 47100;
 
 /**
  * Light and dark colour of each team, place = 2 × team + tone (board_protocol.md, `C`).
- * Blue, green, purple, yellow as on the phones.
+ * The hues of the logos as an LED can show them (an LED has no dark teal), the same as
+ * kDefaultTones of the board: two hues per team, so that a small dot can be named.
  */
 export const BOARD_TONES: readonly (readonly [number, number, number])[] = [
-  [80, 160, 255], [0, 60, 220],
-  [90, 255, 90], [0, 150, 40],
-  [180, 0, 255], [235, 0, 190],
-  [255, 230, 80], [210, 140, 0],
+  [0, 220, 255], [0, 255, 170],
+  [120, 255, 0], [0, 255, 60],
+  [190, 0, 255], [100, 30, 255],
+  [255, 210, 0], [255, 90, 0],
 ];
 
 /** No time and no strength: the board stops its motors (board_protocol.md, `V`). */

@@ -1,6 +1,6 @@
 {
-  "alelade": { "team": 0, "logo": "#195A62", "logoText": "#F9FCFD", "scoreBar": "#1B616E" },
-  "uber-eats": { "team": 1, "logo": "#06BE69", "logoText": "#000000", "scoreBar": "#0FAE3E" },
-  "gotur": { "team": 2, "logo": "#5D3DBB", "logoText": "#FFD209", "scoreBar": "#8424DC" },
-  "zigros-yemek": { "team": 3, "logo": "#FFBC00", "logoText": "#FFFFFF", "scoreBar": "#FFC408" }
+  "alelade": { "team": 0, "logo": "#195A62", "logoText": "#F9FCFD", "riders": ["#3FC4D4", "#195A62"] },
+  "uber-eats": { "team": 1, "logo": "#06BE69", "logoText": "#000000", "riders": ["#7AF5B4", "#06BE69"] },
+  "gotur": { "team": 2, "logo": "#5D3DBB", "logoText": "#FFD209", "riders": ["#A88FFF", "#5D3DBB"] },
+  "zigros-yemek": { "team": 3, "logo": "#FFBC00", "logoText": "#FFFFFF", "riders": ["#FFBC00", "#C07400"] }
 }

@@ -59,14 +59,14 @@
   width: 100%;
 }
 .team-card {
-  --fill: #1570ff;
+  --fill: #195a62;
   --on: var(--cream);
   position: relative;
   padding-top: calc(var(--courier) - 9px); /* the wheels stand on the button */
 }
-.team-card[data-team="1"] { --fill: #0fae3e; }
-.team-card[data-team="2"] { --fill: #8424dc; }
-.team-card[data-team="3"] { --fill: var(--gold); --on: var(--ink); }
+.team-card[data-team="1"] { --fill: #06be69; --on: var(--ink); }
+.team-card[data-team="2"] { --fill: #5d3dbb; }
+.team-card[data-team="3"] { --fill: #ffbc00; --on: var(--ink); }
 
 /* The text of the button is for a screen reader; .team-face shows it. */
 .lobby-screen .team-button {
@@ -128,7 +128,7 @@
 /* The wide logo of the team above, the helmets below it. */
 .team-name, .team-seats { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: center; }
 .team-name { bottom: calc(var(--button) * .46); height: calc(var(--button) * .5); transform: skewX(-3deg); }
-.team-name .team-wide { --wide: calc(var(--button) * .44); border-radius: calc(var(--button) * .125); box-shadow: 0 0 0 2px var(--ink); }
+.team-name .team-wide { --wide: calc(var(--button) * .44); } /* no frame: its ground is the colour of the button */
 .lobby-screen h1 .team-wide { --wide: 1.25em; margin: -.12em .12em 0 0; }
 /* One helmet for each place: full when somebody has it. */
 .team-seats { bottom: calc(var(--button) * .18); height: calc(var(--button) * .34); gap: 5px; }

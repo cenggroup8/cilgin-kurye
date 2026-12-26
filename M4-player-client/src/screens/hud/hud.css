@@ -59,7 +59,7 @@
   color: var(--on);
 }
 /* The colours of the lobby, a little deeper, so cream letters read on them. */
-.hud-score[data-team="0"] { --fill: #1c6888; } /* nearer to the logo above it than the blue of the lobby */
+.hud-score[data-team="0"] { --fill: #1b616e; } /* close to the colour of the logo above it */
 .hud-score[data-team="1"] { --fill: #0fae3e; }
 .hud-score[data-team="2"] { --fill: #8424dc; }
 .hud-score[data-team="3"] { --fill: #ffc408; --on: var(--ink); }

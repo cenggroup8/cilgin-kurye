@@ -26,9 +26,9 @@ export interface LobbyView {
 export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): LobbyView {
   const doc = root.ownerDocument;
   const screen = el(doc, "section", { class: "screen lobby-screen", "data-picking": "true" });
-  // The name of the own team has the letters of its logo, the rest of the title keeps its font.
+  // The own team is named by its wide logo.
   const title = el(doc, "h1");
-  const titleTeam = el(doc, "span", { class: "team-word" });
+  const titleTeam = el(doc, "span", { class: "team-wide" });
   const titleText = el(doc, "span", {}, TEXT.lobby.title);
   title.append(titleTeam, titleText);
   const list = el(doc, "div", { class: "team-list" });
@@ -52,7 +52,7 @@ export function createLobbyView(root: HTMLElement, options: LobbyViewOptions): L
     const courier = el(doc, "span", { class: "team-courier" });
     courier.append(el(doc, "span", { class: "team-logo", "data-team": String(slot.team) }));
     const name = el(doc, "span", { class: "team-name" });
-    name.append(el(doc, "span", { class: "team-word", "data-team": String(slot.team) }, slot.name));
+    name.append(el(doc, "span", { class: "team-wide", "data-team": String(slot.team) }, slot.name));
     face.append(courier, name, row, tag);
     card.append(button, face);
     list.append(card);

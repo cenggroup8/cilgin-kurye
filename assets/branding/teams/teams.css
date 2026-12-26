@@ -1,25 +1,30 @@
-/* The logos of the four teams and the letters of their names, for the phone (M4) and the admin panel
-   (M5). Only a team name gets these letters; all other text keeps the font of its page.
+/* The logos of the four teams, for the phone (M4) and the admin panel (M5).
 
-     <span class="team-logo" data-team="2"></span>          the page gives width and height
-     <span class="team-word" data-team="2">Götür</span>     grows with the text around it
+     <span class="team-logo" data-team="2"></span>          the square logo; the page gives width and height
+     <span class="team-wide" data-team="2">Götür</span>     the wide logo in place of the name, 4 : 1
 
-   Team numbers as in contracts/README.md. The fonts are in fonts/ (SIL Open Font License). */
+   --wide is the height of a wide logo. Its text is not drawn; it is there for a screen reader.
+   Team numbers as in contracts/README.md. */
 
-@font-face { font-family: "Team Alelade"; font-weight: 700; src: url("fonts/alelade.woff2") format("woff2"); }
-@font-face { font-family: "Team Uber Eats"; font-weight: 600; src: url("fonts/uber-eats.woff2") format("woff2"); }
-@font-face { font-family: "Team Gotur"; font-weight: 700; src: url("fonts/gotur.woff2") format("woff2"); }
-@font-face { font-family: "Team Zigros Yemek"; font-weight: 600; src: url("fonts/zigros-yemek.woff2") format("woff2"); }
-
-/* --word-size makes the four names look about the same size next to other text. */
-.team-word { font-size: calc(1em * var(--word-size, 1)); letter-spacing: 0; white-space: nowrap; }
-.team-word[data-team="0"] { font-family: "Team Alelade", Georgia, serif; font-weight: 700; text-transform: uppercase; --word-size: .94; }
-.team-word[data-team="1"] { font-family: "Team Uber Eats", system-ui, sans-serif; font-weight: 600; text-transform: none; }
-.team-word[data-team="2"] { font-family: "Team Gotur", system-ui, sans-serif; font-weight: 700; text-transform: lowercase; --word-size: 1.12; -webkit-text-stroke: .035em currentColor; }
-.team-word[data-team="3"] { font-family: "Team Zigros Yemek", system-ui, sans-serif; font-weight: 600; text-transform: none; }
-
-.team-logo { display: inline-block; flex: none; background: center / contain no-repeat; }
+.team-logo, .team-wide { display: inline-block; flex: none; background: center / contain no-repeat; }
 .team-logo[data-team="0"] { background-image: url("alelade.svg"); }
 .team-logo[data-team="1"] { background-image: url("uber-eats.svg"); }
 .team-logo[data-team="2"] { background-image: url("gotur.svg"); }
 .team-logo[data-team="3"] { background-image: url("zigros-yemek.svg"); }
+
+.team-wide {
+  box-sizing: border-box;
+  width: calc(var(--wide, 1.6em) * 4);
+  height: var(--wide, 1.6em);
+  overflow: hidden;
+  color: transparent;
+  text-indent: 101%;
+  text-shadow: none;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.team-wide:empty { display: none; }
+.team-wide[data-team="0"] { background-image: url("alelade-wide.svg"); }
+.team-wide[data-team="1"] { background-image: url("uber-eats-wide.svg"); }
+.team-wide[data-team="2"] { background-image: url("gotur-wide.svg"); }
+.team-wide[data-team="3"] { background-image: url("zigros-yemek-wide.svg"); }

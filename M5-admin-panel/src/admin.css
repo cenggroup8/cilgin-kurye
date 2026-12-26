@@ -127,9 +127,7 @@
 .ck-admin .lobby-dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--team); box-shadow: 0 0 8px var(--team); }
 .ck-admin .lobby-name { font-weight: 700; overflow-wrap: anywhere; }
 .ck-admin .lobby-team { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--ink-3); white-space: nowrap; }
-/* In a narrow column a name of two words takes two lines, as on its logo. */
-.ck-admin .lobby-team .team-word, .ck-admin .team-name .team-word { color: var(--ink); line-height: 1.05; white-space: normal; }
-.ck-admin .lobby-team .team-logo { width: 1.35rem; height: 1.35rem; border-radius: 26%; }
+.ck-admin .lobby-team .team-wide { --wide: 1.6rem; }
 @keyframes ck-drop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
 
 /* Names of the players under the score of a team. */
@@ -156,8 +154,7 @@
 }
 .ck-admin .toast strong { display: block; }
 .ck-admin .toast small { display: flex; align-items: center; gap: .35em; margin-top: 2px; color: var(--ink-3); }
-.ck-admin .toast .team-word { color: var(--ink); font-size: calc(1.1em * var(--word-size, 1)); }
-.ck-admin .toast .team-logo { width: 1.35rem; height: 1.35rem; border-radius: 26%; }
+.ck-admin .toast .team-wide { --wide: 1.7rem; }
 .ck-admin .toast-icon {
   display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
   background: color-mix(in srgb, var(--team) 25%, transparent); color: var(--team); font-weight: 800; font-size: 1.1rem;
@@ -303,9 +300,8 @@
 }
 /* A long score goes below the name when the card is narrow. */
 .ck-admin .team-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px var(--s2); }
-.ck-admin .team-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.ck-admin .team-name .team-word[data-team="0"] { --word-size: .84; } /* one long word */
-.ck-admin .team-name .team-logo { width: 1.5rem; height: 1.5rem; border-radius: 26%; }
+.ck-admin .team-name { flex: 1 1 5.6rem; max-width: 7.6rem; }
+.ck-admin .team-name .team-wide { display: block; width: 100%; height: auto; aspect-ratio: 4; }
 .ck-admin .team-score { margin-left: auto; font: 700 1.05rem/1.2 var(--mono); font-variant-numeric: tabular-nums; }
 .ck-admin .team-meta { color: var(--ink-3); font-size: .76rem; }
 .ck-admin .led-meter { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 1px; }

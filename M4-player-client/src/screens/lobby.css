@@ -125,9 +125,11 @@
   box-shadow: 0 0 0 calc(var(--courier) * .03) var(--ink);
 }
 
-/* The name of the team above, the helmets below it. */
+/* The wide logo of the team above, the helmets below it. */
 .team-name, .team-seats { position: absolute; right: 0; left: 0; display: flex; align-items: center; justify-content: center; }
-.team-name { bottom: calc(var(--button) * .47); height: calc(var(--button) * .52); font-size: clamp(1.05rem, 2.5vw, 1.6rem); line-height: 1; transform: skewX(-3deg); }
+.team-name { bottom: calc(var(--button) * .46); height: calc(var(--button) * .5); transform: skewX(-3deg); }
+.team-name .team-wide { --wide: calc(var(--button) * .44); border-radius: calc(var(--button) * .125); box-shadow: 0 0 0 2px var(--ink); }
+.lobby-screen h1 .team-wide { --wide: 1.25em; margin: -.12em .12em 0 0; }
 /* One helmet for each place: full when somebody has it. */
 .team-seats { bottom: calc(var(--button) * .18); height: calc(var(--button) * .34); gap: 5px; }
 .team-seat {
@@ -192,8 +194,7 @@
 @media (orientation: portrait) {
   .lobby-screen { --courier: clamp(80px, min(19dvh, 34vw), 210px); --button: clamp(50px, 9dvh, 72px); gap: clamp(14px, 3dvh, 28px); padding-top: calc(66px + env(safe-area-inset-top)); }
   .lobby-screen .team-list { grid-template-columns: repeat(2, minmax(0, 15rem)); gap: clamp(20px, 3.5dvh, 34px) clamp(14px, 4vw, 30px); }
-  .team-name { font-size: clamp(1.05rem, 5vw, 1.7rem); }
-  .lobby-screen[data-picking="false"] h1 { font-size: min(5.4vw, 3rem); } /* "Zigros Yemek takımındasın!" in one line */
+  .lobby-screen[data-picking="false"] h1 { font-size: min(6.2vw, 3rem); } /* the logo and "takımındasın!" in one line */
 }
 
 /* Small phones sideways: the sign goes to the left, away from the buttons of the page. */

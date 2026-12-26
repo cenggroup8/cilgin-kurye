@@ -3,7 +3,7 @@ import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../co
 import { serverError } from '../params/paramModel.ts';
 import { TEAM_TONES } from '../ui/format.ts';
 import { people, roster } from '../ui/roster.ts';
-import { teamLogo, teamWord } from '../ui/teamBadge.ts';
+import { teamBadge } from '../ui/teamBadge.ts';
 import { JoinAddress, shortAddress } from './joinAddress.ts';
 
 type MatchCommand = 'start' | 'pause' | 'resume' | 'end' | 'reset';
@@ -104,7 +104,7 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
       name.textContent = p.name;
       const team = document.createElement('span');
       team.className = 'lobby-team';
-      team.append(teamLogo(p.team), teamWord(p.team), p.connected ? '' : ' · koptu');
+      team.append(teamBadge(p.team), p.connected ? '' : ' · koptu');
       li.append(dot, name, team);
       return li;
     }));

@@ -75,7 +75,7 @@
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  height: calc(var(--u) * 5.4 * var(--size));
+  height: calc(var(--u) * 6 * var(--size));
   overflow: hidden;
   border: 2.5px solid var(--ink);
   border-radius: 12px;
@@ -86,13 +86,13 @@
 
 .hud-score-rank {
   position: absolute; /* a small tab in the corner */
-  top: 0;
+  bottom: 0;
   left: 0;
   display: grid;
   place-items: center;
   width: calc(var(--u) * 1.95 * var(--size));
   height: calc(var(--u) * 1.95 * var(--size));
-  border-radius: 0 0 8px 0;
+  border-radius: 0 8px 0 0;
   background: var(--ink);
   color: var(--cream);
   font-size: calc(var(--u) * 1.45 * var(--size));
@@ -100,35 +100,22 @@
 }
 .hud-score-rank[data-hidden="true"] { display: none; } /* no places before the first point */
 .hud-score[data-leader="true"] .hud-score-rank { background: var(--gold); color: var(--ink); }
+.hud-score[data-leader="true"][data-team="3"] .hud-score-rank { background: var(--ink); color: var(--gold); } /* gold on gold would look like a digit of the score */
 
+/* The wide logo of the team is a band over the whole width; the points stand below it. */
 .hud-score-name {
-  padding-top: calc(var(--u) * 0.38);
-  font-size: max(9px, calc(var(--u) * 1.6 * var(--size)));
-  line-height: 1;
+  --wide: calc(var(--u) * 2.5 * var(--size));
+  width: 100%;
+  border-bottom: 1.5px solid var(--ink);
 }
-/* The names have the letters of the logos (teams.css); each one fits between the edges of its team. */
-.hud-score-name[data-team="0"] { --word: 1.38; }
-.hud-score-name[data-team="1"] { --word: 1.5; }
-.hud-score-name[data-team="2"] { --word: 1.85; line-height: .86; }
-.hud-score-name[data-team="3"] { --word: 1.2; }
-.hud-score[data-team] .hud-score-name { font-size: max(7.5px, calc(var(--u) * var(--word) * var(--size))); }
-.hud-score-rank:not([data-hidden="true"]) + .hud-score-name { padding-left: calc(var(--u) * 1.1); }
-/* The logo hangs on the lower left corner, like the crown on the upper right one. */
-.hud-score-logo {
-  position: absolute;
-  bottom: calc(var(--u) * -0.75);
-  left: calc(var(--u) * -0.45);
-  width: calc(var(--u) * 3.1 * var(--size));
-  height: calc(var(--u) * 3.1 * var(--size));
-  border-radius: 26%;
-  box-shadow: 0 0 0 2.5px var(--ink);
-  transform: rotate(-6deg);
-}
-/* The digits stand to the right of the logo. */
-.hud-score .hud-counter[data-digits="3"], .hud-score .hud-counter[data-digits="4"] { padding-left: calc(var(--u) * 1.7); }
-.hud-score .hud-counter[data-digits="5"] { padding-left: calc(var(--u) * 2.2); }
-.hud-score-name, .hud-counter { text-shadow: 0 0.07em 0 #0000004d; }
-.hud-score[data-team="3"] .hud-score-name, .hud-score[data-team="3"] .hud-counter { text-shadow: none; }
+.hud-score-name[data-team="0"] { background-color: #195a62; }
+.hud-score-name[data-team="1"] { background-color: #06be69; }
+.hud-score-name[data-team="2"] { background-color: #5d3dbb; }
+.hud-score-name[data-team="3"] { background-color: #ffbc00; }
+/* The digits stand to the right of the place. */
+.hud-score-rank:not([data-hidden="true"]) ~ .hud-counter { padding-left: calc(var(--u) * 1.3); }
+.hud-counter { text-shadow: 0 0.07em 0 #0000004d; }
+.hud-score[data-team="3"] .hud-counter { text-shadow: none; }
 .hud-counter {
   display: flex;
   justify-content: center;
@@ -400,7 +387,6 @@
 @media (max-width: 700px) {
   .hud, .hud-compass, .hud-find-me { --side: 78px; }
   .hud-find-me { gap: 2px; font-size: 12.5px; }
-  .hud-score-name { padding-top: 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

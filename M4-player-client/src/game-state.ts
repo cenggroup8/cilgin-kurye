@@ -3,6 +3,7 @@ import { toHudFrame, type GameStateGuess, type PlayerGuess } from './screens/hud
 import { MAX_PLAYERS_PER_TEAM, type Phase, type TeamId } from './screens/placeholder-types.ts';
 
 interface PhonePlayer extends PlayerGuess {
+  name?: string;
   connected?: boolean;
   isBot?: boolean;
   tone?: number;
@@ -44,6 +45,14 @@ function readPhysics(raw: PhoneState['physics'], self: number): FramePhysics | n
   return { params, speedFactor: numeric(factor) && factor > 0 ? factor : 1 };
 }
 
+/**
+ * The server always sends 8 places. A place that nobody has, person or bot, is a bot without a
+ * name; its pose is (0, 0), next to the blue store, so it must not be drawn or counted.
+ */
+function isEmptyPlace(p: PhonePlayer | null | undefined): boolean {
+  return p?.isBot === true && p.name === '';
+}
+
 function numeric(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -67,7 +76,7 @@ const obstacleTypes: ReadonlySet<ObstacleType> = new Set(['heavy_traffic', 'road
 function winnersOf(state: PhoneState, scores: readonly number[]): number[] {
   if (Array.isArray(state.winners)) return state.winners.filter(numeric);
   if (state.phase !== 'ended') return [];
-  const teams = [...new Set(items(state.players).map((p) => teamId(p?.team)))]
+  const teams = [...new Set(items(state.players).filter((p) => !isEmptyPlace(p)).map((p) => teamId(p?.team)))]
     .filter((team) => team !== null).sort((a, b) => a - b);
   const best = Math.max(...teams.map((team) => scores[team] ?? 0));
   return teams.filter((team) => (scores[team] ?? 0) === best);
@@ -82,7 +91,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   let target: { x: number; z: number } | null = null;
   for (const p of items(state.players)) {
     const team = teamId(p?.team);
-    if (team === null || !numeric(p?.index)) continue;
+    if (team === null || !numeric(p?.index) || isEmptyPlace(p)) continue;
     // A player that is away does not count: the server gives that place to the next one who asks.
     if (p.connected !== false && !p.isBot) teamCounts[team]!++;
     const tone = numeric(p.tone) ? p.tone : p.index % 2;

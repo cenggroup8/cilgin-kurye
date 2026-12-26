@@ -39,6 +39,8 @@ export interface HazardsDeps {
   board: BoardPort;
   /** Random numbers for the random obstacles. Without it the seeded generator of the loop is used. */
   rng?: Rng;
+  /** Whether somebody (a person or a bot) has this player number. Without it every number counts. */
+  inGame?: (no: number) => boolean;
   /** Without it the clock runs while the phase of the world is "playing". */
   clock?: ClockSource;
 }
@@ -71,8 +73,9 @@ export function createHazards(deps: HazardsDeps): Hazards {
   const roads = new Roads(deps.plan);
   const obstacles = new ObstacleList({ params, clock });
   const penalties = new Penalties({ params, clock });
-  /** A player is on the road when the pose says so and no penalty is running. */
-  const down = (no: number): boolean => (current?.poses[no]?.fallen ?? true) || penalties.remainingTicks(no) > 0;
+  /** A player is on the road when somebody has the place, the pose says so and no penalty is running. */
+  const down = (no: number): boolean =>
+    deps.inGame?.(no) === false || (current?.poses[no]?.fallen ?? true) || penalties.remainingTicks(no) > 0;
   const quakes = new Quakes({
     params,
     clock,

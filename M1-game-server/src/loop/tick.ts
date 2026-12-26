@@ -8,6 +8,7 @@ import type {
   MergedControl,
   PhysicsOutput,
   PhysicsRequest,
+  Pose,
   TickInput,
   TrafficOutput,
   TrafficRequest,
@@ -60,6 +61,11 @@ export interface HazardsStep {
 export interface M3Proxy {
   traffic(req: TrafficRequest): TrafficOutput;
   physics(req: PhysicsRequest): PhysicsOutput;
+  /**
+   * Optional. A new game starts its countdown: everything of the last game goes and the players
+   * stand at their stores. Returns their poses, so the phones show the start place in the countdown.
+   */
+  newGame?(): Pose[];
 }
 
 /** Callback after the state is frozen. */
@@ -159,6 +165,11 @@ export function runTick(
   // the controls of a new phone would be dropped until they pass it.
   if (deps.match.newGame ?? (phaseBefore === "lobby" && world.phase === "countdown")) {
     clearControls(world.controls, deps.controlQueue);
+    const start = deps.m3.newGame?.();
+    if (start) {
+      for (let i = 0; i < start.length && i < world.poses.length; i++) world.poses[i] = start[i]!;
+      world.npcCars = [];
+    }
   }
 
   // A lost player: the last throttle must not drive the motorcycle on until a bot takes it.

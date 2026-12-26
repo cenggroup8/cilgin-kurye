@@ -38,6 +38,7 @@ import {
   stepPhysics,
   worldObstacles,
   worldQuake,
+  type BikeState,
   type HitKind,
   type PhysicsWorld,
   type WorldPlan,
@@ -126,6 +127,13 @@ export class M3Adapter implements M3Proxy {
     return this.physicsWorld;
   }
 
+  /** The countdown of a new game: a fresh city with the motorcycles of this game at their stores. */
+  newGame(): Pose[] {
+    this.build();
+    this.seat(this.opts.world());
+    return this.poses(this.bikes());
+  }
+
   traffic(req: TrafficRequest): M1TrafficOutput {
     const world = this.opts.world();
     // A new game: the game clock went back. All cars, bikes and bots go.
@@ -203,11 +211,7 @@ export class M3Adapter implements M3Proxy {
     // Car hits go to the traffic part in the next tick (M3 module document 7.5).
     this.carHits = out.carHits;
 
-    const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => defaultPose());
-    for (const b of out.bikes) {
-      const p = toContractPoint(b);
-      poses[b.id] = { x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, slip: b.slip, lean: b.lean, sliding: b.sliding, fallen: b.fallen };
-    }
+    const poses = this.poses(out.bikes);
     const collisions: M1Collision[] = [];
     const falls: M1Fall[] = [];
     for (const e of out.events) {
@@ -326,6 +330,16 @@ export class M3Adapter implements M3Proxy {
     } catch {
       return fallback;
     }
+  }
+
+  /** The poses in the coordinates of the contracts, index = player; (0, 0) for an empty place. */
+  private poses(bikes: readonly BikeState[]): Pose[] {
+    const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => defaultPose());
+    for (const b of bikes) {
+      const p = toContractPoint(b);
+      poses[b.id] = { x: p.x, z: p.z, heading: toContractHeading(b.heading), speed: b.speed, slip: b.slip, lean: b.lean, sliding: b.sliding, fallen: b.fallen };
+    }
+    return poses;
   }
 
   private bikes() {

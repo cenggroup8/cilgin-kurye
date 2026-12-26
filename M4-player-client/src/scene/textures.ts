@@ -13,6 +13,7 @@ export type TextureName =
   | "asphalt"
   | "door"
   | "metal"
+  | "tiles"
   | "bag"
   | "pizzaStack"
   | "pizzaBox"
@@ -24,7 +25,11 @@ export type TextureName =
   | "menu"
   | "service"
   | "fridge"
-  | "fire";
+  | "fire"
+  | "table"
+  | "cloth"
+  | "awning"
+  | "thermal";
 
 const SIZE = 256;
 
@@ -92,6 +97,14 @@ function pizza(g: CanvasRenderingContext2D, x: number, y: number, r: number): vo
     g.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r);
     g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     g.stroke();
+  }
+}
+
+function checks(g: CanvasRenderingContext2D, step: number): void {
+  rect(g, "#fff8ec", 0, 0, SIZE, SIZE);
+  for (let y = 0; y < SIZE; y += step) for (let x = 0; x < SIZE; x += step) {
+    const n = ((x / step) % 2) + ((y / step) % 2);
+    if (n < 2) rect(g, n ? "#ea9a8c" : "#d23a24", x, y, step, step);
   }
 }
 
@@ -210,6 +223,15 @@ const PAINTS: Record<TextureName, Paint> = {
     rect(g, "#eeeeee", 0, 0, SIZE, SIZE);
     for (let x = 0; x < SIZE; x += 32) rect(g, "#d6d6d6", x, 0, 6, SIZE);
     speckle(g, r, ["#e4e4e4", "#f6f6f6"], 600, 2);
+  },
+  tiles: (g, r) => {
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        rect(g, "#a89c88", x * 64, y * 64, 64, 64);
+        rect(g, (x + y) % 2 ? "#eee6d6" : "#d2b896", x * 64 + 1, y * 64 + 1, 62, 62);
+      }
+    }
+    speckle(g, r, ["rgba(90,70,40,0.10)", "rgba(255,255,255,0.18)"], 500, 3);
   },
   bag: (g) => {
     rect(g, "#f0cf9c", 0, 0, SIZE, SIZE);
@@ -346,6 +368,48 @@ const PAINTS: Record<TextureName, Paint> = {
     }
     rect(g, "#33393f", 124, 40, 8, 200);
   },
+  // A laid table from above: a checked cloth, a pizza, two plates and two drinks.
+  table: (g) => {
+    checks(g, 32);
+    pizza(g, 128, 128, 58);
+    for (const [x, y] of [[54, 60], [202, 196]] as const) {
+      disc(g, "#b9b4aa", x + 2, y + 3, 38);
+      disc(g, "#ffffff", x, y, 37);
+      disc(g, "#e4e0d8", x, y, 27);
+      disc(g, "#d88a35", x, y, 20);
+      disc(g, "#eeae5a", x - 3, y - 3, 13);
+      disc(g, "#5fae3a", x + 17, y + 13, 8);
+    }
+    for (const [x, y] of [[200, 58], [56, 200]] as const) {
+      disc(g, "#ffffff", x, y, 19);
+      disc(g, "#8c2417", x, y, 14);
+      rect(g, "#ffffff", x - 2, y - 16, 5, 18);
+    }
+  },
+  cloth: (g) => {
+    checks(g, 32);
+    rect(g, "#c8371f", 0, SIZE - 14, SIZE, 14);
+  },
+  awning: (g) => {
+    for (let x = 0; x < SIZE; x += 32) rect(g, (x / 32) % 2 ? "#fff6e6" : "#d23a24", x, 0, 32, SIZE);
+    rect(g, "rgba(0,0,0,0.16)", 0, SIZE - 40, SIZE, 6);
+  },
+  // The bag that keeps the food warm; the colour of the team comes from the vertex colour.
+  thermal: (g) => {
+    rect(g, "#ffffff", 0, 0, SIZE, SIZE);
+    rect(g, "#c4c4c4", 0, 0, SIZE, 10);
+    rect(g, "#c4c4c4", 0, 0, 8, SIZE);
+    rect(g, "#c4c4c4", SIZE - 8, 0, 8, SIZE);
+    rect(g, "#6a6a6a", 0, 50, SIZE, 7);
+    rect(g, "#dcdcdc", 0, 206, SIZE, 14);
+    disc(g, "#8a8a8a", 128, 132, 52);
+    disc(g, "#ffffff", 128, 132, 44);
+    for (const x of [106, 114, 122]) rect(g, "#6a6a6a", x, 100, 4, 24);
+    rect(g, "#6a6a6a", 106, 120, 20, 7);
+    rect(g, "#6a6a6a", 112, 122, 7, 42);
+    disc(g, "#6a6a6a", 146, 120, 9, 21);
+    rect(g, "#6a6a6a", 143, 122, 7, 42);
+  },
   fire: (g) => {
     rect(g, "#8f4a34", 0, 0, SIZE, SIZE);
     for (let y = 0; y < SIZE; y += 24) {
@@ -395,7 +459,7 @@ export function texture(name: TextureName): THREE.Texture | null {
  * `paint` is the same and glows a little, so a white fence stays white on its side without sun. Everything from
  * `bag` on (the food and the lit signs) glows in the same way, because it is dark under the roof of a depot.
  */
-export const SKINS = ["plain", "paint", "houseWall", "aptWall", "aptShop", "glass", "roofTile", "roofFlat", "grass", "plaza", "sidewalk", "door", "metal", "bag", "pizzaStack", "pizzaBox", "greens", "stove", "burger", "pizza", "durum", "menu", "service", "fridge", "fire"] as const;
+export const SKINS = ["plain", "paint", "houseWall", "aptWall", "aptShop", "glass", "roofTile", "roofFlat", "grass", "plaza", "sidewalk", "door", "metal", "tiles", "bag", "pizzaStack", "pizzaBox", "greens", "stove", "burger", "pizza", "durum", "menu", "service", "fridge", "fire", "table", "cloth", "awning", "thermal"] as const;
 export type Skin = (typeof SKINS)[number];
 
 function skinArray(): THREE.DataArrayTexture {

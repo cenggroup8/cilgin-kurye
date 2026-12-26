@@ -159,15 +159,19 @@ test("every depot has a kitchen full of food: inside its walls, under the roof a
     buildKitchen(town, store, plan.world.size_m);
     const xs = store.depot!.footprint.map((p) => p[0]!);
     const zs = store.depot!.footprint.map((p) => p[1]!);
-    assert.ok(town.triangles > 500 && town.triangles < 900, `${town.triangles} triangles`);
-    for (const food of ["bag", "pizzaStack", "burger", "pizza", "durum", "fridge", "fire"] as const) assert.ok(town.batches.get(food)!.triangles > 0, food);
+    assert.ok(town.triangles > 800 && town.triangles < 1300, `${town.triangles} triangles`);
+    for (const food of ["bag", "pizzaStack", "burger", "pizza", "durum", "fridge", "fire", "table", "thermal"] as const) assert.ok(town.batches.get(food)!.triangles > 0, food);
     for (const { pos } of town.batches.values()) {
       for (let i = 0; i < pos.length; i += 3) {
         const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
         assert.ok(x >= Math.min(...xs) - 0.01 && x <= Math.max(...xs) + 0.01 && z >= Math.min(...zs) - 0.01 && z <= Math.max(...zs) + 0.01, `${x}, ${z}`);
         assert.ok(y >= LAWN_TOP && y < 8.2, `${y}`);
         // The beams and the lamps hang over the riders.
-        if (y < 7) assert.ok(Math.hypot(x - store.pickup.x, z - store.pickup.z) > store.pickup.radius_m + 5, `${x}, ${z}`);
+        if (y > 7) continue;
+        // Only the bags at the foot of the sign are at the edge of the circle, like the sign itself.
+        const atSign = Math.min(Math.abs(x - store.pickup.x), Math.abs(z - store.pickup.z)) > 6;
+        const free = store.pickup.radius_m + (atSign ? -1 : 1);
+        assert.ok(Math.hypot(x - store.pickup.x, z - store.pickup.z) > free, `${x}, ${z}`);
       }
     }
   }

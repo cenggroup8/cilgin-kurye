@@ -451,7 +451,7 @@ function ground(t: Town, plan: CityPlan): void {
     if (!s.depot) continue;
     const fx = s.depot.footprint.map((p) => p[0]);
     const fz = s.depot.footprint.map((p) => p[1]);
-    t.top("plaza", Math.min(...fx) - 1, Math.min(...fz) - 1, Math.max(...fx) + 1, Math.max(...fz) + 1, LAWN_TOP + 0.01, t.color("#ffffff"), 4);
+    t.top("tiles", Math.min(...fx) - 1, Math.min(...fz) - 1, Math.max(...fx) + 1, Math.max(...fz) + 1, LAWN_TOP + 0.01, t.color("#ffffff"), 5);
   }
 }
 

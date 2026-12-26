@@ -128,8 +128,12 @@ player tools. The dashboard and the map page share the same live canvas.
 - The roads are drawn twice as wide as they are and the blocks smaller, so a lane is easy to hit.
   They have the paint of a highway: edge lines, a double yellow line, dashes between the lanes, stop lines and arrows.
   Only the drawing changes (`src/map/projection.ts`); the commands keep the metres of the game.
-- With an obstacle in hand a lens follows the mouse and shows the lane under it. Hold and drag to set the
-  length (up to 90 m): the lens stays on the lane where the press began. Esc cancels.
+- On a road a lens opens under the mouse, with any tool or none, and marks the lane. Hold and drag to set the
+  length of an obstacle (up to 90 m): the lens stays on the lane where the press began. Esc cancels.
+- A double click puts the obstacle on the whole road; held and dragged, on a stretch of all lanes. A single
+  click waits 0.3 s for the second one.
+- Team mates have the light and the dark colour of their team, and a package has the tint of its player.
+  A name shows only under the mouse.
 - A click outside the map, or Esc, puts the tool away.
 - The eraser takes the sign under the mouse, or a long obstacle anywhere on its stretch.
 

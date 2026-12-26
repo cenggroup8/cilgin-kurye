@@ -48,6 +48,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   'quake.radius_per_mag_m': 'Şiddet kademesi başına etki yarıçapı (m)',
   'quake.duration_s': 'Deprem süresi (s)',
   'quake.road_close_s': 'Deprem sonrası yolun kapalı kalma süresi (s)',
+  'quake.hit_gap_s': 'Depremden sonra vuruşların sayılmadığı süre (s)',
   'quake.grip': 'Deprem bölgesinde yol tutuşu',
   'board.state_hz': 'Tahtaya saniyede gönderilen durum sayısı',
   'board.brightness': 'LED parlaklığı',

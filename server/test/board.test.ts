@@ -82,7 +82,7 @@ it("the admin earthquake makes the board shake; with no board event M1 starts it
 
   expect(await command("quake", { mag: 5, zone: 8 })).toMatchObject({ ok: true });
   await waitFor(() => (emu.vibrates.length === 1 ? true : undefined));
-  expect(emu.vibrates[0]!.d).toMatchObject({ mask: 8, duty: 0.5, ms: 10_000 });
+  expect(emu.vibrates[0]!.d).toMatchObject({ mask: 8, duty: 1, ms: 10_000 });
   expect(server.admin.hazards.quakes.active).toBeNull(); // waits for the board
   // The emulator sends no motor event: after 1.5 s of game time the quake starts anyway.
   await waitFor(() => (server.admin.hazards.quakes.active ? true : undefined), 4000);
@@ -105,7 +105,7 @@ it("a pause stops the motors, and they shake on for the rest of the earthquake a
   expect(await command("resume")).toMatchObject({ ok: true });
   await waitFor(() => (emu.vibrates.length === 3 ? true : undefined));
   const rest = emu.vibrates[2]!.d as { mask: number; duty: number; ms: number };
-  expect(rest).toMatchObject({ mask: 8, duty: 0.5 });
+  expect(rest).toMatchObject({ mask: 8, duty: 1 });
   expect(rest.ms).toBeGreaterThan(5000);
   expect(rest.ms).toBeLessThan(8700); // 10 s without what was before the pause
 });

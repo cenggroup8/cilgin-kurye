@@ -93,6 +93,7 @@ function quake(): ParamDef[] {
     { name: "quake.duration_s", group: "quake", min: 1, max: 60, start: 10, owner: "M1", label: "How long the earthquake lasts (s)" },
     { name: "quake.road_close_s", group: "quake", min: 5, max: 3600, start: 30, owner: "M1", label: "How long the road work from an earthquake stays (s)" },
     { name: "quake.fall_at", group: "quake", min: 0, max: 1, start: 0.8, owner: "M1", label: "When the motorcycles in the area fall, as a part of the earthquake (0 = at once)" },
+    { name: "quake.hit_gap_s", group: "quake", min: 0, max: 120, start: 10, owner: "M1", label: "After an earthquake, hits on the board are ignored for this long (s)" },
     { name: "quake.grip", group: "quake", min: 0.05, max: 5, start: 0.5, owner: "M3", label: "Grip inside the earthquake area" },
   ];
 }

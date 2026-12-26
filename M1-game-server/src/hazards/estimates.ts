@@ -124,6 +124,7 @@ export const QUAKE_PARAMS = {
   duration: "quake.duration_s",
   roadClose: "quake.road_close_s",
   fallAt: "quake.fall_at",
+  hitGap: "quake.hit_gap_s",
 } as const;
 
 /** Where an earthquake came from. The first two are `source` of a board event. */

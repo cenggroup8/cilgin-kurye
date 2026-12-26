@@ -321,6 +321,34 @@ it("the earthquake lasts quake.duration_s of game time and then ends", () => {
   expect(quakes.active).toBeNull();
 });
 
+it("after an earthquake the board starts no new one for quake.hit_gap_s; the admin button does", () => {
+  const { quakes, obstacles, board, params } = setup();
+  quakes.onBoardEvent(hit(7, 4));
+  run(quakes, obstacles, 5 * TPS);
+  expect(quakes.active).toBeNull();
+  const sent = board.sent.length;
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(false);
+  run(quakes, obstacles, 10 * TPS - 1);
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(false); // hits in between do not make the wait longer
+  expect(board.sent).toHaveLength(sent); // and the motors stay still
+  run(quakes, obstacles, 1);
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(true);
+  run(quakes, obstacles, 5 * TPS);
+  expect(quakes.quake(5, -1)).toStrictEqual({ ok: true });
+  expect(quakes.onBoardEvent(hit(5, 4, "motors"))).toBe(true);
+  run(quakes, obstacles, 5 * TPS);
+  params.set("quake.hit_gap_s", 0);
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(true);
+});
+
+it("a new game does not wait for the earthquake of the last one", () => {
+  const { quakes, obstacles } = setup();
+  quakes.onBoardEvent(hit(7, 4));
+  run(quakes, obstacles, 5 * TPS);
+  quakes.clear();
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(true);
+});
+
 it("the length of the earthquake follows quake.duration_s", () => {
   const { quakes, params } = setup();
   params.set("quake.duration_s", 8);
@@ -361,7 +389,8 @@ it("an earthquake can start in a pause; its time starts when the game goes on", 
 // ---- one earthquake at a time ----
 
 it("a second event during an earthquake is ignored; after the end the next one counts", () => {
-  const { quakes, obstacles, players } = setup();
+  const { quakes, obstacles, players, params } = setup();
+  params.set("quake.hit_gap_s", 0);
   quakes.onBoardEvent(hit(7, 4));
   const first = quakes.active;
   players[0] = { x: 100, z: 100, fallen: false }; // would fall in the second one
@@ -375,11 +404,33 @@ it("a second event during an earthquake is ignored; after the end the next one c
   expect(quakes.takeFalls()).toStrictEqual([0]);
 });
 
-it("the admin button during an earthquake is refused and sends no vibrate command", () => {
+it("the admin button during an earthquake is refused and sends no further vibrate command", () => {
   const { quakes, board } = setup();
   quakes.onBoardEvent(hit(7, 4));
+  const before = board.sent.length;
   expect(quakes.quake(5, 4)).toStrictEqual({ ok: false, error: "quake_active" });
-  expect(board.sent).toHaveLength(0);
+  expect(board.sent).toHaveLength(before);
+});
+
+it("a hit by hand shakes the board too, once, and the event of the motors starts nothing new", () => {
+  const { quakes, board } = setup();
+  expect(quakes.onBoardEvent(hit(7, 4))).toBe(true);
+  expect(board.sent).toStrictEqual([{ mask: 15, duty: 1, ms: 5000, ramp_ms: 200 }]);
+  expect(quakes.onBoardEvent(hit(6, 4, "motors"))).toBe(false);
+  expect(quakes.onBoardEvent(hit(6, 4))).toBe(false);
+  expect(board.sent).toHaveLength(1);
+  expect(quakes.active).toMatchObject({ source: "hand", magnitude: 7 });
+});
+
+it("a hit sends no second vibrate command after the admin button, and none without a board", () => {
+  const a = setup();
+  a.quakes.quake(5, 4);
+  expect(a.quakes.onBoardEvent(hit(7, 4))).toBe(true);
+  expect(a.board.sent).toHaveLength(1);
+  const b = setup();
+  b.board.connected = false;
+  expect(b.quakes.onBoardEvent(hit(7, 4))).toBe(true);
+  expect(b.board.sent).toHaveLength(0);
 });
 
 // ---- the admin button and the board ----
@@ -387,7 +438,7 @@ it("the admin button during an earthquake is refused and sends no vibrate comman
 it("with a board, the admin button sends the vibrate command and starts nothing itself", () => {
   const { quakes, board } = setup();
   expect(quakes.quake(7, 4)).toStrictEqual({ ok: true });
-  expect(board.sent).toStrictEqual([{ mask: 15, duty: 0.7, ms: 5000, ramp_ms: 200 }]);
+  expect(board.sent).toStrictEqual([{ mask: 15, duty: 1, ms: 5000, ramp_ms: 200 }]);
   expect(quakes.active).toBeNull();
   // the motors shake the board, the board reports it, and that event starts the earthquake
   // with the strength and zone of the button
@@ -417,14 +468,14 @@ it("the vibrate command uses the motor of a corner zone, and all four motors els
   expect(masks).toStrictEqual([15, 1, 15, 2, 15, 15, 15, 4, 15, 8]);
 });
 
-it("the vibrate strength and time follow the parameters; the strength is cut at 1", () => {
+it("the motors run at full power for any strength; the time follows the parameter", () => {
   const { quakes, board, params } = setup();
   params.set("quake.strength", 2);
   params.set("quake.duration_s", 12);
-  quakes.quake(3, 4);
+  quakes.quake(1, 4);
   quakes.clear();
   quakes.quake(9, 4);
-  expect(board.sent.map((c) => [c.duty, c.ms])).toStrictEqual([[0.6, 12000], [1, 12000]]);
+  expect(board.sent.map((c) => [c.duty, c.ms])).toStrictEqual([[1, 12000], [1, 12000]]);
 });
 
 it("without a connected board the admin button starts the earthquake at once", () => {

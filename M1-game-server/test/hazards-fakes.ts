@@ -18,6 +18,7 @@ const START: Record<string, number> = {
   "quake.road_close_s": 30,
   // The tests of the fall itself want it at the start of the earthquake; "falls near the end" has its own tests.
   "quake.fall_at": 0,
+  "quake.hit_gap_s": 10,
 };
 
 export class FakeParams implements ParamSource {

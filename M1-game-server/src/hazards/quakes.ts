@@ -18,7 +18,8 @@
 // is closed), heavy traffic, a puddle (a broken pipe) or an accident. Each of them stays for
 // about `quake.road_close_s` from the moment it appears, so they go away one by one after the
 // earthquake. The shaking goes on to the end. While one earthquake goes on, a second event is
-// ignored. Time comes from `tick()`, which counts only while the game clock runs.
+// ignored, and for `quake.hit_gap_s` after its end the board starts no new one (the admin button
+// still can). Time comes from `tick()`, which counts only while the game clock runs.
 // No clock. The random choices come from a small generator that is seeded by the earthquake
 // itself (the tick, the strength, the zone and the number of earthquakes), so they are the same
 // when the same game is played again and the generator of the loop is not touched.
@@ -95,6 +96,8 @@ export class Quakes {
   /** The admin button's earthquake while the board is asked to shake (K11). */
   private waiting: { magnitude: number; zone: number; untilTick: number } | null = null;
   private tickCount = 0;
+  /** When the last earthquake ended (a tick of `tickCount`), or null when there was none. */
+  private endedAt: number | null = null;
   private dropped: number[] = [];
   /** When the players inside the area fall (a tick of `tickCount`), or null when that is done. */
   private fallAtTick: number | null = null;
@@ -152,7 +155,16 @@ export class Quakes {
     // The motors answer the admin button: its strength and zone count (the board cannot name
     // the whole board, and it measures the shaking only roughly).
     const w = e.source === "motors" ? this.waiting : null;
+    // Hitting the table again and again must not make one earthquake after the other. The answer of
+    // the motors to the admin button is not held back.
+    const gap = secondsToTicks(this.deps.params.get(QUAKE_PARAMS.hitGap));
+    if (!w && this.endedAt !== null && this.tickCount - this.endedAt < gap) return false;
     const ok = (w ? this.request(w.magnitude, w.zone, "motors", true) : this.request(e.magnitude, e.zone, e.source)).ok;
+    // A hit by hand shakes the board too. The motors' own event comes back while this earthquake
+    // goes on, so it is ignored. The admin button (`waiting`) has already started the motors.
+    if (ok && e.source === "hand" && !this.waiting && this.deps.board.connected) {
+      this.deps.board.vibrate(this.vibrateFor(e.magnitude, e.zone));
+    }
     if (ok) this.waiting = null; // the board answered (or a hand was faster): no second earthquake
     return ok;
   }
@@ -230,6 +242,7 @@ export class Quakes {
     const q = this.current;
     if (q !== null && q.endTick <= this.tickCount) {
       this.current = null;
+      this.endedAt = this.tickCount;
       return q;
     }
     return null;
@@ -240,6 +253,7 @@ export class Quakes {
     this.current = null;
     this.waiting = null;
     this.tickCount = 0;
+    this.endedAt = null;
     this.dropped = [];
     this.fallAtTick = null;
     this.pending = [];
@@ -309,14 +323,14 @@ export class Quakes {
 
   /**
    * TAHMİN: the board has 4 motors, under zones 0, 2, 6 and 8. A corner zone uses its own
-   * motor, every other zone and the whole board use all four. The strength is the
-   * strength of the earthquake from 0 to 1, the time is the time of the earthquake.
+   * motor, every other zone and the whole board use all four. The motors always run at
+   * full power, however strong the earthquake is; the time is the time of the earthquake.
    */
   private vibrateFor(magnitude: number, zone: number): VibrateCommand {
     const effective = Math.min(MAX_MAGNITUDE, magnitude * this.deps.params.get(QUAKE_PARAMS.strength));
     return {
       mask: MOTOR_BIT_OF_ZONE[zone] ?? ALL_MOTORS,
-      duty: effective / MAX_MAGNITUDE,
+      duty: effective > 0 ? 1 : 0,
       ms: Math.round(this.deps.params.get(QUAKE_PARAMS.duration) * 1000),
       ramp_ms: VIBRATE_RAMP_MS,
     };

@@ -83,13 +83,7 @@ export function createHazards(deps: HazardsDeps): Hazards {
     board: deps.board,
     // The index is the player number.
     players: () => (current?.poses ?? []).map((p, no) => ({ x: p.x, z: p.z, fallen: down(no) })),
-    obstacles: {
-      closeRoad: (segment, opts) => obstacles.closeRoad(segment, opts),
-      add: (o) => obstacles.add(o),
-      get items() {
-        return obstacles.items;
-      },
-    },
+    obstacles,
     penalties: { onFall: (no) => penalties.onFall(no) },
   });
   const spawner = new Spawner({

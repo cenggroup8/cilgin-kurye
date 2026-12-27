@@ -77,6 +77,27 @@ test("obstacles are instanced and rebuilt only when the list changes", () => {
   assert.equal(layer.counts.cone, 0);
 });
 
+test("a full list (120 obstacles) is drawn whole, also with the biggest ones", () => {
+  const layer = new ObstacleLayer(plan);
+  const junctions = plan.nodes.map((n) => {
+    const s = plan.segments.find((s) => s.a === n.id || s.b === n.id)!;
+    return { segment: s.id, lane: 0, pos: s.a === n.id ? 0 : 1 };
+  });
+  const roads = plan.segments.flatMap((s) => [1, 2, 3, 4].map((lane) => ({ segment: s.id, lane, pos: 0.5, length: 90 })));
+  for (const type of ["road_work", "accident", "puddle"] as const) {
+    for (const places of [roads, [...junctions, ...roads]]) {
+      const list = places.slice(0, 120).map((p, id) => ({ id, type, ...p }));
+      const want: Record<string, number> = {};
+      for (const o of list) {
+        layer.update([o]);
+        for (const [k, n] of Object.entries(layer.counts)) want[k] = (want[k] ?? 0) + n;
+      }
+      layer.update(list);
+      assert.deepEqual(layer.counts, want, type);
+    }
+  }
+});
+
 test("the earthquake shakes more near its centre and not at all far away", () => {
   const q = { x: 250, z: 250, radius: 140, magnitude: 7 };
   assert.ok(quakeShake(q, 250, 250) > quakeShake(q, 340, 250));

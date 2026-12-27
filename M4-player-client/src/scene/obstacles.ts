@@ -18,8 +18,9 @@ export function appearScale(age: number): number {
   const c = 1.9;
   return Math.max(0.001, 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2));
 }
-// Enough for an earthquake that breaks many roads at once, and for long road work zones.
-const CAPACITY = { cone: 1600, band: 1600, board: 3200, leg: 1000, body: 200, cabin: 200, puddle: 200, sign: 200 };
+// Room for the longest list M1 makes (120 obstacles, `MAX_OBSTACLES`), whatever is in it: an obstacle that is
+// not drawn for want of room still stops the motorcycle.
+const CAPACITY = { cone: 8400, band: 8400, board: 12500, leg: 2500, body: 1800, cabin: 1800, puddle: 200, sign: 400 };
 /** The same spacing as the crashed cars of M3 (`ACCIDENT_CAR_SPACING_M`). */
 const CAR_SPACING_M = 6;
 

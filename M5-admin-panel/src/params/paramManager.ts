@@ -2,7 +2,7 @@ import './params.css';
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
 import {
-  cellKey, checkValue, columnLabel, fieldLabel, formatValue, groupLabel, layout, rowLabel, serverError, shownParam, stepOf, toServer, toShown,
+  cellKey, checkValue, columnLabel, fieldLabel, fillOf, formatValue, groupLabel, layout, rowLabel, serverError, shownParam, snapToSlider, stepOf, toServer, toShown,
   type Section,
 } from './paramModel.ts';
 
@@ -13,6 +13,8 @@ interface Field {
   /** In the unit of the page (`shownParam`): speeds are in km/h. */
   param: Parameter;
   input: HTMLInputElement;
+  /** The same value as the box. Dragging it only fills the box: the tick sends, as for a typed value. */
+  slider: HTMLInputElement;
   note: HTMLElement;
   /** The tick and the cross: shown only while the box holds a value that is not sent yet. */
   actions: HTMLElement;
@@ -68,6 +70,15 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
 
   function showValue(field: Field) {
     field.input.value = formatValue(field.param, field.param.value);
+    syncSlider(field);
+  }
+
+  /** The thumb goes where the box says. While the box holds no number that is allowed, it stays. */
+  function syncSlider({ param, input, slider }: Field) {
+    const check = checkValue(param, input.value);
+    if (!check.ok) return;
+    slider.value = String(check.value);
+    slider.style.setProperty('--fill', fillOf(check.value, param.min, param.max));
   }
 
   /** The box holds a value that differs from the one in force: a change waiting for the tick or the cross. */
@@ -97,12 +108,12 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     const check = checkValue(param, input.value);
     if (!check.ok) return setNote(field, check.error, 'error');
     field.sending = true;
-    input.disabled = true;
+    input.disabled = field.slider.disabled = true;
     refreshActions(field);
     setNote(field, 'Gönderiliyor…', 'info');
     const result = await connection.command({ name: 'param_set', args: { name: param.name, value: toServer(param.name, check.value) } });
     field.sending = false;
-    input.disabled = !connected;
+    input.disabled = field.slider.disabled = !connected;
     if (result.ok) {
       field.param = { ...field.param, value: check.value };
       showValue(field);
@@ -124,7 +135,15 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     input.name = param.name;
     input.title = `${label} (${formatValue(param, param.min)}–${formatValue(param, param.max)})`;
     input.setAttribute('aria-label', label);
-    input.disabled = !connected;
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = input.min;
+    slider.max = input.max;
+    // Free, and rounded by `snapToSlider`: with a step the thumb could not reach the end of every range.
+    slider.step = param.integer && param.max - param.min <= 100 ? '1' : 'any';
+    slider.className = 'param-slider';
+    slider.setAttribute('aria-label', `${label}, kaydırıcı`);
+    input.disabled = slider.disabled = !connected;
     const note = document.createElement('small');
     note.className = 'param-note';
     note.setAttribute('role', 'status');
@@ -134,10 +153,10 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     const confirm = actionButton('✓', 'Değişikliği onayla', 'param-confirm');
     const cancelButton = actionButton('✕', 'Değişikliği iptal et (eski değer kalır)', 'param-cancel');
     actions.append(confirm, cancelButton);
-    const field: Field = { param, input, note, actions, confirm, cancel: cancelButton, sending: false };
+    const field: Field = { param, input, slider, note, actions, confirm, cancel: cancelButton, sending: false };
     showValue(field);
     // Typing changes nothing in the game: the value goes out only with the tick (or Enter). The cross (or Esc) drops it.
-    input.addEventListener('keydown', (event) => {
+    for (const control of [input, slider]) control.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
         void submit(field);
@@ -145,7 +164,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
         cancel(field);
       }
     });
-    input.addEventListener('input', () => {
+    const changed = () => {
       if (!isPending(field)) {
         setNote(field, '', '');
       } else {
@@ -154,6 +173,16 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
         else setNote(field, check.error, 'error');
       }
       refreshActions(field);
+    };
+    input.addEventListener('input', () => {
+      syncSlider(field);
+      changed();
+    });
+    slider.addEventListener('input', () => {
+      const value = snapToSlider(field.param, Number(slider.value));
+      input.value = formatValue(field.param, value);
+      slider.style.setProperty('--fill', fillOf(value, field.param.min, field.param.max));
+      changed();
     });
     confirm.addEventListener('click', () => void submit(field));
     cancelButton.addEventListener('click', () => cancel(field));
@@ -170,7 +199,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     const field = makeInput(param, label);
     const control = document.createElement('span');
     control.className = 'param-control';
-    control.append(field.input, field.actions);
+    control.append(field.input, field.slider, field.actions);
     row.append(text, control, field.note);
     return row;
   }
@@ -207,7 +236,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
         const control = document.createElement('span');
         control.className = 'param-control';
         control.append(field.input, field.actions);
-        td.append(control, field.note);
+        td.append(control, field.slider, field.note);
       }
     }
     // Wide tables (the network table has seven columns) scroll inside their group.
@@ -271,7 +300,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     const value = toShown(name, serverValue);
     const field = fields.get(name);
     if (!field || field.sending) return;
-    const editing = document.activeElement === field.input &&
+    const editing = (document.activeElement === field.input || document.activeElement === field.slider) &&
       field.input.value.trim() !== formatValue(field.param, field.param.value);
     field.param = { ...field.param, value };
     if (editing) {
@@ -288,7 +317,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
       case 'connection':
         connected = event.status === 'connected';
         for (const field of fields.values()) {
-          field.input.disabled = !connected || field.sending;
+          field.input.disabled = field.slider.disabled = !connected || field.sending;
           refreshActions(field);
         }
         break;

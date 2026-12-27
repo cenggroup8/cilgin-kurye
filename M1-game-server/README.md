@@ -101,6 +101,10 @@ Hooks of `HazardsStep` (`loop/tick.ts`). Both are optional; without them (`noopH
 | `update(world, input, rng)` | step 6, after the physics | falls that M3 reported start penalties; the earthquake, the obstacle list, the random obstacles and the penalties count one tick |
 | `clear(world)` | the game goes back to the lobby | no obstacles, penalties or earthquake |
 
+A lane, a road and a junction hold one obstacle of a type (`already_there`), and the list ends at `MAX_OBSTACLES` 120
+(`too_many_obstacles`), so clicking again and again does not slow the game down. Two drawn
+stretches of a type that cross are one obstacle over both, and it stays as long as the later one.
+
 Nothing counts in a pause: the loop does not call the hooks and the lists of M1-4 read the clock (the phase
 of the world is "playing" unless the caller gives a clock, for example the real `Match`).
 Board events outside of the running game are dropped. The ticks in `world.obstacles[].endTick` and

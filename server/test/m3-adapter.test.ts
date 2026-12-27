@@ -53,6 +53,25 @@ describe("M3Adapter", () => {
     expect(now.heading).toBeLessThan(360);
   });
 
+  it("a motorcycle that gets its package stands, whatever the phone sends, and then rides off", () => {
+    const g = game(0, true, true);
+    // The package comes at the start, because the motorcycle stands in its depot.
+    const start = { ...g.world.poses[0]! };
+    expect(g.world.deliveries[0]).toMatchObject({ hasPackage: true });
+    let held = 0;
+    while (g.world.deliveries[0]!.loadTicks > 0) {
+      g.ride(1, 1);
+      held++;
+      expect(Math.hypot(g.world.poses[0]!.x - start.x, g.world.poses[0]!.z - start.z)).toBeLessThan(0.01);
+      expect(g.world.poses[0]!.heading).toBeCloseTo(start.heading, 5);
+    }
+    expect(held).toBeGreaterThan(25);
+    for (let i = 0; i < 30; i++) g.ride(1);
+    expect(g.world.poses[0]!.speed).toBeGreaterThan(3);
+    // The numbers of the controls went on, so the phone knows what the server used.
+    expect(g.world.controls[0]!.seq).toBe(held + 30);
+  });
+
   it("the depot of another team is a wall: the rider falls at its open side, the own team rides in", () => {
     for (const own of [true, false]) {
       const g = game(0);

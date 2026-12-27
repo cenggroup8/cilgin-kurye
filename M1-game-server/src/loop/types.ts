@@ -183,6 +183,8 @@ export interface DeliveryState {
   targetPoint: number; // -1 if none
   targetPoints: number;
   compassTarget: { x: number; z: number };
+  /** Ticks that the motorcycle still stands while the package comes into its box, 0 = free to go. */
+  loadTicks: number;
   /** At the store without a package there: seconds until the next one, 0 = none comes any more. -1 = not waiting. */
   packageWait: number;
   findMeCooldown: number; // ticks until "Find me" can be pressed again

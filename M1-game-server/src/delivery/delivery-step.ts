@@ -117,6 +117,11 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
   afterTick(world: Readonly<WorldState>): void {
     if (world.phase === "lobby" && this.dirty) this.restart(world as WorldState);
     if (world.phase !== "playing") this.lastEvents = [];
+    // The packages of the start are in the depots before the game begins.
+    if (world.phase === "countdown") {
+      if (this.dirty) this.restart(world as WorldState);
+      this.writeQueues(world as WorldState, 0);
+    }
   }
 
   /** Finished deliveries since the last call. */
@@ -205,6 +210,7 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
         targetPoint: d.candidate ?? -1,
         targetPoints: d.points,
         compassTarget: { x: d.compassTarget.x, z: d.compassTarget.z },
+        loadTicks: d.loadTicks,
         packageWait: d.packageWait_s === null ? -1 : Math.ceil(d.packageWait_s),
         findMeCooldown: Math.ceil(d.findMeWait_s * tps),
         findMeFlash: d.findMeActive,
@@ -212,6 +218,10 @@ export class RealDeliveryStep implements DeliveryStep, PostTickHook {
     }
     const scores = this.deliveries.scores();
     for (const s of world.scores) s.score = scores[s.team] ?? 0;
+    this.writeQueues(world, tick);
+  }
+
+  private writeQueues(world: WorldState, tick: number): void {
     world.queues = this.deliveries.teamQueues(tick).map((q) => ({
       team: q.team,
       waiting: q.waiting,

@@ -42,6 +42,42 @@ test('the phone stops at the depot of another team and rides into the own one, w
   assert.ok(ride(1).x < 10 && ride(1).fallen);
 });
 
+test('while the package comes into the box the phone stands with the server, and starts in the same tick', () => {
+  const HOLD = 33;
+  const DELAY = 6; // ticks from the phone to the server, and the same back
+  const server = new DemoPhysics();
+  server.spawn(3, start);
+  const phone = new BikePredictor(cityPlan);
+  phone.reset(3, start, 0);
+  const wire: { seq: number; throttle: number; brake: number; steer: number }[] = [];
+  const states: { pose: BikePose; seq: number; hold: number }[] = [];
+  let used = 0;
+  let worst = 0;
+  for (let tick = 1; tick <= 90; tick++) {
+    // The rider holds the throttle all the time.
+    const control = phone.allowed(gas(tick));
+    const before = phone.pose()!;
+    phone.track(control);
+    phone.advance(TICK_S);
+    worst = Math.max(worst, Math.abs(phone.pose()!.x - before.x - before.speed * TICK_S));
+    wire.push(control);
+    if (tick > DELAY) {
+      const got = wire[tick - DELAY - 1]!;
+      used++;
+      // The server does not listen during its first HOLD ticks.
+      server.step(used, [{ id: 3, control: used <= HOLD ? { ...got, throttle: 0, brake: 0, steer: 0 } : got }], calm, false);
+    }
+    states.push({ pose: server.pose(3)!, seq: used, hold: Math.max(0, HOLD - used) });
+    const late = states[tick - DELAY - 1];
+    if (late) phone.onServerState(late.pose, late.seq, late.hold);
+    if (tick === HOLD - 2) assert.ok(Math.abs(phone.pose()!.x - start.x) < 0.05, 'stands');
+  }
+  assert.ok(server.pose(3)!.x > 32, 'rides off after it');
+  assert.ok(worst < 0.2, `no jump in the picture: ${worst}`);
+  assert.equal(wire[HOLD - 1]!.throttle, 0);
+  assert.equal(wire[HOLD]!.throttle, 1, 'the first tick after the hold is not lost');
+});
+
 test('the presentation server and phone drive through a building with the same pose', () => {
   const insideBuildingPath = { ...start, x: 50, heading: 180 };
   const server = new DemoPhysics(true);

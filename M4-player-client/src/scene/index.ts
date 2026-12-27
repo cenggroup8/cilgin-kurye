@@ -4,7 +4,7 @@ export { BikeModel, shownLean } from "./bike.ts";
 export { CarLayer } from "./cars.ts";
 export { ChaseCamera, chaseSpot, type Follow } from "./camera.ts";
 export { TEAM_COLORS, TEAM_NAMES, PLAYER_TONES, playerColor, teamColor, yawOf, forwardOf, roadWidth } from "./pose.ts";
-export type { CityPlan, ObstacleType, SceneCar, SceneObstacle, ScenePlayer, SceneQuake, SceneState } from "./types.ts";
+export type { CityPlan, ObstacleType, SceneCar, SceneObstacle, SceneOrder, ScenePlayer, SceneQuake, SceneState } from "./types.ts";
 export { Gearbox, GEAR_TOPS, type Shift } from "./gearbox.ts";
 export { EngineAudio, SOUNDS } from "./engine-audio.ts";
 export { ObstacleLayer, placeObstacle, BARRIER_SPAN_M, PUDDLE_LENGTH_M, type Placement } from "./obstacles.ts";
@@ -12,6 +12,8 @@ export { SnapshotBuffer, advance, blendCar, blendPlayer, lerpHeading, EXTRAPOLAT
 export { loadTeamLogos } from "./team-logos.ts";
 export { loadScooter, scooterTemplate, useScooterTemplate, SCOOTER_NODES, SCOOTER_URL, TEAM_PAINT } from "./scooter-model.ts";
 export { buildTown, Town } from "./town.ts";
+export { STORE_RADIUS_M } from "./target-marker.ts";
+export { OrderLayer, customerSpot, PICKUP_S } from "./orders.ts";
 export { Props } from "./props.ts";
 export { texture, type TextureName } from "./textures.ts";
 export { FrameRate } from "./frame-rate.ts";

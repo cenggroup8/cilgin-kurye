@@ -1,4 +1,4 @@
-import type { ObstacleType, SceneCar, SceneObstacle, ScenePlayer, SceneQuake } from './scene/types.ts';
+import type { ObstacleType, SceneCar, SceneObstacle, SceneOrder, ScenePlayer, SceneQuake } from './scene/types.ts';
 import { toHudFrame, type GameStateGuess, type PlayerGuess } from './screens/hud/hud-source.ts';
 import { MAX_PLAYERS_PER_TEAM, type Phase, type TeamId } from './screens/placeholder-types.ts';
 
@@ -9,13 +9,14 @@ interface PhonePlayer extends PlayerGuess {
   tone?: number;
   pose?: Partial<Omit<ScenePlayer, 'id' | 'team' | 'tone'>>;
   control?: { seq?: number };
-  delivery?: PlayerGuess['delivery'] & { compassTarget?: { x?: number; z?: number } | null };
+  delivery?: PlayerGuess['delivery'] & { compassTarget?: { x?: number; z?: number } | null; loadTicks?: number };
 }
 
 interface PhoneState extends GameStateGuess {
   phase?: string;
   countdownTicksLeft?: number;
   winners?: number[];
+  queues?: readonly { team?: number; waiting?: number }[];
   players?: readonly PhonePlayer[];
   npcCars?: readonly { id?: number; x?: number; z?: number; heading?: number; speed?: number; size?: number; offroad?: boolean }[];
   obstacles?: readonly Partial<SceneObstacle>[];
@@ -89,17 +90,22 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   const players: ScenePlayer[] = [];
   let lastControl = 0;
   let target: { x: number; z: number } | null = null;
+  const orders: SceneOrder[] = [];
   for (const p of items(state.players)) {
     const team = teamId(p?.team);
     if (team === null || !numeric(p?.index) || isEmptyPlace(p)) continue;
     // A player that is away does not count: the server gives that place to the next one who asks.
     if (p.connected !== false && !p.isBot) teamCounts[team]!++;
     const tone = numeric(p.tone) ? p.tone : p.index % 2;
+    const point = p.delivery?.compassTarget;
+    const goal = numeric(point?.x) && numeric(point?.z) ? { x: point.x, z: point.z } : null;
     if (p.index === self) {
       lastControl = numeric(p.control?.seq) ? p.control.seq : 0;
-      const point = p.delivery?.compassTarget;
-      if (numeric(point?.x) && numeric(point?.z)) target = { x: point.x, z: point.z };
+      target = goal;
     }
+    const hasPackage = p.delivery?.hasPackage === true;
+    const load = p.delivery?.loadTicks;
+    orders.push({ id: p.index, team, hasPackage, target: hasPackage ? goal : null, loadTicks: numeric(load) && load > 0 ? load : 0 });
     const pose = p.pose;
     if (!numeric(pose?.x) || !numeric(pose.z) || !numeric(pose.heading)) continue;
     players.push({
@@ -124,6 +130,11 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
       obstacles.push({ id: o.id, type: o.type, segment: o.segment, lane: o.lane, pos: o.pos, ...(numeric(o.length) && o.length > 0 ? { length: o.length } : {}) });
     }
   }
+  const waiting = [0, 0, 0, 0];
+  for (const queue of items(state.queues)) {
+    const team = teamId(queue?.team);
+    if (team !== null && numeric(queue.waiting)) waiting[team] = queue.waiting;
+  }
   const q = state.quake;
   const quake: SceneQuake | null = q?.active && numeric(q.centerX) && numeric(q.centerZ) &&
     numeric(q.radius) && numeric(q.magnitude)
@@ -131,7 +142,7 @@ export function readGameState(raw: Record<string, unknown>, self: number, assign
   const hud = toHudFrame(state, self);
   hud.myTeam ??= assignedTeam;
   return {
-    phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl,
+    phase: state.phase as Phase, hud, teamCounts, players, cars, obstacles, quake, target, lastControl, orders, waiting,
     countdown: numeric(state.countdownTicksLeft) ? state.countdownTicksLeft : undefined,
     physics: readPhysics(state.physics, self),
     compass: state.compass === true,

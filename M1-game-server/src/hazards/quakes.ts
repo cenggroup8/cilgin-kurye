@@ -75,11 +75,10 @@ export interface QuakesDeps {
   board: BoardPort;
   /** Poses of the players now, index = player number. */
   players: () => readonly QuakePlayer[];
-  /** `ObstacleList.closeRoad`, `ObstacleList.add` and the list itself. */
+  /** `ObstacleList.closeRoad` and `ObstacleList.add`. */
   obstacles: {
     closeRoad(segment: number, opts: { durationTicks?: number; source?: ObstacleSource }): AddResult;
     add(o: { type: ObstacleType; segment: number; lane: number; pos: number; source?: ObstacleSource; durationTicks?: number }): AddResult;
-    readonly items: readonly Obstacle[];
   };
   /** `Penalties.onFall`: false when nothing started (already waiting). */
   penalties: { onFall(player: number): boolean };
@@ -319,14 +318,14 @@ export class Quakes {
     return effects.sort((a, b) => a.tick - b.tick || a.segment - b.segment);
   }
 
-  /** The damage whose time has come appears now. A thing of the same kind in the same place is not doubled. */
+  /** The damage whose time has come appears now. The list refuses a second one of the same kind in the same place. */
   private appear(): void {
     while (this.pending.length > 0 && this.pending[0]!.tick <= this.tickCount) {
       const e = this.pending.shift()!;
       const { obstacles } = this.deps;
       if (e.type === "road_work") {
         obstacles.closeRoad(e.segment, { durationTicks: e.durationTicks, source: "quake" });
-      } else if (!obstacles.items.some((o) => o.type === e.type && o.segment === e.segment && o.lane === e.lane)) {
+      } else {
         obstacles.add({ type: e.type, segment: e.segment, lane: e.lane, pos: e.pos, durationTicks: e.durationTicks, source: "quake" });
       }
     }

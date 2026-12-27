@@ -1,6 +1,6 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { Parameter } from '../comm/protocol.ts';
-import { checkValue, formatValue, serverError, shownParam, stepOf, toServer, toShown } from '../params/paramModel.ts';
+import { checkValue, fillOf, formatValue, serverError, shownParam, stepOf, toServer, toShown } from '../params/paramModel.ts';
 
 // Quick controls on the dashboard: the parameters of M1-5 that change the game the most
 // visibly, as sliders. The number of cars is next to the map. They use the same `param_set` command and the same checks as the
@@ -46,8 +46,7 @@ export function bindQuickControls(connection: AdminConnection, root: HTMLElement
     const text = valueText(s.param, v, s.onOff);
     s.value.textContent = text;
     if (s.onOff) return;
-    const top = Number(s.input.max);
-    s.input.style.setProperty('--fill', `${Math.min(100, Math.max(0, ((v - s.param.min) / (top - s.param.min || 1)) * 100))}%`);
+    s.input.style.setProperty('--fill', fillOf(v, s.param.min, Number(s.input.max)));
   }
 
   async function send(s: Slider) {

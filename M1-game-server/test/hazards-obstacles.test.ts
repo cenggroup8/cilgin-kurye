@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { HazardControl } from "../src/admin/admin.js";
-import { OBSTACLE_TYPES, type Obstacle } from "../src/hazards/estimates.js";
+import { MAX_OBSTACLES, nodeAt, OBSTACLE_TYPES, type Obstacle } from "../src/hazards/estimates.js";
 import { ObstacleList } from "../src/hazards/obstacles.js";
 import { FakeClock, FakeParams, TPS } from "./hazards-fakes.js";
 
@@ -77,7 +78,7 @@ it("close road puts road work on the whole segment, once", () => {
   expect(first).toStrictEqual({ ok: true, id: 0 });
   expect(list.items[0]).toStrictEqual({ id: 0, type: "road_work", segment: 20, lane: 0, pos: 0.5, source: "admin", endTick: 900 });
   const again = list.closeRoad(20);
-  expect(again).toStrictEqual({ ok: true, id: 0 });
+  expect(again).toStrictEqual({ ok: false, error: "already_there" });
   expect(list.items.length).toBe(1);
   expect(list.version).toBe(1);
   expect(list.closeRoad(60)).toStrictEqual({ ok: false, error: "unknown_road" });
@@ -233,5 +234,137 @@ it("a whole junction has one size, and its road work does not count as a closed 
   expect(list.addObstacle({ type: "road_work", segment: 12, lane: 0, pos: 0, length: 30 })).toStrictEqual({ ok: true, id: 0 });
   expect(list.items[0]).not.toHaveProperty("length");
   expect(list.closeRoad(12)).toStrictEqual({ ok: true, id: 1 });
-  expect(list.closeRoad(12)).toStrictEqual({ ok: true, id: 1 });
+});
+
+const THERE = { ok: false, error: "already_there" };
+
+it("clicking again and again puts one obstacle of a type on a lane, wherever on the lane the click is", () => {
+  const { list } = setup();
+  expect(list.addObstacle(ROAD_WORK).ok).toBe(true);
+  for (let i = 0; i < 500; i++) expect(list.addObstacle({ ...ROAD_WORK, pos: i / 500 })).toStrictEqual(THERE);
+  expect(list.items.length).toBe(1);
+  expect(list.version).toBe(1); // a refused click costs the phones nothing
+  // Another lane, another road and another type are other places.
+  expect(list.addObstacle({ ...ROAD_WORK, lane: 2 }).ok).toBe(true);
+  expect(list.addObstacle({ ...ROAD_WORK, segment: 13 }).ok).toBe(true);
+  expect(list.addObstacle({ ...ROAD_WORK, type: "puddle" }).ok).toBe(true);
+});
+
+it("the place is free again when the obstacle is erased or its time is over", () => {
+  const { list, params } = setup();
+  params.set("obstacles.road_work.duration_s", 0.1);
+  list.addObstacle(ROAD_WORK);
+  list.removeObstacle(0);
+  expect(list.addObstacle(ROAD_WORK).ok).toBe(true);
+  run(list, 3);
+  expect(list.addObstacle(ROAD_WORK).ok).toBe(true);
+});
+
+it("the whole road takes the place of its lanes for the admin only, and then no lane gets a second one", () => {
+  const { list } = setup();
+  for (const lane of [1, 3]) list.addObstacle({ ...ROAD_WORK, type: "puddle", lane });
+  list.addObstacle(ROAD_WORK); // another type stays
+  const whole = { type: "puddle", segment: 12, lane: 0, pos: 0.5, length: 90 } as const;
+  expect(list.add({ ...whole, source: "random" })).toStrictEqual(THERE);
+  expect(list.add({ ...whole, source: "quake" })).toStrictEqual(THERE);
+  expect(list.addObstacle(whole).ok).toBe(true);
+  expect(list.items.map((o) => [o.type, o.lane])).toStrictEqual([["road_work", 1], ["puddle", 0]]);
+  expect(list.addObstacle(whole)).toStrictEqual(THERE);
+  expect(list.addObstacle({ ...whole, lane: 4 })).toStrictEqual(THERE);
+});
+
+it("a junction is one place, whichever of its roads names it, and it is not the road", () => {
+  const plan = JSON.parse(readFileSync(new URL("../../contracts/city_plan.json", import.meta.url), "utf8"));
+  for (const s of plan.segments) expect([nodeAt(s.id, 0), nodeAt(s.id, 1)]).toStrictEqual([s.a, s.b]);
+  const { list } = setup();
+  const ends = plan.segments.flatMap((s: { id: number }) => [0, 1].map((pos) => ({ type: "puddle", segment: s.id, lane: 0, pos })));
+  const ok = ends.filter((o: never) => list.addObstacle(o).ok);
+  expect(ok).toHaveLength(36);
+  expect(list.addObstacle({ type: "puddle", segment: 0, lane: 1, pos: 0 }).ok).toBe(true);
+});
+
+it("the list is never longer than MAX_OBSTACLES, and there is room again after one is erased", () => {
+  const { list } = setup();
+  const all = OBSTACLE_TYPES.flatMap((type) => [1, 2, 3, 4].flatMap((lane) => Array.from({ length: 60 }, (_, segment) => ({ type, segment, lane, pos: 0.5 }))));
+  const answers = all.map((o) => list.addObstacle(o));
+  expect(answers.filter((r) => r.ok)).toHaveLength(MAX_OBSTACLES);
+  expect(answers.at(-1)).toStrictEqual({ ok: false, error: "too_many_obstacles" });
+  // A bigger one that takes the place of others still fits in a full list.
+  expect(list.addObstacle({ type: all[0]!.type, segment: 0, lane: 0, pos: 0.5 }).ok).toBe(true);
+  list.removeObstacle(list.items[0]!.id);
+  expect(list.addObstacle({ type: "puddle", segment: 40, lane: 1, pos: 0.5 }).ok).toBe(true);
+});
+
+const DRAWN = { type: "puddle", segment: 12, lane: 1 } as const;
+const shape = (list: ObstacleList) => list.items.map((o) => [o.lane, o.pos, o.length]);
+
+it("two stretches that cross are one obstacle over both, and the later one says how long it stays", () => {
+  const { list, params } = setup();
+  params.set("obstacles.puddle.duration_s", 10);
+  list.addObstacle({ ...DRAWN, pos: 0.3, length: 40 }); // 10-50 m
+  run(list, 9 * TPS);
+  expect(list.addObstacle({ ...DRAWN, pos: 0.6, length: 40 }).ok).toBe(true); // 40-80 m
+  expect(shape(list)).toStrictEqual([[1, 0.45, 70]]);
+  run(list, 2 * TPS); // the first one would be over now: nothing of the place goes away
+  expect(shape(list)).toStrictEqual([[1, 0.45, 70]]);
+  run(list, 8 * TPS);
+  expect(list.items).toHaveLength(0);
+});
+
+it("a new one that is over sooner does not take the time of the old one", () => {
+  const { list, params } = setup();
+  params.set("obstacles.puddle.duration_s", 100);
+  list.addObstacle({ ...DRAWN, pos: 0.3, length: 40 });
+  params.set("obstacles.puddle.duration_s", 5);
+  list.addObstacle({ ...DRAWN, pos: 0.6, length: 40 });
+  expect(list.items.map((o) => o.endTick)).toStrictEqual([100 * TPS]);
+});
+
+it("a second one inside the first adds nothing, but the place stays as long as the second one asked for", () => {
+  const { list, params } = setup();
+  params.set("obstacles.puddle.duration_s", 10);
+  list.addObstacle({ ...DRAWN, pos: 0.5, length: 60 });
+  run(list, 9 * TPS);
+  expect(list.addObstacle({ ...DRAWN, pos: 0.4, length: 20 })).toStrictEqual(THERE);
+  expect(list.add({ ...DRAWN, pos: 0.4, source: "quake", durationTicks: 3 })).toStrictEqual(THERE); // shorter: no change
+  run(list, 9 * TPS);
+  expect(shape(list)).toStrictEqual([[1, 0.5, 60]]);
+});
+
+it("the same stretch again and again stays one, also at the ends of the road and at the longest length", () => {
+  const { list } = setup();
+  for (const [pos, length] of [[0.1, 33.3], [0.9, 33.3], [0.5, 90]] as const) {
+    list.clear();
+    expect(list.addObstacle({ ...DRAWN, pos, length }).ok).toBe(true);
+    for (let i = 0; i < 20; i++) expect(list.addObstacle({ ...DRAWN, pos, length })).toStrictEqual(THERE);
+    expect(list.items).toHaveLength(1);
+  }
+  // From one end to the other, a piece at a time: never longer than the game takes.
+  list.clear();
+  for (let pos = 0; pos <= 1; pos += 0.05) list.addObstacle({ ...DRAWN, pos, length: 12 });
+  expect(shape(list)).toStrictEqual([[1, 0.5, 90]]);
+});
+
+it("a stretch on the whole road that crosses one on a lane is the whole road over both, in any order", () => {
+  for (const lanes of [[0, 1], [1, 0]]) {
+    const { list } = setup();
+    list.addObstacle({ ...DRAWN, lane: lanes[0]!, pos: 0.3, length: 40 });
+    expect(list.addObstacle({ ...DRAWN, lane: lanes[1]!, pos: 0.6, length: 40 }).ok).toBe(true);
+    expect(shape(list)).toStrictEqual([[0, 0.45, 70]]);
+  }
+});
+
+it("a stretch that does not touch the one on its lane is refused, and the old place stays", () => {
+  const { list } = setup();
+  list.addObstacle({ ...DRAWN, pos: 0.2, length: 20 });
+  expect(list.addObstacle({ ...DRAWN, pos: 0.8, length: 20 })).toStrictEqual(THERE);
+  expect(list.addObstacle({ ...DRAWN, lane: 0, pos: 0.8, length: 20 })).toStrictEqual(THERE);
+  expect(shape(list)).toStrictEqual([[1, 0.2, 20]]);
+});
+
+it("a stretch over a clicked one joins it with its usual size (a puddle is 26 m)", () => {
+  const { list } = setup();
+  list.addObstacle({ ...DRAWN, pos: 0.5 }); // 37-63 m
+  expect(list.addObstacle({ ...DRAWN, pos: 0.7, length: 20 }).ok).toBe(true); // 60-80 m
+  expect(shape(list)).toStrictEqual([[1, 0.585, 43]]);
 });

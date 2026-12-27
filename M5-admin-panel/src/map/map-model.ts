@@ -32,6 +32,8 @@ const MAP_ERRORS: Readonly<Record<string, string>> = {
   unknown_lane: 'Bu şerit yok.',
   bad_pos: 'Yol üzerindeki konum geçersiz.',
   bad_length: 'Engel uzunluğu geçersiz (en çok 90 m).',
+  already_there: 'Burada aynı türden bir engel zaten var, süresi yenilendi.',
+  too_many_obstacles: 'Haritada en çok engel sayısına ulaşıldı. Yenisi için birini silin ya da süresinin dolmasını bekleyin.',
   bad_type: 'Engel türü geçersiz.',
   wrong_phase: 'Engel yalnızca oyun sürerken ya da duraklatılmışken konabilir.',
 };

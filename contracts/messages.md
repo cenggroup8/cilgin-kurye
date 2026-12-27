@@ -118,6 +118,8 @@ so the admin page sees one name for one problem:
 | `unknown_command` | M2 or M1-5 | `name` is not a command of the table above |
 | `bad_args` | M2 or M1-5 | An argument is missing, has the wrong type or is outside its range |
 | `wrong_phase` | M1-5 | The command is not allowed in this phase of the game |
+| `already_there` | M1-4 | The lane, road or junction has an obstacle of this type already (`obstacle_add`, `obstacle_ahead`, `road_close`). Nothing is added, but what is there stays at least as long as the new one would have. A drawn stretch that crosses it is not refused: the two become one obstacle over both |
+| `too_many_obstacles` | M1-4 | There are 120 obstacles, the most the game takes at one time |
 | `owner_not_connected` | M1-5 | The module that owns the parameter is not connected; nothing was changed |
 | other names | M1-5 and the part it calls | For example `unknown_param`, `bad_value` and `out_of_range` of the parameter registry for `param_set`, or `no_players` and `cannot_pause` of M1-2. The admin page shows the name as it is |
 

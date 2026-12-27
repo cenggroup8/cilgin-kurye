@@ -188,6 +188,21 @@ export function stepOf(param: Parameter): number {
   return 10 ** Math.floor(Math.log10(range / 100));
 }
 
+/**
+ * The value a slider stands for at a place of its thumb: a round number of about a hundredth of the range
+ * (7.2–216 km/h gives 8, 9, 10 and not 8.2, 9.2), and exactly the limit at both ends.
+ */
+export function snapToSlider(param: Parameter, value: number): number {
+  const step = Math.max(stepOf(param), 10 ** Math.floor(Math.log10((param.max - param.min) / 100 || 1)));
+  const snapped = Number((Math.round(value / step) * step).toPrecision(6));
+  return value >= param.max ? param.max : value <= param.min ? param.min : Math.min(param.max, Math.max(param.min, snapped));
+}
+
+/** How much of the slider is gold, for `--fill`. */
+export function fillOf(value: number, min: number, max: number): string {
+  return `${Math.min(100, Math.max(0, ((value - min) / (max - min || 1)) * 100))}%`;
+}
+
 export function formatValue(param: Parameter, value: number): string {
   if (param.integer) return String(Math.round(value));
   return String(Number(value.toPrecision(6)));

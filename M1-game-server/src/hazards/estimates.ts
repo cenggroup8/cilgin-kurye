@@ -30,6 +30,24 @@ export const LANE_MAX = 4;
 /** The longest obstacle the admin can draw, metres (a segment is 100 m long). */
 export const MAX_OBSTACLE_LENGTH_M = 90;
 
+/**
+ * How far an obstacle without a length reaches along the road, metres: the sizes M3 gives it
+ * (physics/collide/constants.ts). Heavy traffic is always the whole road.
+ */
+export const USUAL_LENGTH_M: Readonly<Record<(typeof OBSTACLE_TYPES)[number], number>> = {
+  heavy_traffic: MAX_OBSTACLE_LENGTH_M, road_work: 1, accident: 4.5, puddle: 26,
+};
+
+/** Length of a road segment, metres (`contracts/city_plan.json`). */
+export const SEGMENT_LENGTH_M = 100;
+
+/**
+ * The most obstacles at one time. Every phone gets the whole list 30 times per second (about 75 bytes each),
+ * so without an end a busy admin slows the game down for everybody. Enough for every road and every junction.
+ * The phone has room to draw this many (M4 scene/obstacles.ts, CAPACITY).
+ */
+export const MAX_OBSTACLES = 120;
+
 export const OBSTACLE_TYPES = ["heavy_traffic", "road_work", "accident", "puddle"] as const;
 export type ObstacleType = (typeof OBSTACLE_TYPES)[number];
 
@@ -270,6 +288,13 @@ export const JUNCTION_POS = 0.07;
 /** The whole junction at an end of the segment (contracts/README.md, Lanes): the whole road, exactly at 0 or 1. */
 export function isJunction(o: { lane: number; pos: number }): boolean {
   return o.lane === 0 && (o.pos === 0 || o.pos === 1);
+}
+
+/** The junction at an end of a segment, by the ID rules of contracts/README.md. */
+export function nodeAt(segment: number, pos: 0 | 1): number {
+  const eastWest = segment < 30;
+  const a = eastWest ? segment + Math.floor(segment / 5) : segment - 30;
+  return pos === 0 ? a : a + (eastWest ? 1 : 6);
 }
 
 /** Name of the parameter for how often an obstacle of this type appears by itself, per minute. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Parameter } from '../../src/comm/protocol.ts';
-import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, shownParam, stepOf, toServer, toShown } from '../../src/params/paramModel.ts';
+import { cellKey, checkValue, columnLabel, fieldLabel, layout, placeOf, rowLabel, serverError, snapToSlider, shownParam, stepOf, toServer, toShown } from '../../src/params/paramModel.ts';
 import { DEMO_PARAMS as list } from '../fake-server/demoParams.ts';
 
 test('puts every demo parameter on the page exactly once, in the group order', () => {
@@ -108,4 +108,20 @@ test('speeds are shown and typed in km/h, the server keeps m/s', () => {
   assert.equal(shownParam(grip), grip);
   assert.equal(toServer(grip.name, 2), 2);
   assert.match(fieldLabel(top.name), /km\/sa/);
+});
+
+test('a slider reaches both limits of every parameter, gives round values, and never one that is refused', async () => {
+  const { PARAMS } = await import('../../../M1-game-server/src/admin/param-list.ts');
+  for (const def of PARAMS) {
+    const p = shownParam({ ...def, value: def.start });
+    assert.equal(snapToSlider(p, p.min), p.min, p.name);
+    assert.equal(snapToSlider(p, p.max), p.max, p.name);
+    for (let i = 0; i <= 1000; i++) {
+      const value = snapToSlider(p, p.min + ((p.max - p.min) * i) / 1000);
+      const check = checkValue(p, String(value));
+      assert.ok(check.ok, `${p.name} ${value}`);
+    }
+  }
+  const slow: Parameter = { name: 'obstacles.accident.speed_mps', group: 'obstacles', value: 18, min: 7.2, max: 216 };
+  assert.equal(snapToSlider(slow, 9.3), 9);
 });

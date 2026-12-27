@@ -157,5 +157,7 @@ LED animasyonudur. Motor ve sensör kodu bu panelde henüz yok; eklenmesi gereki
 - Lobi: her hangardan sokaklara takım renginde ışık yayılır, oyuncusu gelen takımın bölgesi daha parlaktır.
   Geri sayım: karelerden oluşan kalın kırmızı 3, 2, 1 (1,6 sn), geri kalan bütün sokaklar beyaz; her rakamda motorlar
   0,9 sn titrer. Sonra renkler ortadan hangarlara yayılır (1,2 sn, motorlar hep titrer) ve oyun başlar (`drawLobby`, `drawCountdown`).
+- Teslim noktası: oyuncusunun renginde tek LED, bildirim ışığı gibi çakar: 5 hızlı çakış, 3 hızlı çakış, ara
+  (saniyede 7). Aralarda kısık yanar (`flickOn`, `drawPoints`).
 - `src/team/`: M6 çizim kodunun kopyası; geri sayım flaşı ve bekleme yanıp sönmesi gibi
   etkiler sakinleştirildi. Ekibin kodu değişirse bu kopya kendiliğinden güncellenmez.

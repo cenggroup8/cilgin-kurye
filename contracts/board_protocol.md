@@ -157,7 +157,7 @@ each place is a **proposal** until M1, M2 and M6 approve it.
 | `max_ma` | Power limit of the LEDs in mA | doc 10.3 |
 | `tones` | The 8 player colours as red, green, blue (0–255). Place = 2 × team + tone | doc 10.3, order is a proposal |
 | `anim.tail` | Length of the tail of a motorcycle dot, in LEDs | proposal |
-| `anim.dp_blink_hz` | How fast a delivery point blinks | proposal |
+| `anim.dp_blink_hz` | How fast a delivery point blinks, flashes in a second. The panel shows them in groups of 5 and 3 with a rest, 7 in a second when the server sends no value | proposal |
 
 ### `V` Vibrate
 

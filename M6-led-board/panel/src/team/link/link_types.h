@@ -72,7 +72,7 @@ struct BoardConfig {
   uint16_t maxMa = 8000;      // power limit of the LEDs in mA (start value of board.max_ma)
   Rgb tones[8];               // place = 2 × team + tone
   uint8_t tail = 2;           // length of the tail of a motorcycle dot, in LEDs
-  float dpBlinkHz = 1.0f;     // how fast a delivery point blinks
+  float dpBlinkHz = 7.0f;     // flashes of a delivery point in a second (they come in groups)
 };
 
 /** Connected, or searching for the server. While searching the motors stop. */

@@ -5,7 +5,8 @@
 //   1 roads              dim white
 //   2 obstacles          a red pattern for each of the three road obstacles, light blue for a puddle;
 //                        over them the stations: the store corner and 3 LEDs of both roads, team colour
-//   3 delivery points    blink in the colour of their player, a short flash when delivered
+//   3 delivery points    one LED in the colour of their player: 5 quick flashes, 3 quick flashes, a rest,
+//                        dim in between; a short flash when delivered
 //   4 motorcycles        dot and short tail in the player colour; white for 1 s on "Find me";
 //                        two dots on one LED take turns
 //   5 short effects      earthquake ring, delivery flash

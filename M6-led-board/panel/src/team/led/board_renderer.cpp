@@ -23,6 +23,24 @@ bool blinkOn(uint32_t now, float hz) {
   return period == 0 || (now % period) < period / 2;
 }
 
+/**
+ * A delivery point, like the light of a message on a phone: 5 quick flashes, a short rest, 3 more, a
+ * long rest. `hz` is the number of flashes in a second; 0 is always on.
+ */
+bool flickOn(uint32_t now, float hz) {
+  if (!(hz > 0)) return true;
+  constexpr uint32_t kFirst = 5, kSecond = 3, kShortRestMs = 200, kLongRestMs = 750;
+  const uint32_t flash = static_cast<uint32_t>(1000.0f / hz);
+  if (flash == 0) return true;
+  uint32_t t = now % ((kFirst + kSecond) * flash + kShortRestMs + kLongRestMs);
+  if (t >= kFirst * flash) {
+    if (t < kFirst * flash + kShortRestMs) return false;
+    t -= kFirst * flash + kShortRestMs;
+    if (t >= kSecond * flash) return false;
+  }
+  return t % flash < flash * 55 / 100;
+}
+
 float ledUf(uint16_t i) { return mapdata::kLeds[i].u / 65535.0f; }
 float ledVf(uint16_t i) { return mapdata::kLeds[i].v / 65535.0f; }
 
@@ -33,6 +51,7 @@ constexpr Rgb kRoad{28, 28, 28};
 constexpr int kStationArm = 3;
 constexpr float kStationLift = 1.2f;
 
+constexpr float kPointRest = 0.45f;  // a delivery point between its flashes
 constexpr Rgb kRed{255, 0, 0};
 constexpr Rgb kPuddle{70, 170, 255};
 constexpr Rgb kWhite{255, 255, 255};
@@ -289,8 +308,10 @@ void BoardRenderer::drawPoints(Frame& f, uint32_t now, const BoardConfig& cfg) {
         toneIdx = pl.tone;
       }
     }
-    if (!blinkOn(now, cfg.dpBlinkHz)) continue;
-    f[led] = tone(cfg, team, toneIdx);
+    // Between the flashes it stays on, dim: the eye does not lose the place. Every player has another
+    // moment, so the points do not all flash together.
+    const Rgb c = tone(cfg, team, toneIdx);
+    f[led] = flickOn(now + p.owner * 330u, cfg.dpBlinkHz) ? c : scale(c, kPointRest);
     use_[led] = Use::Player;
   }
 }

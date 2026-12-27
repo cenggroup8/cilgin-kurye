@@ -1,6 +1,7 @@
 import type { AdminConnection } from '../comm/connection.ts';
 import type { BoardData } from '../comm/protocol.ts';
 import { formatNumber } from './format.ts';
+import { QUAKE_ZONES } from './quakeZones.ts';
 
 export interface QuakeCue {
   zone: number;
@@ -14,12 +15,10 @@ export function bindQuakePreview(connection: AdminConnection, renderMap: (cue: Q
   const preview = document.querySelector<HTMLElement>('#quake-preview')!;
   const status = preview.querySelector<HTMLElement>('[role="status"]')!;
   const grid = preview.querySelector<HTMLElement>('.quake-preview-grid')!;
-  const select = document.querySelector<HTMLSelectElement>('#quake select[name="zone"]')!;
-  const names = new Map(Array.from(select.options, (option) => [Number(option.value), option.text]));
   const cells = DIRECTIONS.map((direction, zone) => {
     const cell = document.createElement('span');
     cell.textContent = direction;
-    cell.title = names.get(zone) ?? direction;
+    cell.title = QUAKE_ZONES.get(zone) ?? direction;
     grid.append(cell);
     return cell;
   });
@@ -35,7 +34,7 @@ export function bindQuakePreview(connection: AdminConnection, renderMap: (cue: Q
   }
 
   function show({ mag, zone }: { mag: number; zone: number }): void {
-    const name = names.get(zone);
+    const name = QUAKE_ZONES.get(zone);
     if (!name) return;
     clearTimeout(timeout);
     const label = `${name} · Büyüklük ${formatNumber(mag)}`;

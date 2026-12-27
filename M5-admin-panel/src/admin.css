@@ -60,7 +60,7 @@
 .ck-admin h2 { font: 700 1.1rem/1.2 var(--display); }
 .ck-admin h3 { font: 600 .82rem/1.3 var(--font); color: var(--soft); }
 .ck-admin a { color: inherit; }
-.ck-admin :where(button, input, select) { font: inherit; color: inherit; }
+.ck-admin :where(button, input) { font: inherit; color: inherit; }
 .ck-admin :focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 .ck-admin [hidden] { display: none !important; }
 .ck-admin .visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -228,13 +228,13 @@
 .ck-admin button:is([data-command="start"], [data-command="resume"], [data-command="reset"], [aria-pressed="true"]) { --fill: var(--gold); color: var(--ink); }
 .ck-admin button:is([data-command="end"], .quake-button, .danger) { --fill: var(--red); }
 .ck-admin button:disabled { cursor: not-allowed; background: #37324a; color: #9a93ab; box-shadow: none; }
-.ck-admin :where(input:not([type="range"], [type="checkbox"]), select) {
+.ck-admin :where(input:not([type="range"], [type="checkbox"])) {
   min-height: 2.6rem; padding: 6px var(--s3);
   border: 2px solid var(--key); border-radius: var(--r); background: var(--well); color: var(--cream);
   transition: border-color .15s var(--ease);
 }
-.ck-admin :where(input, select):hover:not(:disabled) { border-color: var(--muted); }
-.ck-admin :where(input:not([type="range"], [type="checkbox"]), select):focus-visible { outline: none; border-color: var(--gold); }
+.ck-admin :where(input):hover:not(:disabled) { border-color: var(--muted); }
+.ck-admin :where(input:not([type="range"], [type="checkbox"])):focus-visible { outline: none; border-color: var(--gold); }
 .ck-admin input[aria-invalid="true"] { border-color: var(--bad); }
 .ck-admin input::placeholder { color: var(--muted); }
 .ck-admin input[type="search"] { width: 100%; padding-left: 2.4rem; background: var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9b2c9' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat .75rem 50% / 1.05rem; }
@@ -265,6 +265,41 @@
 .ck-admin input[role="switch"]:checked { background: var(--gold); }
 .ck-admin input[role="switch"]:checked::before { background: var(--ink); transform: translateX(1.55rem); }
 .ck-admin input[role="switch"]:disabled { cursor: not-allowed; opacity: .45; }
+
+/* ── Drop-down list (ui/dropdown.ts): a key that opens a card ───────────── */
+.ck-admin .dropdown { min-width: 0; }
+.ck-admin .dropdown > .dropdown-button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px 4px 10px; text-align: start; font-size: .92rem;
+}
+.ck-admin .dropdown > .dropdown-button:has(.player-mark) { padding-left: 5px; }
+.ck-admin .dropdown > .dropdown-button[aria-expanded="true"] { border-color: var(--gold); }
+.ck-admin .dropdown > .dropdown-button.is-empty .dropdown-label { color: var(--soft); }
+.ck-admin .dropdown-face { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; }
+.ck-admin .dropdown-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-admin .dropdown-arrow { flex: none; width: 1.2rem; height: 1.2rem; stroke-width: 3; transition: transform .15s var(--ease); }
+.ck-admin [aria-expanded="true"] > .dropdown-arrow { transform: rotate(180deg); }
+.ck-admin .dropdown-list {
+  position: fixed; inset: auto; margin: 0; padding: 5px; max-width: min(22rem, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+  list-style: none; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--cream);
+  box-shadow: 0 5px 0 var(--ink), 0 14px 30px rgba(0, 0, 0, .35); font-size: .92rem; visibility: hidden;
+}
+.ck-admin .dropdown-list.is-placed { visibility: visible; animation: dropdown-in .12s var(--ease); }
+@keyframes dropdown-in { from { opacity: 0; transform: translateY(-5px); } }
+.ck-admin .dropdown-list li { display: flex; align-items: center; gap: 9px; min-height: 2.5rem; padding: 4px 9px; border-radius: 7px; cursor: pointer; font-weight: 600; user-select: none; }
+.ck-admin .dropdown-list li.is-active { background: var(--key); }
+.ck-admin .dropdown-list li[aria-selected="true"] { background: var(--gold); color: var(--ink); }
+.ck-admin .dropdown-list li[aria-selected="true"].is-active { background: color-mix(in oklab, var(--gold) 80%, #fff); }
+.ck-admin .dropdown-detail { flex: none; color: var(--muted); font-size: .78rem; font-weight: 400; }
+.ck-admin [aria-selected="true"] > .dropdown-detail { color: inherit; }
+.ck-admin .dropdown-check { flex: none; width: 1.1rem; height: 1.1rem; stroke-width: 3.4; visibility: hidden; }
+.ck-admin [aria-selected="true"] > .dropdown-check { visibility: visible; }
+/* The part of the board where the earthquake is. */
+.ck-admin .zone-mark { display: grid; flex: none; grid-template-columns: repeat(3, 1fr); gap: 1.5px; width: 1.5rem; height: 1.5rem; padding: 2px; border-radius: 5px; background: var(--ink); }
+.ck-admin .zone-mark i { border-radius: 1.5px; background: var(--key); }
+.ck-admin .zone-mark i.on { background: #ff5a4f; }
+/* A player as on the map; a bot is square and has its number. */
+.ck-admin .player-mark { display: grid; flex: none; place-items: center; width: 1.8rem; height: 1.8rem; border: 2px solid var(--cream); border-radius: 50%; outline: 2px solid var(--ink); outline-offset: -1px; background: var(--mark); font: 700 .92rem/1 var(--display); }
+.ck-admin .player-mark.is-bot { border-radius: 7px; }
 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 .ck-admin .card { background: var(--card); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); padding: var(--s4); }
@@ -347,12 +382,11 @@
 .ck-admin :is(.quake-state, .quake-detail) { color: var(--soft); font-size: .88rem; }
 .ck-admin :is(.quake-state, .quake-detail):empty { display: none; }
 .ck-admin .quake-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3); margin: var(--s3) 0 2px; }
-.ck-admin .quake-actions select { width: 100%; }
 .ck-admin .quake-actions [data-hit-sensor] { padding-inline: var(--s3); font-size: .84rem; }
 .ck-admin #quake-quick-feedback:not(:empty) { margin-top: var(--s2); color: var(--gold); }
 .ck-admin .quake-grid { display: grid; grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; }
 .ck-admin .quake-form { display: grid; gap: var(--s4); margin-bottom: var(--s4); }
-.ck-admin .quake-form label { display: grid; gap: 6px; font-size: .88rem; font-weight: 600; }
+.ck-admin .quake-form :is(label, .field) { display: grid; gap: 6px; font-size: .88rem; font-weight: 600; }
 .ck-admin .quake-form .quake-button { min-height: 3.25rem; margin-top: var(--s2); font-size: 1.15rem; }
 .ck-admin .quake-controls { margin-bottom: var(--s4); }
 .ck-admin #seismic { margin-top: var(--s4); }
@@ -437,11 +471,16 @@
 .ck-admin .map-expand:hover { background: var(--key); color: var(--cream); }
 .ck-admin .map-expand svg { width: 22px; height: 22px; }
 .ck-admin .map-toolbar { position: relative; display: flex; flex-wrap: wrap; align-content: start; gap: var(--s3); }
-.ck-admin :is(.map-tools, .map-player-tools) { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck-admin .map-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .ck-admin .map-settings { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: var(--s3); }
-.ck-admin .map-toolbar button { display: inline-flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; font-size: .88rem; }
+.ck-admin .map-tools button { display: inline-flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; font-size: .88rem; }
 .ck-admin .map-tool-icon { width: 1.8rem; height: 1.8rem; padding: 4px; flex: none; border-radius: 6px; background: var(--tool-color); color: var(--ink); stroke-width: 2.4; }
-.ck-admin .map-player-select { min-width: 8rem; }
+.ck-admin .is-ahead .map-tools button:nth-child(-n + 4) { border-color: var(--gold); } /* the obstacles go to the player now */
+.ck-admin .map-ahead { display: grid; flex: 1 1 11.5rem; gap: 8px; padding: 9px 10px 10px; border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--well); transition: border-color .15s var(--ease); }
+.ck-admin .is-ahead .map-ahead { border-color: var(--gold); }
+.ck-admin .map-ahead-switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: .88rem; font-weight: 600; line-height: 1.2; }
+.ck-admin .map-ahead-switch input { flex: none; }
+.ck-admin .map-ahead-switch:has(:disabled) { cursor: not-allowed; color: var(--muted); }
 .ck-admin .map-density { display: grid; grid-template-columns: 1fr auto; align-items: baseline; flex: 1 1 12rem; gap: 2px var(--s2); font-size: .88rem; font-weight: 600; }
 .ck-admin .map-density output { grid-area: 1 / 2; font: 700 1.1rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
 .ck-admin .map-density input { grid-column: 1 / -1; }
@@ -456,8 +495,9 @@
 @container (min-width: 42rem) {
   .ck-admin #map { grid-template-columns: 11.5rem minmax(0, 1fr); gap: 20px; }
   .ck-admin .map-toolbar { flex-direction: column; flex-wrap: nowrap; }
-  .ck-admin :is(.map-tools, .map-player-tools, .map-settings) { display: grid; flex: none; }
-  .ck-admin .map-toolbar button { width: 100%; }
+  .ck-admin :is(.map-tools, .map-settings) { display: grid; flex: none; }
+  .ck-admin .map-tools button { width: 100%; }
+  .ck-admin .map-ahead { flex: none; }
   .ck-admin .map-density { flex: none; }
   .ck-admin .map-hint { flex: none; }
 }

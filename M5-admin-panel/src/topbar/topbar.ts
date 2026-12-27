@@ -1,7 +1,9 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
 import type { AdminCommand, AdminState, LogEntry, Phase } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
+import { createDropdown } from '../ui/dropdown.ts';
 import { TEAM_TONES } from '../ui/format.ts';
+import { zoneOptions } from '../ui/quakeZones.ts';
 import { people, roster } from '../ui/roster.ts';
 import { teamBadge } from '../ui/teamBadge.ts';
 import { JoinAddress, shortAddress } from './joinAddress.ts';
@@ -49,12 +51,15 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const qrStatus = join.querySelector('p')!;
   const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-command]');
   const quake = document.querySelector<HTMLFormElement>('#quake')!;
-  const quakeButton = quake.querySelector<HTMLButtonElement>('button')!;
+  const quakeButton = quake.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const quickQuake = document.querySelector<HTMLButtonElement>('#quake-quick')!;
-  const quickZone = document.querySelector<HTMLSelectElement>('#quake-quick-zone')!;
-  const detailZone = quake.querySelector<HTMLSelectElement>('select[name="zone"]')!;
-  quickZone.replaceChildren(...Array.from(detailZone.options, (option) => option.cloneNode(true)));
   const quickQuakeFeedback = document.querySelector<HTMLElement>('#quake-quick-feedback')!;
+  const detailZone = createDropdown({ label: 'Deprem bölgesi', options: zoneOptions() });
+  document.querySelector('#quake-zone')!.append(detailZone.element);
+  const quickZone = createDropdown({
+    label: 'Deprem bölgesi', options: zoneOptions(), onChange: () => { quickQuakeFeedback.textContent = ''; },
+  });
+  document.querySelector('#quake-quick-zone')!.append(quickZone.element);
   let currentPhase: Phase | undefined;
   /** Game code of the QR picture on the page. */
   let qrCode = '';
@@ -178,13 +183,12 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     const fields = new FormData(quake);
     if (!quakeButton.disabled) void send({
       name: 'quake',
-      args: { mag: Number(fields.get('mag')), zone: Number(fields.get('zone')) },
+      args: { mag: Number(fields.get('mag')), zone: Number(detailZone.value) },
     });
   });
   quickQuake.addEventListener('click', () => {
     if (!quickQuake.disabled) void send({ name: 'quake', args: { mag: 8, zone: Number(quickZone.value) } }, quickQuakeFeedback);
   });
-  quickZone.addEventListener('change', () => { quickQuakeFeedback.textContent = ''; });
 
   return connection.subscribe((update) => {
     switch (update.t) {

@@ -53,6 +53,11 @@ export function initMapManager(
   const renderer = new MapRenderer(canvas);
   const toolbar: ToolbarHandle = createToolbar({
     onToolChange: cancelDrag,
+    onTargetChange: () => { dirty = true; },
+    onObstacleAhead(player, type) {
+      const name = roster(latestState ?? undefined).find((p) => p.id === player)?.name ?? `Oyuncu ${player + 1}`;
+      void send({ name: 'obstacle_ahead', args: { player, type } }, `${obstacleAppearance(type).label} konuldu: ${name}`);
+    },
     onDensityChange: (value) => connection.command({ name: 'param_set', args: { name: TRAFFIC_PARAM, value } }),
   });
 
@@ -108,6 +113,7 @@ export function initMapManager(
       tool: tool.kind,
       span: drag,
       spanColor: tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).color : '#9af1dc',
+      target: toolbar.getTarget(),
       players: new Map(inGame.map((p) => [p.id, p.name])),
       colors: playerColors(inGame),
       mouse: pointer?.inside && !drag ? { x: pointer.worldX, z: pointer.worldZ } : null,
@@ -310,7 +316,7 @@ export function initMapManager(
   // A click outside the map and its tools puts the tool away. The press must begin outside too: a drag of a
   // slider or along a road can end anywhere. A click and not a press, so a finger can scroll to the map.
   const isMapPart = (target: EventTarget | null) => target instanceof Node && stage.contains(target)
-    || target instanceof Element && toolbar.element.contains(target) && !!target.closest('button, select, input, label');
+    || target instanceof Element && toolbar.element.contains(target) && !!target.closest('button, input, label, .dropdown-list');
   let pressedOutside = false;
   const press = (e: PointerEvent) => { pressedOutside = !isMapPart(e.target); };
   const clickOutside = (e: MouseEvent) => {
@@ -345,18 +351,10 @@ export function initMapManager(
     const { x, z } = renderer.canvasToWorld(e.clientX, e.clientY);
     const tool = toolbar.getActiveTool();
 
-    if (tool.kind === 'obstacle_ahead') {
-      // Click a player on the map: the obstacle goes in front of that one. Elsewhere on a road: the player of the list.
+    if (tool.kind === 'none' && toolbar.getTarget() !== null) { // another player can be chosen on the map too
       const names = new Map(roster(latestState ?? undefined).map((p) => [p.id, p.name]));
       const near = nearestPlayer(latestState?.players ?? [], names, x, z, 15, renderer.screenDistance);
-      const player = near ?? (hitTest(x, z) ? toolbar.getSelectedPlayer() : null);
-      if (player === null) {
-        toolbar.setStatus('Bir oyuncunun üzerine tıklayın (haritada renkli daire).', 'error');
-        return;
-      }
-      toolbar.selectPlayer(player);
-      void send({ name: 'obstacle_ahead', args: { player, type: tool.obstacle } },
-        `${names.get(player) ?? `Oyuncu ${player + 1}`}: önüne ${obstacleAppearance(tool.obstacle).label.toLowerCase()} konuldu`);
+      if (near !== null) toolbar.setTarget(near);
       return;
     }
 
@@ -374,7 +372,7 @@ export function initMapManager(
       return;
     }
     if (e.detail > 1) return; // these take the whole road already: a double click is one click
-    const cmd = buildCommand(hit, tool, toolbar);
+    const cmd = buildCommand(hit, tool);
     if (cmd) void send(cmd, tool.kind === 'close_road' ? 'Yol kapatıldı' : `${tool.kind === 'brush' ? obstacleAppearance(tool.obstacle).label : 'Engel'} ${hit.node === undefined ? '' : 'bütün kavşağa '}eklendi`);
   });
 
@@ -407,7 +405,6 @@ export function initMapManager(
 function buildCommand(
   hit: HitResult,
   tool: Exclude<ToolType, { kind: 'eraser' }>,
-  toolbar: ToolbarHandle,
 ): AdminCommand | null {
   switch (tool.kind) {
     case 'brush':
@@ -418,12 +415,6 @@ function buildCommand(
 
     case 'close_road':
       return { name: 'road_close', args: { segment: hit.segment } };
-
-    case 'obstacle_ahead': {
-      const player = toolbar.getSelectedPlayer();
-      if (player === null) return null;
-      return { name: 'obstacle_ahead', args: { player, type: tool.obstacle } };
-    }
 
     case 'none':
       return null;

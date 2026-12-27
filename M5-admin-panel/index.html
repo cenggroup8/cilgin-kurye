@@ -96,7 +96,7 @@
                 <h2 id="h-quake-alert">Deprem</h2>
                 <div class="quake-body"></div>
                 <div class="quake-actions">
-                  <label class="quake-zone-field"><span class="visually-hidden">Deprem bölgesi</span><select id="quake-quick-zone"></select></label>
+                  <div id="quake-quick-zone"></div>
                   <button type="button" id="quake-quick" class="quake-button" aria-describedby="quake-quick-preset" disabled>Deprem başlat</button>
                   <p id="quake-quick-preset" class="quake-detail">Büyüklük 8</p>
                   <button type="button" data-hit-sensor aria-pressed="false" disabled>Tahta sensörü: kapalı</button>
@@ -179,10 +179,7 @@
                 <span class="visually-hidden">Metrik ara</span>
                 <input id="metric-search" type="search" placeholder="Metrik ara" autocomplete="off">
               </label>
-              <label class="select">
-                <span class="visually-hidden">Grup</span>
-                <select id="metric-group"><option value="">Bütün gruplar</option></select>
-              </label>
+              <div id="metric-group"></div>
             </div>
             <div class="card table-card" id="metric-table"></div>
           </details>
@@ -198,14 +195,7 @@
               <h2 id="h-quake-start">Deprem başlat</h2>
               <form id="quake" class="quake-form">
                 <label>Büyüklük (0–10)<input name="mag" type="number" value="8" min="0" max="10" step="0.1" required></label>
-                <label>Bölge
-                  <select name="zone">
-                    <option value="-1">Tüm tahta</option>
-                    <option value="0">Kuzeybatı</option><option value="1">Kuzey</option><option value="2">Kuzeydoğu</option>
-                    <option value="3">Batı</option><option value="4">Merkez</option><option value="5">Doğu</option>
-                    <option value="6">Güneybatı</option><option value="7">Güney</option><option value="8">Güneydoğu</option>
-                  </select>
-                </label>
+                <div class="field"><span aria-hidden="true">Bölge</span><div id="quake-zone"></div></div>
                 <button type="submit" class="quake-button" disabled>Deprem başlat</button>
               </form>
               <p class="muted">Yalnızca oyun sürerken ya da duraklatılmışken başlatılabilir.</p>

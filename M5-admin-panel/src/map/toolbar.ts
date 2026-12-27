@@ -1,24 +1,33 @@
 // Toolbar for the admin map tools (M5-3).
 
-import { createElement, Eraser, OctagonX, UserRoundX, type IconNode } from 'lucide';
+import { createElement, Eraser, OctagonX, type IconNode } from 'lucide';
 import { OBSTACLE_TYPES, type ObstacleType, type ToolType } from './types.ts';
 import { OBSTACLE_APPEARANCE } from './obstacle-appearance.ts';
 import type { CommandResult, Parameter } from '../comm/protocol.ts';
 import { fieldLabel } from '../params/paramModel.ts';
+import { createDropdown } from '../ui/dropdown.ts';
+import { TEAM_NAMES } from '../ui/format.ts';
+import { playerMark } from '../ui/playerMark.ts';
+import { playerColors, type RosterPlayer } from '../ui/roster.ts';
 
 export interface ToolbarCallbacks {
   onToolChange(tool: ToolType): void;
+  /** An obstacle button was pressed while the switch "Oyuncunun önüne" is on. */
+  onObstacleAhead(player: number, obstacle: ObstacleType): void;
+  /** The switch or its player changed: the map marks another player, or none. */
+  onTargetChange(): void;
   onDensityChange(value: number): Promise<CommandResult>;
 }
 
 export interface ToolbarHandle {
-  setPlayerList(players: readonly { id: number; team: number; name?: string }[]): void;
+  setPlayerList(players: readonly RosterPlayer[]): void;
   setDensityParam(param: Parameter | undefined): void;
   setDensityValue(value: number): void;
   setConnected(connected: boolean): void;
-  getSelectedPlayer(): number | null;
-  /** Selects a player in the list (the admin clicked it on the map). False when it is not in the list. */
-  selectPlayer(id: number): boolean;
+  /** The player who gets the obstacles, while the switch "Oyuncunun önüne" is on; else null. */
+  getTarget(): number | null;
+  /** Chooses the player (the admin clicked it on the map). */
+  setTarget(id: number): void;
   /** A line under the tools: what the last click did, or why it did not work. It goes away by itself. */
   setStatus(text: string, tone?: 'ok' | 'error' | 'info'): void;
   getActiveTool(): ToolType;
@@ -36,14 +45,20 @@ export function hintFor(tool: ToolType): string {
       : 'Şeride tıklayın ya da basılı tutup sürükleyerek uzunluğunu belirleyin. Çift tıklarsanız bütün yola, kavşağa tıklarsanız bütün kavşağa konur.') + drop;
     case 'eraser': return 'Silmek istediğiniz engele tıklayın.' + drop;
     case 'close_road': return 'Kapatmak istediğiniz yola tıklayın.' + drop;
-    case 'obstacle_ahead': return `Bir oyuncunun üzerine tıklayın: ${OBSTACLE_APPEARANCE[tool.obstacle].label.toLowerCase()} onun önüne konur. Türü değiştirmek için önce bir engel düğmesine basın.${drop}`;
     case 'none': return '';
   }
 }
 
+/** The line under the buttons while the obstacles go to one player. */
+export function aheadHint(name: string): string {
+  return `Bir engele basın: hemen ${name} önüne konur. Haritaya tıklamanız gerekmez.`;
+}
+
 export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   let activeTool: ToolType = { kind: 'none' };
-  let lastBrushType: ObstacleType = 'road_work';
+  /** The switch "Oyuncunun önüne", and the player it is for. */
+  let ahead = false;
+  let target: RosterPlayer | undefined;
 
   const bar = document.createElement('div');
   bar.className = 'map-toolbar';
@@ -54,9 +69,6 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   tools.className = 'map-tools';
   const settings = document.createElement('div');
   settings.className = 'map-settings';
-  const playerTools = document.createElement('div');
-  playerTools.className = 'map-player-tools';
-  settings.append(playerTools);
   const hint = document.createElement('p');
   hint.className = 'map-hint';
   const status = document.createElement('p');
@@ -69,12 +81,16 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
 
   function setActive(tool: ToolType, selected?: HTMLButtonElement): void {
     activeTool = tool;
-    hint.textContent = hintFor(tool);
+    showHint();
     for (const btn of buttons) {
       btn.classList.toggle('active', btn === selected);
       btn.setAttribute('aria-pressed', String(btn === selected));
     }
     callbacks.onToolChange(tool);
+  }
+
+  function showHint(): void {
+    hint.textContent = activeTool.kind === 'none' && ahead && target ? aheadHint(target.name) : hintFor(activeTool);
   }
 
   function addButton(group: HTMLElement, label: string, icon: IconNode, color: string, onClick: () => void): HTMLButtonElement {
@@ -95,10 +111,12 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
   for (const type of OBSTACLE_TYPES) {
     const { label, icon, color } = OBSTACLE_APPEARANCE[type];
     const btn = addButton(tools, label, icon, color, () => {
-      if (activeTool.kind === 'brush' && activeTool.obstacle === type) {
+      if (ahead && target) {
+        if (activeTool.kind !== 'none') setActive({ kind: 'none' });
+        callbacks.onObstacleAhead(target.id, type);
+      } else if (activeTool.kind === 'brush' && activeTool.obstacle === type) {
         setActive({ kind: 'none' });
       } else {
-        lastBrushType = type;
         setActive({ kind: 'brush', obstacle: type }, btn);
       }
     });
@@ -122,21 +140,54 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     }
   });
 
-  // ── Obstacle ahead ──
-  const aheadBtn = addButton(playerTools, 'Oyuncunun önüne', UserRoundX, '#c9a2ff', () => {
-    if (activeTool.kind === 'obstacle_ahead') {
-      setActive({ kind: 'none' });
-    } else {
-      setActive({ kind: 'obstacle_ahead', obstacle: lastBrushType }, aheadBtn);
-    }
+  // ── Obstacles in front of one player: a switch, and who it is ──
+  const aheadBox = document.createElement('div');
+  aheadBox.className = 'map-ahead';
+  const aheadLabel = document.createElement('label');
+  aheadLabel.className = 'map-ahead-switch';
+  const aheadSwitch = document.createElement('input');
+  aheadSwitch.type = 'checkbox';
+  aheadSwitch.setAttribute('role', 'switch');
+  aheadSwitch.disabled = true;
+  aheadLabel.append('Oyuncunun önüne', aheadSwitch);
+  const picker = createDropdown({
+    label: 'Engellerin önüne konacağı oyuncu',
+    placeholder: 'Oyuncu seç',
+    onChange: (value) => choose(Number(value)),
+  });
+  picker.disabled = true;
+  aheadBox.append(aheadLabel, picker.element);
+  settings.append(aheadBox);
+  let players: readonly RosterPlayer[] = [];
+  let playerListKey: string | undefined;
+
+  function setAhead(on: boolean): void {
+    ahead = on && target !== undefined;
+    aheadSwitch.checked = ahead;
+    bar.classList.toggle('is-ahead', ahead);
+    if (ahead && activeTool.kind === 'brush') setActive({ kind: 'none' });
+    showHint();
+    callbacks.onTargetChange();
+  }
+
+  /** Whoever chooses a player wants the obstacles to go there: the switch goes on. */
+  function choose(id: number): void {
+    target = players.find((p) => p.id === id);
+    setAhead(true);
+  }
+
+  aheadSwitch.addEventListener('change', () => {
+    const on = aheadSwitch.checked;
+    setAhead(on);
+    if (on && !target) picker.open(); // first the player
   });
 
-  // ── Player dropdown (for obstacle_ahead) ──
-  const playerSelect = document.createElement('select');
-  playerSelect.className = 'map-player-select';
-  playerSelect.setAttribute('aria-label', 'Oyuncu seç');
-  playerTools.appendChild(playerSelect);
-  let playerListKey: string | undefined;
+  function setStatus(text: string, tone: 'ok' | 'error' | 'info' = 'info'): void {
+    status.textContent = text;
+    status.dataset.tone = tone;
+    if (statusTimer) clearTimeout(statusTimer);
+    if (text) statusTimer = setTimeout(() => { status.textContent = ''; }, tone === 'error' ? 7000 : 4000);
+  }
 
   // ── Traffic density slider ──
   const density = document.createElement('div');
@@ -223,51 +274,29 @@ export function createToolbar(callbacks: ToolbarCallbacks): ToolbarHandle {
     getActiveTool(): ToolType {
       return activeTool;
     },
-    selectPlayer(id: number): boolean {
-      const option = [...playerSelect.options].find((o) => o.value === String(id));
-      if (!option) return false;
-      playerSelect.value = String(id);
-      return true;
+    getTarget(): number | null {
+      return ahead && target ? target.id : null;
     },
-    setStatus(text: string, tone: 'ok' | 'error' | 'info' = 'info'): void {
-      status.textContent = text;
-      status.dataset.tone = tone;
-      if (statusTimer) clearTimeout(statusTimer);
-      if (text) statusTimer = setTimeout(() => { status.textContent = ''; }, tone === 'error' ? 7000 : 4000);
+    setTarget(id: number): void {
+      picker.value = String(id);
+      choose(id);
     },
-    getSelectedPlayer(): number | null {
-      const v = playerSelect.value;
-      return v === '' ? null : Number(v);
-    },
-    setPlayerList(players: readonly { id: number; team: number; name?: string }[]): void {
-      const key = players.map(({ id, team, name }) => `${id}:${team}:${name ?? ''}`).join(',');
+    setStatus,
+    setPlayerList(list: readonly RosterPlayer[]): void {
+      const key = list.map(({ id, team, name, bot }) => `${id}:${team}:${name}:${bot}`).join(',');
       if (key === playerListKey) return;
       playerListKey = key;
-      const prev = playerSelect.value;
-      playerSelect.replaceChildren();
-      if (players.length === 0) {
-        const opt = document.createElement('option');
-        opt.value = '';
-        opt.textContent = '—';
-        playerSelect.appendChild(opt);
-        return;
-      }
-      for (const p of players) {
-        const opt = document.createElement('option');
-        opt.value = String(p.id);
-        opt.textContent = playerLabel(p);
-        playerSelect.appendChild(opt);
-      }
-      // Restore previous selection if still valid.
-      if ([...playerSelect.options].some((o) => o.value === prev)) {
-        playerSelect.value = prev;
-      }
+      // The people first: they are the ones the admin looks for.
+      players = [...list].sort((a, b) => Number(a.bot) - Number(b.bot) || a.id - b.id);
+      const colors = playerColors(list);
+      picker.setOptions(players.map((p) => ({
+        value: String(p.id), label: p.name, detail: TEAM_NAMES[p.team], mark: () => playerMark(p, colors.get(p.id) ?? '#d0d4dc'),
+      })));
+      picker.disabled = aheadSwitch.disabled = players.length === 0;
+      const gone = target && ahead && !players.some((p) => p.id === target!.id) ? target.name : null;
+      target = players.find((p) => p.id === target?.id);
+      setAhead(ahead);
+      if (gone) setStatus(`${gone} oyundan çıktı. Başka bir oyuncu seçin.`, 'info');
     },
   };
-}
-
-/** The name the player typed; "Oyuncu N" (1-based, as in the other lists) when there is none. */
-export function playerLabel(p: { id: number; name?: string }): string {
-  const name = p.name?.trim();
-  return name ? name : `Oyuncu ${p.id + 1}`;
 }

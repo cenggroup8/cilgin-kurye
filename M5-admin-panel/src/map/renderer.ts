@@ -62,6 +62,8 @@ export interface MapOverlay {
   /** The stretch being dragged, with the colour of the obstacle. */
   span: DragSpan | null;
   spanColor: string;
+  /** The player who gets the obstacles of the admin: only this one has a ring. */
+  target: number | null;
   /** The players that are in the game, with their names (the empty places of the server are not drawn). */
   players: ReadonlyMap<number, string>;
   colors: ReadonlyMap<number, string>;
@@ -69,7 +71,7 @@ export interface MapOverlay {
   mouse: { x: number; z: number } | null;
 }
 
-const NO_OVERLAY: MapOverlay = { tool: 'none', span: null, spanColor: '#9af1dc', players: new Map(), colors: new Map(), mouse: null };
+const NO_OVERLAY: MapOverlay = { tool: 'none', span: null, spanColor: '#9af1dc', target: null, players: new Map(), colors: new Map(), mouse: null };
 
 export class MapRenderer {
   private overlay: MapOverlay = NO_OVERLAY;
@@ -226,10 +228,8 @@ export class MapRenderer {
     }
 
     // 8. Players: only those in the game (the server sends eight places, the empty ones have no name).
-    const pick = this.overlay.tool === 'obstacle_ahead';
     for (const p of state.players) {
       if (!this.overlay.players.has(p.id)) continue;
-      if (pick) this.drawPickRing(ctx, p.x, p.z);
       this.drawPlayer(ctx, p.x, p.z, this.overlay.colors.get(p.id) ?? CREAM);
       if (p.fallen) this.drawX(ctx, p.x, p.z);
     }
@@ -253,9 +253,13 @@ export class MapRenderer {
       this.drawObstacle(ctx, x, z, hot.type, HOVER_COLOR);
     }
 
-    // 10. Who is under the mouse: the colour says it, the name only on request.
+    // 10. The chosen player, over everything else.
+    const chosen = state.players.find((p) => p.id === this.overlay.target);
+    if (chosen && this.overlay.players.has(chosen.id)) this.drawTargetRing(ctx, chosen.x, chosen.z);
+
+    // 11. Who is under the mouse: the colour says it, the name only on request.
     const named = this.underMouse(state);
-    if (named) this.drawName(ctx, named.x, named.z, named.name, named.gap, pick);
+    if (named) this.drawName(ctx, named.x, named.z, named.name, named.gap);
   }
 
   /** The player under the mouse, or the owner of the package there, and how much room the name leaves for it. */
@@ -553,24 +557,26 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  private drawPickRing(ctx: CanvasRenderingContext2D, x: number, z: number): void {
+  private drawTargetRing(ctx: CanvasRenderingContext2D, x: number, z: number): void {
+    const { dpr } = this;
     ctx.save();
-    ctx.strokeStyle = '#ce93d8';
-    ctx.lineWidth = 2 * this.dpr;
-    ctx.setLineDash([4 * this.dpr, 3 * this.dpr]);
-    ctx.beginPath();
-    ctx.arc(this.wx(x), this.wz(z), this.playerRadius() + 4 * this.dpr, 0, Math.PI * 2);
-    ctx.stroke();
+    for (const [color, width] of [[INK, 9], [HOVER_COLOR, 4.5]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * dpr;
+      ctx.beginPath();
+      ctx.arc(this.wx(x), this.wz(z), this.playerRadius() + 7 * dpr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, room: number, emphasis: boolean): void {
+  private drawName(ctx: CanvasRenderingContext2D, x: number, z: number, name: string, room: number): void {
     const { dpr } = this;
     ctx.save();
-    ctx.font = `700 ${(emphasis ? 13 : 11) * dpr}px ${NAME_FONT}`;
+    ctx.font = `700 ${11 * dpr}px ${NAME_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const h = (emphasis ? 20 : 17) * dpr;
+    const h = 17 * dpr;
     const w = ctx.measureText(name).width + 12 * dpr;
     const gap = room + 4 * dpr;
     // Above the player, but never outside the map.

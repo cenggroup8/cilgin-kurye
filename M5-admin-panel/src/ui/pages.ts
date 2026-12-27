@@ -1,5 +1,6 @@
 import { playerName, playerNames } from './roster.ts';
 import { formatMetric, formatNumber, formatTime, GROUP_LABELS, metricGroup, metricLabel } from './format.ts';
+import { createDropdown } from './dropdown.ts';
 import { eventItem } from './eventItem.ts';
 import { sparkline } from './sparkline.ts';
 import { PING_MEAN_MS, playerNet, whenChanged, type AdminStore, type MetricSeries, type PlayerNet } from './store.ts';
@@ -101,7 +102,9 @@ export function bindNetworkPage(store: AdminStore, root: HTMLElement, connection
 
 export function bindMetricsPage(store: AdminStore, root: HTMLElement) {
   const search = root.querySelector<HTMLInputElement>('#metric-search')!;
-  const group = root.querySelector<HTMLSelectElement>('#metric-group')!;
+  const allGroups = { value: '', label: 'Bütün gruplar' };
+  const group = createDropdown({ label: 'Metrik grubu', options: [allGroups], onChange: () => render(true) });
+  root.querySelector('#metric-group')!.append(group.element);
   const table = createTable<MetricSeries>({
     caption: 'Bütün metriklerin son değerleri',
     rowKey: (r) => r.name,
@@ -117,7 +120,6 @@ export function bindMetricsPage(store: AdminStore, root: HTMLElement) {
   });
   root.querySelector('#metric-table')!.append(...table.element);
   search.addEventListener('input', () => table.setQuery(search.value));
-  group.addEventListener('change', () => render(true));
   const known = new Set<string>();
 
   const render = whenChanged(() => `${store.versions.metrics}|${store.synced}`, () => {
@@ -129,9 +131,7 @@ export function bindMetricsPage(store: AdminStore, root: HTMLElement) {
       if (!known.has(g)) { known.add(g); added = true; }
     }
     if (added) {
-      const selected = group.value;
-      group.replaceChildren(new Option('Bütün gruplar', ''), ...[...known].sort().map((g) => new Option(GROUP_LABELS[g] ?? g, g)));
-      group.value = selected;
+      group.setOptions([allGroups, ...[...known].sort().map((g) => ({ value: g, label: GROUP_LABELS[g] ?? g }))]);
     }
     table.setRows(group.value ? all.filter((s) => metricGroup(s.name) === group.value) : all);
   });

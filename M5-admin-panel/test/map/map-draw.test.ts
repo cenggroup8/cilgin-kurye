@@ -4,7 +4,7 @@ import type { AdminState } from '../../src/comm/protocol.ts';
 import { segmentToWorld } from '../../src/map/city.ts';
 import { dragPreview, onStretch, MAX_DRAW_LENGTH_M, MIN_DRAG_M, posOnSegment, spanOf } from '../../src/map/hit-test.ts';
 import { mapError, nearestPlayer, roadName } from '../../src/map/map-model.ts';
-import { hintFor } from '../../src/map/toolbar.ts';
+import { aheadHint, hintFor } from '../../src/map/toolbar.ts';
 
 test('a drag along a road gives the middle and the length of the stretch', () => {
   // from 20 m to 60 m of a 100 m road: the middle is at 0.4 and it is 40 m long
@@ -64,7 +64,7 @@ test('the errors of an obstacle command are told in words', () => {
 test('every tool says what to do', () => {
   assert.match(hintFor({ kind: 'brush', obstacle: 'puddle' }), /sürükleyerek/);
   assert.doesNotMatch(hintFor({ kind: 'brush', obstacle: 'heavy_traffic' }), /sürükle/);
-  assert.match(hintFor({ kind: 'obstacle_ahead', obstacle: 'puddle' }), /oyuncunun üzerine/i);
+  assert.match(aheadHint('Selim'), /Selim önüne/);
   assert.equal(hintFor({ kind: 'none' }), '');
 });
 

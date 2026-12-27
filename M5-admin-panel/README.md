@@ -99,6 +99,10 @@ Couriers ride in the lane next to the centre line, cars in the outer lane. A `he
 obstacle slows the riders on its road and direction (`obstacles.heavy_traffic.effect`), and
 `obstacle_ahead` puts the obstacle 30 m in front of the chosen courier.
 
+The switch **Oyuncunun önüne** on the map sends the obstacles to one player: choose the player in the
+list, then every press on an obstacle button puts it in front of that player at once, without a click
+on the map. Only that player has a ring on the map. Drop-down lists are `src/ui/dropdown.ts`, not the native `<select>`.
+
 In a test, `attachFakeServer(server, { autoplay: false })` gives the same server with no
 timers; `step(ms)` moves the game forward. The fake server sends the state 10 times and the
 metrics twice per second, keeps two minutes of metric history for the snapshot after a

@@ -32,5 +32,4 @@ export type ToolType =
   | { kind: 'brush'; obstacle: ObstacleType }
   | { kind: 'eraser' }
   | { kind: 'close_road' }
-  | { kind: 'obstacle_ahead'; obstacle: ObstacleType }
   | { kind: 'none' };

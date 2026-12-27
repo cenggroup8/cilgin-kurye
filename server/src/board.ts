@@ -78,8 +78,8 @@ export interface Board {
 
 export async function startBoard(sink: BoardSink, queue: InputQueue, match: Match, opts: BoardOptions): Promise<Board> {
   const feed = new BoardFeed(sink);
-  // `board.hit_sensor`: off at the start. A sensor with a bad cable sends hits that nobody made.
-  let hitsOn = false;
+  // `board.hit_sensor`: on at the start. Turn it off in the panel if a bad cable sends hits that nobody made.
+  let hitsOn = true;
   // A hit or the motors: one earthquake event for M1, in the next tick.
   const events = feed.events({ quake: (e) => queue.boardEvent(toBoardEvent(e)) });
   const link = new BoardLink({

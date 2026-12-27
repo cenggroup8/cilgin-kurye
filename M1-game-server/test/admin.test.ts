@@ -309,6 +309,15 @@ describe("earthquake parameters", () => {
   });
 });
 
+describe("obstacle parameters", () => {
+  it("puddles and accidents come more often than what fills the whole road", () => {
+    const p = new ParamRegistry(PARAMS);
+    for (const [type, rate] of [["puddle", 6], ["accident", 5], ["road_work", 3], ["heavy_traffic", 3]] as const) {
+      expect(p.get(`obstacles.${type}.rate_per_min`)).toBe(rate);
+    }
+  });
+});
+
 describe("game commands", () => {
   it("go to the match with the number of bots from the parameters", () => {
     const { admin, match } = setup();

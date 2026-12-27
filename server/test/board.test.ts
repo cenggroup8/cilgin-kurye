@@ -59,13 +59,7 @@ it("a hit on the board starts the earthquake in M1 and reaches the admin and the
   expect(await command("start")).toMatchObject({ ok: true });
   await waitFor(() => (server.world.phase === "playing" ? true : undefined));
 
-  // The sensor is off at the start: this hit does not count.
-  emu.hit(9, 4);
-  await new Promise((r) => setTimeout(r, 300));
-  expect(server.world.quake).toBeNull();
-  expect(await command("param_set", { name: "board.hit_sensor", value: 1 })).toMatchObject({ ok: true });
-
-  emu.hit(6, 2);
+  emu.hit(6, 2); // the sensor is on at the start
   await waitFor(() => (server.world.quake ? true : undefined));
   // Every earthquake is a strong one (quake.min_magnitude), and it reaches the whole city.
   expect(server.world.quake).toMatchObject({ magnitude: 8, radius: 600 });
@@ -74,6 +68,20 @@ it("a hit on the board starts the earthquake in M1 and reaches the admin and the
   expect(board.board.quake).toMatchObject({ mag: 6, zone: 2 });
   // The board state now carries the earthquake (`eq` not empty).
   await waitFor(() => (((emu.states.at(-1)?.d as { eq: unknown[] } | undefined)?.eq.length ?? 0) > 0 ? true : undefined));
+});
+
+it("a hit does not count while the admin has the sensor off", async ({ onTestFinished }) => {
+  const { server, emu, command } = await setup(onTestFinished);
+  expect(await command("start")).toMatchObject({ ok: true });
+  await waitFor(() => (server.world.phase === "playing" ? true : undefined));
+
+  expect(await command("param_set", { name: "board.hit_sensor", value: 0 })).toMatchObject({ ok: true });
+  emu.hit(9, 4);
+  await new Promise((r) => setTimeout(r, 300));
+  expect(server.world.quake).toBeNull();
+  expect(await command("param_set", { name: "board.hit_sensor", value: 1 })).toMatchObject({ ok: true });
+  emu.hit(6, 2);
+  await waitFor(() => (server.world.quake ? true : undefined));
 });
 
 it("the admin earthquake makes the board shake; with no board event M1 starts it after the wait (K11)", async ({ onTestFinished }) => {

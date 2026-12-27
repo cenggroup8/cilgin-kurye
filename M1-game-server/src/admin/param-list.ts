@@ -49,9 +49,16 @@ function game(): ParamDef[] {
   ];
 }
 
+/**
+ * How often an obstacle appears by itself at the start (per minute). With 40 s on the road about 11 of
+ * them are in the city at the same time. Puddles and accidents take one lane and make the ride lively,
+ * so they come more often; road work and heavy traffic fill the whole road.
+ */
+const OBSTACLE_RATE = { puddle: 6, accident: 5, road_work: 3, heavy_traffic: 3 } as const;
+
 function obstacles(): ParamDef[] {
   return OBSTACLE_TYPES.flatMap((t): ParamDef[] => [
-    { name: `obstacles.${t}.rate_per_min`, group: "obstacles", min: 0, max: 600, start: 2, owner: "M1", label: `${t}: how often it appears by itself (per minute)` },
+    { name: `obstacles.${t}.rate_per_min`, group: "obstacles", min: 0, max: 600, start: OBSTACLE_RATE[t], owner: "M1", label: `${t}: how often it appears by itself (per minute)` },
     { name: `obstacles.${t}.duration_s`, group: "obstacles", min: 5, max: 3600, start: 40, owner: "M1", label: `${t}: how long it stays (s)` },
   ]).concat(
     // What an obstacle does is given by its own parameter (#80): road work is a solid barrier,
@@ -125,7 +132,7 @@ function board(): ParamDef[] {
     { name: "board.state_hz", group: "board", min: 10, max: 30, start: 30, integer: true, owner: "M2", label: "Board states per second" },
     { name: "board.brightness", group: "board", min: 0.1, max: 1, start: 0.5, owner: "M6", label: "LED brightness" },
     { name: "board.max_ma", group: "board", min: 1000, max: 40000, start: 8000, integer: true, owner: "M6", label: "LED power limit (mA)" },
-    { name: "board.hit_sensor", group: "board", min: 0, max: 1, start: 0, integer: true, owner: "M6", label: "Hits on the board start an earthquake (0 = off, 1 = on)" },
+    { name: "board.hit_sensor", group: "board", min: 0, max: 1, start: 1, integer: true, owner: "M6", label: "Hits on the board start an earthquake (0 = off, 1 = on)" },
   ];
 }
 

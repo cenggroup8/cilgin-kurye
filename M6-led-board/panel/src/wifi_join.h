@@ -1,4 +1,4 @@
-// Tahtanin oyun agina baglanmasi (AP + STA; panelin kendi agi hep acik kalir).
+// Tahtanin oyun agina baglanmasi (AP + STA; panelin kendi agi oyun sirasinda kapanir, panel_net.h).
 //
 // Baglanilan her ag flasta kalir (en cok 8). Acilista son ag denenir; olmazsa etraf taranir ve
 // gorunen, hatirlanan aglar sirayla denenir. Baglanti koparsa ayni sey yeniden yapilir. Sunucu modu

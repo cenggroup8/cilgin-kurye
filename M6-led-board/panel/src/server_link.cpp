@@ -84,6 +84,8 @@ void begin(uint16_t localPort) {
 
 bool on() { return active; }
 
+bool found() { return active && link->linkState() == boardlink::LinkState::Connected; }
+
 void setOn(bool v) {
   if (v == active) return;
   active = v;
@@ -102,7 +104,7 @@ void setBackupHost(const String& host) {
 }
 
 void poll(uint32_t now, uint16_t fps, uint32_t maEst) {
-  wifi::poll(now, active, active && link->linkState() == boardlink::LinkState::Connected);
+  wifi::poll(now, active, found());
   if (!active) return;
   link->poll(now);
   const bool connected = link->linkState() == boardlink::LinkState::Connected;

@@ -54,8 +54,11 @@ sol alt (güneybatı) köşe sayar. Sağ üste vurunca nokta sol altta çıkıyo
 Gösterim sekmesi, "Oyun sunucusu" bölümü:
 
 1. **Wi-Fi ağı:** listeden sunucunun bilgisayarının bağlı olduğu ağa dokun, şifresini yaz, "Bağlan".
-   Sunucu modu kendiliğinden açılır. Tahtanın kendi ağı (`CilginKurye-Tahta`) açık kalır; bağlanırken
-   panel birkaç saniye kopabilir.
+   Sunucu modu kendiliğinden açılır. Bağlanırken panel birkaç saniye kopabilir.
+   Tahta 10 sn sunucuya bağlı kalınca ve panel ağında telefon yoksa kendi ağını
+   (`CilginKurye-Tahta`) kapatır: ESP32 daha az yayın yapar, daha az akım çeker. Oyun sırasında
+   panel, oyun ağından tahtanın adresiyle açılır (`http://<tahtanın IP'si>`). Sunucu 10 sn
+   bulunamazsa tahtanın ağı yeniden açılır.
 2. Tahta sunucuyu ağda kendisi bulur (UDP yayını, port 47100); bilgisayarın IP'sini yazmak
    gerekmez. Bulana kadar LED'lerde "aranıyor" görünümü vardır. Sunucu modu açılışta da açık kalır;
    başka bir gösterim modu seçince kapanır.
@@ -108,6 +111,11 @@ Motorlar dönerken ve durduktan sonra 1 sn vuruş aranmaz ve oda gürültüsü �
 titreşimi göstermeye devam eder. Böylece motorların salladığı tahta yeni bir deprem başlatmaz.
 Seri port: `motor ac`, `motor kapa`, `motor test`, `motor guc <20-100>`.
 Tahta sebepsiz parlarsa `izle`: gönderilen ışık aniden değişirse yazar (`izle kapa` ile biter).
+
+Tahta donar ya da yeniden başlarsa: her açılışın nedeni flaşta kalır. `/durum` içindeki `acilis`
+(seri portta `durum`) açılış sayısını ve son 8 nedeni yazar, en yenisi başta: `guc` elektrik
+gidip geldi (EN düğmesi, USB'den yükleme ve seri portu açmak da böyle görünür), `voltaj` besleme
+düştü, `cokme` program hatası, `takilma` program 15 sn takıldı ve kart kendini yeniden başlattı.
 
 Arduino IDE ile: `panel` klasörünü aç (`panel.ino`), kart "ESP32 Dev Module" (ek
 kütüphane gerekmez). Kod `src/` altındadır, IDE onu kendisi derler.

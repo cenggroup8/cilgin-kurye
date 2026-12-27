@@ -14,10 +14,13 @@
 #include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_task_wdt.h>
 
+#include "boot_log.h"
 #include "game_mode.h"
 #include "hit_sensor.h"
 #include "shaker.h"
+#include "panel_net.h"
 #include "panel_page.h"
 #include "server_link.h"
 #include "strip_out.h"
@@ -617,7 +620,7 @@ void command(String line) {
   {
     char sv[400];
     serverlink::statusJson(sv, sizeof(sv));
-    Serial.printf("sunucu %s\n", sv);
+    Serial.printf("sunucu %s\nacilis %s\n", sv, bootlog::json().c_str());
   }
   Serial.printf("motorlar %s, guc %%%d | ", shaker::enabled() ? "acik" : "kapali", int(shaker::power() * 100 + 0.5f));
   Serial.printf("mod %s, kurye %d, hiz %d, parlaklik %d | mavi %d  yesil %d  mor %d  sari %d\n",
@@ -636,6 +639,7 @@ WebServer server(80);
 DNSServer dns;
 uint16_t fps = 0, frames = 0;
 uint32_t fpsAt = 0;
+bool panelOpen = false;  // tahtanin kendi agi acik
 
 void sendStatus() {
   char out[1600];
@@ -652,14 +656,15 @@ void sendStatus() {
            "\"cihaz\":%u,\"sure\":%lu,\"bellek\":%u,\"deprem\":%d,\"puan\":[%d,%d,%d,%d],"
            "\"test\":%d,\"adim\":%d,\"adimSayisi\":%d,\"durdu\":%d,\"zincir\":%d,\"yazi\":\"%s\","
            "\"oyun\":%d,\"faz\":%d,\"kalan\":%d,\"oyunPuan\":[%d,%d,%d,%d],\"engel\":\"%s\","
-           "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d,\"sunucu\":%s}",
+           "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d,\"panelAgi\":%d,\"acilis\":%s,\"sunucu\":%s}",
            off ? "kapali" : serverlink::on() ? "sunucu" : gameOn ? "oyun" : race ? "yaris" : "serbest", int(brightness * 100 + 0.5f),
            int(speedScale * 100 + 0.5f), courierCount, unsigned(fps), unsigned(lastMa),
            unsigned(WiFi.softAPgetStationNum()), (unsigned long)(millis() / 1000), unsigned(ESP.getFreeHeap()), quake.on ? 1 : 0,
            score[0], score[1], score[2], score[3], test, testStep,
            test < 0 ? 0 : TEST_STEPS[test], testPaused ? 1 : 0, int(probeChain), label,
            gameOn ? 1 : 0, int(game::phase()), game::timeLeft(), gs[0], gs[1], gs[2], gs[3], obs,
-           shaker::enabled() ? 1 : 0, shaker::running() ? 1 : 0, int(shaker::power() * 100 + 0.5f), sv);
+           shaker::enabled() ? 1 : 0, shaker::running() ? 1 : 0, int(shaker::power() * 100 + 0.5f), panelOpen ? 1 : 0,
+           bootlog::json().c_str(), sv);
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", out);
 }
@@ -862,9 +867,42 @@ void checkHits(uint32_t now) {
   if (gameOn) game::quake(quake.u, quake.v, quake.radius, quake.start, QUAKE_MS);
 }
 
+/** Tahta ile hotspot ayni odada: tam guc (19,5 dBm) gerekmez, kisik gucte ani akim daha az. */
+void quietRadio() {
+  WiFi.setTxPower(WIFI_POWER_13dBm);
+  WiFi.setSleep(false);  // panel agi kapaninca kart uyuklamasin: LED'ler gecikirdi
+}
+
+void openPanelNet() {
+  panelOpen = WiFi.softAP(AP_NAME, AP_PASSWORD);
+  quietRadio();
+  dns.start(53, "*", WiFi.softAPIP());
+  Serial.printf("Wi-Fi agi %s: %s (sifre %s)  panel: http://%s\n", panelOpen ? "acildi" : "ACILAMADI", AP_NAME,
+                AP_PASSWORD, WiFi.softAPIP().toString().c_str());
+}
+
+void closePanelNet() {
+  dns.stop();
+  WiFi.softAPdisconnect(true);  // yalniz panel agi; oyun agi bagli kalir
+  quietRadio();
+  panelOpen = false;
+  Serial.printf("panel agi kapandi (oyun suruyor)  panel: http://%s\n", WiFi.localIP().toString().c_str());
+}
+
+/** Panel agini oyun sirasinda kapatir, sunucu gidince geri acar. */
+void keepPanelNet(uint32_t now) {
+  static panelnet::Gate gate;
+  const bool want = gate.step(now, serverlink::found(), panelOpen ? WiFi.softAPgetStationNum() : 0);
+  if (want == panelOpen) return;
+  static uint32_t triedAt = 0;
+  if (triedAt && now - triedAt < 5000) return;  // acilamadiysa her turda deneme
+  triedAt = now;
+  want ? openPanelNet() : closePanelNet();
+}
+
 void startPanel() {
   WiFi.mode(WIFI_AP);
-  const bool ok = WiFi.softAP(AP_NAME, AP_PASSWORD);
+  openPanelNet();
   server.on("/", [] { server.send_P(200, "text/html; charset=utf-8", PANEL_PAGE); });
   server.on("/durum", sendStatus);
   server.on("/ayar", handleSetting);
@@ -877,13 +915,18 @@ void startPanel() {
   // Telefon aga baglaninca internet var mi diye bir adres sorar. Her adres tahtanin kendisidir ve
   // panele yonlendirilir: telefon paneli kendiliginden acar.
   server.onNotFound([] {
-    server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    server.sendHeader("Location", "http://" + (panelOpen ? WiFi.softAPIP() : WiFi.localIP()).toString() + "/");
     server.send(302, "text/plain", "");
   });
-  dns.start(53, "*", WiFi.softAPIP());
   server.begin();
-  Serial.printf("Wi-Fi agi %s: %s (sifre %s)  panel: http://%s\n", ok ? "acildi" : "ACILAMADI", AP_NAME,
-                AP_PASSWORD, WiFi.softAPIP().toString().c_str());
+}
+
+/** Ana dongu bu kadar takilirsa kart kendini yeniden baslatir. Yavas bir panel istegi ~10 sn surebilir. */
+constexpr uint32_t STUCK_MS = 15000;
+
+void guardLoop() {
+  const esp_task_wdt_config_t cfg = {STUCK_MS, 1 << 0, true};
+  if (esp_task_wdt_reconfigure(&cfg) == ESP_OK) enableLoopWDT();
 }
 
 }  // namespace
@@ -891,6 +934,7 @@ void startPanel() {
 void setup() {
   shaker::begin();  // once: motor pinleri hemen asagi
   Serial.begin(115200);
+  bootlog::begin();
   for (auto& h : hw)
     if (!h.begin()) Serial.println("LED cikisi KURULAMADI");
   buildGraph();
@@ -907,6 +951,8 @@ void setup() {
   startPanel();
   serverlink::begin();
   wifi::begin();  // panel agi acildiktan sonra: hatirlanan aga da baglanir (AP + STA)
+  quietRadio();
+  guardLoop();
 }
 
 void loop() {
@@ -918,6 +964,7 @@ void loop() {
   checkHits(now);
   hits::service();
   serverlink::poll(now, fps, lastMa);
+  keepPanelNet(now);
   const float dt = min(0.1f, (now - last) / 1000.0f);
   last = now;
   updateQuake(now);

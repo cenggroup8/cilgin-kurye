@@ -17,6 +17,8 @@ void begin(uint16_t localPort = 47101);
 
 /** Sunucu modu acik mi (LED'ler sunucunun oyununu gosterir). */
 bool on();
+/** Sunucu modu acik ve sunucuya bagli. */
+bool found();
 void setOn(bool on);
 
 /** Arama bir sey bulamazsa denenen sunucu adresi (IP); bos olabilir. */

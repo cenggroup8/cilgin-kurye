@@ -236,7 +236,7 @@ export class MapRenderer {
 
     // 9. Obstacle badges stay legible over moving traffic.
     const { mouse, tool } = this.overlay;
-    const hot = mouse && (tool === 'none' || tool === 'eraser') ? this.obstacleAt(mouse.x, mouse.z, state.obstacles) : undefined;
+    const hot = mouse && tool === 'eraser' ? this.obstacleAt(mouse.x, mouse.z, state.obstacles) : undefined;
     for (const obs of state.obstacles) {
       const alpha = obs === hot ? 0.85 : 0.55;
       if (isJunction(obs)) {

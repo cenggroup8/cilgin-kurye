@@ -407,7 +407,7 @@
 .ck-admin .data-table tbody tr.is-selected td { background: var(--gold); color: var(--ink); }
 .ck-admin .data-table td.num .spark { margin-left: var(--s3); vertical-align: middle; }
 .ck-admin .table-card .empty { padding: var(--s4); }
-.ck-admin .spark { width: 96px; height: 24px; fill: none; stroke: currentColor; opacity: .75; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ck-admin .spark { pointer-events: none; width: 96px; height: 24px; fill: none; stroke: currentColor; opacity: .75; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ck-admin .all-metrics { margin-top: var(--s5); }
 .ck-admin .all-metrics > summary { width: fit-content; margin-bottom: var(--s4); cursor: pointer; font: 700 1.1rem/1.6 var(--display); }
 .ck-admin .all-metrics > summary::marker { color: var(--gold); }

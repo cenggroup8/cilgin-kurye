@@ -105,6 +105,48 @@ export function createTable<Row>(options: {
   const empty = document.createElement('p');
   empty.className = 'empty';
 
+  const lines = new Map<string, { tr: HTMLTableRowElement; row: Row }>();
+
+  function makeLine(key: string, row: Row) {
+    const line = { tr: document.createElement('tr'), row };
+    const { tr } = line;
+    tr.dataset.key = key;
+    if (options.onSelect) {
+      const choose = options.onSelect;
+      tr.classList.add('is-selectable');
+      tr.tabIndex = 0;
+      tr.addEventListener('click', () => choose(line.row));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(line.row); } });
+    }
+    for (const column of columns) {
+      const td = tr.insertCell();
+      if (column.numeric) td.classList.add('num');
+      td.append('');
+    }
+    return line;
+  }
+
+  function fillLine(tr: HTMLTableRowElement, row: Row) {
+    if (options.onSelect) {
+      const selected = options.isSelected?.(row) ?? false;
+      tr.classList.toggle('is-selected', selected);
+      tr.setAttribute('aria-selected', String(selected));
+    }
+    columns.forEach((column, i) => {
+      const td = tr.cells[i]!;
+      const text = column.text(row);
+      const node = td.firstChild!;
+      if (node.nodeValue !== text) node.nodeValue = text;
+      // Cells cut with an ellipsis keep their full text as a tooltip.
+      const title = text.length > 18 ? text : '';
+      if (td.title !== title) td.title = title;
+      const extra = column.extra?.(row);
+      if (extra && td.childNodes[1]) td.childNodes[1].replaceWith(extra);
+      else if (extra) td.append(extra);
+      else td.childNodes[1]?.remove();
+    });
+  }
+
   function render() {
     for (const [key, button] of sortButtons) {
       const th = button.parentElement!;
@@ -112,31 +154,17 @@ export function createTable<Row>(options: {
       else th.removeAttribute('aria-sort');
     }
     const shown = sortRows(filterRows(rows, columns, view.query), columns.find((c) => c.key === view.sortKey), view.descending);
-    body.replaceChildren(...shown.map((row) => {
-      const tr = document.createElement('tr');
-      tr.dataset.key = options.rowKey(row);
-      if (options.onSelect) {
-        const choose = options.onSelect;
-        tr.classList.add('is-selectable');
-        tr.tabIndex = 0;
-        const selected = options.isSelected?.(row) ?? false;
-        tr.classList.toggle('is-selected', selected);
-        tr.setAttribute('aria-selected', String(selected));
-        tr.addEventListener('click', () => choose(row));
-        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(row); } });
-      }
-      for (const column of columns) {
-        const td = tr.insertCell();
-        if (column.numeric) td.classList.add('num');
-        const text = column.text(row);
-        td.textContent = text;
-        // Cells cut with an ellipsis keep their full text as a tooltip.
-        if (text.length > 18) td.title = text;
-        const extra = column.extra?.(row);
-        if (extra) td.append(extra);
-      }
-      return tr;
-    }));
+    // A row stays the same element while its values change: a new one under the pointer would lose its hover (and focus).
+    const keep = new Set(shown.map(options.rowKey));
+    for (const [key, line] of lines) if (!keep.has(key)) { line.tr.remove(); lines.delete(key); }
+    shown.forEach((row, i) => {
+      const key = options.rowKey(row);
+      let line = lines.get(key);
+      if (!line) lines.set(key, line = makeLine(key, row));
+      line.row = row;
+      fillLine(line.tr, row);
+      if (body.rows[i] !== line.tr) body.insertBefore(line.tr, body.rows[i] ?? null);
+    });
     empty.hidden = shown.length > 0;
     empty.textContent = rows.length === 0
       ? (typeof options.empty === 'function' ? options.empty() : options.empty)

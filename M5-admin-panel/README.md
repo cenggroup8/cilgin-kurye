@@ -67,7 +67,7 @@ The build writes the admin page to `dist/`.
 | Part | Files |
 |---|---|
 | Form layout and checks: groups in page order, one table per group for names like `obstacles.<type>.<field>`, a network table with one row per player and one for the board | `src/params/paramModel.ts` |
-| Forms on the page: a wrong value is shown and not sent, the server's error is shown and the old value stays, a value changed elsewhere updates the form; every box has a slider that follows it and fills it, and only the tick sends | `src/params/paramManager.ts`, `src/params/params.css` |
+| Forms on the page: a wrong value is shown and not sent, the server's error is shown and the old value stays, a value changed elsewhere updates the form; every box has a slider on its left that follows it and fills it; the slider sends when it is let go, a typed value waits for the tick (or Enter); a changed parameter shows its value over time in a small window under the pointer | `src/params/paramManager.ts`, `src/params/paramHistory.ts`, `src/params/params.css` |
 | Fake server: plays a recorded game with metrics, the package queues, the parameter list and board data; answers every command like M1-5 (#61); can drop the connection | `test/fake-server/fakeServer.ts` |
 | Recorded game (one seed, always the same game) | `test/fake-server/recording.ts` |
 
@@ -151,7 +151,7 @@ player tools. The dashboard and the map page share the same live canvas.
 | Data of the graphs: every metric and board sample as a time series (15 minutes kept), change marks at server time, earthquake marks with strength, zone and source; history after a reconnect is merged, never twice | `src/graphs/model.ts` |
 | Which metric goes in which graph (one table; a metric no graph knows gets a graph of its own) and the data of one graph for a time window | `src/graphs/charts.ts` |
 | CSV file from the same data the graphs draw: one row per value, change and earthquake | `src/graphs/csv.ts` |
-| Drawing with uPlot: live graphs with one main line and its newest value as a big number; **Oyuncular** opens the lines of the players; a small tick on every graph for each change (its name is in the tip under the pointer), the seismic graph with the earthquake flags; 1, 2, 5 minutes or all; game or network graphs; CSV button | `src/graphs/view.ts`, `src/graphs/graphs.css` |
+| Drawing with uPlot: live graphs with one main line and its newest value as a big number; **Oyuncular** opens the lines of the players; the tip under the pointer has only the time and the value; a small tick on every graph for each change, the seismic graph with the earthquake flags; 1, 2, 5 minutes or all; game or network graphs; CSV button | `src/graphs/view.ts`, `src/graphs/graphs.css` |
 
 ```ts
 mountGraphs({ root, seismicRoot, connection });   // connection: AdminConnection of M5-1

@@ -5,14 +5,13 @@ import { mountGraphs } from './graphs/index.ts';
 import { initMapManager } from './map/map-manager.ts';
 import { bindParams, isNetworkParam } from './params/paramManager.ts';
 import { serverError } from './params/paramModel.ts';
-import { bindTopbar, commandLabel } from './topbar/topbar.ts';
+import { bindTopbar } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
 import { bindBoardLink } from './ui/boardLink.ts';
 import { bindDashboard } from './ui/dashboard.ts';
 import { bindGameOver } from './ui/gameOver.ts';
 import { bindJoinToasts } from './ui/joinToasts.ts';
 import { playerNames } from './ui/roster.ts';
-import { markLabel } from './ui/format.ts';
 import { bindHitSensor } from './ui/hitSensor.ts';
 import { bindTeamSize } from './ui/teamSize.ts';
 import { mountPageIcons } from './ui/icons.ts';
@@ -74,19 +73,7 @@ function placeMap(name: Page) {
   if (map.parentElement !== slot) slot.append(map);
 }
 
-/** "net.0.up.delay_ms" → "Deneme · giden gecikme"; other names as in the top bar. */
-function markText(name: string): string {
-  const net = /^net\.(\d)\.(up|down)\.(delay_ms|jitter_ms|loss_pct)$/.exec(name);
-  if (net) {
-    const who = playerNames(store.state).get(Number(net[1])) ?? `Oyuncu ${Number(net[1]) + 1}`;
-    const what = { delay_ms: 'gecikme', jitter_ms: 'jitter', loss_pct: 'kayıp' }[net[3] as 'delay_ms'];
-    return `${who} · ${net[2] === 'up' ? 'giden' : 'gelen'} ${what}`;
-  }
-  return markLabel(name, commandLabel);
-}
-
 const graphs = mountGraphs({
-  markText,
   root: document.querySelector<HTMLElement>('#graphs')!,
   playerName: (index) => playerNames(store.state).get(index),
   seismicRoot: document.querySelector<HTMLElement>('#seismic')!,
@@ -101,7 +88,6 @@ const netGraphs = mountGraphs({
   playerName: (index) => playerNames(store.state).get(index),
   connection,
   group: 'net',
-  markText,
 });
 
 bindQuickControls(connection, document.querySelector<HTMLElement>('#quick-controls')!);

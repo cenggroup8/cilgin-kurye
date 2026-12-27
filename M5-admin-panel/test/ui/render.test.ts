@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { markLabel } from '../../src/ui/format.ts';
 import { AdminStore, whenChanged } from '../../src/ui/store.ts';
 
 test('a view draws only when its key changes, or when forced', () => {
@@ -28,13 +27,4 @@ test('store versions: a state does not touch the metrics version', () => {
   assert.deepEqual([store.versions.metrics, store.versions.board], [2, 1]);
   store.log({ time: 1, message: 'x' });
   assert.equal(store.versions.events, 1);
-});
-
-test('change marks: top bar labels first, then Turkish names, then the parameter name', () => {
-  const topbar = (name: string) => (name === 'start' ? 'Maçı başlat' : name);
-  assert.equal(markLabel('start', topbar), 'Maçı başlat');
-  assert.equal(markLabel('param_reset', topbar), 'Parametreler başlangıç değerlerine döndü');
-  assert.equal(markLabel('physics.npc_count', topbar), 'Trafikteki araç sayısı');
-  assert.equal(markLabel('physics.unknown', topbar), 'Parametre physics.unknown');
-  assert.equal(markLabel('something', topbar), 'something');
 });

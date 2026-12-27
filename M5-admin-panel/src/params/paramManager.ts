@@ -5,6 +5,7 @@ import {
   cellKey, checkValue, columnLabel, fieldLabel, fillOf, formatValue, groupLabel, layout, rowLabel, serverError, shownParam, snapToSlider, stepOf, toServer, toShown,
   type Section,
 } from './paramModel.ts';
+import { historyPopup, ParamHistory } from './paramHistory.ts';
 
 // Parameter manager (M5-2): builds the forms from the parameter list,
 // checks a value before it is sent and shows the answer of the server.
@@ -13,15 +14,18 @@ interface Field {
   /** In the unit of the page (`shownParam`): speeds are in km/h. */
   param: Parameter;
   input: HTMLInputElement;
-  /** The same value as the box. Dragging it only fills the box: the tick sends, as for a typed value. */
+  /** The same value as the box. Dragging it only fills the box: the value goes out when the thumb is let go. */
   slider: HTMLInputElement;
   note: HTMLElement;
-  /** The tick and the cross: shown only while the box holds a value that is not sent yet. */
+  /** The tick and the cross: only for a typed value that is not sent yet. The slider needs none. */
   actions: HTMLElement;
   confirm: HTMLButtonElement;
-  cancel: HTMLButtonElement;
+  /** The value in the box was typed, not chosen with the slider. */
+  typed: boolean;
   /** A value was sent and the reply has not come yet. */
   sending: boolean;
+  /** Another value was given in the meantime: it goes out after the reply. */
+  again: boolean;
 }
 
 export interface ParamsHandle {
@@ -58,6 +62,10 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   const fields = new Map<string, Field>();
   /** The row heads of the player tables, by player number, to write the names in. */
   const playerHeads = new Map<number, HTMLElement[]>();
+  const history = new ParamHistory();
+  const popup = historyPopup();
+  /** The parameter under the pointer or with the focus, and its row or cell. */
+  let watched: { name: string; holder: HTMLElement } | null = null;
   let names: ReadonlyMap<number, string> = new Map();
   let connected = false;
   let query = '';
@@ -81,16 +89,41 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     slider.style.setProperty('--fill', fillOf(check.value, param.min, param.max));
   }
 
-  /** The box holds a value that differs from the one in force: a change waiting for the tick or the cross. */
+  /** The box holds a value that differs from the one in force: a change that is not sent yet. */
   function isPending(field: Field): boolean {
     return field.input.value.trim() !== formatValue(field.param, field.param.value);
   }
 
-  function refreshActions(field: Field) {
-    const pending = isPending(field);
-    field.actions.hidden = !pending;
-    field.confirm.disabled = !pending || field.sending || !connected || !checkValue(field.param, field.input.value).ok;
-    field.cancel.disabled = field.sending;
+  /** The buttons and the graph follow the value in the box. */
+  function refresh(field: Field) {
+    field.actions.hidden = !(field.typed && isPending(field));
+    field.confirm.disabled = !connected || !checkValue(field.param, field.input.value).ok;
+    if (watched?.name === field.param.name) showHistory();
+  }
+
+  /** The value that is chosen but not sent, when it is one the server takes. */
+  function chosenValue(field: Field): number | null {
+    const check = checkValue(field.param, field.input.value);
+    return isPending(field) && check.ok ? check.value : null;
+  }
+
+  /** The graph of the watched parameter; nothing for one that was never changed. */
+  function showHistory() {
+    const field = watched && fields.get(watched.name);
+    if (!watched || !field) return popup.hide();
+    const changes = history.of(watched.name);
+    const chosen = chosenValue(field);
+    if (chosen === null && changes.length < 2) popup.hide();
+    else popup.show(watched.holder, field.param, changes, chosen);
+  }
+
+  function watch(name: string, holder: HTMLElement) {
+    const open = () => { watched = { name, holder }; showHistory(); };
+    const close = () => { if (watched?.name === name) { watched = null; popup.hide(); } };
+    holder.addEventListener('pointerenter', open);
+    holder.addEventListener('pointerleave', close);
+    holder.addEventListener('focusin', open);
+    holder.addEventListener('focusout', () => { if (!holder.matches(':hover')) close(); });
   }
 
   /** The cross, or Esc: the box goes back to the value in force and nothing is sent. */
@@ -98,31 +131,36 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     if (field.sending) return;
     showValue(field);
     setNote(field, '', '');
-    refreshActions(field);
+    refresh(field);
   }
 
   async function submit(field: Field) {
-    if (field.sending) return;
+    if (field.sending) {
+      field.again = true;
+      return;
+    }
     const { param, input } = field;
-    if (input.value.trim() === formatValue(param, param.value)) return setNote(field, '', '');
+    if (!isPending(field)) return setNote(field, '', '');
     const check = checkValue(param, input.value);
     if (!check.ok) return setNote(field, check.error, 'error');
+    if (!connected) return;
+    const sent = input.value;
     field.sending = true;
-    input.disabled = field.slider.disabled = true;
-    refreshActions(field);
-    setNote(field, 'Gönderiliyor…', 'info');
     const result = await connection.command({ name: 'param_set', args: { name: param.name, value: toServer(param.name, check.value) } });
     field.sending = false;
-    input.disabled = field.slider.disabled = !connected;
+    const { again } = field;
+    field.again = false;
     if (result.ok) {
       field.param = { ...field.param, value: check.value };
-      showValue(field);
-      setNote(field, '', '');
-    } else {
-      showValue(field);
-      setNote(field, serverError(result.error), 'error');
+      history.record(param.name, check.value);
     }
-    refreshActions(field);
+    // The box stays open while a value is on its way: the arrow keys give one after the other.
+    if (again && input.value !== sent) return submit(field);
+    if (input.value === sent) {
+      showValue(field);
+      setNote(field, result.ok ? '' : serverError(result.error), result.ok ? '' : 'error');
+    }
+    refresh(field);
   }
 
   function makeInput(param: Parameter, label: string): Field {
@@ -133,7 +171,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     input.max = String(param.max);
     input.step = String(stepOf(param));
     input.name = param.name;
-    input.title = `${label} (${formatValue(param, param.min)}–${formatValue(param, param.max)})`;
+    input.id = `param-${param.name}`;
     input.setAttribute('aria-label', label);
     const slider = document.createElement('input');
     slider.type = 'range';
@@ -153,9 +191,12 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
     const confirm = actionButton('✓', 'Değişikliği onayla', 'param-confirm');
     const cancelButton = actionButton('✕', 'Değişikliği iptal et (eski değer kalır)', 'param-cancel');
     actions.append(confirm, cancelButton);
-    const field: Field = { param, input, slider, note, actions, confirm, cancel: cancelButton, sending: false };
+    const field: Field = { param, input, slider, note, actions, confirm, typed: false, sending: false, again: false };
     showValue(field);
-    // Typing changes nothing in the game: the value goes out only with the tick (or Enter). The cross (or Esc) drops it.
+    // The slider sends when the thumb is let go. A typed value waits for the tick (or Enter); the cross (or Esc) drops it.
+    slider.addEventListener('change', () => void submit(field));
+    confirm.addEventListener('click', () => void submit(field));
+    cancelButton.addEventListener('click', () => cancel(field));
     for (const control of [input, slider]) control.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -172,20 +213,20 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
         if (check.ok) setNote(field, '', '');
         else setNote(field, check.error, 'error');
       }
-      refreshActions(field);
+      refresh(field);
     };
     input.addEventListener('input', () => {
+      field.typed = true;
       syncSlider(field);
       changed();
     });
     slider.addEventListener('input', () => {
+      field.typed = false;
       const value = snapToSlider(field.param, Number(slider.value));
       input.value = formatValue(field.param, value);
       slider.style.setProperty('--fill', fillOf(value, field.param.min, field.param.max));
       changed();
     });
-    confirm.addEventListener('click', () => void submit(field));
-    cancelButton.addEventListener('click', () => cancel(field));
     fields.set(param.name, field);
     return field;
   }
@@ -193,14 +234,16 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   function fieldRow(param: Parameter): HTMLElement {
     const row = document.createElement('label');
     row.className = 'param-field';
+    row.htmlFor = `param-${param.name}`; // the box, not the slider that comes first
     const text = document.createElement('span');
     const label = fieldLabel(param.name, param.label);
     text.textContent = label;
     const field = makeInput(param, label);
     const control = document.createElement('span');
     control.className = 'param-control';
-    control.append(field.input, field.slider, field.actions);
+    control.append(field.slider, field.input, field.actions);
     row.append(text, control, field.note);
+    watch(param.name, row);
     return row;
   }
 
@@ -235,8 +278,9 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
         const field = makeInput(param, `${rowLabel(section.group, row)} · ${columnLabel(column)}`);
         const control = document.createElement('span');
         control.className = 'param-control';
-        control.append(field.input, field.actions);
-        td.append(control, field.slider, field.note);
+        control.append(field.slider, field.input);
+        td.append(control, field.actions, field.note);
+        watch(param.name, td);
       }
     }
     // Wide tables (the network table has seven columns) scroll inside their group.
@@ -249,7 +293,10 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   function build(list: readonly Parameter[]) {
     fields.clear();
     playerHeads.clear();
+    watched = null;
+    popup.hide();
     const shown = (options.include ? list.filter(options.include) : list).map(shownParam);
+    for (const param of shown) history.record(param.name, param.value);
     const sections = layout(shown).map((section) => {
       const details = document.createElement('details');
       details.className = 'param-group';
@@ -299,6 +346,7 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
   function update(name: string, serverValue: number) {
     const value = toShown(name, serverValue);
     const field = fields.get(name);
+    if (field) history.record(name, value);
     if (!field || field.sending) return;
     const editing = (document.activeElement === field.input || document.activeElement === field.slider) &&
       field.input.value.trim() !== formatValue(field.param, field.param.value);
@@ -309,16 +357,19 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
       showValue(field);
       if (field.note.dataset.kind !== 'error') setNote(field, '', '');
     }
-    refreshActions(field);
+    refresh(field);
   }
+
+  // The window stands still on the screen: it would stay behind when the page moves.
+  globalThis.addEventListener?.('scroll', popup.hide, { capture: true, passive: true });
 
   const unsubscribe = connection.subscribe((event) => {
     switch (event.t) {
       case 'connection':
         connected = event.status === 'connected';
         for (const field of fields.values()) {
-          field.input.disabled = field.slider.disabled = !connected || field.sending;
-          refreshActions(field);
+          field.input.disabled = field.slider.disabled = !connected;
+          refresh(field);
         }
         break;
       case 'snapshot':
@@ -344,7 +395,10 @@ export function bindParams(connection: AdminConnection, root: HTMLElement, optio
       query = next;
       return applyFilter();
     },
-    dispose: unsubscribe,
+    dispose() {
+      unsubscribe();
+      globalThis.removeEventListener?.('scroll', popup.hide, { capture: true });
+    },
   };
 }
 

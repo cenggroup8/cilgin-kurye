@@ -8,10 +8,10 @@ struct Strip {
 };
 // Yataylar ustten alta, dikeyler soldan saga (handoff belgesi, bolum 3).
 const Strip STRIPS[12] = {
-    {"Satır 1 (en üst)", 0, 437, 523}, {"Satır 2", 0, 350, 436}, {"Satır 3", 0, 263, 349},
-    {"Satır 4", 0, 174, 262},          {"Satır 5", 0, 87, 173},  {"Satır 6 (en alt)", 0, 0, 86},
-    {"Sütun 1 (en sol)", 1, 438, 525}, {"Sütun 2", 1, 350, 437}, {"Sütun 3", 1, 262, 349},
-    {"Sütun 4", 1, 174, 261},          {"Sütun 5", 1, 86, 173},  {"Sütun 6 (en sağ)", 1, 0, 85},
+    {"Satır 1 (en üst)", 0, 437, 525}, {"Satır 2", 0, 350, 436}, {"Satır 3", 0, 263, 349},
+    {"Satır 4", 0, 174, 262}, {"Satır 5", 0, 86, 173}, {"Satır 6 (en alt)", 0, 0, 85},
+    {"Sütun 1 (en sol)", 1, 437, 525}, {"Sütun 2", 1, 350, 436}, {"Sütun 3", 1, 262, 349},
+    {"Sütun 4", 1, 173, 261}, {"Sütun 5", 1, 86, 172}, {"Sütun 6 (en sağ)", 1, 0, 85},
 };
 
 // Bir zincirde ardisik iki seridin siniri: onceki seridin son LED'i.
@@ -19,12 +19,12 @@ struct Edge {
   uint8_t chain;
   uint16_t last;
 };
-const Edge EDGES[10] = {{0, 86}, {0, 173}, {0, 262}, {0, 349}, {0, 436},
-                        {1, 85}, {1, 173}, {1, 261}, {1, 349}, {1, 437}};
+const Edge EDGES[10] = {{0, 85}, {0, 173}, {0, 262}, {0, 349}, {0, 436},
+                        {1, 85}, {1, 172}, {1, 261}, {1, 349}, {1, 436}};
 
 constexpr int TEST_COUNT = 10;
 constexpr int T_PROBE = 9;
-const uint16_t TEST_STEPS[TEST_COUNT] = {4, 1, 12, 1, 60, 36, 1, 1050, 10, MAX_CHAIN};
+const uint16_t TEST_STEPS[TEST_COUNT] = {4, 1, 12, 1, 60, 36, 1, kLedCount, 10, MAX_CHAIN};
 const uint16_t TEST_STEP_MS[TEST_COUNT] = {3000, 1000, 2500, 1000, 1500, 800, 1000, 60, 1000, 1000};
 
 int test = -1;  // -1: test kapali

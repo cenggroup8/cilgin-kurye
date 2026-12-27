@@ -27,6 +27,8 @@ static std::set<int> station(int team) {
   const float cu = team % 2, cv = team / 2;
   std::set<int> out;
   for (int i = 0; i < kLedCount; i++) {
+    // The end of a strip behind the corner belongs to nothing and stays dark.
+    if (mapdata::kLeds[i].segment < 0 && mapdata::kLeds[i].store < 0) continue;
     const float du = std::fabs(ledU(i) - cu), dv = std::fabs(ledV(i) - cv);
     if ((du < 0.001f && dv < 0.04f) || (dv < 0.001f && du < 0.04f)) out.insert(i);
   }

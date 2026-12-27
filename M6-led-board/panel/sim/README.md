@@ -4,7 +4,7 @@ Panelin sunucu modunu bilgisayarda çalıştırır ve LED tahtayı tarayıcıda 
 denemek ve final demoda B planı içindir (#28).
 
 Kartta çalışan kodun aynısıdır: bağlantı (`../src/team/link`), ekibin çizim kodu
-(`../src/team/led`) ve kesilmemiş tahtanın LED haritası (1050 LED, gerçek yerlerinde). Yalnız ağ
+(`../src/team/led`) ve kesilmemiş tahtanın LED haritası (1052 LED, gerçek yerlerinde). Yalnız ağ
 (bilgisayarın soketleri) ve LED çıkışı (tarayıcı) farklıdır. Sunucuyu kart gibi bulur: UDP yayını,
 5 sn sonra yedek adres.
 

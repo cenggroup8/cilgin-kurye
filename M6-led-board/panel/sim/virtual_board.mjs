@@ -4,7 +4,7 @@
 //
 // Builds and starts build/virtual_board (the panel's server-mode code on the PC), which
 // finds the game server like the real board. Open http://localhost:8090 (or this
-// computer's address from another device): the 1050 LEDs of the uncut board at their real
+// computer's address from another device): the 1052 LEDs of the uncut board at their real
 // places. Click on the board for a hand hit; the motors shake the picture.
 
 import { spawn, spawnSync } from "node:child_process";

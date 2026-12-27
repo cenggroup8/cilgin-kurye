@@ -52,7 +52,7 @@ int main() {
         most = std::max(most, lit);
       }
       CHECK(wrong == 0);
-      CHECK(fewest > kLedCount / 4);  // the pieces that run
+      CHECK(fewest > kLedCount / 5);  // the pieces that run: 4 to 6 LEDs of a road of 14 to 17
       CHECK(most < kLedCount / 2);    // and the dark between them
     }
   }

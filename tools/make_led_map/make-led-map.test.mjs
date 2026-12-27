@@ -42,8 +42,8 @@ const calibration = () => read("tools/make_led_map/uncut_board.json");
 
 test("the calibration of the uncut board gives every road its LEDs between two crossings", () => {
   const map = buildUncutMap(plan, calibration());
-  assert.deepEqual(map.chainLeds, [524, 526]);
-  assert.equal(map.leds.length, 1050);
+  assert.deepEqual(map.chainLeds, [526, 526]);
+  assert.equal(map.leds.length, 1052);
   assert.equal(map.segmentInfo.length, 60);
   assert.equal(map.leds.filter((l) => l.store >= 0).length, 8);
   for (const [id, s] of map.segmentInfo.entries()) {
@@ -55,7 +55,7 @@ test("the calibration of the uncut board gives every road its LEDs between two c
   // h_0_0 runs from node n_0_0 (u = 0) to n_0_1 (u = 0.2) on the top row (v = 0).
   const first = map.leds[map.segmentInfo[0].first];
   assert.ok(first.v === 0 && first.u > 0 && first.u < 0.2);
-  assert.match(renderHeader(map), /constexpr uint16_t kLedCount = 1050;/);
+  assert.match(renderHeader(map), /constexpr uint16_t kLedCount = 1052;/);
 });
 
 test("a broken calibration is refused with the reason", () => {
@@ -64,7 +64,7 @@ test("a broken calibration is refused with the reason", () => {
   assert.throws(() => buildUncutMap(plan, turned), /crossings do not follow the data direction/);
 
   const missing = calibration();
-  missing.strips.pop();
+  missing.strips = missing.strips.filter((s) => s.axis !== "v" || s.line !== 5);
   assert.throws(() => buildUncutMap(plan, missing), /no strip for v5/);
 
   const off = calibration();

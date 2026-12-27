@@ -151,8 +151,8 @@ LED animasyonudur. Motor ve sensör kodu bu panelde henüz yok; eklenmesi gereki
 
 ## Kaynaklar
 
-- `src/team/led/led_map_data_uncut.h`: Hasan Hüseyin'in ölçtüğü harita
-  (`feat/m6-uncut-board`).
+- `src/team/led/led_map_data_uncut.h`: Hasan Hüseyin'in ölçtüğü harita, 27 Aralık'ta tahtada yeniden ölçüldü.
+  Elle değiştirme: `tools/make_led_map/uncut_board.json`'dan `node tools/make_led_map/make-led-map.mjs` üretir.
 - Dolaşım ve yarış modları (`src/main.cpp`): aynı daldaki `tools/courier_sim` temel alındı.
 - `src/team/`: M6 çizim kodunun kopyası; geri sayım flaşı ve bekleme yanıp sönmesi gibi
   etkiler sakinleştirildi. Ekibin kodu değişirse bu kopya kendiliğinden güncellenmez.

@@ -17,7 +17,7 @@ ve aynı klasördeki dosyaları kendi Claude Code'una verdiğinde, tahtayı ayn�
 | Şeritler | WS2812B, renk sırası **GRB**, 5 V harici güç kaynağı |
 | Zincir A | 6 yatay şerit, DOUT→DIN ile yılan gibi bağlı, veri **GPIO16** (kartta RX2) |
 | Zincir B | 6 dikey şerit, aynı şekilde, veri **GPIO17** (kartta TX2) |
-| LED sayısı | A: 524, B: 526, toplam **1050** (şeritler 86–89 LED) |
+| LED sayısı | A: 526, B: 526, toplam **1052** (şeritler 86–89 LED) |
 | Toprak | Kaynağın eksisi, bütün şeritlerin GND'si ve ESP32 GND'si **tek noktada** birleşik olmalı |
 
 Güç uyarıları: Kaynağın artısı ESP32'ye bağlanmaz. LED akımı ESP32 kartının üstünden
@@ -46,27 +46,28 @@ Oyunun şehir planı (`contracts/city_plan.json`) ile aynı:
 
 ## 3. Ölçülen harita (kalibrasyon)
 
-Kaynak dosya: `tools/make_led_map/uncut_board.json`, ölçüm tarihi 2026-12-01.
-Zincir A sağ alttan başlar (alt satır, sağdan sola); zincir B sol üstten başlar (sol sütun,
-yukarıdan aşağı). İkisi de yılan gibi gider.
+Kaynak dosya: `tools/make_led_map/uncut_board.json`, ölçüm tarihi 2026-12-27.
+Tahtaya güç kaynağı sağında kalacak şekilde bakınca zincir A sol alttan başlar (alt satır, soldan
+sağa), zincir B sağ üstten başlar (sağ sütun, yukarıdan aşağı). İkisi de yılan gibi gider.
+1 Aralık ölçümü doğu-batı tersti; bazı LED'ler değişince 27 Aralık'ta 72 kesişim yeniden ölçüldü.
 
 | Zincir | Sıra | Şerit | İlk | Son | Adet | Yön | Kesişimler (batıdan / kuzeyden 6 kavşak) |
 |---|---|---|---|---|---|---|---|
-| A | 1 | Satır 6 (h5) | 0 | 86 | 87 | west (sağdan sola) | 86, 70, 53, 36, 18, 0 |
-| A | 2 | Satır 5 (h4) | 87 | 173 | 87 | east (soldan sağa) | 87, 103, 120, 137, 155, 173 |
-| A | 3 | Satır 4 (h3) | 174 | 262 | 89 | west (sağdan sola) | 262, 246, 229, 212, 194, 174 |
-| A | 4 | Satır 3 (h2) | 263 | 349 | 87 | east (soldan sağa) | 263, 279, 296, 313, 331, 349 |
-| A | 5 | Satır 2 (h1) | 350 | 436 | 87 | west (sağdan sola) | 436, 420, 403, 386, 369, 350 |
-| A | 6 | Satır 1 (h0) | 437 | 523 | 87 | east (soldan sağa) | 437, 454, 471, 488, 505, 523 |
-| B | 1 | Sütun 1 (v0) | 0 | 85 | 86 | south (yukarıdan aşağı) | 0, 18, 35, 52, 69, 85 |
-| B | 2 | Sütun 2 (v1) | 86 | 173 | 88 | north (aşağıdan yukarı) | 172, 155, 138, 120, 102, 86 |
-| B | 3 | Sütun 3 (v2) | 174 | 261 | 88 | south (yukarıdan aşağı) | 174, 191, 209, 227, 244, 261 |
-| B | 4 | Sütun 4 (v3) | 262 | 349 | 88 | north (aşağıdan yukarı) | 349, 331, 314, 296, 279, 263 |
-| B | 5 | Sütun 5 (v4) | 350 | 437 | 88 | south (yukarıdan aşağı) | 350, 367, 385, 403, 420, 437 |
-| B | 6 | Sütun 6 (v5) | 438 | 525 | 88 | north (aşağıdan yukarı) | 525, 507, 490, 473, 455, 438 |
+| A | 1 | Satır 6 (h5) | 0 | 85 | 86 | east (soldan sağa) | 1, 18, 36, 53, 70, 85 |
+| A | 2 | Satır 5 (h4) | 86 | 173 | 88 | west (sağdan sola) | 172, 155, 137, 119, 103, 86 |
+| A | 3 | Satır 4 (h3) | 174 | 262 | 89 | east (soldan sağa) | 174, 192, 209, 227, 243, 260 |
+| A | 4 | Satır 3 (h2) | 263 | 349 | 87 | west (sağdan sola) | 349, 331, 313, 296, 279, 263 |
+| A | 5 | Satır 2 (h1) | 350 | 436 | 87 | east (soldan sağa) | 351, 368, 386, 403, 420, 436 |
+| A | 6 | Satır 1 (h0) | 437 | 525 | 89 | west (sağdan sola) | 524, 507, 490, 473, 455, 440 |
+| B | 1 | Sütun 6 (v5) | 0 | 85 | 86 | south (yukarıdan aşağı) | 1, 19, 36, 53, 70, 85 |
+| B | 2 | Sütun 5 (v4) | 86 | 172 | 87 | north (aşağıdan yukarı) | 172, 154, 136, 119, 102, 86 |
+| B | 3 | Sütun 4 (v3) | 173 | 261 | 89 | south (yukarıdan aşağı) | 175, 193, 211, 228, 245, 261 |
+| B | 4 | Sütun 3 (v2) | 262 | 349 | 88 | north (aşağıdan yukarı) | 348, 330, 312, 295, 278, 262 |
+| B | 5 | Sütun 2 (v1) | 350 | 436 | 87 | south (yukarıdan aşağı) | 350, 367, 384, 402, 419, 435 |
+| B | 6 | Sütun 1 (v0) | 437 | 525 | 89 | north (aşağıdan yukarı) | 522, 504, 487, 470, 453, 437 |
 
-Satır 1 en üst, Sütun 1 en soldur. Yollar 15–19 LED. Zincir B'de 173 ve 262 numaralı LED'ler
-şerit ucunda son kavşaktan sonra kalır, hiçbir şeye ait değildir.
+Satır 1 en üst, Sütun 1 en soldur. Yollar 14–17 LED. Şerit uçlarında son kavşaktan sonra kalan
+LED'ler (örneğin A 0, A 525, B 523–525) hiçbir şeye ait değildir ve yanmaz.
 
 Not: Kalibrasyon sayfası ilk kayıtta yönleri varsayılan değerlerde bırakmıştı; kesişimler
 doğru işaretlenmişti. Yönler kesişimlere göre çevrildi ve tahtada "Renk geçişi" ile
@@ -80,7 +81,7 @@ Depo: `cenggroup8/cilgin-kurye`.
 |---|---|---|
 | `tools/make_led_map/uncut_board.json` | `main` | Ölçülen kalibrasyon (yukarıdaki tablo) |
 | `tools/make_led_map/make-led-map.mjs` | `main` | JSON'dan `led_map_data_uncut.h` üretir (ekibin kesik şerit haritasını da üretir) |
-| `M6-led-board/firmware/src/led/led_map_data_uncut.h` | `main` | Üretilmiş LED haritası: `kLeds[1050]`, `kSegments[60]`, `kChainLeds = {524, 526}` |
+| `M6-led-board/firmware/src/led/led_map_data_uncut.h` | `main` | Üretilmiş LED haritası: `kLeds[1052]`, `kSegments[60]`, `kChainLeds = {526, 526}`. Aynısı `M6-led-board/panel/src/team/led/` altına da yazılır |
 | `M6-led-board/firmware/src/led/led_map.h` | `main` | `-DM6_UNCUT_BOARD` ile bu haritayı seçer |
 | `M6-led-board/firmware/platformio.ini` | `main` | Ortamlar: `esp32dev` (ekibin, varsayılan), `uncut`, `uncut-demo` |
 | `tools/courier_sim/` | `main` | **En son çalışan simülasyon**: teslimat yarışı |
@@ -103,7 +104,7 @@ Haritanın C++ yapısı (`namespace led::mapdata`):
 
 ```cpp
 struct LedRow { uint8_t chain; uint16_t index; int8_t segment; int8_t store; uint8_t t; uint16_t u, v; };
-// kLeds: önce zincir A'nın 524 LED'i, sonra zincir B'nin 526 LED'i, zincir sırasıyla.
+// kLeds: önce zincir A'nın 526 LED'i, sonra zincir B'nin 526 LED'i, zincir sırasıyla.
 // segment: 0-59 yol, -1 kavşak / depo / şerit ucu. store: 0-3 depo, -1 değil.
 // t: 0-255 (a ucundan b ucuna), u, v: 0-65535 (tahtada yer).
 struct SegmentRow { uint16_t first; uint8_t count; bool reversed; };
@@ -129,7 +130,7 @@ pio device monitor -d tools/courier_sim -p COM8
 ```
 
 Başarılı açılışta seri port şunu yazar:
-`kurye simulasyonu: 1050 LED, 60 yol, 36 kavsak. Mod: teslimat yarisi.`
+`kurye simulasyonu: 1052 LED, 60 yol, 36 kavsak. Mod: teslimat yarisi.`
 
 Depo olmadan: paketin `kurye_simulasyonu/` klasörü kendi başına derlenir (harita dosyası
 `src/` içinde):

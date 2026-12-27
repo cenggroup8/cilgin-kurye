@@ -22,6 +22,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const OUT = "M6-led-board/firmware/src/led/led_map_data.h";
 export const OUT_UNCUT = "M6-led-board/firmware/src/led/led_map_data_uncut.h";
+/** The same table for the board panel, which has its own copy of the drawing code. */
+export const OUT_PANEL = "M6-led-board/panel/src/team/led/led_map_data_uncut.h";
 export const CALIBRATION = "tools/make_led_map/uncut_board.json";
 
 /** Checks the two inputs against each other and returns the LED table in chain order. */
@@ -257,9 +259,11 @@ export function renderHeader(map) {
 function main() {
   const read = (p) => JSON.parse(readFileSync(root + p, "utf8"));
   const plan = read("contracts/city_plan.json");
+  const uncut = renderHeader(buildUncutMap(plan, read(CALIBRATION)));
   const outputs = [
     [OUT, renderHeader(buildMap(plan, read("M6-led-board/hardware/strip_layout.json")))],
-    [OUT_UNCUT, renderHeader(buildUncutMap(plan, read(CALIBRATION)))],
+    [OUT_UNCUT, uncut],
+    [OUT_PANEL, uncut],
   ];
   if (process.argv.includes("--check")) {
     let old = false;

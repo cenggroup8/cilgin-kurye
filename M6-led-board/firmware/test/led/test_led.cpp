@@ -48,8 +48,8 @@ static bool same(Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; 
 // The board the map is for: the cut strips of strip_layout.md, or with -DM6_UNCUT_BOARD the
 // uncut strips measured with tools/led_calibration (led_map_data_uncut.h).
 #ifdef M6_UNCUT_BOARD
-constexpr uint16_t kChainA = 524, kChainB = 526;
-constexpr uint32_t kFullWhiteMa = 62000;  // 1050 LEDs at 60 mA
+constexpr uint16_t kChainA = 526, kChainB = 526;
+constexpr uint32_t kFullWhiteMa = 62000;  // 1052 LEDs at 60 mA
 #else
 constexpr uint16_t kChainA = 398, kChainB = 390;
 constexpr uint32_t kFullWhiteMa = 47000;  // 788 LEDs at 60 mA
@@ -64,8 +64,8 @@ constexpr uint16_t kNearIdleMa = kLedCount + 212;
 #ifdef M6_UNCUT_BOARD
 static void testMap() {
   section("LED map (uncut board): every LED once, roads between the crossings, stores at the corners");
-  CHECK(kLedCount == 1050, "1050 LEDs (12 strips of 86-89)");
-  CHECK(mapdata::kChainLeds[0] == kChainA && mapdata::kChainLeds[1] == kChainB, "chain A 524, chain B 526");
+  CHECK(kLedCount == 1052, "1052 LEDs (12 strips of 86-89)");
+  CHECK(mapdata::kChainLeds[0] == kChainA && mapdata::kChainLeds[1] == kChainB, "chain A 526, chain B 526");
   CHECK(chainStart(0) == 0 && chainStart(1) == kChainA, "chain B starts after chain A");
   int roads = 0, stores = 0, other = 0;
   for (uint16_t i = 0; i < kLedCount; i++) {
@@ -177,10 +177,11 @@ static void testPatterns() {
   drawPattern(f, Pattern::Chase, 1000);  // 30 LEDs per second: LED 30 of each chain
   CHECK(f[30].r == 255 && f[chainStart(1) + 30].r == 255, "chase: one LED per chain");
 
-  const auto& s = mapdata::kSegments[35];  // a north-south road wired from b to a (snake)
-  CHECK(s.reversed, "segment 35 is wired from node b to node a");
-  drawPattern(f, Pattern::Segment, 0, 35);
-  const uint16_t a = ledOnSegment(35, 0.0f), b = ledOnSegment(35, 1.0f);
+  uint8_t back = 30;  // a north-south road wired from b to a (snake); which one depends on the board
+  while (back < 59 && !mapdata::kSegments[back].reversed) back++;
+  CHECK(mapdata::kSegments[back].reversed, "a north-south road is wired from node b to node a");
+  drawPattern(f, Pattern::Segment, 0, back);
+  const uint16_t a = ledOnSegment(back, 0.0f), b = ledOnSegment(back, 1.0f);
   CHECK(f[a].r > 200 && f[a].b < 60 && f[b].b > 200 && f[b].r < 60, "red at node a, blue at node b");
 
   Pattern p;

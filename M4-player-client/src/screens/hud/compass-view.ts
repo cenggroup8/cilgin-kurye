@@ -3,7 +3,7 @@
 // The view only shows the angle it is given (from `compassAngle`) and does not
 // compute anything. No angle (no target, no pose, a target too near) hides the
 // arrow. The label does not stay in front of the road: it comes when the goal changes (a package
-// taken or delivered) and goes after 2 s (screens.css). Only the wait at an empty store stays.
+// taken or delivered) and goes after 2 s (screens.css). Only the wait at an empty store and "stop" stay.
 // It shows no distance and no road. The DOM is written only when a value
 // changed.
 //
@@ -24,6 +24,8 @@ export interface CompassViewState {
   hasPackage: boolean;
   /** Waiting at the store for a package: seconds until it comes (0 = none comes any more). Default null. */
   waitSeconds?: number | null;
+  /** In the depot, still rolling: stop to get the package. Default false. */
+  stop?: boolean;
   /** False hides the arrow (the admin has it off); the label that says where to go stays. Default true. */
   visible?: boolean;
 }
@@ -79,10 +81,11 @@ export function createCompassView(root: HTMLElement): CompassView {
       }
     }
     const wait = hasPackage ? null : state.waitSeconds ?? null;
-    const text = hasPackage ? TEXT.hud.compassDelivery : wait === null ? TEXT.hud.compassPackage : TEXT.hud.packageWait(wait);
+    const stop = !hasPackage && wait === null && state.stop === true;
+    const text = hasPackage ? TEXT.hud.compassDelivery : stop ? TEXT.hud.packageStop : wait === null ? TEXT.hud.compassPackage : TEXT.hud.packageWait(wait);
     if (labelText !== text) {
       labelText = text;
-      label.setAttribute("data-wait", wait === null ? "false" : "true");
+      label.setAttribute("data-wait", wait === null && !stop ? "false" : "true");
       box.setAttribute("aria-label", text);
       label.textContent = text;
       // Two names of the same animation, in turns, start it again for every new goal.

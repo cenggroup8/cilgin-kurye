@@ -25,6 +25,8 @@ export interface GameViewState extends HudViewState {
   target: CompassTarget | null;
   /** False: no arrow (the admin did not turn it on), only the text that says where to go. Default true. */
   compass?: boolean;
+  /** In the depot, but the motorcycle still rolls: the text asks the rider to stop. Default false. */
+  stopForPackage?: boolean;
   /** The size of the page in pixels. */
   viewport: { width: number; height: number };
   /**
@@ -60,7 +62,7 @@ export function createGameView(root: HTMLElement, options: GameViewOptions): Gam
       hud.update({ frame: state.frame, toast: state.toast, connection: state.connection, ...(state.speed === undefined ? {} : { speed: state.speed }), ...(state.topSpeed === undefined ? {} : { topSpeed: state.topSpeed }) });
       const real = state.selfPose !== null && state.target !== null ? compassAngle(state.selfPose, state.target) : null;
       shown = real === null ? null : shown === null || state.dt === undefined ? real : smoothAngle(shown, real, state.dt);
-      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage, waitSeconds: state.frame.packageWaitSeconds, visible: state.compass ?? true });
+      compass.update({ angleDeg: shown, hasPackage: state.frame.hasPackage, waitSeconds: state.frame.packageWaitSeconds, stop: state.stopForPackage ?? false, visible: state.compass ?? true });
       findMe.update({ cooldownTicks: state.frame.findMeCooldownTicks });
       orientation.update(state.viewport);
     },

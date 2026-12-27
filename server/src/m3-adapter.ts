@@ -81,6 +81,9 @@ const M3_PARAMS = [
   "physics.bot_skill",
 ];
 
+/** Slower than this a motorcycle stands, m/s. */
+const ROLLS_MPS = 0.05;
+
 const FALL_CAUSE: Record<HitKind, M1Fall["cause"]> = {
   building: "collision",
   wall: "collision",
@@ -97,6 +100,14 @@ const HIT_WITH: Record<HitKind, M1Collision["withWhat"]> = {
   npc: "npc",
   bike: "bike",
 };
+
+/**
+ * The control of a motorcycle that gets its package: it stands, whatever the rider presses. The brake
+ * only while it still rolls, because a held brake starts the reverse. The phone does the same.
+ */
+function standStill(sent: { seq: number }, speed: number) {
+  return { seq: sent.seq, throttle: 0, brake: speed > ROLLS_MPS ? 1 : 0, steer: 0 };
+}
 
 export class M3Adapter implements M3Proxy {
   private readonly opts: M3AdapterOptions;
@@ -187,13 +198,15 @@ export class M3Adapter implements M3Proxy {
   physics(req: PhysicsRequest): M1PhysicsOutput {
     const quake = req.quake?.active ? worldQuake(req.quake) : null;
     const bikes = this.bikes();
+    const { deliveries } = this.opts.world();
     const out = stepPhysics(
       this.physicsWorld,
       {
         tick: this.tickNo,
         dt: this.dt,
         bikes: bikes.map((b) => {
-          const c = req.controls[b.id]!;
+          const sent = req.controls[b.id]!;
+          const c = deliveries[b.id]!.loadTicks > 0 ? standStill(sent, b.speed) : sent;
           return {
             player: b.id,
             speedFactor: this.param(`players.${b.id}.speed_factor`, 1),

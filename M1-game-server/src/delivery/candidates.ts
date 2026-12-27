@@ -1,6 +1,16 @@
 import type { DeliveryCityPlan, Point } from "./types.js";
 
 /**
+ * Is a delivery point on the outer side of a road at the edge of the city? There is only a strip in front
+ * of the fence, so no customer waits there; the points on the city side of these roads are fine.
+ */
+export function outsideCity(plan: DeliveryCityPlan, p: Point): boolean {
+  const xs = plan.nodes.map((n) => n.x);
+  const zs = plan.nodes.map((n) => n.z);
+  return p.x < Math.min(...xs) || p.x > Math.max(...xs) || p.z < Math.min(...zs) || p.z > Math.max(...zs);
+}
+
+/**
  * Where a delivery point lies: on its segment at position t (0 to 1), at the
  * edge of the road on its side (N, S, E or W). The city plan gives only the
  * segment, t and side; the edge of the road is 2 lanes from the centre line.

@@ -9,6 +9,7 @@ import { Gearbox, type Shift } from "./gearbox.ts";
 import { GroundShadows } from "./ground-shadows.ts";
 import { markerLook, TargetMarker } from "./target-marker.ts";
 import { ObstacleLayer } from "./obstacles.ts";
+import { OrderLayer } from "./orders.ts";
 import { ViewTest } from "./pool.ts";
 import { forwardOf, yawOf } from "./pose.ts";
 import { AutoQuality, QUALITY, type QualityChoice, type QualityLevel, type QualityProfile } from "./quality.ts";
@@ -29,7 +30,7 @@ export function quakeShake(quake: SceneQuake | null, x: number, z: number): numb
   return Math.max(0, Math.min(1, quake.magnitude / 10)) * near;
 }
 
-const NO_OBSTACLES: readonly [] = [];
+const NONE: readonly [] = [];
 /** From the player to the sun. Its height and direction never change, so `SHADOW_SLOPE` fits it. */
 const SUN = new THREE.Vector3(-60, 120, 40);
 /** Half of the square around the player that the shadow map covers, metres. */
@@ -52,6 +53,7 @@ export class CityScene {
   private readonly bikes = new Map<number, BikeModel>();
   private readonly fx = new Effects();
   readonly obstacles: ObstacleLayer;
+  readonly orders: OrderLayer;
   private readonly trails = new Map<number, { rx: number; rz: number; speed: number; dust: number; smoke: number; spray: number }>();
   private readonly sun: THREE.DirectionalLight;
   private readonly size: number;
@@ -121,7 +123,8 @@ export class CityScene {
 
     this.city = buildCity(plan);
     this.obstacles = new ObstacleLayer(plan);
-    this.scene.add(this.city.group, this.cars.group, this.fx.group, this.obstacles.group, this.marker.group, this.spots.mesh);
+    this.orders = new OrderLayer(plan, this.groundAt);
+    this.scene.add(this.city.group, this.cars.group, this.fx.group, this.obstacles.group, this.orders.blocks.mesh, this.marker.group, this.spots.mesh);
     this.view = new ChaseCamera(canvas.clientWidth / Math.max(1, canvas.clientHeight));
     this.applyQuality();
   }
@@ -157,6 +160,7 @@ export class CityScene {
     this.renderer.shadowMap.autoUpdate = live;
     this.shadowsStale = true;
     this.cars.castShadows(live);
+    this.orders.castShadows(live);
     for (const bike of this.bikes.values()) bike.castShadows(live);
 
     this.fog.near = profile.view * 0.32;
@@ -226,7 +230,7 @@ export class CityScene {
       if (bike.root.visible) this.spots.add(p.x, this.groundAt(p.x, p.z), p.z, yawOf(p.heading), 2.3, p.fallen ? 2 : 1.15, p.fallen ? 0.3 : 0.5);
     }
     for (const id of this.bikes.keys()) if (this.seenAt.get(id) !== this.frame) this.drop(id);
-    if (this.obstacles.update(state.obstacles ?? NO_OBSTACLES)) this.shadowsStale = true;
+    if (this.obstacles.update(state.obstacles ?? NONE)) this.shadowsStale = true;
     this.clock += dt;
     this.fx.update(dt);
     this.marker.update(this.clock);
@@ -251,6 +255,7 @@ export class CityScene {
     this.inView.from(this.view.camera);
     // With live shadows a car behind the camera can throw its shadow into the view.
     this.cars.update(state.cars, this.profile.shadows === "live" ? undefined : this.inView, this.spots);
+    this.orders.update(state.orders ?? NONE, state.waiting ?? NONE, this.bikes, dt, focus, range, this.profile.shadows === "live" ? undefined : this.inView, this.spots);
     this.spots.end();
     if (this.profile.shadows === "live") this.spots.mesh.visible = false;
   }
@@ -265,6 +270,7 @@ export class CityScene {
     const counts: [THREE.InstancedMesh, number][] = [];
     const extra = new BikeModel(0, 0);
     extra.setFar(true);
+    extra.openBox(1);
     extra.root.traverse((o) => (o.visible = true));
     this.scene.add(extra.root);
     this.scene.traverse((o) => {
@@ -287,6 +293,11 @@ export class CityScene {
     extra.dispose();
     this.view.restart();
     this.shadowsStale = true;
+  }
+
+  /** The game screen goes away: forget its orders. */
+  clearOrders(): void {
+    this.orders.clear(this.bikes);
   }
 
   render(): void {

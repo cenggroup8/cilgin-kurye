@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { damp, dampAngle, Spring, wrapAngle } from "./motion.ts";
 import { playerColor, yawOf } from "./pose.ts";
 import { buildScooter, FRONT_AXLE, HIPS, NECK, REAR_AXLE, STEER_HEAD, WHEEL_R, WHEELBASE, type ScooterGeometry } from "./scooter.ts";
-import { scooterTemplate, TEAM_PAINT } from "./scooter-model.ts";
+import { BOX, boxShapes, scooterTemplate, TEAM_PAINT } from "./scooter-model.ts";
 import { boxLogos, LOGO_MATERIAL } from "./team-logos.ts";
 import type { ScenePlayer } from "./types.ts";
 
@@ -79,6 +79,16 @@ function farShape(color: string): THREE.BufferGeometry {
 }
 const FAR_PAINT = new THREE.MeshLambertMaterial({ vertexColors: true });
 
+/** How far the lid opens, radians. */
+const LID_OPEN = 1.9;
+
+/** What is seen of the box only while it is open: the bottom inside, and the lower side of the lid. 2 triangles each. */
+const inside = new THREE.PlaneGeometry(BOX.half * 1.9, (BOX.back - BOX.front) * 0.95);
+const INSIDE = inside.clone().rotateX(-Math.PI / 2);
+const UNDER_LID = inside.clone().rotateX(Math.PI / 2).translate(0, 0.004, (BOX.back - BOX.front) / 2);
+const INSIDE_PAINT = new THREE.MeshLambertMaterial({ color: "#2b2f36" });
+const UNDER_LID_PAINT = new THREE.MeshLambertMaterial({ color: "#aab2ba", emissive: "#2c3036" });
+
 export class BikeModel {
   readonly root = new THREE.Group();
   readonly team: number;
@@ -111,6 +121,12 @@ export class BikeModel {
   private near!: THREE.Object3D;
   private simple: THREE.Mesh | null = null;
   private readonly color: string;
+  /** The part of the model that has the box, and what takes its place while the lid is open. Made at the first use. */
+  private boxMesh: THREE.Mesh | null = null;
+  private lid: THREE.Group | null = null;
+  private bottom: THREE.Mesh | null = null;
+  /** 0 to 1: the rider looks back at the box. */
+  private glance = 0;
 
   constructor(team: number, tone = 0) {
     this.team = team;
@@ -139,6 +155,10 @@ export class BikeModel {
     this.rear = node("RearWheel");
     copy.traverse((o) => {
       if (o instanceof THREE.Mesh && !Array.isArray(o.material) && o.material.name === TEAM_PAINT) o.material = paintFor(color, o.material);
+    });
+    const shapes = boxShapes();
+    copy.traverse((o) => {
+      if (shapes && o instanceof THREE.Mesh && o.geometry === shapes.whole) this.boxMesh = o;
     });
     const logos = mesh(boxLogos(this.team), LOGO_MATERIAL, false);
     logos.name = "BoxLogos";
@@ -247,10 +267,54 @@ export class BikeModel {
     const look = Math.max(-0.7, Math.min(0.7, this.steer.value * 0.9 + this.yawRate * 0.25));
     this.rider.rotation.set(-fast * 0.3 + surge - this.nod.value * 0.12 + bounce, this.steer.value * 0.35, this.roll.value * 0.3 - wobble * 0.35);
     this.head.rotation.set(fast * 0.22 - surge * 0.5 + this.nod.value * 0.06, look, -this.roll.value * 0.35);
+    if (this.glance > 0) {
+      const back = this.glance * this.glance * (3 - 2 * this.glance);
+      this.rider.rotation.y += back * 0.45;
+      this.head.rotation.y += back * 1.15;
+    }
 
     this.braking = damp(this.braking, this.accel < -2.5 ? 1 : 0, 14, dt);
     if (this.tail instanceof THREE.MeshStandardMaterial) this.tail.emissiveIntensity = 0.6 + this.braking * 2.6;
     else if (this.tail instanceof THREE.MeshBasicMaterial) this.tail.color.copy(TAIL_OFF).lerp(TAIL_ON, this.braking);
+  }
+
+  /**
+   * The lid of the delivery box, 0 closed to 1 open; `glance` turns the head of the rider to it. Closed, the
+   * motorcycle is drawn as always; only while the lid moves it needs three more draw calls.
+   */
+  openBox(open: number, glance = 0): void {
+    this.glance = glance;
+    const shapes = boxShapes();
+    if (!this.boxMesh || !shapes) return;
+    const on = open > 0.001;
+    if (on && !this.lid) {
+      this.lid = new THREE.Group();
+      this.lid.name = "Lid";
+      // The hinge is at the front edge, so the box opens to the back.
+      this.lid.position.set(0, BOX.rim, BOX.front);
+      const top = mesh(shapes.lid, this.boxMesh.material as THREE.Material, this.boxMesh.castShadow);
+      top.position.set(0, -BOX.rim, -BOX.front);
+      this.lid.add(top, mesh(UNDER_LID, UNDER_LID_PAINT, false));
+      this.bottom = mesh(INSIDE, INSIDE_PAINT, false);
+      this.bottom.position.set(0, BOX.rim - 0.03, (BOX.front + BOX.back) / 2);
+      this.chassis.add(this.lid, this.bottom);
+    }
+    this.boxMesh.geometry = on ? shapes.open : shapes.whole;
+    if (!this.lid || !this.bottom) return;
+    this.lid.visible = this.bottom.visible = on;
+    this.lid.rotation.x = -open * LID_OPEN;
+  }
+
+  /** The middle of the delivery box, in the world. */
+  box(out: THREE.Vector3): THREE.Vector3 {
+    this.chassis.updateWorldMatrix(true, false);
+    return this.chassis.localToWorld(out.set(0, BOX.floor, (BOX.front + BOX.back) / 2));
+  }
+
+  /** The parcel lands in the box: the motorcycle dips. */
+  bump(): void {
+    this.pitch.velocity += 0.42;
+    this.nod.velocity += 0.5;
   }
 
   /** Far away the whole model (8 parts, 4000 triangles) is a few pixels: one simple shape takes its place. */

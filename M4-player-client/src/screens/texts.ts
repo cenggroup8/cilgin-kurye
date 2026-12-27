@@ -65,6 +65,8 @@ export const TEXT = {
     compassDelivery: "Teslimat noktasına git",
     // At the store while the queue of the team is empty; 0 s = no package comes before the end.
     packageWait: (seconds: number) => seconds > 0 ? `Şu anda paket yok, ${seconds} saniye bekle` : "Bu oyunda başka paket gelmeyecek",
+    // In the depot with a package there: M1 gives it when the motorcycle stands.
+    packageStop: "Paketi almak için dur",
     packageYes: "Paket sende",
     packageNo: "Paket yok",
     yourTeam: "Takımın",

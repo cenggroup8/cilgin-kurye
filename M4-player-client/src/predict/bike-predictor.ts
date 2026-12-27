@@ -14,6 +14,8 @@ export type { WorldPlan };
 
 export const TICK_S = 1 / 30;
 
+const STANDS = { throttle: 0, brake: 0, steer: 0 };
+
 export interface BikePose {
   x: number;
   z: number;
@@ -40,6 +42,10 @@ export class BikePredictor {
   private obstacleKey = '';
   private readonly presentation: boolean;
   private speedFactor = 1;
+  /** The controls that the server may not have used yet, as the prediction runs them. */
+  private sent: Control[] = [];
+  /** Ticks after the last server state in which the server lets the motorcycle stand (it gets a package). */
+  private holdTicks = 0;
 
   constructor(plan: WorldPlan, presentation = false) {
     this.plan = plan;
@@ -63,10 +69,12 @@ export class BikePredictor {
     };
     this.predictor = new Predictor(player, { x: p.x, y: p.y, heading: fromContractHeading(server.heading) }, options);
     this.obstacleKey = '';
+    this.sent = [];
     this.onServerState(server, lastSeq);
   }
 
-  onServerState(server: BikePose, lastSeq: number): void {
+  /** `holdTicks`: so many ticks after this state the motorcycle still stands, whatever the rider presses. */
+  onServerState(server: BikePose, lastSeq: number, holdTicks = 0): void {
     const predictor = this.predictor;
     if (!predictor) return;
     const p = fromContractPoint(server.x, server.z);
@@ -75,6 +83,10 @@ export class BikePredictor {
       speed: server.speed, slip: server.slip ?? (server.sliding ? predictor.bike.slip : 0), lean: server.lean,
       sliding: server.sliding, fallen: server.fallen, lastSeq,
     };
+    this.holdTicks = holdTicks;
+    this.sent = this.sent.filter((c) => c.seq > lastSeq);
+    // The server does not listen to these: the prediction must not either.
+    for (let i = 0; i < Math.min(holdTicks, this.sent.length); i++) Object.assign(this.sent[i]!, STANDS);
     predictor.onServerState(bike, lastSeq);
     if (server.fallen) this.previous = null;
   }
@@ -113,12 +125,21 @@ export class BikePredictor {
     return Math.min(MAX_BIKE_SPEED_MPS, this.topSpeed * this.speedFactor);
   }
 
+  /** The control to send: while the package comes into the box the motorcycle stands, like on the server. */
+  allowed(control: Control): Control {
+    if (!this.predictor || this.sent.length >= this.holdTicks) return control;
+    return { ...control, ...STANDS, brake: this.predictor.bike.speed > 0.05 ? 1 : 0 };
+  }
+
   /** One server tick with the control just sent. */
   track(control: Control): void {
     const predictor = this.predictor;
     if (!predictor) return;
     this.previous = predictor.drawPose();
-    predictor.step(control, this.speedFactor);
+    const own = { ...control };
+    if (!predictor.bike.fallen) this.sent.push(own);
+    if (this.sent.length > 90) this.sent.shift();
+    predictor.step(own, this.speedFactor);
     this.since = 0;
   }
 

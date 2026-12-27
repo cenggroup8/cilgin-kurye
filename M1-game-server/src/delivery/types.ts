@@ -53,6 +53,8 @@ export interface PlayerDelivery {
   expectedTime_s: number;
   /** Where the compass arrow points: the delivery point with a package, otherwise the own store. */
   compassTarget: Point;
+  /** Ticks that the motorcycle still stands while the package comes into its box; 0 = free to go. */
+  loadTicks: number;
   /**
    * At the store while no package waits there: seconds until the next one comes, 0 when none
    * comes any more in this game. null: the player does not wait for a package.

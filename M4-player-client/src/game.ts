@@ -2,12 +2,21 @@ import { bindControls, Controls, type Control } from './controls/controls.ts';
 import type { GameFrame } from './game-state.ts';
 import type { NetClient } from './net/index.ts';
 import { BikePredictor, TICK_S, type WorldPlan } from './predict/bike-predictor.ts';
-import { CityScene, EngineAudio, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, loadTeamLogos, playerColor, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
+import { CityScene, EngineAudio, STORE_RADIUS_M, FrameRate, SnapshotBuffer, advance, blendCar, blendPlayer, loadScooter, loadTeamLogos, playerColor, type CityPlan, type QualityChoice, type QualityLevel, type ScenePlayer } from './scene/index.ts';
 import { createGameView } from './screens/hud/game-view.ts';
 import { createPerfView } from './screens/hud/perf-view.ts';
 import { QUALITY_LABELS } from './screens/quality-options.ts';
 import { createFrameToaster, createToastModel } from './screens/hud/toast-model.ts';
 import { TICKS_PER_SECOND } from './screens/placeholder-types.ts';
+
+const NONE: readonly [] = [];
+
+/** The rider is in the depot and a package waits, but the motorcycle still rolls: M1 gives it only after a stop. */
+function mustStop(frame: GameFrame, pose: { x: number; z: number } | null, speed: number): boolean {
+  const { hasPackage, myTeam } = frame.hud;
+  if (hasPackage || myTeam === null || !frame.target || !pose || !(frame.waiting[myTeam]! > 0)) return false;
+  return Math.abs(speed) > 0.5 && Math.hypot(pose.x - frame.target.x, pose.z - frame.target.z) < STORE_RADIUS_M;
+}
 
 export function mountGame(
   root: HTMLElement, client: NetClient, soundButton: HTMLButtonElement, { presentation, quality, onQuality }: {
@@ -65,8 +74,8 @@ export function mountGame(
   buttons.forEach((button) => { button.disabled = true; });
   let tickTime = 0;
   const controls = new Controls((control) => {
-    input = control;
-    if (client.sendControl(control) && ready) predictor?.track(input);
+    input = ready && predictor ? predictor.allowed(control) : control;
+    if (client.sendControl(input) && ready) predictor?.track(input);
   }, { ownClock: false });
 
   function setDriving(enabled: boolean) {
@@ -158,7 +167,7 @@ export function mountGame(
       // Drawn where they are now, like the own motorcycle: see `advance`.
       const players = advance(rivals.sample(now / 1000));
       if (drawn) players.unshift(drawn);
-      scene.update({ self: self?.id ?? null, players, cars: advance(cars.sample(now / 1000)), obstacles: frame.obstacles, quake: frame.quake }, drawDt);
+      scene.update({ self: self?.id ?? null, players, cars: advance(cars.sample(now / 1000)), obstacles: frame.obstacles, quake: frame.quake, orders: frame.phase === 'playing' || frame.phase === 'paused' ? frame.orders : NONE, waiting: frame.waiting }, drawDt);
       // The light colour of the team: the marker adds its light to the road, a dark one would not show.
       scene.setTarget(frame.phase === 'playing' ? frame.target : null, frame.hud.hasPackage, frame.hud.myTeam === null ? undefined : playerColor(frame.hud.myTeam, 0));
       scene.render();
@@ -171,6 +180,7 @@ export function mountGame(
     hud.update({
       frame: frame.hud, selfPose: worldPose, target: frame.target, compass: frame.compass, toast: toast.pull(),
       connection: client.connection === 'connected' ? 'connected' : 'reconnecting',
+      stopForPackage: frame.phase === 'playing' && mustStop(frame, worldPose, drawn?.speed ?? 0),
       viewport: { width: innerWidth, height: innerHeight }, dt: drawDt,
       ...(drawn ? { speed: Math.abs(drawn.speed), topSpeed: predictor?.ownTopSpeed } : {}),
     });
@@ -196,6 +206,7 @@ export function mountGame(
       soundButton.hidden = true;
       setAudioPlaying(false);
       reset();
+      scene?.clearOrders();
       frame = null;
       toast = createToastModel(performance, { durationMs: 1800 });
       toaster = createFrameToaster(toast);
@@ -223,7 +234,7 @@ export function mountGame(
       if (self && predictor) {
         const lastSeq = client.toLocalSeq(next.lastControl);
         if (!ready || selfId !== self.id) predictor.reset(self.id, self, lastSeq);
-        else predictor.onServerState(self, lastSeq);
+        else predictor.onServerState(self, lastSeq, next.orders.find(({ id }) => id === player)?.loadTicks ?? 0);
         predictor.setTeam(self.team);
         if (next.physics) predictor.setPhysics(next.physics.params, next.physics.speedFactor);
         predictor.setScene({ obstacles: next.obstacles, cars: next.cars, quake: next.quake && { centerX: next.quake.x, centerZ: next.quake.z, radius: next.quake.radius, magnitude: next.quake.magnitude } });

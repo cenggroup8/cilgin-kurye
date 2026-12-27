@@ -10,6 +10,13 @@ export const TEXT = {
     nameEmpty: "Adını yaz.",
     codeInvalid: "Oyun kodu 6 haneli.",
   },
+  moved: {
+    title: "Oyun taşındı",
+    text: "Oyun bu telefonda başka bir sayfada açıldı ve yerini o sayfa aldı. Takımın duruyor.",
+    button: "Buradan devam et",
+    busy: "Bağlanıyor…",
+    other: "Başka adla katıl",
+  },
   refusal: {
     bad_code: "Oyun kodu yanlış. Ekrandaki numarayı kontrol et.",
     too_many_codes: "Çok fazla yanlış kod girildi. Bir dakika bekleyip tekrar dene.",

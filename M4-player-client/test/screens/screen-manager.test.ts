@@ -138,3 +138,29 @@ test("screenForPhase maps every phase", () => {
   assert.equal(screenForPhase("ended"), "end");
   assert.equal(screenForPhase("paused"), null);
 });
+
+test("another page takes the player: the moved screen stays until the player comes back", () => {
+  const m = new ScreenManager();
+  m.onWelcome();
+  m.onPhase("playing");
+  m.onMoved();
+  assert.equal(m.screen, "moved");
+  assert.equal(m.sceneWanted, false);
+  m.onPhase("playing"); // a late state of the old link
+  assert.equal(m.screen, "moved");
+  m.onWelcome();
+  m.onPhase("playing");
+  assert.equal(m.screen, "game");
+});
+
+test("from the moved screen to the join screen: another name, or a refused hello", () => {
+  const m = new ScreenManager();
+  m.onWelcome();
+  m.onMoved();
+  m.onSessionLost();
+  assert.equal(m.screen, "join");
+  m.onMoved();
+  m.onRefused("full");
+  assert.equal(m.screen, "join");
+  assert.equal(m.joinRefusal, "full");
+});

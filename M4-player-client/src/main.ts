@@ -4,11 +4,13 @@ import './screens/screens.css';
 import './screens/hud/hud.css';
 import './screens/town.css';
 import './screens/join.css';
+import './screens/moved.css';
 import './screens/lobby.css';
 import './screens/end.css';
 import './game.css';
 import { mountGame } from './game.ts';
 import { lockGameTouches, lockPageGestures } from './page-gestures.ts';
+import { whenVisible } from './page-visible.ts';
 import { readGameState, teamId } from './game-state.ts';
 import { qualityChoice } from './scene/quality.ts';
 import { browserStore, NetClient } from './net/index.ts';
@@ -19,6 +21,7 @@ import { codeFromSearch, initialJoinValues } from './screens/join-form.ts';
 import { createJoinView, type JoinView } from './screens/join-view.ts';
 import { createLobbyView, type LobbyView } from './screens/lobby-view.ts';
 import { bindMenu } from './screens/menu.ts';
+import { createMovedView, type MovedView } from './screens/moved-view.ts';
 import { bindQualityOptions } from './screens/quality-options.ts';
 import { bindReplayOptions } from './screens/replay-options.ts';
 import { ScreenManager } from './screens/screen-manager.ts';
@@ -26,7 +29,7 @@ import { ScreenManager } from './screens/screen-manager.ts';
 lockPageGestures();
 lockGameTouches(document.querySelector<HTMLElement>('#game')!);
 const storage = browserStore();
-const client = new NetClient({ store: storage });
+const client = new NetClient({ store: storage, visible: () => !document.hidden });
 const screens = new ScreenManager();
 const replayMode = document.documentElement.getAttribute('data-replay');
 const replay = replayMode !== null;
@@ -67,6 +70,7 @@ const showMenu = bindMenu({
 const installHelp = homeScreenHelp();
 const joinValues = initialJoinValues(location.search, { name: storage.getItem('ck.name'), code: storage.getItem('ck.code') });
 let join: JoinView | undefined;
+let moved: MovedView | undefined;
 let lobby: LobbyView | undefined;
 let countdown: CountdownView | undefined;
 let end: EndView | undefined;
@@ -90,18 +94,25 @@ showJoin();
 
 screens.subscribe((screen, previous) => {
   join?.destroy();
+  moved?.destroy();
   lobby?.destroy();
   countdown?.destroy();
   end?.destroy();
-  join = lobby = countdown = end = undefined;
+  join = moved = lobby = countdown = end = undefined;
   if (previous === 'game') game.hide();
   status.hidden = screen === 'game';
-  leaveButton.hidden = screen === 'join';
+  leaveButton.hidden = screen === 'join' || screen === 'moved';
   actions.toggleAttribute('data-playing', screen === 'game');
   showMenu(screen);
   closeFullscreenHelp();
   switch (screen) {
     case 'join': showJoin(); break;
+    case 'moved':
+      moved = createMovedView(app, {
+        onContinue: () => hello(joinValues.name, joinValues.code),
+        onOther: () => screens.onSessionLost(),
+      });
+      break;
     case 'lobby': game.prepare(); lobby = createLobbyView(app, { onPickTeam: (team) => { client.join(team); } }); break;
     case 'countdown': countdown = createCountdownView(app); break;
     case 'game': game.show(); break;
@@ -132,10 +143,10 @@ client.subscribe((event) => {
       break;
     case 'connection':
       if (event.state !== 'connected') game.disconnected();
-      if (event.state === 'replaced') screens.onSessionLost();
+      if (event.state === 'replaced') screens.onMoved();
       join?.setBusy(event.state === 'connecting');
-      status.textContent = event.state === 'replaced' ? 'Bu oyuncu başka bir sekmede açıldı.'
-        : event.state === 'reconnecting' ? 'Bağlantı koptu, yeniden bağlanıyor…' : '';
+      moved?.setBusy(event.state === 'connecting');
+      status.textContent = event.state === 'reconnecting' ? 'Bağlantı koptu, yeniden bağlanıyor…' : '';
       break;
     case 'error':
       if (event.ref === 'join' && lobby) status.textContent = 'Takım seçilemedi.';
@@ -167,4 +178,7 @@ leaveButton.addEventListener('click', () => {
 
 addEventListener('online', () => client.wake());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) client.wake(); });
-if (storage.getItem('ck.left') !== '1' && joinValues.name && joinValues.code) hello(joinValues.name, joinValues.code);
+// A page the phone opened in the background waits: the player may be driving on another page.
+whenVisible(document, () => {
+  if (storage.getItem('ck.left') !== '1' && joinValues.name && joinValues.code) hello(joinValues.name, joinValues.code);
+});

@@ -8,7 +8,7 @@
 // The menu is always closed when the screen changes, and it closes when the player touches
 // anything outside of it.
 
-export type PageScreen = 'join' | 'lobby' | 'countdown' | 'game' | 'end';
+export type PageScreen = 'join' | 'moved' | 'lobby' | 'countdown' | 'game' | 'end';
 
 export interface MenuPlan {
   /** The ☰ button is shown. */
@@ -19,7 +19,7 @@ export interface MenuPlan {
 
 export function menuPlan(screen: PageScreen, replay: boolean): MenuPlan {
   return {
-    visible: screen === 'game' || (replay && screen !== 'join'),
+    visible: screen === 'game' || (replay && screen !== 'join' && screen !== 'moved'),
     actionsInside: screen === 'game',
   };
 }

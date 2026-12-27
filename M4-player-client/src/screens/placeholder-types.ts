@@ -18,8 +18,8 @@
 /** The five game phases of M1. */
 export type Phase = "lobby" | "countdown" | "playing" | "paused" | "ended";
 
-/** The five screens of the page. */
-export type ScreenName = "join" | "lobby" | "countdown" | "game" | "end";
+/** The screens of the page. */
+export type ScreenName = "join" | "moved" | "lobby" | "countdown" | "game" | "end";
 
 /** Team number as in `contracts/README.md`: 0 blue, 1 green, 2 purple, 3 yellow. */
 export type TeamId = 0 | 1 | 2 | 3;

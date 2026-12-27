@@ -1,4 +1,4 @@
-// Decides which of the five screens is shown.
+// Decides which screen is shown.
 //
 // The manager has no DOM and no socket. The network client (M4-3) tells it
 // what happened; the screens and the scene (M4-5) listen to what it decides.
@@ -11,6 +11,7 @@
 //   phase playing             -> game
 //   phase paused              -> the screen we are on (no change)
 //   phase ended               -> end
+//   opened on another page    -> moved
 
 import type { JoinRefusal, Phase, ScreenName } from "./placeholder-types.ts";
 
@@ -64,7 +65,7 @@ export class ScreenManager {
     this.refusal = null;
     // Until the first state arrives we do not know the phase; the lobby is the
     // safe place. A returning player jumps on at the first state.
-    if (this.current === "join") this.show("lobby");
+    if (this.current === "join" || this.current === "moved") this.show("lobby");
   }
 
   /** M2 refused the hello. The player stays on the join screen. */
@@ -87,6 +88,12 @@ export class ScreenManager {
   onSessionLost(): void {
     this.joined = false;
     this.show("join");
+  }
+
+  /** Another page of this phone took the player. States that still come are ignored. */
+  onMoved(): void {
+    this.joined = false;
+    this.show("moved");
   }
 
   private show(next: ScreenName): void {

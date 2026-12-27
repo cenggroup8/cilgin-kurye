@@ -278,8 +278,9 @@ describe("how long a link may be silent", () => {
     let id = 0;
     const sockets: SocketLike[] = [];
     const add = (fn: () => void, ms: number, every: number | null) => (timers.set(++id, { at: now + ms, every, fn }), id);
+    const page = { visible: true };
     const c = new NetClient({
-      url: "ws://x/ws", store: memoryStore(), now: () => now,
+      url: "ws://x/ws", store: memoryStore(), now: () => now, visible: () => page.visible,
       timers: {
         setTimeout: (fn, ms) => add(fn, ms, null), clearTimeout: (t) => void timers.delete(t as number),
         setInterval: (fn, ms) => add(fn, ms, ms), clearInterval: (t) => void timers.delete(t as number),
@@ -303,7 +304,7 @@ describe("how long a link may be silent", () => {
     };
     const hear = () => sockets.at(-1)!.onmessage!({ data: encode({ t: "welcome", player: 0, returning: false }) });
     c.hello("p", "123456");
-    return { c, sockets, wait, hear, open: () => sockets.at(-1)!.onopen!({}) };
+    return { c, page, sockets, wait, hear, open: () => sockets.at(-1)!.onopen!({}) };
   }
 
   it("a link that does not open is given up after 3 s", () => {
@@ -357,6 +358,34 @@ describe("how long a link may be silent", () => {
     t.c.wake();
     assert.ok(closed);
     assert.equal(t.sockets.length, 3);
+  });
+
+  it("a hidden page does not open a lost link again; it does when the player looks at it", () => {
+    const t = byHand();
+    t.open();
+    t.wait(100);
+    t.hear();
+    t.page.visible = false;
+    t.wait(4000); // silent for more than 3 s: lost
+    assert.equal(t.c.connection, "reconnecting");
+    t.wait(60_000);
+    t.c.wake(); // "online" while the page is hidden
+    assert.equal(t.c.stats.links, 1);
+    t.page.visible = true;
+    t.c.wake();
+    assert.equal(t.c.stats.links, 2);
+    t.open();
+    t.hear();
+    assert.equal(t.c.connection, "connected");
+  });
+
+  it("a page that is hidden while it waits for the next try does not try", () => {
+    const t = byHand();
+    t.sockets[0]!.onclose!({ code: 1006 });
+    assert.equal(t.c.connection, "reconnecting");
+    t.page.visible = false;
+    t.wait(10_000);
+    assert.equal(t.c.stats.links, 1);
   });
 });
 

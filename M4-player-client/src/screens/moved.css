@@ -1,0 +1,55 @@
+/* The page that lost the player to another page of this phone. The town, the picture and the golden
+   button are the ones of the join screen (town.css, join.css); here is only what is different. */
+
+.moved-screen { --rest: 390px; }
+
+/* What happened, on the navy plate of the game screen. */
+.moved-text {
+  margin: 4px 0 6px;
+  padding: 11px 14px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--cream);
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.moved-screen button.primary { height: 62px; margin-top: 8px; }
+
+/* The second way is quiet: letters without a face, but a full row for the finger. */
+.screen button.moved-other {
+  justify-self: center;
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 0 18px;
+  background: none;
+  color: var(--cream);
+  font: 700 1.05rem/1 Rowdies, system-ui, sans-serif;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-shadow: var(--outline);
+  cursor: pointer;
+}
+.moved-other:active { transform: translateY(2px); }
+.moved-other:focus-visible { outline: 3px solid var(--cream); outline-offset: -2px; }
+
+@media (orientation: landscape) {
+  .moved-screen {
+    grid-template: "brand ." 1fr "brand title" auto "brand text" auto "brand button" auto "brand other" auto "brand ." 1fr
+      / auto minmax(0, 24rem);
+  }
+  .moved-screen h1 { grid-area: title; }
+  .moved-text { grid-area: text; }
+  .moved-screen button.primary { grid-area: button; }
+  .screen button.moved-other { grid-area: other; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .moved-screen { --rest: 385px; grid-template-columns: minmax(0, 24rem); }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  .moved-screen button.primary { height: 52px; }
+  .moved-text { padding: 7px 12px 8px; font-size: .95rem; }
+  .screen button.moved-other { min-height: 44px; margin-top: 0; }
+}

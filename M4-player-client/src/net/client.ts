@@ -56,6 +56,11 @@ export interface NetClientOptions {
   openSocket?: (url: string) => SocketLike;
   now?: () => number;
   timers?: Timers;
+  /**
+   * Is the page on the screen? A hidden page does not open a lost link again before `wake()`:
+   * it could take the player from the page the player looks at. Default: always.
+   */
+  visible?: () => boolean;
   /** A link that brings nothing (no state, no ping) for this long is taken as lost. */
   silenceMs?: number;
   /**
@@ -85,6 +90,7 @@ export class NetClient {
   private readonly openSocket: (url: string) => SocketLike;
   private readonly now: () => number;
   private readonly timers: Timers;
+  private readonly visible: () => boolean;
   private readonly silenceMs: number;
   private readonly firstMessageMs: number;
   private readonly retryMinMs: number;
@@ -122,6 +128,7 @@ export class NetClient {
     this.openSocket = opts.openSocket ?? ((url) => new WebSocket(url) as unknown as SocketLike);
     this.now = opts.now ?? (() => Date.now());
     this.timers = opts.timers ?? (globalThis as unknown as Timers);
+    this.visible = opts.visible ?? (() => true);
     this.silenceMs = opts.silenceMs ?? 3000;
     this.firstMessageMs = opts.firstMessageMs ?? 17_000;
     this.retryMinMs = opts.retryMinMs ?? 500;
@@ -201,9 +208,9 @@ export class NetClient {
     if (Number.isFinite(fps)) this.fps = Math.min(1000, Math.max(0, fps));
   }
 
-  /** Try again now, for example when the browser says it is online again. */
+  /** Try again now: the browser is online again or the page is on the screen again. */
   wake(): void {
-    if (this.state !== "reconnecting") return;
+    if (this.state !== "reconnecting" || !this.visible()) return;
     this.clearRetry();
     this.dropSocket(); // a try that still waits for its first message
     this.open();
@@ -348,7 +355,7 @@ export class NetClient {
     this.retryMs = Math.min(this.retryMaxMs, this.retryMs * 2);
     this.retryTimer = this.timers.setTimeout(() => {
       this.retryTimer = null;
-      if (this.state === "reconnecting") this.open();
+      if (this.state === "reconnecting" && this.visible()) this.open(); // hidden: `wake()` does it
     }, wait);
   }
 

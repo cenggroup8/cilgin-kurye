@@ -6,8 +6,8 @@ test("one winner: the headline names the team and the winner is marked", () => {
   const r = endResult([10, 25, 5, 0], [1], null);
   assert.equal(r.kind, "win");
   assert.deepEqual(r.winners, [1]);
-  assert.equal(r.headline, "Über Eats kazandı!");
-  assert.equal(r.rows[0]!.label, "Über Eats · 25 · Kazanan");
+  assert.equal(r.headline, "Obur Eats kazandı!");
+  assert.equal(r.rows[0]!.label, "Obur Eats · 25 · Kazanan");
 });
 
 test("all four teams are listed, best first", () => {
@@ -15,7 +15,7 @@ test("all four teams are listed, best first", () => {
   assert.deepEqual(
     r.rows.map((row) => [row.name, row.score]),
     [
-      ["Über Eats", 25],
+      ["Obur Eats", 25],
       ["Alelade", 10],
       ["Götür", 5],
       ["Zigros Yemek", 0],
@@ -25,7 +25,7 @@ test("all four teams are listed, best first", () => {
 
 test("the same score keeps the team order", () => {
   const r = endResult([20, 5, 20, 5], [0, 2], null);
-  assert.deepEqual(r.rows.map((row) => row.name), ["Alelade", "Götür", "Über Eats", "Zigros Yemek"]);
+  assert.deepEqual(r.rows.map((row) => row.name), ["Alelade", "Götür", "Obur Eats", "Zigros Yemek"]);
 });
 
 test("a draw between two teams names both", () => {
@@ -37,7 +37,7 @@ test("a draw between two teams names both", () => {
 });
 
 test("a draw between three teams uses commas and and", () => {
-  assert.equal(endResult([5, 5, 5, 0], [0, 1, 2], null).headline, "Berabere: Alelade, Über Eats ve Götür");
+  assert.equal(endResult([5, 5, 5, 0], [0, 1, 2], null).headline, "Berabere: Alelade, Obur Eats ve Götür");
 });
 
 test("without a winner in the data the page shows only the scores", () => {
@@ -61,7 +61,7 @@ test("missing, negative and wrong scores are read as 0, and a decimal is cut", (
   assert.deepEqual(r.rows.map((row) => [row.name, row.score]), [
     ["Zigros Yemek", 7],
     ["Alelade", 0],
-    ["Über Eats", 0],
+    ["Obur Eats", 0],
     ["Götür", 0],
   ]);
   assert.deepEqual(endResult([4], [0], null).rows.map((row) => row.score), [4, 0, 0, 0]);
@@ -78,6 +78,6 @@ test("a winner number that is not a team is ignored, and a team is counted once"
 test("listNames", () => {
   assert.equal(listNames([]), "");
   assert.equal(listNames(["Alelade"]), "Alelade");
-  assert.equal(listNames(["Alelade", "Über Eats"]), "Alelade ve Über Eats");
-  assert.equal(listNames(["Alelade", "Über Eats", "Zigros Yemek"]), "Alelade, Über Eats ve Zigros Yemek");
+  assert.equal(listNames(["Alelade", "Obur Eats"]), "Alelade ve Obur Eats");
+  assert.equal(listNames(["Alelade", "Obur Eats", "Zigros Yemek"]), "Alelade, Obur Eats ve Zigros Yemek");
 });

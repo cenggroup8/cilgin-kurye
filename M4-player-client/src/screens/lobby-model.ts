@@ -10,7 +10,7 @@ import { TEXT } from "./texts.ts";
  */
 export const TEAMS: ReadonlyArray<{ id: TeamId; name: string; color: string }> = [
   { id: 0, name: "Alelade", color: "#195a62" },
-  { id: 1, name: "Über Eats", color: "#06be69" },
+  { id: 1, name: "Obur Eats", color: "#06be69" },
   { id: 2, name: "Götür", color: "#5d3dbb" },
   { id: 3, name: "Zigros Yemek", color: "#ffbc00" },
 ];

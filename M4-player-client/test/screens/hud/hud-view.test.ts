@@ -52,7 +52,7 @@ const hidden = (node: { getAttribute(name: string): string | null }) => node.get
 test("before the first update nothing but the zero time is shown", () => {
   const h = setup();
   assert.equal(h.time.textContent, "0:00");
-  assert.deepEqual(h.scores.map(plate), ["Alelade 0", "Über Eats 0", "Götür 0", "Zigros Yemek 0"]);
+  assert.deepEqual(h.scores.map(plate), ["Alelade 0", "Obur Eats 0", "Götür 0", "Zigros Yemek 0"]);
   assert.equal(hidden(h.penalty), "true");
   assert.equal(hidden(h.toast), "true");
   assert.equal(hidden(h.connection), "true");
@@ -71,7 +71,7 @@ test("the time is shown as m:ss", () => {
 test("the four scores come in the order of the lobby and show the own team", () => {
   const h = setup();
   h.view.update(state());
-  assert.deepEqual(h.scores.map(plate), ["Alelade 10", "Über Eats 25", "Götür 5", "Zigros Yemek 0"]);
+  assert.deepEqual(h.scores.map(plate), ["Alelade 10", "Obur Eats 25", "Götür 5", "Zigros Yemek 0"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-mine")), ["false", "false", "true", "false"]);
   assert.deepEqual(h.scores.map((s) => s.getAttribute("data-team")), ["0", "1", "2", "3"]);
   assert.match(h.scores[3]!.getAttribute("style") ?? "", /--team-color:#ffbc00/);
@@ -188,7 +188,7 @@ test("a screen reader hears the team, the points, the place and which team is th
   const h = setup();
   h.view.update(state());
   assert.deepEqual(h.scores.map((s) => s.getAttribute("aria-label")),
-    ["Alelade 10, 2. sırada", "Über Eats 25, 1. sırada", "Götür 5, 3. sırada, Takımın", "Zigros Yemek 0, 4. sırada"]);
+    ["Alelade 10, 2. sırada", "Obur Eats 25, 1. sırada", "Götür 5, 3. sırada, Takımın", "Zigros Yemek 0, 4. sırada"]);
 });
 
 test("the teams stand in the order of their points and change places when one goes past", () => {

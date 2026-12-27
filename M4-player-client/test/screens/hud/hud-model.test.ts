@@ -34,7 +34,7 @@ test("scoreRows gives the four teams in the order of the lobby", () => {
     rows.map((r) => [r.team, r.name, r.score]),
     [
       [0, "Alelade", 10],
-      [1, "Über Eats", 25],
+      [1, "Obur Eats", 25],
       [2, "Götür", 5],
       [3, "Zigros Yemek", 0],
     ],

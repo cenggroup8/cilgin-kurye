@@ -7,7 +7,7 @@ test("there are four teams in the order of contracts/README.md", () => {
     TEAMS.map((t) => [t.id, t.name]),
     [
       [0, "Alelade"],
-      [1, "Über Eats"],
+      [1, "Obur Eats"],
       [2, "Götür"],
       [3, "Zigros Yemek"],
     ],
@@ -36,7 +36,7 @@ test("the own team is marked, and it is not pressed again", () => {
   const slots = teamSlots([0, 1, 0, 0], 1);
   assert.equal(slots[1]!.mine, true);
   assert.equal(slots[1]!.selectable, false);
-  assert.equal(slots[1]!.label, "Über Eats · 1/2 · Senin takımın");
+  assert.equal(slots[1]!.label, "Obur Eats · 1/2 · Senin takımın");
   assert.equal(slots[0]!.selectable, true);
 });
 
@@ -66,6 +66,6 @@ test("a game for 4: one place in a team, one player fills it", () => {
   const slots = teamSlots([1, 0, 0, 0], null, 1);
   assert.equal(slots[0]!.label, "Alelade · 1/1 · Dolu");
   assert.equal(slots[0]!.selectable, false);
-  assert.equal(slots[1]!.label, "Über Eats · 0/1");
+  assert.equal(slots[1]!.label, "Obur Eats · 0/1");
   assert.equal(slots[1]!.selectable, true);
 });

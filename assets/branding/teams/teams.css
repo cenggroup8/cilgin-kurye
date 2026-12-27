@@ -8,7 +8,7 @@
 
 .team-logo, .team-wide { display: inline-block; flex: none; background: center / contain no-repeat; }
 .team-logo[data-team="0"] { background-image: url("alelade.svg"); }
-.team-logo[data-team="1"] { background-image: url("uber-eats.svg"); }
+.team-logo[data-team="1"] { background-image: url("obur-eats.svg"); }
 .team-logo[data-team="2"] { background-image: url("gotur.svg"); }
 .team-logo[data-team="3"] { background-image: url("zigros-yemek.svg"); }
 
@@ -25,6 +25,6 @@
 }
 .team-wide:empty { display: none; }
 .team-wide[data-team="0"] { background-image: url("alelade-wide.svg"); }
-.team-wide[data-team="1"] { background-image: url("uber-eats-wide.svg"); }
+.team-wide[data-team="1"] { background-image: url("obur-eats-wide.svg"); }
 .team-wide[data-team="2"] { background-image: url("gotur-wide.svg"); }
 .team-wide[data-team="3"] { background-image: url("zigros-yemek-wide.svg"); }

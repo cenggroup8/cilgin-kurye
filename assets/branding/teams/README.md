@@ -3,7 +3,7 @@
 | Takım | Renk | Kare logo | Yatay logo |
 |---|---|---|---|
 | 0 Alelade | koyu petrol | `alelade.svg` | `alelade-wide.svg` |
-| 1 Über Eats | yeşil | `uber-eats.svg` | `uber-eats-wide.svg` |
+| 1 Obur Eats | yeşil | `obur-eats.svg` | `obur-eats-wide.svg` |
 | 2 Götür | mor | `gotur.svg` | `gotur-wide.svg` |
 | 3 Zigros Yemek | sarı | `zigros-yemek.svg` | `zigros-yemek-wide.svg` |
 
@@ -18,7 +18,7 @@ Her takım her yerde logosunun zemin rengini kullanır. İki oyuncusu bu rengin 
 | Takım | Logo zemini | Logo yazısı | Oyuncu, açık ton | Oyuncu, koyu ton |
 |---|---|---|---|---|
 | Alelade | `#195A62` | `#F9FCFD` | `#3FC4D4` | `#195A62` |
-| Über Eats | `#06BE69` | `#000000` | `#7AF5B4` | `#06BE69` |
+| Obur Eats | `#06BE69` | `#000000` | `#7AF5B4` | `#06BE69` |
 | Götür | `#5D3DBB` | `#FFD209` | `#A88FFF` | `#5D3DBB` |
 | Zigros Yemek | `#FFBC00` | `#FFFFFF` | `#FFBC00` | `#C07400` |
 

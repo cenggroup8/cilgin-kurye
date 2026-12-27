@@ -57,22 +57,22 @@ describe("world state to the S lists", () => {
     ]);
   });
 
-  it("many obstacles: one for each road and type, so the board (at most 240, one UDP packet) takes them all", () => {
+  it("many obstacles: one for each road, so the state fits in the memory of the board and in one UDP packet", () => {
     const types = ["heavy_traffic", "road_work", "accident", "puddle"] as const;
     const obstacles = Array.from({ length: 3000 }, (_, i) => ({ segment: i % 60, type: types[Math.floor(i / 60) % 4]!, lane: i % 5 }));
     const players = Array.from({ length: 8 }, (_, no) => ({ ...WORLD.players[0]!, no, x: 123.4 + no, heading: 271.3 }));
     const deliveries = players.map((p) => ({ player: p.no, x: 350.1, z: 152.7, delivered: false }));
     const d = toBoardState({ ...WORLD, obstacles, players, deliveries });
-    expect(d.ob).toHaveLength(240);
+    expect(d.ob).toHaveLength(60);
     const msg = { ...STATE_VECTOR.json, d, seq: 0xffffffff, ts: 0xffffffff, sid: 0xffffffff };
     expect(encode(msg).length).toBeLessThanOrEqual(1472);
   });
 
-  it("the newest obstacle of a road stays the last one: the board draws it on top", () => {
+  it("only the newest obstacle of a road is sent: the board paints it over the whole road", () => {
     const d = toBoardState({ ...WORLD, obstacles: [
-      { segment: 7, type: "puddle", lane: 1 }, { segment: 7, type: "accident", lane: 2 }, { segment: 7, type: "puddle", lane: 3 },
+      { segment: 7, type: "puddle", lane: 1 }, { segment: 8, type: "accident", lane: 2 }, { segment: 7, type: "road_work", lane: 3 },
     ] });
-    expect(d.ob).toEqual([[7, 3, 2], [7, 4, 3]]);
+    expect(d.ob).toEqual([[8, 3, 2], [7, 2, 3]]);
   });
 
   it("end of a game: the winner teams as bits, the d of the state_end vector to the byte", () => {

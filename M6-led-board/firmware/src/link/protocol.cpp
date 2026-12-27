@@ -78,7 +78,9 @@ DecodeError decodeFrame(const uint8_t* data, size_t len, Frame& out) {
   out.hasSid = sid != nullptr;
   out.sid = sid ? static_cast<uint32_t>(sid->i) : 0;
   out.ack = ack != nullptr;
-  out.d = *d;
+  // Moved, not copied: a state with 50 obstacles takes about 20 KB here, two of them do not fit in the board.
+  for (auto& kv : v.map)
+    if (&kv.second == d) out.d = std::move(kv.second);
   return DecodeError::None;
 }
 

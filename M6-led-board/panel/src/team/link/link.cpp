@@ -1,5 +1,7 @@
 #include "link.h"
 
+#include <new>
+
 namespace boardlink {
 
 namespace {
@@ -86,7 +88,13 @@ void Link::readUdp(uint32_t now) {
   for (int k = 0; k < kMaxUdpPerPoll; ++k) {
     size_t n = net_.udpReceive(buf, sizeof buf, from);
     if (n == 0) break;
-    onUdp(std::vector<uint8_t>(buf, buf + n), from, now);
+    // A message that does not fit in the memory is dropped like a broken one. Without this the board restarts,
+    // gets the same state again and restarts again, until the state is smaller.
+    try {
+      onUdp(std::vector<uint8_t>(buf, buf + n), from, now);
+    } catch (const std::bad_alloc&) {
+      stats_.badMessages++;
+    }
   }
 }
 
@@ -101,8 +109,12 @@ void Link::readTcp(uint32_t now) {
       return;
     }
   }
-  std::vector<uint8_t> msg;
-  while (state_ == LinkState::Connected && deframer_.next(msg)) onTcp(msg, now);
+  try {
+    std::vector<uint8_t> msg;
+    while (state_ == LinkState::Connected && deframer_.next(msg)) onTcp(msg, now);
+  } catch (const std::bad_alloc&) {
+    stats_.badMessages++;  // the server sends an important message again until it has the answer
+  }
 }
 
 void Link::checkSid(const Frame& f) {

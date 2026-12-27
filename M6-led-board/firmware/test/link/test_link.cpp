@@ -1,4 +1,7 @@
 // PC tests for the link part (M6-1). Run: make test
+#include <cstdint>
+#include <cstdlib>
+#include <new>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -14,6 +17,25 @@
 
 using namespace boardlink;
 using Bytes = std::vector<uint8_t>;
+
+// The memory that the link uses. With a limit, `new` fails like on the board.
+static size_t memUsed = 0, memPeak = 0, memLimit = SIZE_MAX;
+void* operator new(size_t n) {
+  if (memUsed + n > memLimit) throw std::bad_alloc();
+  auto* p = static_cast<size_t*>(std::malloc(n + 16));
+  if (!p) throw std::bad_alloc();
+  *p = n;
+  memUsed += n;
+  memPeak = std::max(memPeak, memUsed);
+  return reinterpret_cast<char*>(p) + 16;
+}
+void operator delete(void* p) noexcept {
+  if (!p) return;
+  auto* q = reinterpret_cast<size_t*>(static_cast<char*>(p) - 16);
+  memUsed -= *q;
+  std::free(q);
+}
+void operator delete(void* p, size_t) noexcept { operator delete(p); }
 
 static int checks = 0, failed = 0;
 #define CHECK(cond, what)                                                  \
@@ -484,7 +506,56 @@ static void testLongRun() {
   CHECK(r.link.stats().badMessages == 0 && r.server.badIn == 0, "no bad message either way");
 }
 
+/** A state with `n` obstacles. */
+static Bytes crowded(int n, uint32_t seq) {
+  mp::Value ob = mp::Value::array();
+  for (int k = 0; k < n; ++k) {
+    mp::Value o = mp::Value::array();
+    o.push(mp::Value::integer(k % 60)).push(mp::Value::integer(1 + k / 60)).push(mp::Value::integer(0));
+    ob.push(o);
+  }
+  mp::Value d = mp::Value::object();
+  d.set("ph", mp::Value::integer(2)).set("tl", mp::Value::integer(60)).set("p", mp::Value::array()).set("dp", mp::Value::array());
+  d.set("ob", ob).set("eq", mp::Value::array());
+  mp::Value m = mp::Value::object();
+  m.set("t", mp::Value::str("S")).set("v", mp::Value::integer(1)).set("sid", mp::Value::integer(1111));
+  m.set("seq", mp::Value::integer(seq)).set("ts", mp::Value::integer(0)).set("d", d);
+  Bytes b;
+  mp::encode(m, b);
+  return b;
+}
+
+static void testMemory() {
+  section("memory: a large state is held once, and one that does not fit is dropped");
+  const Bytes big = crowded(240, 1);
+  {
+    const size_t before = memUsed;
+    memPeak = memUsed;
+    Frame f;
+    CHECK(decodeFrame(big.data(), big.size(), f) == DecodeError::None, "240 obstacles are read");
+    const size_t held = memUsed - before;
+    CHECK(memPeak - before < held + held / 10, "no second copy while it is read");
+    BoardState s;
+    CHECK(readState(f.d, s) && s.obstacles.size() == 240, "240 obstacles are taken");
+  }
+  Rig r;
+  r.run(2000);
+  r.server.sendStates = false;
+  r.run(100);
+  const uint32_t v = r.link.stateVersion(), searches = r.link.stats().searches;
+  r.server.rawUdp(crowded(240, 1000000));
+  memLimit = memUsed + 20000;
+  r.link.poll(r.t);
+  memLimit = SIZE_MAX;
+  CHECK(r.link.stateVersion() == v && r.link.stats().badMessages == 1, "dropped, the last state stays");
+  r.server.rawUdp(crowded(60, 1000001));
+  r.link.poll(r.t);
+  CHECK(r.link.stateVersion() == v + 1 && r.link.latestState().obstacles.size() == 60, "the next state is taken");
+  CHECK(r.link.stats().searches == searches, "the connection stays");
+}
+
 int main() {
+  testMemory();
   testVectors();
   testBadInput();
   testFraming();

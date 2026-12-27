@@ -107,18 +107,17 @@ export function toBoardState(w: WorldBoardState, sizeM = WORLD_SIZE_M): Record<s
 }
 
 /**
- * One entry for each road and type. The board draws an obstacle on the whole road, so more of the
- * same kind on one road look the same, and it refuses a state with more than 240 (60 roads × 4
- * types). The newest one stays the last: the board draws it on top.
+ * One entry for each road, the newest obstacle on it. The board paints an obstacle over the whole road,
+ * so the others cannot be seen, and they cost it memory: with more than 50 entries (after an earthquake)
+ * the board ran out of it and restarted.
  */
 function obstacles(list: readonly WorldObstacle[]): number[][] {
-  const out = new Map<string, number[]>();
+  const out = new Map<number, number[]>();
   for (const o of list) {
     const type = OBSTACLE[o.type];
     if (type === undefined) throw new Error(`unknown obstacle type ${String(o.type)}`);
-    const key = `${o.segment}:${type}`;
-    out.delete(key);
-    out.set(key, [o.segment, type, o.lane]);
+    out.delete(o.segment); // the newest one goes to the end
+    out.set(o.segment, [o.segment, type, o.lane]);
   }
   return [...out.values()];
 }

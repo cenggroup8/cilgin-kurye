@@ -131,8 +131,8 @@ Flags of a player, as bits:
 
 The board shows an obstacle on the whole road segment (doc 10.2), so the position
 on the segment is not sent to the board. An obstacle on a junction is one entry for each road of the
-junction. The server sends at most one entry for each road and
-type (the newest one, last in the list), so `ob` has at most 240 entries: the limit of the board.
+junction. The server sends only the newest obstacle of each road (the others
+are under it on the board), so `ob` has at most 60 entries. The board takes up to 240, as long as its memory is enough.
 
 `eq` — the earthquake:
 

@@ -653,13 +653,13 @@ void sendStatus() {
   serverlink::statusJson(sv, sizeof(sv));
   snprintf(out, sizeof(out),
            "{\"mod\":\"%s\",\"parlaklik\":%d,\"hiz\":%d,\"kurye\":%d,\"fps\":%u,\"ma\":%u,"
-           "\"cihaz\":%u,\"sure\":%lu,\"bellek\":%u,\"deprem\":%d,\"puan\":[%d,%d,%d,%d],"
+           "\"cihaz\":%u,\"sure\":%lu,\"bellek\":%u,\"bellekEnAz\":%u,\"deprem\":%d,\"puan\":[%d,%d,%d,%d],"
            "\"test\":%d,\"adim\":%d,\"adimSayisi\":%d,\"durdu\":%d,\"zincir\":%d,\"yazi\":\"%s\","
            "\"oyun\":%d,\"faz\":%d,\"kalan\":%d,\"oyunPuan\":[%d,%d,%d,%d],\"engel\":\"%s\","
            "\"motor\":%d,\"motorDon\":%d,\"motorGuc\":%d,\"panelAgi\":%d,\"acilis\":%s,\"sunucu\":%s}",
            off ? "kapali" : serverlink::on() ? "sunucu" : gameOn ? "oyun" : race ? "yaris" : "serbest", int(brightness * 100 + 0.5f),
            int(speedScale * 100 + 0.5f), courierCount, unsigned(fps), unsigned(lastMa),
-           unsigned(WiFi.softAPgetStationNum()), (unsigned long)(millis() / 1000), unsigned(ESP.getFreeHeap()), quake.on ? 1 : 0,
+           unsigned(WiFi.softAPgetStationNum()), (unsigned long)(millis() / 1000), unsigned(ESP.getFreeHeap()), unsigned(ESP.getMinFreeHeap()), quake.on ? 1 : 0,
            score[0], score[1], score[2], score[3], test, testStep,
            test < 0 ? 0 : TEST_STEPS[test], testPaused ? 1 : 0, int(probeChain), label,
            gameOn ? 1 : 0, int(game::phase()), game::timeLeft(), gs[0], gs[1], gs[2], gs[3], obs,

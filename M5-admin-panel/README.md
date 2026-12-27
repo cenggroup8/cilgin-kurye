@@ -122,7 +122,7 @@ The panel has the look of the game on the phones (`hud.css` and `end.css` in M4)
 lines, leaning plates and the font Rowdies, which the build takes from `M4-player-client/assets/fonts`
 and puts into `main.css`. The colours are the variables at the top of `src/admin.css`.
 
-At the end of a game a yellow plate with the winner drops in from the top on every page
+At the end of a game a plate in the colour of the winner (cream at a draw) drops in from the top on every page
 (`src/ui/gameOver.ts`). It lies over the page and stays until it is closed or the next game is set up.
 
 ## M5-3: live map
@@ -133,7 +133,8 @@ player tools. The dashboard and the map page share the same live canvas.
 - The roads are drawn twice as wide as they are and the blocks smaller, so a lane is easy to hit.
   They have the paint of a highway: edge lines, a double yellow line, dashes between the lanes, stop lines and arrows.
   Only the drawing changes (`src/map/projection.ts`); the commands keep the metres of the game.
-- On a road a lens opens under the mouse, with any tool or none, and marks the lane. Hold and drag to set the
+- With an obstacle or the road closure in hand a lens opens on the road under the mouse and marks the lane. With no
+  tool or the eraser the roads and junctions do not react: only an obstacle under the mouse gets a gold edge. Hold and drag to set the
   length of an obstacle (up to 90 m): the lens stays on the lane where the press began. Esc cancels.
 - A double click puts the obstacle on the whole road; held and dragged, on a stretch of all lanes. A single
   click waits 0.3 s for the second one.

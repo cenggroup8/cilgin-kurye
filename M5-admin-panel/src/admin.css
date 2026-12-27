@@ -208,11 +208,11 @@
 
 /* ── The podium: the end screen of the phones, live ─────────────────────── */
 .ck-admin .podium { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.ck-admin .podium-team { display: flex; flex-direction: column; min-width: 0; --on: var(--cream); }
-.ck-admin .podium-team[data-team="0"] { --deep: var(--team-blue); }
-.ck-admin .podium-team[data-team="1"] { --deep: var(--team-green); --on: var(--ink); }
-.ck-admin .podium-team[data-team="2"] { --deep: var(--team-purple); }
-.ck-admin .podium-team[data-team="3"] { --deep: var(--team-yellow); --on: var(--ink); }
+.ck-admin .podium-team { display: flex; flex-direction: column; min-width: 0; }
+.ck-admin :is(.podium-team, .game-over)[data-team="0"] { --deep: var(--team-blue); --on: var(--cream); }
+.ck-admin :is(.podium-team, .game-over)[data-team="1"] { --deep: var(--team-green); --on: var(--ink); }
+.ck-admin :is(.podium-team, .game-over)[data-team="2"] { --deep: var(--team-purple); --on: var(--cream); }
+.ck-admin :is(.podium-team, .game-over)[data-team="3"] { --deep: var(--team-yellow); --on: var(--ink); }
 .ck-admin .podium-space { display: flex; align-items: flex-end; height: 13.9rem; padding-top: 1.9rem; }
 .ck-admin .podium-column {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; width: 100%;
@@ -422,14 +422,15 @@
 .ck-admin .game-over-host { position: fixed; top: calc(var(--bar) + 10px); inset-inline: var(--s4); z-index: 39; display: flex; justify-content: center; pointer-events: none; }
 .ck-admin .game-over {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px var(--s4); padding: 9px 10px 9px var(--s5);
-  border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--gold); color: var(--ink);
+  border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--deep, var(--cream)); color: var(--on, var(--ink));
   box-shadow: 0 4px 0 var(--ink), 0 10px 28px rgba(0, 0, 0, .45); transform: skewX(-7deg); pointer-events: auto;
   animation: ck-toast-in .45s cubic-bezier(.3, 1.35, .5, 1) both;
 }
 .ck-admin .game-over-title { font: 700 1.35rem/1.1 var(--display); }
-.ck-admin .game-over-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }
+.ck-admin .game-over-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; font-weight: 600; }
 .ck-admin .game-over-result b { font: 700 1.1rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
-.ck-admin .game-over .team-wide { --wide: 1.9rem; border: 1.5px solid var(--ink); border-radius: 5px; background-size: cover; }
+.ck-admin .game-over .team-wide { --wide: 1.9rem; background-size: cover; } /* its ground is the colour of the plate */
+.ck-admin .game-over[data-team=""] .team-wide { --wide: 2.2rem; }
 .ck-admin .game-over-close { min-height: 0; width: 2rem; height: 2rem; padding: 0; font-size: 1.2rem; line-height: 1; }
 
 /* ── Confirmation ───────────────────────────────────────────────────────── */

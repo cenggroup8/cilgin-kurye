@@ -2,7 +2,7 @@ import { formatNumber } from './format.ts';
 import { TEAMS, type AdminStore } from './store.ts';
 import { teamBadge } from './teamBadge.ts';
 
-// "Oyun bitti!" with the winner, on a yellow plate that drops in from the top on every page. It
+// "Oyun bitti!" with the winner, on a plate in the colour of the winner (cream at a draw) that drops in from the top on every page. It
 // lies over the page and moves nothing. It stays until it is closed or the game leaves the end.
 
 export interface Result {
@@ -64,6 +64,7 @@ export function bindGameOver(store: AdminStore, doc: Document = document) {
     const now = `${winners.join()}/${best}`;
     if (now !== key) {
       key = now;
+      plate.setAttribute('data-team', winners.length === 1 ? String(winners[0]) : '');
       if (winners.length === 0) result.replaceChildren(el('span', '', 'Kimse puan alamadı'));
       else {
         result.replaceChildren(el('span', '', winners.length > 1 ? 'Berabere:' : 'Kazanan:'),

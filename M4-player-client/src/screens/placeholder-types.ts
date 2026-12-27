@@ -75,8 +75,11 @@ export interface PlayerInfo {
 
 // ---- Added for the countdown and end screens (M4-1, step 4) ----
 
-/** The countdown before the game lasts 3 seconds (v2.1 section 8.5). Not a guess. */
-export const COUNTDOWN_SECONDS = 3;
+/** The countdown starts with this number (v2.1 section 8.5). */
+export const COUNTDOWN_FROM = 3;
+/** Each number stays 1.6 s, then 1.2 s "go" (M1 state/world.ts, the same numbers on the LED board). */
+export const COUNTDOWN_NUMBER_TICKS = 48;
+export const COUNTDOWN_GO_TICKS = 36;
 
 /**
  * TAHMİN: M1 runs 30 ticks per second (v2.1 section 5.5, and `TICKS_PER_SECOND`

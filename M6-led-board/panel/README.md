@@ -154,5 +154,8 @@ LED animasyonudur. Motor ve sensör kodu bu panelde henüz yok; eklenmesi gereki
 - `src/team/led/led_map_data_uncut.h`: Hasan Hüseyin'in ölçtüğü harita, 27 Aralık'ta tahtada yeniden ölçüldü.
   Elle değiştirme: `tools/make_led_map/uncut_board.json`'dan `node tools/make_led_map/make-led-map.mjs` üretir.
 - Dolaşım ve yarış modları (`src/main.cpp`): aynı daldaki `tools/courier_sim` temel alındı.
+- Lobi: her hangardan sokaklara takım renginde ışık yayılır, oyuncusu gelen takımın bölgesi daha parlaktır.
+  Geri sayım: karelerden oluşan kalın kırmızı 3, 2, 1 (1,6 sn), geri kalan bütün sokaklar beyaz; her rakamda motorlar
+  0,9 sn titrer. Sonra renkler ortadan hangarlara yayılır (1,2 sn, motorlar hep titrer) ve oyun başlar (`drawLobby`, `drawCountdown`).
 - `src/team/`: M6 çizim kodunun kopyası; geri sayım flaşı ve bekleme yanıp sönmesi gibi
   etkiler sakinleştirildi. Ekibin kodu değişirse bu kopya kendiliğinden güncellenmez.

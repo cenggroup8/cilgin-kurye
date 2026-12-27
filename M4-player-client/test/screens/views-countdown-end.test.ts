@@ -21,11 +21,11 @@ test("countdown: before the first state the number is not known", () => {
 test("countdown: 3, 2, 1 and then Go", () => {
   const c = countdownSetup();
   const shown: string[] = [];
-  for (const ticks of [90, 75, 60, 45, 30, 15, 1, 0]) {
+  for (const ticks of [180, 150, 132, 100, 84, 50, 36, 0]) {
     c.view.update(ticks);
     shown.push(c.digit.textContent);
   }
-  assert.deepEqual(shown, ["3", "3", "2", "2", "1", "1", "1", "Başla!"]);
+  assert.deepEqual(shown, ["3", "3", "2", "2", "1", "1", "Başla!", "Başla!"]);
 });
 
 test("countdown: a state without the value does not show Go", () => {

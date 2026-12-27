@@ -1,21 +1,21 @@
 // What the countdown screen shows. No DOM.
 
 import {
-  COUNTDOWN_SECONDS,
-  TICKS_PER_SECOND,
+  COUNTDOWN_FROM,
+  COUNTDOWN_GO_TICKS,
+  COUNTDOWN_NUMBER_TICKS,
   type CountdownTicksLeft,
 } from "./placeholder-types.ts";
 import { TEXT } from "./texts.ts";
 
 /**
- * The number to show: 3, 2 or 1 while the countdown runs, 0 when no tick is left,
- * and null when the value is not known. A number changes every full second:
- * 90 to 61 ticks show 3, 60 to 31 show 2, 30 to 1 show 1.
+ * The number to show: 3, 2 or 1, 0 for "go", and null when the value is not known:
+ * 180 to 133 ticks show 3, 132 to 85 show 2, 84 to 37 show 1, the last 36 "go".
  */
 export function countdownNumber(ticksLeft: CountdownTicksLeft): number | null {
   if (ticksLeft === undefined || !Number.isFinite(ticksLeft)) return null;
-  if (ticksLeft <= 0) return 0;
-  return Math.min(COUNTDOWN_SECONDS, Math.ceil(ticksLeft / TICKS_PER_SECOND));
+  if (ticksLeft <= COUNTDOWN_GO_TICKS) return 0;
+  return Math.min(COUNTDOWN_FROM, Math.ceil((ticksLeft - COUNTDOWN_GO_TICKS) / COUNTDOWN_NUMBER_TICKS));
 }
 
 export function countdownText(ticksLeft: CountdownTicksLeft): string {

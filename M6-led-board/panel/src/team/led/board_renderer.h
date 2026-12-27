@@ -10,7 +10,7 @@
 //                        two dots on one LED take turns
 //   5 short effects      earthquake ring, delivery flash
 //
-// Phase views: lobby, countdown, game, pause, end (one or more winner teams), and the
+// Phase views: lobby (light runs from the stores into the streets), countdown (red 3, 2, 1 out of the blocks on white streets, then the colours run to the stores), game, pause, end (one or more winner teams), and the
 // "searching" view while the board has no server.
 //
 //   renderer.onState(link.latestState(), millis());   // when the state version changes
@@ -62,6 +62,10 @@ class BoardRenderer {
   /** What the ring covers, as a sum of channel values after gamma: the current of the scene does not jump. */
   uint32_t covered() const { return covered_; }
 
+  /** What the countdown shows: 3, 2, 1, then kGo; 0 outside it. The motors follow it. */
+  static constexpr uint8_t kGo = 4;
+  uint8_t countdownStep() const { return digit_; }
+
   const MotionSmoother& smoother() const { return smoother_; }
 
  private:
@@ -74,6 +78,7 @@ class BoardRenderer {
   void drawQuake(Frame& f, uint32_t now);
   void drawEffects(Frame& f, uint32_t now);
   void drawSearching(Frame& f, uint32_t now);
+  void drawLobby(Frame& f, uint32_t now, float step);
   void drawCountdown(Frame& f, uint32_t now);
   void drawEnd(Frame& f, uint32_t now);
   Rgb tone(const boardlink::BoardConfig& cfg, uint8_t team, uint8_t toneIdx) const;
@@ -101,6 +106,9 @@ class BoardRenderer {
   uint32_t lastDrawMs_ = 0;
   Flash flashes_[8];
   uint8_t winners_ = 0;
+  float joined_[4] = {};  // lobby: 0 nobody of the team is here, 1 somebody is; grows and falls softly
+  uint8_t digit_ = 0, digitBefore_ = 0;  // countdown: 3, 2, 1, then kGo; 0 for none
+  uint32_t digitAt_ = 0;
 };
 
 // Small colour helpers, also used by the demo and the tests.

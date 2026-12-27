@@ -13,7 +13,7 @@ test('demo follows countdown, driving, a road closure and results', () => {
     control: { seq: 12, throttle: 1, brake: 0, steer: 0 }, hasPackage: false, score: 0 }];
   const states = Array.from({ length: recordingTicks }, (_, tick) => recordedState(tick, tick, players));
   assert.deepEqual(new Set(states.map(({ phase }) => phase)), new Set(['lobby', 'countdown', 'playing', 'ended']));
-  assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 90);
+  assert.equal(states.find(({ phase }) => phase === 'countdown')?.countdownTicksLeft, 180);
   assert.ok(states.some((state) => state.obstacles.length > 0));
   assert.ok(states.every((state) => !state.players[0].delivery.hasPackage));
   assert.deepEqual(states[0].players[0].control, { player: 1, seq: 12, throttle: 1, brake: 0, steer: 0 });

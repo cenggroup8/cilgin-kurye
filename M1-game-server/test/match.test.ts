@@ -381,7 +381,7 @@ describe("same inputs, same match", () => {
 
   it("the default times are the ones in the document", () => {
     const m = new Match();
-    expect(m.config).toEqual({ countdownTicks: 90, gameTicks: 9000, lostWaitTicks: 900 });
+    expect(m.config).toEqual({ countdownTicks: 180, gameTicks: 9000, lostWaitTicks: 900 });
     expect(() => new Match({ gameTicks: 9001 })).toThrow();
   });
 });

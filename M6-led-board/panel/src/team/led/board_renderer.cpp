@@ -43,6 +43,39 @@ constexpr float kRingStart = 0.04f;
 // "Find me". The flag of the server is on for 1 s; the eye needs longer to go from the phone to the board.
 constexpr uint32_t kFindMeMs = 2500;
 constexpr uint32_t kFindMePulseMs = 400;  // 2.5 flashes per second (more than 3 is bad for some people)
+
+// Lobby: one wave of light per team, one team after the other around the board, so the current stays even.
+constexpr uint32_t kLobbyMs = 4000;
+constexpr float kLobbyTail = 0.4f;
+constexpr uint8_t kLobbyTurn[4] = {0, 1, 3, 2};  // clockwise
+
+// Countdown: thick digits out of the blocks between the streets, like a pixel clock: 3 blocks wide, 5 high.
+// The streets around a block are its light. One row of bits per row of blocks, the west block first.
+constexpr uint8_t kCountFrom = 3;
+constexpr float kGoMs = 1200;  // after the 1 the colours of the teams run to the stores (M1 state/world.ts)
+constexpr float kWipeMs = 400;
+constexpr float kDigitLevel = 0.42f;
+constexpr float kInside = 0.75f;  // the streets between two blocks of a digit: the outline reads first
+constexpr uint8_t kDigits[kCountFrom + 1][5] = {
+    {},
+    {0b010, 0b110, 0b010, 0b010, 0b111},
+    {0b111, 0b001, 0b111, 0b100, 0b111},
+    {0b111, 0b001, 0b111, 0b001, 0b111},
+};
+constexpr Rgb kAround{56, 56, 56};  // every street that is not on the digit: white, but the supply is weak
+
+/** 0 this place is not on the digit, 1 inside it (a street between two of its blocks), 2 on its outline. */
+int onDigit(uint8_t digit, float u, float v) {
+  int on = 0, off = 0;
+  for (float dx : {-0.02f, 0.02f}) {  // the blocks that touch this place: 2, or 4 at a crossing
+    for (float dy : {-0.02f, 0.02f}) {
+      const int col = static_cast<int>(std::floor(u * 5 + dx)) - 1, row = static_cast<int>(std::floor(v * 5 + dy));
+      const bool in = col >= 0 && col < 3 && row >= 0 && row < 5 && (kDigits[digit][row] >> (2 - col) & 1);
+      in ? on++ : off++;
+    }
+  }
+  return on == 0 ? 0 : off == 0 ? 1 : 2;
+}
 }  // namespace
 
 // Four hues, a light and a dark tone each. Chosen so that the 8 differ by hue, not only by
@@ -131,6 +164,12 @@ void BoardRenderer::onState(const BoardState& s, uint32_t nowMs) {
       }
     }
   }
+  const uint8_t digit = s.phase != 1 || s.timeLeft > kCountFrom ? 0 : s.timeLeft == 0 ? kGo : static_cast<uint8_t>(s.timeLeft);
+  if (digit != digit_) {
+    digitBefore_ = digit_;
+    digit_ = digit;
+    digitAt_ = nowMs;
+  }
   state_ = s;
   haveState_ = true;
   smoother_.onState(s, nowMs);
@@ -149,9 +188,8 @@ void BoardRenderer::draw(Frame& f, uint32_t now, const BoardConfig& cfg, boardli
   }
   smoother_.update(now);
   switch (state_.phase) {
-    case 0:  // lobby: roads breathe slowly, stores on, joined players shown where they wait
-      drawRoads(f, kRoad);
-      drawStations(f, 0.6f);
+    case 0:  // lobby: joined players are shown where they wait
+      drawLobby(f, now, step);
       drawBikes(f, now, cfg);
       break;
     case 1:  // countdown
@@ -372,10 +410,57 @@ void BoardRenderer::drawSearching(Frame& f, uint32_t now) {
 }
 
 void BoardRenderer::drawCountdown(Frame& f, uint32_t now) {
-  // Calm copy: no flash, the stores grow brighter to the start.
-  const float near = state_.timeLeft <= 1 ? 1.0f : (state_.timeLeft <= 3 ? 0.7f : 0.4f);
-  drawRoads(f, kRoad);
-  drawStations(f, near);
+  // A red digit, and every other street white. No flash: a new digit comes from the top and pushes the last
+  // one away. After the 1 the colours of the teams run from the middle to the stores ("go"), then the game starts.
+  if (digit_ == 0) {  // a server that does not send the number
+    drawRoads(f, kRoad);
+    drawStations(f, 0.55f);
+    return;
+  }
+  const bool go = digit_ == kGo;
+  const float age = static_cast<float>(now - digitAt_);
+  const float line = go ? -1.0f : age / kWipeMs;  // 0 at the north edge, 1 at the south edge
+  const float level = kDigitLevel * (1.3f - 0.3f * std::fmin(1.0f, age / 1000.0f));
+  const float front = go ? age / (kGoMs * 0.85f) * 0.71f : -1.0f;  // from the middle, at the corners just before the start
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    if (mapdata::kLeds[i].segment < 0 && mapdata::kLeds[i].store < 0 && !atCrossing(i)) continue;
+    const float u = ledUf(i), v = ledVf(i);
+    const float passed = front - std::hypot(u - 0.5f, v - 0.5f);
+    if (passed >= 0) {  // a bright ring, a glow behind it
+      f[i] = scale(kTeamColours[(u > 0.5f) + 2 * (v > 0.5f)], std::fmax(0.12f, 0.7f - passed * 3.6f));
+      continue;
+    }
+    const bool fresh = v <= line;
+    const uint8_t digit = fresh ? digit_ : digitBefore_;
+    const int part = digit <= kCountFrom ? onDigit(digit, u, v) : 0;
+    f[i] = part ? scale(kRed, (fresh ? level : kDigitLevel) * (part == 2 ? 1.0f : kInside)) : kAround;
+  }
+}
+
+void BoardRenderer::drawLobby(Frame& f, uint32_t now, float step) {
+  // Every quarter of the city glows in the colour of its team, and light runs from the store into the
+  // streets. A team with a player in the lobby is much brighter: the board shows who is here.
+  // The levels are low on purpose: a lobby can last long, and the power supply is weak (about 2 A in all).
+  bool here[4] = {};
+  for (const auto& p : state_.players) here[p.team & 3] = true;
+  float front[4];
+  for (uint8_t t = 0; t < 4; t++) {
+    joined_[t] = here[t] ? std::fmin(1.0f, joined_[t] + step / 3) : std::fmax(0.0f, joined_[t] - step / 3);
+    // From 0 at the store to 1 in the middle of the board, and on until the tail is gone.
+    front[t] = static_cast<float>((now + kLobbyMs - kLobbyTurn[t] * (kLobbyMs / 4)) % kLobbyMs) / kLobbyMs * (1 + kLobbyTail);
+  }
+  for (uint16_t i = 0; i < kLedCount; i++) {
+    if (mapdata::kLeds[i].segment < 0 && !atCrossing(i)) continue;
+    const float u = ledUf(i), v = ledVf(i);
+    const uint8_t t = (u > 0.5f) + 2 * (v > 0.5f);
+    const float behind = front[t] - std::fmin(u, 1 - u) - std::fmin(v, 1 - v);  // along the streets, not through the houses
+    float wave = 0;
+    if (behind >= 0 && behind < kLobbyTail) wave = 1 - behind / kLobbyTail;
+    else if (behind < 0 && behind > -0.04f) wave = 1 + behind / 0.04f;  // a soft front
+    const float rest = 0.12f + 0.04f * joined_[t], top = 0.38f + 0.4f * joined_[t];
+    f[i] = scale(kTeamColours[t], rest + (top - rest) * wave * wave);
+  }
+  drawStations(f, 0.6f);
 }
 
 void BoardRenderer::drawEnd(Frame& f, uint32_t now) {

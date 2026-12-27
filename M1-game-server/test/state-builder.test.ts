@@ -71,6 +71,16 @@ describe("buildBoardState", () => {
     expect(bs.timeLeft_s).toBeCloseTo((MATCH_DURATION_TICKS - 600) / TICK_RATE);
   });
 
+  it("the time left in the countdown is 3, 2, 1 and 0 for go, as on the phones", () => {
+    const world = createInitialWorld();
+    world.phase = "countdown";
+    const at = (ticks: number) => {
+      world.countdownTicks = ticks;
+      return buildBoardState(world).timeLeft_s;
+    };
+    expect([180, 133, 132, 85, 84, 37, 36, 1].map(at)).toEqual([3, 3, 2, 2, 1, 1, 0, 0]);
+  });
+
   it("includes only connected players and named bots; empty places stay off the board", () => {
     const world = createInitialWorld();
     world.players[0]!.name = "Ali";

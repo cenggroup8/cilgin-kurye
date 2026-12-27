@@ -22,8 +22,16 @@ export const MAX_PLAYERS = 8;
 export const TEAMS = 4;
 export const MATCH_DURATION_S = 300; // 5 minutes
 export const MATCH_DURATION_TICKS = MATCH_DURATION_S * TICK_RATE;
-export const COUNTDOWN_S = 3;
-export const COUNTDOWN_TICKS = COUNTDOWN_S * TICK_RATE;
+/** Each number of the countdown (3, 2, 1) stays 1.6 s. The phones count the same (M4 screens/placeholder-types.ts). */
+export const COUNTDOWN_NUMBER_TICKS = 48;
+/** After the 1: "go". The colours of the teams run over the LED board to the stores, 1.2 s. */
+export const COUNTDOWN_GO_TICKS = 36;
+export const COUNTDOWN_TICKS = 3 * COUNTDOWN_NUMBER_TICKS + COUNTDOWN_GO_TICKS;
+
+/** 3, 2, 1, or 0 for "go". */
+export function countdownNumber(ticksLeft: number): number {
+  return Math.min(3, Math.max(0, Math.ceil((ticksLeft - COUNTDOWN_GO_TICKS) / COUNTDOWN_NUMBER_TICKS)));
+}
 
 export interface WorldState {
   // Clock & phase (M1-1, M1-2)

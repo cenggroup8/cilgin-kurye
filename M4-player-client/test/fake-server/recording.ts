@@ -7,7 +7,7 @@ export const ticksPerSecond = 30;
 export const GAME_SECONDS = 150;
 const recording = [
   { ticks: 90, phase: 'lobby', timeLeftSeconds: 150 },
-  { ticks: 90, phase: 'countdown', timeLeftSeconds: 150 },
+  { ticks: 180, phase: 'countdown', timeLeftSeconds: 150 },
   { ticks: 750, phase: 'playing', timeLeftSeconds: 150, obstacles: true },
   { ticks: 750, phase: 'playing', timeLeftSeconds: 125 },
   { ticks: 900, phase: 'playing', timeLeftSeconds: 100 },

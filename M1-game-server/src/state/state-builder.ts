@@ -15,7 +15,7 @@ import type {
 } from "../loop/types.js";
 import { isJunction } from "../hazards/estimates.js";
 import type { WorldState } from "./world.js";
-import { TICK_RATE, MATCH_DURATION_TICKS } from "./world.js";
+import { countdownNumber, TICK_RATE, MATCH_DURATION_TICKS } from "./world.js";
 
 // ── Game state (M2 → phones and admin) ─────────────────────────────
 
@@ -78,6 +78,7 @@ export interface BoardObstacle {
 
 export interface BoardState {
   readonly phase: Phase;
+  /** The number of the countdown while it runs (3, 2, 1, 0 for "go", as on the phones), else the seconds of the game. */
   readonly timeLeft_s: number;
   readonly players: readonly BoardPlayer[];
   readonly deliveries: readonly BoardDeliveryPoint[];
@@ -132,7 +133,10 @@ export function buildBoardState(
 ): BoardState {
   const waiting = world.phase === "lobby" || world.phase === "countdown";
   const placeOf = (pl: Readonly<PlayerSlot>) => (waiting ? stores[pl.team] : undefined) ?? world.poses[pl.index]!;
-  const timeLeft_s = Math.max(0, (MATCH_DURATION_TICKS - world.gameTimeTicks) / TICK_RATE);
+  const timeLeft_s =
+    world.phase === "countdown"
+      ? countdownNumber(world.countdownTicks)
+      : Math.max(0, (MATCH_DURATION_TICKS - world.gameTimeTicks) / TICK_RATE);
 
   const players: BoardPlayer[] = world.players
     // An empty place is a bot without a name (createInitialWorld, syncWorld): not on the board.

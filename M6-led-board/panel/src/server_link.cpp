@@ -168,12 +168,29 @@ bool sendHit(const hits::Hit& h) {
   return true;
 }
 
+/**
+ * 3, 2, 1: her rakamla motorlar kısa bir titrer. 1'den sonra renkler yayılırken uzun titrer, oyun başlayınca
+ * durur. Kart kendisi başlatır, ışıkla aynı anda olsun. Titreşim sunucuya bildirilmez ve sensör o sırada
+ * kapalıdır (main.cpp), yani deprem sayılmaz.
+ */
+static void shakeCountdown(uint32_t now) {
+  constexpr uint32_t PULSE_MS = 900;     // kalkıştaki ileri-geri sarsma 800 ms sürer (motor_kick.h)
+  constexpr uint32_t GO_MAX_MS = 2000;   // yayılma 1,2 sn; onu oyunun başlaması bitirir
+  static uint8_t shown = 0;
+  const uint8_t step = renderer().countdownStep();
+  if (step == shown) return;
+  if (step) shaker::command(now, 1.0f, step == led::BoardRenderer::kGo ? GO_MAX_MS : PULSE_MS, 0);
+  else shaker::stopCommand();  // oyun başladı ya da geri sayım yarıda kesildi
+  shown = step;
+}
+
 void render(uint32_t now, uint8_t* rgb, float brightness, uint32_t maxMa) {
   static led::Frame frame;
   if (link->stateVersion() != usedVersion) {
     usedVersion = link->stateVersion();
     renderer().onState(link->latestState(), now);
     renderer().setWinners(link->latestState().winners);
+    shakeCountdown(now);
   }
   renderer().draw(frame, now, link->config(), link->linkState());
   if (link->hasConfig()) brightness = link->config().bright;

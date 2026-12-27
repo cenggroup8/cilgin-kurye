@@ -9,6 +9,8 @@
  * step 2 of a tick and tick() in step 3.
  */
 
+import { COUNTDOWN_TICKS } from "../state/world.js";
+
 export const TICKS_PER_SECOND = 30;
 export const TEAMS = 4;
 /** The most places a team can have; the admin can choose fewer (`Match.setPerTeam`). */
@@ -18,7 +20,7 @@ export const MAX_PLAYERS = TEAMS * MAX_PER_TEAM;
 export type Phase = "lobby" | "countdown" | "playing" | "paused" | "ended";
 
 export interface MatchConfig {
-  /** Countdown before the game, 3 s in the document. */
+  /** Countdown before the game: 3 s in the document, 6 s since the numbers go slower and the board shows a start. */
   countdownTicks: number;
   /** Length of a game, at most 5 minutes. */
   gameTicks: number;
@@ -27,7 +29,7 @@ export interface MatchConfig {
 }
 
 export const DEFAULT_CONFIG: MatchConfig = {
-  countdownTicks: 3 * TICKS_PER_SECOND,
+  countdownTicks: COUNTDOWN_TICKS,
   gameTicks: 5 * 60 * TICKS_PER_SECOND,
   lostWaitTicks: 30 * TICKS_PER_SECOND,
 };

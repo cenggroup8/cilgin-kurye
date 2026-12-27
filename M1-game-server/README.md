@@ -57,7 +57,7 @@ numbers: time comes only from `tick()`, so the same inputs always give the same 
 
 | Part | What it does |
 |---|---|
-| Phases | lobby → countdown (3 s) → playing (at most 5 min) → ended; paused from countdown or playing |
+| Phases | lobby → countdown (6 s: 3, 2, 1 for 1.6 s each, then 1.2 s "go") → playing (at most 5 min) → ended; paused from countdown or playing |
 | Lobby | `join(key, playerNo, name, team)`: the number is the one M2-1 gave the phone; at most 2 per team, 8 in total; a player may change team while there is room. Bots get the free numbers from the top (7, 6, …) |
 | Bots | `start(botCount)`: fills empty places with up to `botCount` bots, each in the smallest team |
 | Pause | `pause()` / `resume()`: game time and the wait of lost players stop; a pause in the countdown starts the countdown again |

@@ -80,7 +80,7 @@ encodes the message, so the conversion is in one place (`u = x / size_m`, `v = z
 | Field | Meaning | Source |
 | --- | --- | --- |
 | `ph` | Game phase: 0 lobby, 1 countdown, 2 game, 3 pause, 4 end | doc 5.5, numbers are a proposal |
-| `tl` | Time left in seconds | vectors |
+| `tl` | Time left in seconds; in the countdown (`ph` 1) its number: 3, 2, 1, then 0 for "go" | vectors |
 | `p` | Players, one list for each player | doc 10.3 |
 | `dp` | Delivery points, one list for each point | doc 10.3 |
 | `ob` | Obstacles, one list for each obstacle | doc 10.3 |

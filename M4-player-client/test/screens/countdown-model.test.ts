@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { countdownNumber, countdownText } from "../../src/screens/countdown-model.ts";
 
-test("the number changes at every full second: 90..61 show 3, 60..31 show 2, 30..1 show 1", () => {
+test("each number stays 48 ticks: 180..133 show 3, 132..85 show 2, 84..37 show 1, then Go", () => {
   for (const [ticks, number] of [
-    [90, 3],
-    [61, 3],
-    [60, 2],
-    [31, 2],
-    [30, 1],
-    [1, 1],
+    [180, 3],
+    [133, 3],
+    [132, 2],
+    [85, 2],
+    [84, 1],
+    [37, 1],
+    [36, 0],
+    [1, 0],
   ] as const) {
     assert.equal(countdownNumber(ticks), number, `${ticks} ticks`);
   }
@@ -21,7 +23,7 @@ test("no tick left shows Go, also for a negative value", () => {
   assert.equal(countdownText(0), "Başla!");
 });
 
-test("a value above 3 seconds is shown as 3", () => {
+test("a longer countdown starts with 3", () => {
   assert.equal(countdownNumber(500), 3);
   assert.equal(countdownText(500), "3");
 });
@@ -34,5 +36,5 @@ test("a missing or wrong value is not known, and is not shown as a number or as 
 });
 
 test("the text is the number", () => {
-  assert.deepEqual([90, 60, 30].map(countdownText), ["3", "2", "1"]);
+  assert.deepEqual([180, 132, 84].map(countdownText), ["3", "2", "1"]);
 });

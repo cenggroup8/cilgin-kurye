@@ -11,7 +11,7 @@ namespace {
 using boardlink::BoardState;
 
 constexpr uint32_t STATE_MS = 66;  // sunucu gibi saniyede 15 durum
-constexpr uint32_t GAME_MS = 240000, COUNTDOWN_MS = 3000, DELIVERY_EVERY_MS = 5000, DELIVERED_MS = 500;
+constexpr uint32_t GAME_MS = 240000, COUNTDOWN_MS = 6000, DELIVERY_EVERY_MS = 5000, DELIVERED_MS = 500;
 const float START_U[8] = {0.04f, 0.0f, 0.96f, 1.0f, 0.0f, 0.04f, 1.0f, 0.96f};
 const float START_V[8] = {0.0f, 0.04f, 0.0f, 0.04f, 0.96f, 1.0f, 0.96f, 1.0f};
 const float SPEED[8] = {11, 9, 12, 8, 10, 13, 9, 11};  // m/s
@@ -93,7 +93,8 @@ void sendState(uint32_t now, float speed) {
   BoardState s;
   s.seq = ++seq;
   s.phase = ph == Searching ? 0 : uint8_t(ph);
-  s.timeLeft = ph == Countdown ? (COUNTDOWN_MS - (now - phaseAt) + 999) / 1000 : gameLeft / 1000;
+  // 3, 2, 1 for 1.6 s each, then 0 ("go") for 1.2 s, like the server.
+  s.timeLeft = ph == Countdown ? (now - phaseAt < 4800 ? 3 - (now - phaseAt) / 1600 : 0) : gameLeft / 1000;
   s.winners = winners;
   for (int i = 0; i < 8; i++) {
     const bool fallen = before(now, fallenUntil[i]);

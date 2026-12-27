@@ -198,7 +198,7 @@ export function initMapManager(
     if (drag) {
       drag.to = posOnSegment(drag.segment, point.x, point.z);
     } else {
-      hoverHit = targetAt(point.x, point.z);
+      hoverHit = placesOnRoad(toolbar.getActiveTool()) ? targetAt(point.x, point.z) : null;
     }
     stage.classList.toggle('has-road', !!(drag || hoverHit));
     scheduleDraw();
@@ -215,6 +215,9 @@ export function initMapManager(
 
   /** A brush that can be dragged: not the traffic jam, which is always the whole road. */
   const draggable = (tool: ReturnType<ToolbarHandle['getActiveTool']>) => tool.kind === 'brush' && tool.obstacle !== 'heavy_traffic';
+
+  /** Only these tools choose a road, so only they mark the one under the mouse. */
+  const placesOnRoad = (tool: ToolType) => tool.kind === 'brush' || tool.kind === 'close_road';
 
   /** The road under a point, for the tool in hand. An obstacle can take a whole junction. A closed road and a traffic jam are always the whole road. */
   function targetAt(x: number, z: number): HitResult | null {

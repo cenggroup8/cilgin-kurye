@@ -15,7 +15,8 @@ class Node {
   append(...nodes: Node[]) { for (const n of nodes) { n.parent = this; this.children.push(n); } }
   replaceChildren(...nodes: Node[]) { this.children = []; this.append(...nodes); }
   remove() { this.parent?.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; }
-  setAttribute() {}
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string) { this.attributes[name] = value; }
   addEventListener(_: string, run: () => void) { this.click = run; }
 }
 
@@ -30,6 +31,7 @@ function page() {
     phase: (p: Phase) => store.apply({ t: 'state', state: state(p) }),
     scores: (scores: number[]) => store.apply({ t: 'metrics', samples: samples(scores) }),
     text: () => body.children[0]!.textContent,
+    team: () => body.children[0]!.children[0]!.attributes['data-team'],
     close: () => body.children[0]!.children[0]!.children[2]!.click(),
   };
 }
@@ -49,6 +51,7 @@ test('the plate comes at the end of a game and goes when the next one is set up'
   assert.match(p.text(), /Oyun bitti! Kazanan: Alelade 100 puan/);
   p.scores([100, 250, 0, 0]); // the last points come a moment after the end
   assert.match(p.text(), /Kazanan: Über Eats 250 puan/);
+  assert.equal(p.team(), '1'); // the plate has the colour of the winner
   p.phase('lobby');
   assert.equal(p.text(), '');
 });
@@ -57,6 +60,7 @@ test('a closed plate stays closed until the next end', () => {
   const p = page();
   p.open('ended', [50, 0, 50, 0]); // also when the page is opened after the end
   assert.match(p.text(), /Berabere: Alelade Götür 50 puan/);
+  assert.equal(p.team(), '');
   p.close();
   p.phase('ended');
   p.scores([50, 0, 50, 0]);

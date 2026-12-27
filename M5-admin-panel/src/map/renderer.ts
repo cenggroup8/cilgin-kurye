@@ -30,6 +30,7 @@ const LENS_MARK_SCALE = 0.55;
 // The city of the game (CITY_COLORS in M4), a little darker, so names and plates stand out.
 const INK = '#17141f';
 const CREAM = '#fff4dc';
+const HOVER_COLOR = '#ffc21a';
 const BG_COLOR = '#4d6b3c';
 const ROAD_COLOR = '#3a3f47';
 const BLOCK_COLOR = '#6d9150';
@@ -234,15 +235,22 @@ export class MapRenderer {
     }
 
     // 9. Obstacle badges stay legible over moving traffic.
+    const { mouse, tool } = this.overlay;
+    const hot = mouse && (tool === 'none' || tool === 'eraser') ? this.obstacleAt(mouse.x, mouse.z, state.obstacles) : undefined;
     for (const obs of state.obstacles) {
+      const alpha = obs === hot ? 0.85 : 0.55;
       if (isJunction(obs)) {
-        this.drawJunction(ctx, obs.segment, obs.pos, obstacleAppearance(obs.type).color, 0.55);
+        this.drawJunction(ctx, obs.segment, obs.pos, obstacleAppearance(obs.type).color, alpha);
       } else if (obs.length !== undefined && obs.length > 0) {
         const half = obs.length / 2 / SEGMENT_LENGTH;
-        this.drawStretch(ctx, obs.segment, obs.lane, obs.pos - half, obs.pos + half, obstacleAppearance(obs.type).color, 0.55);
+        this.drawStretch(ctx, obs.segment, obs.lane, obs.pos - half, obs.pos + half, obstacleAppearance(obs.type).color, alpha);
       }
       const { x, z } = segmentToWorld(obs.segment, obs.lane, obs.pos);
-      this.drawObstacle(ctx, x, z, obs.type);
+      if (obs !== hot) this.drawObstacle(ctx, x, z, obs.type);
+    }
+    if (hot) { // last, so no other sign covers it
+      const { x, z } = segmentToWorld(hot.segment, hot.lane, hot.pos);
+      this.drawObstacle(ctx, x, z, hot.type, HOVER_COLOR);
     }
 
     // 10. Who is under the mouse: the colour says it, the name only on request.
@@ -439,8 +447,8 @@ export class MapRenderer {
     ctx.restore();
   }
 
-  /** A sign with a white edge and a short tip: the colour and the picture of the obstacle. */
-  private drawObstacle(ctx: CanvasRenderingContext2D, x: number, z: number, type: string): void {
+  /** A sign with a white edge (gold under the mouse) and a short tip: the colour and the picture of the obstacle. */
+  private drawObstacle(ctx: CanvasRenderingContext2D, x: number, z: number, type: string, edge = '#ffffff'): void {
     const { color, icon } = obstacleAppearance(type);
     const { dpr } = this;
     const px = this.wx(x);
@@ -450,7 +458,7 @@ export class MapRenderer {
     ctx.save();
     // White on the dark road: the tip is the place of the obstacle, not the sign, which can lie over another road.
     const down = Math.sign(pz - badgeY);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = edge;
     ctx.beginPath();
     ctx.roundRect(badgeX - r, badgeY - r, 2 * r, 2 * r, 5 * dpr);
     ctx.fill();
@@ -484,7 +492,7 @@ export class MapRenderer {
 
   /** The road under the mouse, only in the lens: the whole road is tinted gold, its lane more. */
   private drawHoverHighlight(ctx: CanvasRenderingContext2D, hit: HitResult): void {
-    if (hit.node !== undefined) return this.drawJunction(ctx, hit.segment, hit.pos, '#ffc21a', 0.55);
+    if (hit.node !== undefined) return this.drawJunction(ctx, hit.segment, hit.pos, HOVER_COLOR, 0.55);
     const road = this.roadBox(hit.segment);
     const lane = this.roadBox(hit.segment, hit.lane);
     if (!road || !lane) return;

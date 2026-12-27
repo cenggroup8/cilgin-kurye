@@ -134,7 +134,7 @@ player tools. The dashboard and the map page share the same live canvas.
   They have the paint of a highway: edge lines, a double yellow line, dashes between the lanes, stop lines and arrows.
   Only the drawing changes (`src/map/projection.ts`); the commands keep the metres of the game.
 - With an obstacle or the road closure in hand a lens opens on the road under the mouse and marks the lane. With no
-  tool or the eraser the roads and junctions do not react: only an obstacle under the mouse gets a gold edge. Hold and drag to set the
+  tool nothing on the roads reacts to the mouse; with the eraser the obstacle under it gets a gold edge. Hold and drag to set the
   length of an obstacle (up to 90 m): the lens stays on the lane where the press began. Esc cancels.
 - A double click puts the obstacle on the whole road; held and dragged, on a stretch of all lanes. A single
   click waits 0.3 s for the second one.

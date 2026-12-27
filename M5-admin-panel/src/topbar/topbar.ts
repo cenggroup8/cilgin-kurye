@@ -1,5 +1,5 @@
 import type { AdminConnection, ConnectionStatus } from '../comm/connection.ts';
-import type { AdminCommand, AdminState, BoardData, LogEntry, Phase } from '../comm/protocol.ts';
+import type { AdminCommand, AdminState, LogEntry, Phase } from '../comm/protocol.ts';
 import { serverError } from '../params/paramModel.ts';
 import { TEAM_TONES } from '../ui/format.ts';
 import { people, roster } from '../ui/roster.ts';
@@ -47,7 +47,6 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
   const join = document.querySelector<HTMLElement>('#lobby-join')!;
   const qr = join.querySelector('img')!;
   const qrStatus = join.querySelector('p')!;
-  const boardStatus = document.querySelector<HTMLElement>('#board-status')!;
   const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-command]');
   const quake = document.querySelector<HTMLFormElement>('#quake')!;
   const quakeButton = quake.querySelector<HTMLButtonElement>('button')!;
@@ -152,11 +151,6 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
     updateButtons();
   }
 
-  function updateBoard(board: BoardData) {
-    boardStatus.classList.toggle('online', board.connected);
-    boardStatus.textContent = board.connected ? 'Tahta bağlı' : 'Tahta bağlı değil';
-  }
-
   async function send(command: AdminCommand, feedback?: HTMLElement) {
     if (!connected || busy) return;
     busy = true;
@@ -203,13 +197,9 @@ export function bindTopbar(connection: AdminConnection, log: (entry: LogEntry) =
         break;
       case 'snapshot':
         updateState(update.state);
-        updateBoard(update.board);
         break;
       case 'state':
         updateState(update.state);
-        break;
-      case 'board':
-        updateBoard(update.board);
         break;
     }
   });

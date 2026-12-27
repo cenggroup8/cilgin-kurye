@@ -7,6 +7,7 @@ import { bindParams, isNetworkParam } from './params/paramManager.ts';
 import { serverError } from './params/paramModel.ts';
 import { bindTopbar, commandLabel } from './topbar/topbar.ts';
 import { confirmAction } from './ui/confirm.ts';
+import { bindBoardLink } from './ui/boardLink.ts';
 import { bindDashboard } from './ui/dashboard.ts';
 import { bindGameOver } from './ui/gameOver.ts';
 import { bindJoinToasts } from './ui/joinToasts.ts';
@@ -108,11 +109,11 @@ bindTeamSize(connection, document.querySelector<HTMLElement>('#team-size')!);
 bindHitSensor(connection, [...document.querySelectorAll<HTMLButtonElement>('[data-hit-sensor]')],
   (message) => store.log({ time: Date.now(), message }));
 
-// The server pill shows the real state of the admin link, never "online" before the snapshot.
+// The server pill warns when the admin link is not there. While it works there is nothing to read.
 const serverPill = document.querySelector<HTMLElement>('#server-pill')!;
 const SERVER_TEXT = {
   connecting: 'Sunucuya bağlanıyor', reconnecting: 'Bağlantı koptu, yeniden deneniyor',
-  connected: 'Sunucu çevrimiçi', replaced: 'Başka yönetici bağlandı',
+  connected: '', replaced: 'Başka yönetici bağlandı',
 } as const;
 
 const views: Partial<Record<Page, { render(): void }>> = {
@@ -158,5 +159,6 @@ store.subscribe(() => {
 
 bindJoinToasts(store);
 bindGameOver(store);
+bindBoardLink(store, document.querySelector<HTMLElement>('#board-status')!);
 
 connection.start();

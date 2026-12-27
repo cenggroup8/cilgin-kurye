@@ -104,10 +104,11 @@
 .ck-admin .match > div:has([data-urgent="true"]) { background: var(--red); color: var(--cream); }
 .ck-admin .match > div:has([data-urgent="true"]) dt { color: var(--cream); }
 .ck-admin .match #game-code { color: var(--gold); letter-spacing: .04em; }
-.ck-admin .server-pill, .ck-admin .board-pill { display: flex; align-items: center; gap: var(--s2); font-size: .84rem; color: var(--soft); }
-.ck-admin :is(.server-pill, .board-pill)::before { content: ""; width: .65rem; height: .65rem; flex: none; border-radius: 50%; background: var(--warn); }
+.ck-admin .server-pill { display: flex; align-items: center; gap: var(--s2); font-size: .84rem; color: var(--soft); }
+.ck-admin .server-pill::before { content: ""; width: .65rem; height: .65rem; flex: none; border-radius: 50%; background: var(--warn); }
 .ck-admin .server-pill { margin-left: auto; }
-.ck-admin .server-pill[data-state="connected"]::before { background: var(--good); }
+.ck-admin .server-pill:empty { width: auto; }
+.ck-admin .server-pill:empty::before { display: none; }
 .ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"]) { color: var(--bad); }
 .ck-admin .server-pill:is([data-state="reconnecting"], [data-state="replaced"])::before { background: var(--bad); }
 .ck-admin .match-controls { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -129,9 +130,80 @@
 .ck-admin .nav a svg { width: 1.3rem; height: 1.3rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ck-admin .nav a:hover { background: var(--card); color: var(--cream); }
 .ck-admin .nav a[aria-current="page"] { background: var(--gold); color: var(--ink); font-family: var(--display); font-weight: 700; transform: skewX(-7deg); box-shadow: 0 3px 0 var(--ink); }
-.ck-admin .board-pill { margin-top: auto; padding: var(--s2) 12px; }
-.ck-admin .board-pill::before { background: var(--muted); }
-.ck-admin .board-pill.online::before { background: var(--good); }
+
+/* ── The link to the LED board: computer, cable, board (ui/boardLink.ts) ── */
+.ck-admin .board-pill {
+  margin-top: auto; display: grid; justify-items: center; gap: 2px; padding: 10px 10px 9px; text-align: center;
+  border: 2.5px solid var(--ink); border-radius: var(--r); background: var(--card); color: var(--soft);
+  box-shadow: 0 3px 0 var(--ink); transition: background .3s var(--ease);
+}
+.ck-admin .board-pill[data-state="online"] { background: #1f5b3c; color: var(--cream); animation: bl-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.ck-admin .board-pill[data-state="offline"] { background: var(--red); color: var(--cream); animation: bl-shake .5s linear, bl-alarm 1.4s ease-in-out .5s infinite; }
+.ck-admin .bl-label { font: 700 .95rem/1.2 var(--display); }
+.ck-admin .bl-detail { font-size: .8rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ck-admin .bl-detail:empty { display: none; }
+.ck-admin .bl-picture { display: block; width: 100%; }
+.ck-admin .bl-scene { display: block; width: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ck-admin .bl-cable { stroke: var(--ink); stroke-width: 5; }
+.ck-admin .bl-prong { stroke: var(--cream); stroke-width: 2.6; }
+.ck-admin .bl-plug { fill: var(--cream); stroke: var(--ink); stroke-width: 2.5; }
+.ck-admin .bl-body { fill: var(--cream); stroke: var(--ink); stroke-width: 2.5; }
+.ck-admin .bl-body + .bl-screen { fill: var(--well); }
+.ck-admin rect.bl-body { fill: var(--well); }
+.ck-admin .bl-led { fill: #4b4559; }
+.ck-admin .bl-flow { stroke: var(--gold); stroke-width: 2.6; stroke-dasharray: 3 8; opacity: 0; }
+.ck-admin .bl-ring { stroke: var(--gold); stroke-width: 3; opacity: 0; }
+.ck-admin .bl-spark { stroke: var(--gold); stroke-width: 2.8; opacity: 0; }
+/* The plug is out unless the board is linked. */
+.ck-admin .bl-left { transform: translateX(-8px); }
+.ck-admin .bl-right { transform: translateX(8px); }
+.ck-admin [data-state="online"] :is(.bl-left, .bl-right) { transform: none; }
+.ck-admin [data-state="online"] .bl-screen { fill: var(--good); }
+.ck-admin [data-state="online"] .bl-flow { opacity: 1; animation: bl-flow .7s linear infinite; }
+.ck-admin [data-state="online"] .bl-led { fill: var(--led); animation: bl-led 1.6s ease-in-out var(--wait) infinite; }
+.ck-admin .bl-led-0 { --led: #4cc3d1; --wait: 0s; }
+.ck-admin .bl-led-1 { --led: #3fe08a; --wait: -.4s; }
+.ck-admin .bl-led-2 { --led: #b58cff; --wait: -.8s; }
+.ck-admin .bl-led-3 { --led: #ffc21a; --wait: -1.2s; }
+.ck-admin [data-state="offline"] .bl-spark { opacity: 1; animation: bl-spark 1.4s steps(1) infinite; }
+
+/* The moment it changes: a big card out of the same corner, over the page. */
+.ck-admin .board-flash-host { position: fixed; left: var(--s4); bottom: 9.6rem; z-index: 41; width: min(25rem, calc(100vw - 2 * var(--s4))); pointer-events: none; }
+.ck-admin .board-flash {
+  position: relative; display: grid; gap: var(--s3); padding: var(--s4) var(--s5) var(--s4);
+  border: 3px solid var(--ink); border-radius: 14px; color: var(--cream); box-shadow: 0 6px 0 var(--ink), 0 18px 50px rgba(0, 0, 0, .45);
+  transform-origin: 5rem 100%; animation: bl-card-in .5s cubic-bezier(.3, 1.45, .5, 1) both;
+}
+.ck-admin .board-flash[data-state="online"] { background: #1f7a4a; }
+.ck-admin .board-flash[data-state="offline"] { background: var(--red); animation: bl-card-in .4s cubic-bezier(.3, 1.45, .5, 1) both, bl-shake .5s linear .75s; }
+/* The point of the card shows the plate it comes from. */
+.ck-admin .board-flash::after { content: ""; position: absolute; left: 4.2rem; bottom: -13px; width: 20px; height: 20px; border: solid var(--ink); border-width: 0 3px 3px 0; background: inherit; transform: rotate(45deg); }
+.ck-admin .board-flash.is-leaving { animation: bl-card-out .3s ease-in both; }
+.ck-admin .board-flash-text { text-align: center; }
+.ck-admin .board-flash-text strong { display: block; font: 700 1.5rem/1.15 var(--display); text-shadow: 0 .08em 0 var(--ink); }
+.ck-admin .board-flash-text small { display: block; margin-top: 4px; font-size: .95rem; }
+.ck-admin .board-flash[data-state="online"] .bl-left { animation: bl-plug-left .3s ease-in .45s backwards; }
+.ck-admin .board-flash[data-state="online"] .bl-right { animation: bl-plug-right .3s ease-in .45s backwards; }
+.ck-admin .board-flash[data-state="online"] .bl-ring { transform-origin: 76px 24px; animation: bl-ring .6s ease-out .75s both; }
+.ck-admin .board-flash[data-state="online"] .bl-flow { animation: bl-flow .5s linear infinite, bl-show .1s linear .8s backwards; }
+.ck-admin .board-flash[data-state="online"] .bl-led { animation: bl-led 1.6s ease-in-out var(--wait) infinite, bl-dark .1s linear .9s backwards; }
+.ck-admin .board-flash[data-state="offline"] .bl-left { animation: bl-unplug .25s ease-out .75s backwards; }
+.ck-admin .board-flash[data-state="offline"] .bl-right { animation: bl-unplug .25s ease-out .75s backwards; }
+.ck-admin .board-flash[data-state="offline"] .bl-spark { animation: bl-spark .5s steps(1) .8s 5 backwards; }
+@keyframes bl-pop { from { transform: scale(.86); } }
+@keyframes bl-shake { 15%, 55% { transform: translateX(-6px); } 35%, 75% { transform: translateX(6px); } }
+@keyframes bl-alarm { 50% { background: #8f1a1f; } }
+@keyframes bl-flow { to { stroke-dashoffset: -11; } }
+@keyframes bl-led { 50% { opacity: .45; } }
+@keyframes bl-dark { from, to { fill: #4b4559; } }
+@keyframes bl-show { from, to { opacity: 0; } }
+@keyframes bl-spark { 0%, 40% { opacity: 1; } 20%, 60% { opacity: 0; } }
+@keyframes bl-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(2.1); } }
+@keyframes bl-plug-left { from { transform: translateX(-14px); } }
+@keyframes bl-plug-right { from { transform: translateX(14px); } }
+@keyframes bl-unplug { from { transform: none; } }
+@keyframes bl-card-in { from { opacity: 0; transform: translateY(60px) scale(.35); } }
+@keyframes bl-card-out { to { opacity: 0; transform: translateY(40px) scale(.5); } }
 
 .ck-admin .main-column { min-width: 0; }
 .ck-admin main { max-width: 1720px; margin-inline: auto; padding: var(--s5) var(--s5) var(--s6); outline: none; }
@@ -485,6 +557,8 @@
   .ck-admin .nav ul { display: flex; }
   .ck-admin .nav a { white-space: nowrap; }
   .ck-admin .board-pill { display: none; }
+  .ck-admin .board-flash-host { bottom: 6rem; }
+  .ck-admin .board-flash::after { display: none; }
   .ck-admin main { padding: var(--s4) var(--s3) var(--s6); }
   .ck-admin .banner { margin-inline: var(--s3); }
   /* The buttons of the match are at the top here: the end of the game is told at the bottom. */
@@ -505,6 +579,6 @@
   .ck-admin *, .ck-admin *::before, .ck-admin *::after { transition: none !important; animation: none !important; }
 }
 @media (forced-colors: active) {
-  .ck-admin :is(.podium-column, .queue-slot, .eq-meter, .lobby-dot), .ck-admin :is(.board-pill, .server-pill, .log li, .eq-meter)::before { forced-color-adjust: none; }
+  .ck-admin :is(.podium-column, .queue-slot, .eq-meter, .lobby-dot), .ck-admin :is(.server-pill, .log li, .eq-meter)::before { forced-color-adjust: none; }
   .ck-admin .nav a[aria-current="page"], .ck-admin button[aria-pressed="true"] { outline: 2px solid CanvasText; }
 }

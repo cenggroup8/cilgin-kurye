@@ -97,7 +97,7 @@ const SEBEP: Record<string, string> = {
   unknown_param: "böyle bir ayar yok", bad_value: "geçersiz değer", no_players: "oyuncu yok", not_paused: "oyun duraklatılmamış",
   cannot_pause: "şu an duraklatılamaz", not_running: "çalışan bir maç yok", unknown_obstacle: "böyle bir engel yok", unknown_lane: "böyle bir şerit yok", bad_team: "böyle bir takım yok", full: "oyun dolu",
 };
-const TAKIM_ADI = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"];
+const TAKIM_ADI = ["Alelade", "Obur Eats", "Götür", "Zigros Yemek"];
 const sebep = (e: string) => `${SEBEP[e] ?? e} (${e})`;
 let tikNo = 0;
 const ASAMA: Record<string, string> = { lobby: "lobi", countdown: "geri sayım", playing: "oyun", paused: "duraklatıldı", ended: "bitti" };

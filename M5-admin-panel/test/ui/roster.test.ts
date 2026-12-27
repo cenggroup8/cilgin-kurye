@@ -46,7 +46,7 @@ test('changes: joined, lost, returned, left; the bots of a new game are not news
 
 test('toast text names the player and the team', () => {
   const p = roster(lobby(person(0, 1, 'Ayşe')))[0]!;
-  assert.deepEqual(toastText({ kind: 'joined', player: p }), { title: 'Ayşe bağlandı', detail: 'Über Eats takımı' });
+  assert.deepEqual(toastText({ kind: 'joined', player: p }), { title: 'Ayşe bağlandı', detail: 'Obur Eats takımı' });
   assert.equal(toastText({ kind: 'lost', player: p }).title, 'Ayşe bağlantısı koptu');
 });
 

@@ -1,5 +1,5 @@
 import alelade from '../../../assets/branding/teams/alelade.svg';
-import uberEats from '../../../assets/branding/teams/uber-eats.svg';
+import oburEats from '../../../assets/branding/teams/obur-eats.svg';
 import gotur from '../../../assets/branding/teams/gotur.svg';
 import zigrosYemek from '../../../assets/branding/teams/zigros-yemek.svg';
 
@@ -8,7 +8,7 @@ const SIZE = 384;
 
 /** The square logos in the order of the team numbers, drawn once: the map is redrawn too often for the vectors. */
 export async function loadStoreLogos(): Promise<HTMLCanvasElement[]> {
-  return Promise.all([alelade, uberEats, gotur, zigrosYemek].map(async (url) => {
+  return Promise.all([alelade, oburEats, gotur, zigrosYemek].map(async (url) => {
     const image = new Image(SIZE, SIZE);
     image.src = url;
     await image.decode();

@@ -34,7 +34,7 @@ const PHASES: Record<string, string> = {
   paused: "duraklatıldı",
   ended: "bitti",
 };
-const TEAMS = ["Alelade", "Über Eats", "Götür", "Zigros Yemek"];
+const TEAMS = ["Alelade", "Obur Eats", "Götür", "Zigros Yemek"];
 
 export interface GameLogOptions {
   seed: number;

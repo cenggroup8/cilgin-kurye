@@ -65,11 +65,11 @@ test("end: four rows from the start, and a neutral headline", () => {
 test("end: the winner and all scores are shown, best first", () => {
   const e = endSetup();
   e.view.update([10, 25, 5, 0], [1], null);
-  assert.equal(e.headline.textContent, "Über Eats kazandı!");
+  assert.equal(e.headline.textContent, "Obur Eats kazandı!");
   assert.equal(e.headline.getAttribute("data-result"), "win");
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("aria-label")),
-    ["Über Eats · 25 · Kazanan", "Alelade · 10", "Götür · 5", "Zigros Yemek · 0"],
+    ["Obur Eats · 25 · Kazanan", "Alelade · 10", "Götür · 5", "Zigros Yemek · 0"],
   );
   assert.deepEqual(
     e.rows.map((r) => r.getAttribute("data-winner")),

@@ -120,7 +120,7 @@ test("lobby: a full team is off, the own team is marked", () => {
   assert.equal(l.buttons[0]!.textContent, "Alelade · 2/2 · Dolu");
   assert.equal(l.buttons[1]!.disabled, true);
   assert.equal(l.buttons[1]!.getAttribute("aria-pressed"), "true");
-  assert.equal(l.buttons[1]!.textContent, "Über Eats · 1/2 · Senin takımın");
+  assert.equal(l.buttons[1]!.textContent, "Obur Eats · 1/2 · Senin takımın");
   assert.equal(l.buttons[2]!.disabled, false);
   assert.equal(l.buttons[2]!.getAttribute("aria-pressed"), "false");
 });
@@ -163,7 +163,7 @@ test("lobby: the title and the line below say what to do, then what the player g
   assert.equal(title.textContent, "Takımını seç!");
   assert.match(line.textContent, /dokun/);
   l.view.update([0, 1, 0, 0], 1);
-  assert.equal(title.textContent, "Über Eats takımındasın!");
+  assert.equal(title.textContent, "Obur Eats takımındasın!");
   assert.match(line.textContent, /bekleniyor/);
   l.view.update([2, 2, 2, 2], null);
   assert.match(line.textContent, /dolu/);

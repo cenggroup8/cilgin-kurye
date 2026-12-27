@@ -35,7 +35,7 @@ function cleanScore(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
-/** "Götür", "Götür and Alelade", "Götür, Alelade and Über Eats". */
+/** "Götür", "Götür and Alelade", "Götür, Alelade and Obur Eats". */
 export function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} ${TEXT.end.and} ${names[names.length - 1]}`;

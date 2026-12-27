@@ -50,7 +50,7 @@ test('the plate comes at the end of a game and goes when the next one is set up'
   p.phase('ended');
   assert.match(p.text(), /Oyun bitti! Kazanan: Alelade 100 puan/);
   p.scores([100, 250, 0, 0]); // the last points come a moment after the end
-  assert.match(p.text(), /Kazanan: Über Eats 250 puan/);
+  assert.match(p.text(), /Kazanan: Obur Eats 250 puan/);
   assert.equal(p.team(), '1'); // the plate has the colour of the winner
   p.phase('lobby');
   assert.equal(p.text(), '');

@@ -57,83 +57,100 @@ async function setup(reply: 'never' | 'ok' | 'refused' = 'never') {
   bindParams(connection, root as unknown as HTMLElement);
   publish({ t: 'connection', status: 'connected' });
   publish({ t: 'params', list: [{ name: 'game.duration_s', group: 'game', value: 180, min: 60, max: 600 }] });
-  const [input, slider] = findAll(root, 'input') as [StubElement, StubElement];
-  const [confirm, cancel] = findAll(root, 'button');
-  const actions = confirm!.parentOf(root)!;
-  return { input, slider, confirm: confirm!, cancel: cancel!, actions, sent, publish };
+  const [slider, input] = findAll(root, 'input') as [StubElement, StubElement];
+  const [confirm, cancel] = findAll(root, 'button') as [StubElement, StubElement];
+  const actions = confirm.parentOf(root)!;
+  return { input, slider, confirm, cancel, actions, sent, publish };
 }
 
+/** What the browser does when the thumb is let go, or when the box is left after typing. */
+const letGo = (input: StubElement) => input.listeners.get('change')?.({});
+const click = (button: StubElement) => button.listeners.get('click')!({});
+const settle = () => new Promise((done) => setTimeout(done, 0));
 const type = (input: StubElement, value: string) => {
   input.value = value;
   input.listeners.get('input')!({});
 };
 
-test('typing changes nothing in the game: no command goes out, even when the box loses focus (change)', async () => {
-  const f = await setup();
-  type(f.input, '240');
-  f.input.listeners.get('change')?.({});
-  assert.equal(f.sent.length, 0);
-});
-
-test('the tick and the cross are hidden until there is a change, and the tick needs a valid value', async () => {
-  const f = await setup();
-  assert.equal(f.actions.hidden, true);
-  type(f.input, '240');
-  assert.equal(f.actions.hidden, false);
-  assert.equal(f.confirm.disabled, false);
-  type(f.input, '9999'); // above the maximum of 600
-  assert.equal(f.actions.hidden, false);
-  assert.equal(f.confirm.disabled, true);
-  type(f.input, '180'); // back to the value in force: nothing to confirm
-  assert.equal(f.actions.hidden, true);
-});
-
-test('the tick sends one param_set with the new value', async () => {
+test('a typed value waits for the tick, also when the box is left', async () => {
   const f = await setup('ok');
-  type(f.input, '240');
-  f.confirm.listeners.get('click')!({});
-  assert.equal(f.sent.length, 1);
-  assert.deepEqual(f.sent[0], { name: 'param_set', args: { name: 'game.duration_s', value: 240 } });
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(f.input.value, '240');
-  assert.equal(f.actions.hidden, true, 'the buttons go away when the value is in force');
+  assert.equal(f.actions.hidden, true);
+  for (const text of ['2', '24', '240']) type(f.input, text);
+  letGo(f.input);
+  assert.equal(f.sent.length, 0);
+  assert.deepEqual([f.actions.hidden, f.confirm.disabled], [false, false]);
+  click(f.confirm);
+  assert.deepEqual(f.sent, [{ name: 'param_set', args: { name: 'game.duration_s', value: 240 } }]);
+  await settle();
+  assert.deepEqual([f.input.value, f.actions.hidden], ['240', true]);
 });
 
 test('the cross gives the old value back and sends nothing', async () => {
   const f = await setup();
   type(f.input, '240');
-  f.cancel.listeners.get('click')!({});
-  assert.equal(f.input.value, '180');
+  click(f.cancel);
+  assert.deepEqual([f.input.value, f.slider.value, f.actions.hidden, f.sent.length], ['180', '180', true, 0]);
+});
+
+test('the slider needs no tick: it sends when it is let go, also after a typed value', async () => {
+  const f = await setup('ok');
+  type(f.input, '240');
+  type(f.slider, '300');
   assert.equal(f.actions.hidden, true);
+  letGo(f.slider);
+  assert.deepEqual(f.sent.map((c) => c.args.value), [300]);
+});
+
+test('a value that is not allowed never goes out', async () => {
+  const f = await setup('ok');
+  for (const text of ['9999', '', '2x']) {
+    type(f.input, text);
+    assert.equal(f.confirm.disabled, true);
+    f.input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
+  }
   assert.equal(f.sent.length, 0);
 });
 
-test('Enter is the tick and Esc is the cross; Enter sends only once', async () => {
+test('Enter sends only once, Esc gives the old value back and sends nothing', async () => {
   const f = await setup();
   type(f.input, '240');
   f.input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
   f.input.listeners.get('keydown')!({ key: 'Enter', preventDefault() {} });
-  f.input.listeners.get('change')?.({}); // the browser fires change when the sending box is disabled
+  letGo(f.input);
   assert.equal(f.sent.length, 1);
   const g = await setup();
   type(g.input, '300');
   g.input.listeners.get('keydown')!({ key: 'Escape' });
+  letGo(g.input);
   assert.equal(g.input.value, '180');
   assert.equal(g.sent.length, 0);
 });
 
-test('when the server refuses, the old value stays and the buttons go away', async () => {
+test('when the server refuses, the old value comes back', async () => {
   const f = await setup('refused');
   type(f.input, '500');
-  f.confirm.listeners.get('click')!({});
-  await Promise.resolve();
-  await Promise.resolve();
-  assert.equal(f.input.value, '180');
-  assert.equal(f.actions.hidden, true);
+  click(f.confirm);
+  await settle();
+  assert.deepEqual([f.input.value, f.slider.value, f.actions.hidden], ['180', '180', true]);
 });
 
-test('the slider and the box follow each other, and dragging sends nothing until the tick', async () => {
+test('values given while one is on its way: only the last one goes out after the reply', async () => {
+  const f = await setup('ok');
+  for (const v of ['200', '210', '220', '230']) { type(f.slider, v); letGo(f.slider); }
+  assert.equal(f.sent.length, 1);
+  await settle();
+  assert.deepEqual(f.sent.map((c) => c.args.value), [200, 230]);
+  assert.equal(f.input.value, '230');
+  // A thumb that is still held is not sent by the reply.
+  type(f.slider, '300');
+  letGo(f.slider);
+  type(f.slider, '400');
+  await settle();
+  assert.deepEqual(f.sent.map((c) => c.args.value), [200, 230, 300]);
+  assert.equal(f.input.value, '400');
+});
+
+test('the slider and the box follow each other, and dragging sends nothing until the thumb is let go', async () => {
   const f = await setup('ok');
   assert.equal(f.slider.value, '180');
   type(f.input, '240');
@@ -145,14 +162,14 @@ test('the slider and the box follow each other, and dragging sends nothing until
   for (let i = 60; i <= 600; i++) type(f.slider, String(i)); // a long drag
   assert.equal(f.input.value, '600');
   assert.equal(f.sent.length, 0);
-  f.confirm.listeners.get('click')!({});
+  letGo(f.slider);
   assert.deepEqual(f.sent, [{ name: 'param_set', args: { name: 'game.duration_s', value: 600 } }]);
 });
 
-test('the cross and a change from the server move the slider too', async () => {
+test('Esc and a change from the server move the slider too', async () => {
   const f = await setup();
   type(f.slider, '500');
-  f.cancel.listeners.get('click')!({});
+  f.slider.listeners.get('keydown')!({ key: 'Escape' });
   assert.deepEqual([f.input.value, f.slider.value], ['180', '180']);
   f.publish({ t: 'param', name: 'game.duration_s', value: 90 });
   assert.deepEqual([f.input.value, f.slider.value], ['90', '90']);

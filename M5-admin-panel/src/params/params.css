@@ -13,7 +13,7 @@
 .ck-admin .param-field input:not(.param-slider), .ck-admin .param-table input:not(.param-slider) { width: 100%; min-height: 2.3rem; padding: 4px var(--s2); font-variant-numeric: tabular-nums; text-align: right; }
 .ck-admin .param-table-wrap { overflow-x: auto; }
 /* Fixed layout: a search empties cells but never changes the width of a column. */
-.ck-admin .param-table { border-collapse: collapse; width: 100%; min-width: 44rem; table-layout: fixed; margin-bottom: var(--s3); font-size: .88rem; }
+.ck-admin .param-table { border-collapse: collapse; width: 100%; min-width: 64rem; table-layout: fixed; margin-bottom: var(--s3); font-size: .88rem; }
 .ck-admin .param-table th { color: var(--soft); font-weight: 600; text-align: left; padding: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck-admin .param-table thead th:first-child { width: 7.5rem; }
 .ck-admin .param-table td { padding: 4px 6px; vertical-align: top; }
@@ -24,14 +24,16 @@
 /* A table cell that does not match the search keeps its place but shows nothing. */
 .ck-admin .param-table td[data-filtered] > * { visibility: hidden; }
 
-/* The box and, beside it, the tick and the cross (shown only while there is a change that is not sent). */
 .ck-admin .param-control { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ck-admin .param-control input { flex: 1 1 auto; min-width: 0; }
-/* The slider keeps its width while it is dragged: the place of the tick and the cross is always there. */
 .ck-admin .param-field .param-control { gap: var(--s3); }
 .ck-admin .param-field .param-control > input:not(.param-slider) { flex: 0 0 6.5rem; }
-.ck-admin .param-field .param-actions[hidden] { display: inline-flex !important; visibility: hidden; }
+.ck-admin .param-table .param-control > input:not(.param-slider) { flex: 0 0 4.4rem; appearance: textfield; }
+.ck-admin .param-table input::-webkit-inner-spin-button { display: none; }
+/* The tick and the cross for a typed value. In a row their place is always there, so the slider keeps its width; in a cell they come below. */
 .ck-admin .param-actions { display: inline-flex; gap: 4px; flex: none; }
+.ck-admin .param-field .param-actions[hidden] { display: inline-flex !important; visibility: hidden; }
+.ck-admin .param-table .param-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 .ck-admin .param-action { width: 2.1rem; min-width: 2.1rem; min-height: 2.3rem; padding: 0; display: grid; place-items: center; font-size: 1.05rem; font-weight: 800; line-height: 1; box-shadow: none; }
 .ck-admin .param-confirm { --fill: var(--gold); color: var(--ink); }
 .ck-admin .param-cancel { --fill: var(--red); }
@@ -39,3 +41,11 @@
 @media (max-width: 52rem) {
   .ck-admin .param-field { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The value of a changed parameter over time (paramHistory.ts). */
+.ck-admin .param-history { position: fixed; z-index: 30; width: 266px; padding: 8px 12px 9px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--card); box-shadow: 0 4px 0 var(--ink); pointer-events: none; }
+.ck-admin .param-history strong { font: 700 1.15rem/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.ck-admin .param-history svg { display: block; width: 100%; margin: 6px 0 4px; border-radius: 6px; background: var(--well); fill: none; stroke: var(--gold); stroke-width: 3; stroke-linejoin: round; }
+.ck-admin .param-history .next { stroke-dasharray: 5 4; }
+.ck-admin .param-history circle { fill: var(--gold); stroke: var(--well); stroke-width: 2; }
+.ck-admin .param-history-time { display: flex; justify-content: space-between; color: var(--soft); font-size: .8rem; }

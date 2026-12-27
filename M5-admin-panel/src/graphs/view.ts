@@ -13,7 +13,7 @@ import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import './graphs.css';
 import type { AdminUpdate } from '../comm/connection.ts';
-import { chartData, chartsInUse, inChartUnit, isMemberLine, isSummaryLine, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
+import { chartData, chartsInUse, inChartUnit, isMemberLine, isSummaryLine, nearestPoint, onlyPlayer, shownAtStart, withAverage, type ChartData, type ChartDef } from './charts.ts';
 import { csvFileName, csvRows, toCsv } from './csv.ts';
 import { GraphModel, type Mark } from './model.ts';
 import { TEAM_NAMES } from '../ui/format.ts';
@@ -32,8 +32,6 @@ export interface GraphsOptions {
   group?: string;
   /** One player (0-based place) to show alone, or null for all of them with their average (the network page). */
   focus?: () => number | null;
-  /** Readable text of a change mark (`net.0.up.delay_ms` → "Oyuncu 1 · giden gecikme"). Default: the name. */
-  markText?: (label: string) => string;
 }
 
 export interface Graphs {
@@ -66,9 +64,9 @@ interface Card {
   chart: ChartDef;
   figure: HTMLElement;
   plotBox: HTMLElement;
-  /** The box that names the marks under the pointer. */
+  /** The time and the value of the point under the pointer. */
   tip: HTMLElement;
-  /** The big number next to the title: the newest value, or the one under the pointer. */
+  /** The big number next to the title: the newest value. */
   now: HTMLElement;
   /** Shows the lines of the players, which are closed at first. */
   members: HTMLButtonElement;
@@ -119,10 +117,6 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
     figure.dataset.chart = chart.id;
     const caption = el('figcaption');
     const title = el('span', 'graph-title', chart.title);
-    if (chart.hint) {
-      title.title = chart.hint;
-      title.append(el('span', 'visually-hidden', `. ${chart.hint}`));
-    }
     const now = el('span', 'graph-now');
     const members = el('button', 'graph-members', 'Oyuncular');
     members.type = 'button';
@@ -166,39 +160,41 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
     return { width: Math.max(220, card.plotBox.clientWidth), height: card.chart.id === 'scores' || card.chart.id === 'seismic' ? 210 : 160 };
   }
 
-  /** The number next to the title: the value at `idx` with its time, or the newest value. Several teams have theirs in the legend. */
-  function showNow(card: Card, idx: number | null | undefined): void {
+  /** The number next to the title: the newest value. Several teams have theirs in the legend. */
+  function showNow(card: Card): void {
     const { data, chart } = card;
     const main = !data ? -1 : data.lines.length === 1 ? 0 : data.lines.findIndex((l) => isSummaryLine(l.name));
     const row = data?.values[main];
-    if (!data || !row) {
+    if (!row) {
       card.now.textContent = '';
       return;
     }
-    const at = typeof idx === 'number' ? row[idx] : undefined;
-    const value = at ?? lastValue(row);
-    card.now.replaceChildren(value === null ? '—' : round(value), el('small', '', at === undefined || at === null ? chart.unit : `${chart.unit} · ${clock(data.times[idx!]! / 1000)}`));
+    const value = lastValue(row);
+    card.now.replaceChildren(value === null ? '—' : round(value), el('small', '', chart.unit));
   }
 
-  /** Under the pointer: the names of the marks of the nearest group, at most five. */
+  /** The time and the value of the point nearest to the pointer, and nothing else. */
   function showTip(u: uPlot, card: Card): void {
-    const left = u.cursor.left ?? -1;
-    const marks = card.data?.marks ?? [];
-    const group = left < 0 ? undefined : markGroups(u, marks).find((g) => Math.abs(g.x - left) <= MARK_GROUP_PX);
-    if (!group) {
-      card.tip.hidden = true;
-      return;
+    const { left = -1, top = -1, idx } = u.cursor;
+    const { data, tip } = card;
+    const near = data && left >= 0 && typeof idx === 'number'
+      ? nearestPoint(data.values, idx, (i) => u.series[i + 1]?.show !== false, (v) => Math.abs(u.valToPos(v, 'y') - top)) : null;
+    tip.hidden = !near;
+    if (!data || !near) return;
+    const value = el('span', 'graph-tip-value', `${round(near.value)} ${card.chart.unit}`.trim());
+    // With more than one line open, the colour says which one it is.
+    if (u.series.filter((l, i) => i > 0 && l.show !== false).length > 1) {
+      const key = el('i');
+      key.style.background = data.lines[near.line]!.color;
+      value.prepend(key);
     }
-    const text = (m: Mark) => (m.kind === 'quake' ? m.label : opts.markText?.(m.label) ?? m.label);
-    const names = [...new Set(group.marks.map(text))];
-    const lines = names.slice(0, 5);
-    if (names.length > 5) lines.push(`ve ${names.length - 5} değişiklik daha`);
-    card.tip.replaceChildren(el('strong', '', clock(group.marks[0]!.time / 1000)), ...lines.map((l) => el('span', '', l)));
-    card.tip.hidden = false;
-    const plotLeft = u.bbox.left / (devicePixelRatio || 1);
-    const x = plotLeft + group.x;
-    const room = card.plotBox.clientWidth;
-    card.tip.style.left = `${Math.min(Math.max(0, x + 10), Math.max(0, room - 260))}px`;
+    const time = data.times[near.at]! / 1000;
+    tip.replaceChildren(el('span', '', clock(time)), value);
+    const dpr = devicePixelRatio || 1;
+    const x = u.bbox.left / dpr + u.valToPos(time, 'x');
+    const y = u.bbox.top / dpr + u.valToPos(near.value, 'y');
+    tip.style.left = `${x + 14 + tip.offsetWidth <= card.plotBox.clientWidth ? x + 14 : Math.max(0, x - 14 - tip.offsetWidth)}px`;
+    tip.style.top = `${Math.max(0, y - tip.offsetHeight - 6)}px`;
   }
 
   function buildPlot(card: Card, data: ChartData): void {
@@ -236,7 +232,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       axes: [
         {
           stroke: AXIS_COLOR, font: AXIS_FONT, size: 24, gap: 6, grid: { show: false }, ticks: { show: false },
-          // Start, middle and now. The exact time is next to the title when the pointer is on the graph.
+          // Start, middle and now. The exact time is in the tip under the pointer.
           splits: (_u: uPlot, _axis: number, min: number, max: number) => [min, (min + max) / 2, max],
           values: (_u: uPlot, splits: number[]) => splits.map((v) => ago(splits[splits.length - 1]! - v)),
         },
@@ -255,7 +251,6 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
         }],
         setCursor: [(u: uPlot) => {
           showTip(u, card);
-          showNow(card, u.cursor.idx);
         }],
         // A click on a name in the legend opens or closes that line; remember it for the next build.
         setSeries: [(_u: uPlot, sidx: number | null, o: uPlot.Series) => {
@@ -327,7 +322,7 @@ export function mountGraphs(opts: GraphsOptions): Graphs {
       const key = lineKeyOf(data);
       if (!card.plot || key !== card.lineKey) buildPlot(card, data);
       else card.plot.setData(toAligned(data), true);
-      showNow(card, card.plot?.cursor.idx);
+      showNow(card);
     }
     status.textContent = statusText();
   }
@@ -447,7 +442,7 @@ function round(v: number): string {
 
 const AXIS_COLOR = '#b9b2c9';
 const AXIS_FONT = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
-/** Marks closer than this (CSS pixels) are one group: one line, one count, one tip. */
+/** Marks closer than this (CSS pixels) are one group: one line, one count. */
 const MARK_GROUP_PX = 26;
 
 interface MarkGroup { x: number; marks: Mark[] }
@@ -468,7 +463,7 @@ function markGroups(u: uPlot, marks: readonly Mark[]): MarkGroup[] {
 
 /**
  * A small tick on the top edge for every group of changes, and a red line with a flag for an
- * earthquake. The names are in the tip under the pointer, so nothing is written over the lines.
+ * earthquake. Nothing is written over the lines.
  */
 function drawMarks(u: uPlot, marks: readonly Mark[]): void {
   if (marks.length === 0) return;

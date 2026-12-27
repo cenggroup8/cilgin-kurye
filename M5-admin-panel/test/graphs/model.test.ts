@@ -1,7 +1,7 @@
 // M5-4 (#51): graph data, marks, CSV; no network.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CHARTS, chartData, chartOf, chartsInUse, inChartUnit, onlyPlayer, shownAtStart, withAverage } from '../../src/graphs/charts.ts';
+import { CHARTS, chartData, chartOf, chartsInUse, inChartUnit, nearestPoint, onlyPlayer, shownAtStart, withAverage } from '../../src/graphs/charts.ts';
 import { CSV_HEADER, csvFileName, csvRows, field, toCsv } from '../../src/graphs/csv.ts';
 import { GraphModel, ServerClock, quakeLabel } from '../../src/graphs/model.ts';
 import type { MetricSample } from '../../src/comm/protocol.ts';
@@ -275,5 +275,19 @@ describe('average line and one player (#155 panel)', () => {
     assert.deepEqual(d.lines.map((l) => l.name), ['Oyuncu 2']);
     assert.deepEqual(d.values, [[60, 80]]);
     assert.equal(shownAtStart(d, 'Oyuncu 2'), true);
+  });
+});
+
+describe('the point of the tip', () => {
+  const values = [[10, null, null, 40], [null, 100, 90, null]];
+  const all = () => true;
+  it('is on the line nearest to the pointer, at the nearest time that has a value', () => {
+    assert.deepEqual(nearestPoint(values, 2, all, (v) => Math.abs(v - 95)), { line: 1, at: 2, value: 90 });
+    assert.deepEqual(nearestPoint(values, 2, all, (v) => Math.abs(v - 30)), { line: 0, at: 3, value: 40 });
+  });
+  it('never comes from a closed line or an empty graph', () => {
+    assert.deepEqual(nearestPoint(values, 0, (i) => i === 1, () => 0), { line: 1, at: 1, value: 100 });
+    assert.equal(nearestPoint([[null, null]], 0, all, () => 0), null);
+    assert.equal(nearestPoint(values, 0, () => false, () => 0), null);
   });
 });

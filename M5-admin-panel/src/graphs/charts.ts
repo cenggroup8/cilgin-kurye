@@ -24,8 +24,6 @@ export interface ChartDef {
   top?: number;
   /** The graph shows the value of the server times this (m/s to km/h). The CSV file keeps the value of the server. */
   scale?: number;
-  /** One sentence for the tooltip of the title: what the graph shows and how to read it. */
-  hint?: string;
 }
 
 const TEAM_NAMES: readonly string[] = TEAMS;
@@ -44,21 +42,21 @@ const either = (...fs: Array<(n: string) => string | null>) => (name: string) =>
 };
 
 export const CHARTS: readonly ChartDef[] = [
-  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game', steps: true, top: 100, hint: 'Her takımın toplam puanı. Çizgi her teslimatta yukarı basamak yapar.',
+  { id: 'scores', title: 'Takım skorları', unit: 'puan', group: 'game', steps: true, top: 100,
     line: (n) => { const m = /^score\.(\d)$/.exec(n); return m ? TEAM_NAMES[Number(m[1])] ?? `Takım ${m[1]}` : null; } },
-  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', top: 60, points: true, hint: 'Her nokta bir teslimat: paketi almakla teslim etmek arasında geçen süre.', line: exact('delivery.time_s', 'Süre') },
-  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', top: 500, points: true, hint: 'Her nokta bir teslimat: motorun paketle gerçekten gittiği yol.', line: exact('delivery.distance_m', 'Mesafe') },
-  { id: 'speed', title: 'Motor hızları', unit: 'km/sa', scale: 3.6, group: 'game', top: 72, hint: 'Her oyuncunun anlık hızı.',
+  { id: 'delivery-time', title: 'Teslimat süreleri', unit: 's', group: 'game', top: 60, points: true, line: exact('delivery.time_s', 'Süre') },
+  { id: 'delivery-distance', title: 'Teslimat mesafeleri', unit: 'm', group: 'game', top: 500, points: true, line: exact('delivery.distance_m', 'Mesafe') },
+  { id: 'speed', title: 'Motor hızları', unit: 'km/sa', scale: 3.6, group: 'game', top: 72,
     line: either(exact('speed.mean_mps', 'Ortalama'), player(/^speed\.(\d)(?:_mps)?$/)) },
-  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', steps: true, top: 5, hint: 'Oyun başından beri her oyuncunun kaç kez düştüğü.', line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
-  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'km/sa', scale: 3.6, group: 'game', top: 54, hint: 'Şehirdeki arabaların ortalama hızı. Yoğun trafik ve kazalarda düşer.', line: exact('traffic.npc_speed_mps', 'NPC hızı') },
-  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', steps: true, top: 20, hint: 'Şehirde aynı anda dolaşan araba sayısı.', line: exact('traffic.car_count', 'Araç') },
-  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', top: 60, hint: 'Mesajın sunucuya gidip dönme süresi. 60 ms altı iyi, 150 ms üstü oyunu bozar.',
+  { id: 'falls', title: 'Düşmeler', unit: 'adet', group: 'game', steps: true, top: 5, line: either(exact('falls.total', 'Toplam'), player(/^falls\.(\d)$/)) },
+  { id: 'traffic-speed', title: 'NPC trafiğinin ortalama hızı', unit: 'km/sa', scale: 3.6, group: 'game', top: 54, line: exact('traffic.npc_speed_mps', 'NPC hızı') },
+  { id: 'traffic-count', title: 'NPC araç sayısı', unit: 'adet', group: 'game', steps: true, top: 20, line: exact('traffic.car_count', 'Araç') },
+  { id: 'ping', title: 'Ping ve tahta gecikmesi', unit: 'ms', group: 'net', top: 60,
     line: either(player(/^net\.(\d)\.ping_ms$/), exact('board.delay_ms', 'Tahta')) },
-  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', top: 20, hint: 'Ping\'in ne kadar oynadığı. Yüksekse hareket takılır.', line: player(/^net\.(\d)\.jitter_ms$/) },
-  { id: 'loss', title: 'Paket kaybı', unit: '%', group: 'net', top: 10, hint: 'Yolda kaybolan mesajların oranı.', line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
-  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', top: 60, hint: 'Telefonun saniyede çizdiği kare. 30 altı akıcı görünmez.', line: player(/^net\.(\d)\.fps$/) },
-  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', top: 2, quakes: true, hint: 'Tahtadaki ivme sensörü. Kırmızı çizgiler depremlerdir.',
+  { id: 'jitter', title: 'Jitter', unit: 'ms', group: 'net', top: 20, line: player(/^net\.(\d)\.jitter_ms$/) },
+  { id: 'loss', title: 'Paket kaybı', unit: '%', group: 'net', top: 10, line: either(player(/^net\.(\d)\.loss_pct$/), exact('board.loss_pct', 'Tahta')) },
+  { id: 'fps', title: 'Kare hızı', unit: 'fps', group: 'net', top: 60, line: player(/^net\.(\d)\.fps$/) },
+  { id: 'seismic', title: 'Sismik grafik (tahta sensörü)', unit: 'g', group: 'board', top: 2, quakes: true,
     line: (n) => (/^board\.(accel|sensor|seismic)/.test(n) ? 'İvme' : null) },
 ];
 
@@ -221,4 +219,25 @@ export function onlyPlayer(data: ChartData, player: number): ChartData {
 export function shownAtStart(data: ChartData, line: string): boolean {
   if (!isMemberLine(line)) return true;
   return !data.lines.some((l) => isSummaryLine(l.name));
+}
+
+/**
+ * The point for the tip: at the time `at`, or the nearest earlier or later time where the line has a value,
+ * on the open line that is nearest to the pointer (`distance` of a value, in pixels).
+ */
+export function nearestPoint(
+  values: ChartData['values'], at: number, isOpen: (line: number) => boolean, distance: (value: number) => number,
+): { line: number; at: number; value: number } | null {
+  let best: { line: number; at: number; value: number } | null = null;
+  values.forEach((row, line) => {
+    if (!isOpen(line)) return;
+    for (let step = 0; step < row.length; step++) {
+      const i = [at - step, at + step].find((k) => row[k] !== null && row[k] !== undefined);
+      if (i === undefined) continue;
+      const value = row[i]!;
+      if (!best || distance(value) < distance(best.value)) best = { line, at: i, value };
+      return;
+    }
+  });
+  return best;
 }

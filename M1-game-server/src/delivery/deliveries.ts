@@ -1,7 +1,8 @@
 // Delivery and scoring (M1-3, issue #31; module document 5.5 "Deliveries and points").
 //
-// A player gets a package automatically inside the area of the own team's
-// store. Then a delivery point is chosen from the travel time table of M3: the
+// A player gets a package automatically after stopping inside the area of the own
+// team's store. It takes `PICKUP_S` until the package is in the box of the motorcycle;
+// that long the motorcycle stands (M3 gets no throttle). Then a delivery point is chosen from the travel time table of M3: the
 // points are sorted by time and cut in the middle into a near and a far half,
 // and the admin's far chance of the player picks the half. Two players never
 // get the same point at the same time. The points are base + bonus × expected
@@ -17,7 +18,7 @@
 // random numbers only from the shared seeded generator. The loop gives the
 // tick of the game clock, so a pause stops the "Find me" waiting time too.
 
-import { candidatePositions } from "./candidates.js";
+import { candidatePositions, outsideCity } from "./candidates.js";
 import type {
   DeliveryCityPlan,
   DeliveryEvent,
@@ -32,6 +33,8 @@ import type {
 
 /** Below this speed a player counts as stopped, m/s. */
 export const STOP_SPEED_MPS = 0.5;
+/** The motorcycle stands this long while the package comes into its box, s. */
+export const PICKUP_S = 1.1;
 /** The LED of the player flashes white for this long (v2.1, R5). */
 export const FIND_ME_FLASH_S = 1;
 /** Waiting time between two "Find me" presses. v2.1 asks for a waiting time but gives no length, so 5 s for now. */
@@ -44,6 +47,8 @@ interface Rider {
   points: number;
   expectedTime_s: number;
   pickedAtTick: number;
+  /** Until this tick the package is on its way into the box. */
+  loadUntilTick: number;
   findMeUntilTick: number;
   findMeReadyAtTick: number;
   /** At the store, but the queue of the team is empty. */
@@ -73,6 +78,8 @@ export class Deliveries {
   private readonly rng: RandomSource;
   private readonly tps: number;
   private readonly positions: Map<number, Point>;
+  /** Points outside the city: nobody gets them. */
+  private readonly closed = new Set<number>();
   private readonly riders = new Map<number, Rider>();
   private readonly gameTicks: number;
   private teamScores = [0, 0, 0, 0];
@@ -89,6 +96,7 @@ export class Deliveries {
     this.tps = deps.ticksPerSecond ?? 30;
     this.gameTicks = deps.gameTicks ?? 300 * this.tps;
     this.positions = candidatePositions(deps.plan);
+    for (const [id, at] of this.positions) if (outsideCity(deps.plan, at)) this.closed.add(id);
   }
 
   addPlayer(id: number, team: number): void {
@@ -99,6 +107,7 @@ export class Deliveries {
       points: 0,
       expectedTime_s: 0,
       pickedAtTick: 0,
+      loadUntilTick: 0,
       findMeUntilTick: 0,
       findMeReadyAtTick: 0,
       waits: false,
@@ -119,6 +128,7 @@ export class Deliveries {
       r.points = 0;
       r.expectedTime_s = 0;
       r.pickedAtTick = 0;
+      r.loadUntilTick = 0;
       r.findMeUntilTick = 0;
       r.findMeReadyAtTick = 0;
       r.waits = false;
@@ -153,6 +163,7 @@ export class Deliveries {
           r.waits = true; // the queue is empty; the player waits for the next package
           continue;
         }
+        if (Math.abs(p.speed) >= STOP_SPEED_MPS) continue; // first the motorcycle stops
         const choice = this.choosePoint(r, travel(r.team));
         if (!choice) continue; // no free point now; the player waits at the store
         queue.waiting--;
@@ -160,6 +171,7 @@ export class Deliveries {
         r.points = choice.points;
         r.expectedTime_s = choice.time;
         r.pickedAtTick = tick;
+        r.loadUntilTick = tick + Math.round(PICKUP_S * this.tps);
         events.push({ type: "picked_up", player: r.id, team: r.team, candidate: choice.candidate, points: choice.points, far: choice.far });
         continue;
       }
@@ -198,6 +210,7 @@ export class Deliveries {
       points: r.points,
       expectedTime_s: r.expectedTime_s,
       compassTarget: { x: target.x, z: target.z },
+      loadTicks: r.candidate === null ? 0 : Math.max(0, r.loadUntilTick - tick),
       packageWait_s: r.waits ? this.nextPackage_s(r.team, tick) : null,
       findMeWait_s: Math.max(0, (r.findMeReadyAtTick - tick) / this.tps),
       findMeActive: tick < r.findMeUntilTick,
@@ -282,7 +295,7 @@ export class Deliveries {
     const free: { id: number; time: number }[] = [];
     for (const [key, time] of Object.entries(table.times_s)) {
       const id = Number(key);
-      if (time === null || !Number.isFinite(time) || taken.has(id) || !this.positions.has(id)) continue;
+      if (time === null || !Number.isFinite(time) || taken.has(id) || this.closed.has(id) || !this.positions.has(id)) continue;
       free.push({ id, time });
     }
     if (free.length === 0) return null;

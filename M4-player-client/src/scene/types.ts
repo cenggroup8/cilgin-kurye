@@ -58,10 +58,24 @@ export interface SceneQuake {
   magnitude: number;
 }
 
+/** The order of one player, for the parcel and the customer. */
+export interface SceneOrder {
+  id: number;
+  team: number;
+  hasPackage: boolean;
+  /** The delivery point, while the player has a package. */
+  target: { x: number; z: number } | null;
+  /** Ticks that the motorcycle still stands while the package comes into its box. */
+  loadTicks: number;
+}
+
 export interface SceneState {
   self: number | null;
   players: readonly ScenePlayer[];
   cars: readonly SceneCar[];
   obstacles?: readonly SceneObstacle[];
   quake?: SceneQuake | null;
+  orders?: readonly SceneOrder[];
+  /** Packages that wait in the depot of each team. */
+  waiting?: readonly number[];
 }

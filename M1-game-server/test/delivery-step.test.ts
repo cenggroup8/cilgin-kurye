@@ -10,9 +10,9 @@ import { createInitialWorld, defaultPose, MAX_PLAYERS } from "../src/state/world
 import { buildBoardState } from "../src/state/state-builder.js";
 import { FakeParams, PLAN } from "./delivery-fakes.js";
 
-function setup(travelTimes: number[][] = []) {
+function setup(travelTimes: number[][] = [], countdownTicks = 1) {
   const world = createInitialWorld();
-  const match = new Match({ countdownTicks: 1, gameTicks: 3000 });
+  const match = new Match({ countdownTicks, gameTicks: 3000 });
   const poses: Pose[] = Array.from({ length: MAX_PLAYERS }, () => defaultPose());
   // M3 stand-in: the motorcycles are where the test puts them.
   const m3: M3Proxy = {
@@ -49,6 +49,21 @@ function playing(travelTimes?: number[][]) {
 }
 
 describe("RealDeliveryStep", () => {
+  it("shows the packages of the start already in the countdown, and none in the lobby", () => {
+    const s = setup([], 5);
+    s.tick({ joins: [{ playerKey: "a", playerNo: 0, team: 0, name: "Ayşe" }] });
+    expect(s.world.phase).toBe("lobby");
+    expect(s.world.queues).toEqual([]);
+    s.control.start(0);
+    const seen: (number | undefined)[] = [];
+    for (let i = 0; i < 4 && s.world.phase !== "playing"; i++) {
+      s.tick();
+      if (s.world.phase === "countdown") seen.push(s.world.queues?.[0]?.waiting);
+    }
+    expect(seen.length).toBeGreaterThan(0);
+    expect(new Set(seen)).toEqual(new Set([3])); // game.queue_start
+  });
+
   it("gives a package at the own store and points after the delivery", () => {
     const s = playing();
     const store = PLAN.stores[0]!.pickup;

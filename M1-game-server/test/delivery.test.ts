@@ -3,6 +3,8 @@ import {
   candidatePositions,
   Deliveries,
   FIND_ME_COOLDOWN_S,
+  outsideCity,
+  PICKUP_S,
   type DeliveryEvent,
   type PlayerView,
 } from "../src/delivery/index.js";
@@ -48,6 +50,37 @@ describe("package pickup", () => {
     const s = d.player(0, 0);
     expect(s.hasPackage).toBe(true);
     expect(s.compassTarget).toEqual(POSITIONS.get(s.candidate!));
+  });
+
+  it("gives the package only after a stop, and the motorcycle stands while it comes into the box", () => {
+    const { d } = setup();
+    d.addPlayer(0, 0);
+    const rolling = { ...atStore(0), speed: 6 };
+    expect(d.update(0, [rolling], fakeTravel(POSITIONS))).toEqual([]);
+    expect(d.player(0, 0)).toMatchObject({ hasPackage: false, loadTicks: 0, packageWait_s: null });
+    expect(d.update(1, [{ ...rolling, speed: 0.2 }], fakeTravel(POSITIONS))).toHaveLength(1);
+    const ticks = Math.round(PICKUP_S * TPS);
+    expect(d.player(0, 1)).toMatchObject({ hasPackage: true, loadTicks: ticks });
+    expect(d.player(0, 1 + ticks - 1).loadTicks).toBe(1);
+    expect(d.player(0, 1 + ticks).loadTicks).toBe(0);
+  });
+
+  it("never sends anybody to the strip outside the city", () => {
+    const outside = [...POSITIONS].filter(([, p]) => outsideCity(PLAN, p)).map(([id]) => id);
+    expect(outside).toHaveLength(16);
+    const chosen = new Set<number>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const { d } = setup(seed);
+      for (let id = 0; id < 8; id++) d.addPlayer(id, Math.floor(id / 2));
+      for (let round = 0; round < 12; round++) {
+        d.update(round, Array.from({ length: 8 }, (_, id) => atStore(id)), fakeTravel(POSITIONS));
+        for (let id = 0; id < 8; id++) chosen.add(d.player(id, round).candidate ?? -1);
+        d.reset();
+      }
+    }
+    chosen.delete(-1);
+    expect([...chosen].filter((id) => outside.includes(id))).toEqual([]);
+    expect(chosen.size).toBe(44); // and every point inside is still used
   });
 
   it("gives nothing outside the store area or to a fallen player", () => {
